@@ -2802,6 +2802,11 @@ export function withWelcomeBonusText(
   return `With its welcome bonus, ${costs ? `it ${two}` : two}.`
 }
 
+// A bonus's words with the one brand its rewards can be spent at, if any:
+// "Bonus worth about $500 · Carnival Cruise Line only".
+export const atBrandOnly = (text: string, brandOnly: string | undefined) =>
+  brandOnly === undefined ? text : `${text} · ${brandOnly} only`
+
 // The welcome bonus less the first year's fee: "The bonus alone is worth
 // about $355 after the first year's fee.", or "The bonus alone falls $150
 // short of the first year's fee."
@@ -2812,13 +2817,13 @@ export function bonusAloneText(
 ) {
   const r = Math.round(value)
   if (brandOnly !== undefined && firstYearFee === 0)
-    return `Bonus worth about ${money(r)} · ${brandOnly} only.`
+    return `${atBrandOnly(`Bonus worth about ${money(r)}`, brandOnly)}.`
   if (firstYearFee === 0) return `The bonus alone is worth about ${money(r)}.`
   const text =
     r < 0
       ? `The bonus alone falls ${money(-r)} short of the first year's fee`
       : `The bonus alone is worth about ${money(r)} after the first year's fee`
-  return `${text}${brandOnly === undefined ? '' : ` · ${brandOnly} only`}.`
+  return `${atBrandOnly(text, brandOnly)}.`
 }
 
 // Whether a welcome offer's minimum spend fits, at the person's spending.

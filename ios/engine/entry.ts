@@ -413,6 +413,7 @@ import {
   dollarsAndCents,
   earnsWords,
   rankedFigure,
+  atBrandOnly,
   brandOnlyAbroadText,
   brandOnlyHeadline,
   returnWords,
@@ -7237,7 +7238,10 @@ function offerRow(o: OfferSummary, rank: number, held: Set<string>): OfferRow {
       : signedDollars(twoYears),
     years: plan ? yearTexts(plan.yearOne, plan.yearTwo) : [],
     offer: offerAsOfText(o),
-    offerShort: offerShortTerms(o, currencyName(c, o.currency)),
+    offerShort: atBrandOnly(
+      offerShortTerms(o, currencyName(c, o.currency)),
+      o.brandOnly,
+    ),
     fee: shortFeeText(cardOf(o.cardId)),
     asOf: offerAsOfShortText(o),
     flag:
@@ -10003,7 +10007,7 @@ export function bigPurchase(request: {
         card: cardRow(o.cardId, held),
         value: wholeDollars(o.firstYearValue),
         terms: offerShortTerms(o, currencyName(c, o.currency)),
-        worth: `${worthAfterFee(o)}.`,
+        worth: `${atBrandOnly(worthAfterFee(o), o.brandOnly)}.`,
         membership: membershipNeeded(c, card, paid)[0] ?? null,
         note: o.eligibilityNote,
         ask: askOf(o.monthAsk),
