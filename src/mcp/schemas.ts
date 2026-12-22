@@ -41,18 +41,15 @@ export const MerchantResolutionSchema = z.object({
     .nullable(),
   place: z.object({ words: z.string(), abroad: z.boolean() }).optional(),
   channelWords: z.string().optional(),
-  // Words that change what's bought or where ("gift card", "in target").
-  said: z
+  giftCard: z
     .object({
       words: z.string(),
-      kind: z.string(),
-      at: z.string().nullable(),
-      in: z.string().optional(),
-      of: z.string().optional(),
-      whose: z.enum(['own', 'other', 'unclear']).optional(),
-      cards: z.array(z.string()).optional(),
+      of: z.string(),
+      own: z.boolean(),
+      how: z.enum(['app', 'web']).optional(),
     })
     .optional(),
+  inside: z.object({ at: z.string(), cards: z.array(z.string()) }).optional(),
   bookedThrough: z
     .object({
       brand: z.string().nullable(),
@@ -160,7 +157,7 @@ const RankedCardSchema = z.object({
   brandOnly: z
     .object({ where: z.string(), place: z.string(), short: z.string() })
     .optional(),
-  // The kind of purchase the card's terms pay nothing on ("gift cards").
+  // What was bought, when the card earns nothing on it ("gift cards").
   nothingOn: z.string().optional(),
 })
 

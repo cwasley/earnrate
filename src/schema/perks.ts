@@ -331,84 +331,53 @@ export const OfferDaysSchema = z.strictObject({
   evidence: z.array(Evidence).min(1),
 })
 
-// Words typed with a store that change what's bought or where ("delta gift
-// card", "starbucks in target", "netflix through apple"), read by
-// src/merchants/said.ts. A kind is found by its `words`, or by the store
-// named after "in" or "at" (`beside: inside`, only one of the `hosts`
-// categories) or after "through" (`beside: biller`; `known_as` maps a
-// biller's everyday name to its merchant). `note` is the sentence an answer
-// says when it can't be sure.
-export const PurchaseKindSchema = z
-  .strictObject({
-    id: KebabId,
-    name: z.string().min(1), // "gift cards", after "doesn't count"
-    words: z.array(z.string().regex(/^[a-z0-9]+( [a-z0-9]+)*$/)).optional(),
-    beside: z.enum(['inside', 'biller']).optional(),
-    hosts: z.array(CategoryId).optional(),
-    known_as: z.record(z.string().min(1), KebabId).optional(),
-    note: z.string().min(1),
-  })
-  .refine(
-    (k) => (k.words === undefined) !== (k.beside === undefined),
-    'a kind needs words or beside, one of them',
-  )
-  .refine(
-    (k) => (k.beside === 'inside') === (k.hosts !== undefined),
-    'hosts go with beside: inside',
-  )
-
-// What a card's own terms say about a kind of purchase. `pays: false` with a
-// `rule`: that rate isn't paid on it; with none, the card earns nothing.
-// `pays: true`: the rate is paid on it. What narrows it: `stores`, where
-// it's bought; `at`, the store that store is inside (with `pays: true` the
-// rule pays there though it names only `at`); `hosts`, the kinds of place
-// it's inside; `channel`; and whose gift card it is, `of` (the store's own
-// and those named: "visa") or `others` (any other brand's). `note` says what
-// to know when the words typed leave that open. Only what the issuer states:
-// words like "may not" stay out, and the answer stays unsure.
-export const PurchaseTermSchema = z
+// What a card's own terms say about gift cards: the `rule` that isn't paid on
+// them, or with none, that the card earns nothing. What narrows it: `stores`,
+// where it's bought; `where`, how (`online` in a browser or the store's app,
+// `web` in a browser only); and `of`, whose it is (the store's own, and those
+// named: "visa"). `note` says what to know when the words typed leave that
+// open.
+export const GiftCardTermSchema = z
   .strictObject({
     card: KebabId,
-    kind: KebabId,
     rule: KebabId.optional(),
-    pays: z.boolean(),
     stores: z.array(KebabId).min(1).optional(),
-    at: KebabId.optional(),
-    not_at: z.array(KebabId).min(1).optional(),
-    hosts: z.array(CategoryId).min(1).optional(),
-    categories: z.array(CategoryId).min(1).optional(),
-    channel: z.enum(['online', 'in_store']).optional(),
+    where: z.enum(['online', 'web']).optional(),
     of: z.array(z.string().min(1)).min(1).optional(),
-    others: z.literal(true).optional(),
     note: z.string().min(1).optional(),
     evidence: z.array(PerkEvidence).min(1),
   })
   .refine(
-    (t) => !t.pays || t.rule !== undefined,
-    'pays: true needs the rule that pays',
-  )
-  .refine(
-    (t) => t.of === undefined || t.others === undefined,
-    'of and others are opposites',
-  )
-  .refine(
     (t) =>
-      t.note !== undefined ||
-      (t.channel === undefined && t.of === undefined && !t.others),
+      t.note !== undefined || (t.where === undefined && t.of === undefined),
     'a term the words may leave open needs a note',
   )
 
-// "Groceries at Target" is Target, not a grocery store inside it: `things`
-// are the kinds of purchase and `stores` the kinds of store that sell them.
-export const SoldInSchema = z.strictObject({
-  things: z.array(CategoryId).min(1),
-  stores: z.array(CategoryId).min(1),
-})
-
+// Words typed with a store that change what's bought or where, read by
+// src/merchants/said.ts. `gift_cards.note` is what an answer says when a
+// card's terms changed it. `sold_in`: "groceries at Target" is Target, not a
+// grocery store. `inside`: a store where a card's terms pay its own store's
+// rate because it's inside that one ("starbucks in target").
 export const PurchaseWordsSchema = z.strictObject({
-  kinds: z.array(PurchaseKindSchema).min(1),
-  sold_in: SoldInSchema,
-  terms: z.array(PurchaseTermSchema),
+  gift_cards: z.strictObject({
+    words: z.array(z.string().regex(/^[a-z0-9]+( [a-z0-9]+)*$/)).min(1),
+    note: z.string().min(1),
+    terms: z.array(GiftCardTermSchema),
+  }),
+  sold_in: z.array(
+    z.strictObject({
+      things: z.array(CategoryId).min(1),
+      stores: z.array(CategoryId).min(1),
+    }),
+  ),
+  inside: z.array(
+    z.strictObject({
+      card: KebabId,
+      store: KebabId,
+      at: KebabId,
+      evidence: z.array(PerkEvidence).min(1),
+    }),
+  ),
 })
 
 export const PerksFileSchema = z.strictObject({
@@ -450,8 +419,8 @@ export type TripCredit = z.output<typeof TripCreditSchema>
 export type BrandOnly = z.output<typeof BrandOnlySchema>
 export type UsOnlyCredit = z.output<typeof UsOnlyCreditSchema>
 export type PlainRuleNote = z.output<typeof PlainRuleNoteSchema>
-export type PurchaseKind = z.output<typeof PurchaseKindSchema>
-export type PurchaseTerm = z.output<typeof PurchaseTermSchema>
+export type GiftCardTerm = z.output<typeof GiftCardTermSchema>
+export type PurchaseWords = z.output<typeof PurchaseWordsSchema>
 export type OfferDays = z.output<typeof OfferDaysSchema>
 export type Perks = z.output<typeof PerksFileSchema>
 

@@ -133,6 +133,36 @@ describe('words that change nothing leave the answer as it was', () => {
     'restaurant in an airport',
     'pharmacy in a hospital',
     'food at disneyland',
+    'netflix through apple',
+    'netflix via t-mobile',
+    'hulu by verizon',
+    'whole foods through instacart',
+    'whole foods on amazon',
+    'target pharmacy',
+    'pharmacy at target',
+    'drugstore in target',
+    'prescription at target',
+    'pharmacy in kroger',
+    'pharmacy at costco',
+    'sams club pharmacy',
+    'cvs in target',
+    'ulta at target',
+    'starbucks in kroger',
+    'starbucks at marriott',
+    'starbucks near target',
+    'starbucks at target field',
+    'mcdonalds in walmart',
+    'chipotle in target',
+    'restaurant in walmart',
+    'cafe in target',
+    'restaurant in a hotel',
+    'restaurant at marriott',
+    'dinner at marriott',
+    'lunch at nordstrom',
+    'lunch at target field',
+    'gift card holder at target',
+    'pay with gift card at target',
+    'target with a gift card',
   ])('%s', (typed) => {
     expect(resolvePlace(catalog, typed, null)).toEqual(
       resolvePlace(plain, typed, null),
@@ -176,20 +206,16 @@ describe('gift cards', () => {
     'starbucks gift card at target',
     'target starbucks gift card',
     'apple gift card at target',
+    'apple gift card target',
     'target.com/p/starbucks-gift-card',
-  ])("%s gets the Target card's rate: another brand's does", (typed) => {
-    expect(pick(typed, [CIRCLE, DOUBLE])).toEqual([CIRCLE, 5, 'high'])
+    'target roblox gift card',
+    'target birthday gift card',
+  ])("%s likely gets the Target card's rate", (typed) => {
+    expect(pick(typed, [CIRCLE, DOUBLE])).toEqual([CIRCLE, 5, 'medium'])
+    expect(answer(typed, [CIRCLE, DOUBLE]).warnings).toEqual([
+      "Target's 5% leaves out Target GiftCards, Visa, Mastercard and American Express gift cards, and Starbucks gift cards bought at Target's Starbucks.",
+    ])
   })
-
-  goldenTest.each(['target roblox gift card', 'target birthday gift card'])(
-    "%s keeps the Target card's rate, unsure whose it is",
-    (typed) => {
-      expect(pick(typed, [CIRCLE, DOUBLE])).toEqual([CIRCLE, 5, 'medium'])
-      expect(answer(typed, [CIRCLE, DOUBLE]).warnings).toContain(
-        "Target GiftCards and Visa, Mastercard and American Express gift cards don't get the 5%. Other brands' do.",
-      )
-    },
-  )
 
   goldenTest.each([
     'delta gift card',
@@ -226,6 +252,62 @@ describe('gift cards', () => {
   )
 
   goldenTest.each([
+    [CIRCLE, 'target gift card'],
+    ['capital-one-kohls-card', 'kohls gift card'],
+    ['mylowes-rewards-credit-card', 'lowes gift card'],
+    ['td-bank-nordstrom-credit-card', 'nordstrom rack gift card'],
+  ])('%s earns nothing on a %s, and says so', (id, typed) => {
+    expect(answer(typed, [id]).ranked[0]).toMatchObject({
+      effectiveReturnPct: 0,
+      nothingOn: 'gift cards',
+    })
+  })
+
+  goldenTest('an answer changed by a term has one note, which says how', () => {
+    expect(answer('target gift card', [CIRCLE, DOUBLE]).warnings).toEqual([
+      'Some cards earn nothing on gift cards.',
+    ])
+  })
+
+  goldenTest.each([
+    'chase-freedom-flex',
+    'chase-freedom-unlimited',
+    'chase-ink-business-unlimited',
+    'chase-ink-business-preferred',
+    'chase-ink-business-cash',
+    'chase-sapphire-preferred',
+  ])("%s's Lyft rate leaves out Lyft gift cards", (card) => {
+    const rule = (typed: string) => answer(typed, [card]).ranked[0]?.matchedRule
+    expect(rule('lyft')).toBe('lyft')
+    expect(rule('lyft gift card')).not.toBe('lyft')
+  })
+
+  goldenTest("Smartly's rate stays at a store's own gift card", () => {
+    const rate = (typed: string) =>
+      answer(typed, ['usbank-smartly']).ranked[0]?.effectiveReturnPct
+    expect(rate('best buy gift card')).toBe(rate('best buy'))
+  })
+
+  goldenTest("a credit that leaves out gift cards isn't shown for one", () => {
+    const credits = (merchant: string) =>
+      exploreCards(
+        catalog,
+        { merchant, category: null, channel: null, amount: null, date: TODAY },
+        { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+      ).credits.map((c) => c.cardId)
+    for (const [store, card] of [
+      ['lululemon', 'amex-platinum'],
+      ['dunkin', 'amex-gold'],
+    ] as const) {
+      expect(credits(store)).toContain(card)
+      expect(credits(`${store} gift card`)).not.toContain(card)
+    }
+    expect(
+      answer('lululemon gift card', ['amex-platinum', DOUBLE]).decision?.cardId,
+    ).toBe(DOUBLE)
+  })
+
+  goldenTest.each([
     ['visa gift card at kroger', 'kroger'],
     ['amazon gift card at kroger', 'kroger'],
     ['target gift card at costco', 'costco'],
@@ -234,6 +316,8 @@ describe('gift cards', () => {
     ['gift card through amazon', 'amazon'],
     ['buying a gift card for starbucks', 'starbucks'],
     ['netflix gift card at cvs', 'cvs'],
+    ['target gift card costco', 'costco'],
+    ['25 dollar starbucks gift card', 'starbucks'],
   ])('%s is bought at %s', (typed, id) => {
     expect(resolvePlace(catalog, typed, null).merchantId).toBe(id)
   })
@@ -243,9 +327,9 @@ describe('gift cards', () => {
     ['marriott gift card', 'amex-marriott-bonvoy-bevy'],
     ['amazon gift card', 'chase-prime-visa'],
     ['rei gift card', 'capital-one-rei-co-op-mastercard'],
-  ])('%s stays sure on %s, whose bank says it counts', (typed, card) => {
+  ])('%s stays sure on %s, whose terms leave none out', (typed, card) => {
     const store = typed.replace(' gift card', '')
-    expect(pick(typed, [card, GOLD], PRIME)).toEqual([
+    expect(pick(typed, [card], PRIME)).toEqual([
       card,
       answer(store, [card], PRIME).decision?.effectiveReturnPct,
       'high',
@@ -268,38 +352,44 @@ describe('gift cards', () => {
   goldenTest(
     "Prime Visa's Whole Foods rate leaves out only online ones",
     () => {
-      const at = (channel: Channel | null, memberships: string[]) =>
-        pick('whole foods gift card', ['chase-prime-visa'], {
-          channel,
-          memberships,
-        })?.slice(1)
-      expect(at('online', ['amazon-prime'])).toEqual([1, 'medium'])
-      expect(at('online', [])).toEqual([1, 'medium'])
-      expect(at('in_store', ['amazon-prime'])).toEqual([5, 'high'])
-      expect(at(null, ['amazon-prime'])).toEqual([5, 'medium'])
+      const at = (typed: string, channel: Channel | null = null) =>
+        pick(typed, ['chase-prime-visa'], { channel, ...PRIME })?.slice(1)
+      expect(at('whole foods gift card', 'online')).toEqual([1, 'medium'])
+      expect(at('whole foods gift card online')).toEqual([1, 'medium'])
+      expect(at('wholefoodsmarket.com/gift-cards')).toEqual([1, 'medium'])
+      expect(at('whole foods gift card', 'in_store')).toEqual([5, 'high'])
+      expect(at('whole foods gift card')).toEqual([5, 'medium'])
     },
   )
 
-  goldenTest(
-    'Apple Card leaves out only online ones, at the stores named',
-    () => {
-      const rate = (typed: string, channel: Channel | null) =>
-        recommend(
-          catalog,
-          WalletSchema.parse({ cards: [{ id: 'apple-card' }] }),
-          purchase(typed, { amount: 100, channel, payment: 'apple-pay' }),
-          resolvePlace(catalog, typed, channel),
-          { today: TODAY },
-        ).decision?.effectiveReturnPct
-      expect(rate('walgreens gift card', 'online')).toBe(2)
-      expect(rate('walgreens gift card', 'in_store')).toBe(3)
-      expect(rate('walgreens gift card', null)).toBe(3)
-      expect(rate('nike gift card', 'online')).toBe(3)
-      expect(rate('apple gift card', 'online')).toBe(3)
-    },
-  )
+  goldenTest.each([
+    ['walgreens gift card online', 2, 'medium'],
+    ['walgreens gift card in app', 2, 'medium'],
+    ['walgreens gift card in store', 3, 'high'],
+    ['walgreens.com gift card', 2, 'medium'],
+    ['hotels.com gift card at walgreens', 3, 'medium'],
+    ['walgreens gift card', 3, 'medium'],
+    ['ace hardware gift card in app', 2, 'medium'],
+    ['exxon gift card online', 2, 'medium'],
+    ['exxon gift card in app', 3, 'high'],
+    ['uber gift card online', 2, 'medium'],
+    ['uber.com/gift-cards', 2, 'medium'],
+    ['uber gift card in app', 3, 'high'],
+    ['uber gift card', 3, 'medium'],
+    ['nike gift card online', 3, 'high'],
+    ['apple gift card online', 3, 'high'],
+  ])("Apple Card's terms: %s earns %s%, %s", (typed, rate, confidence) => {
+    const { decision } = recommend(
+      catalog,
+      WalletSchema.parse({ cards: [{ id: 'apple-card' }] }),
+      purchase(typed, { amount: 100, payment: 'apple-pay' }),
+      resolvePlace(catalog, typed, null),
+      { today: TODAY },
+    )
+    expect(decision).toMatchObject({ effectiveReturnPct: rate, confidence })
+  })
 
-  goldenTest("Sam's Club gift cards and prescriptions earn nothing", () => {
+  goldenTest("Sam's Club Mastercard earns nothing on gift cards there", () => {
     const rate = (typed: string) =>
       answer(typed, ['sams-club-mastercard'], {
         memberships: ['sams-club', 'sams-club-plus'],
@@ -307,8 +397,6 @@ describe('gift cards', () => {
     expect(rate('sams club')).toBe(3)
     expect(rate('sams club gift card')).toBe(0)
     expect(rate('sams club gift card online')).toBe(0)
-    expect(rate('sams club pharmacy')).toBe(0)
-    expect(rate('prescription at sams club')).toBe(0)
     expect(rate('kroger gift card')).toBe(1)
   })
 
@@ -350,35 +438,7 @@ describe('gift cards', () => {
   })
 })
 
-describe('a pharmacy counter', () => {
-  goldenTest.each([
-    'target pharmacy',
-    'pharmacy at target',
-    'prescription at target',
-    'target.com/pharmacy',
-  ])("%s gets none of the Target card's rate", (typed) => {
-    expect(pick(typed, [CIRCLE, 'wells-fargo-active-cash'])).toEqual([
-      'wells-fargo-active-cash',
-      2,
-      'medium',
-    ])
-  })
-
-  goldenTest.each(['costco pharmacy', 'safeway pharmacy', 'cvs prescriptions'])(
-    '%s: no term leaves it out, so it stays sure',
-    (typed) => {
-      expect(answer(typed, [COSTCO, DOUBLE]).decision?.confidence).toBe('high')
-    },
-  )
-
-  goldenTest('pharmacy in Kroger is Kroger Pharmacy', () => {
-    expect(resolvePlace(catalog, 'pharmacy in kroger', null).merchantId).toBe(
-      'kroger-pharmacy',
-    )
-  })
-})
-
-describe('a store inside another', () => {
+describe('Starbucks in Target', () => {
   goldenTest.each([
     'starbucks in target',
     'starbucks at target',
@@ -400,52 +460,10 @@ describe('a store inside another', () => {
     expect(cards('chipotle in target')).toEqual([GOLD])
   })
 
-  goldenTest.each([
-    'starbucks at marriott',
-    'starbucks in a hotel',
-    'restaurant in a hotel',
-    'restaurant at marriott',
-    'dinner at hilton',
-  ])('%s: Citi leaves it out, Amex says it may not count', (typed) => {
-    const rec = answer(typed, [GOLD, 'citi-strata-premier', DOUBLE])
-    expect(rec.decision).toMatchObject({ cardId: GOLD, confidence: 'medium' })
-    expect(
-      rec.ranked.find((r) => r.cardId === 'citi-strata-premier'),
-    ).toMatchObject({ matchedRule: null, rate: 1 })
-  })
-
-  goldenTest('what it counts as instead is said with who wins then', () => {
-    expect(answer('starbucks at marriott', [GOLD, DOUBLE]).warnings).toContain(
-      'If it counts as Marriott, Citi Double Cash wins (2%).',
-    )
-    expect(answer('restaurant in a hotel', [GOLD, DOUBLE]).warnings).toContain(
-      'If it counts as a hotel, Citi Double Cash wins (2%).',
-    )
-  })
-
-  goldenTest('the same pick either way stays sure', () => {
-    expect(pick('starbucks in kroger', [DOUBLE])).toEqual([DOUBLE, 2, 'high'])
-  })
-
-  goldenTest('a store a card leaves out is left out inside it too', () => {
-    expect(pick('starbucks at dodger stadium', [GOLD, DOUBLE])).toEqual([
-      DOUBLE,
-      2,
-      'high',
-    ])
-  })
-
-  goldenTest.each([
-    [COSTCO, 'starbucks in kroger'],
-    [COSTCO, 'restaurant in costco'],
-    ['citi-costco-anywhere-visa-business', 'restaurant in a grocery store'],
-    ['citi-aadvantage-platinum-select', 'mcdonalds in walmart'],
-    ['citi-aadvantage-globe', 'restaurant in walmart'],
-  ])('%s earns no restaurant rate at %s', (card, typed) => {
-    expect(answer(typed, [card]).ranked[0]?.matchedRule).not.toBe('restaurants')
-    expect(answer('chipotle', [card]).ranked[0]?.matchedRule).toBe(
-      'restaurants',
-    )
+  goldenTest("only the Target card's answer changes", () => {
+    const { decision, warnings } = answer('starbucks in target', [GOLD, DOUBLE])
+    expect(decision).toMatchObject({ cardId: GOLD, confidence: 'high' })
+    expect(warnings).toEqual([])
   })
 })
 
@@ -468,7 +486,6 @@ describe('a kind of thing bought at a store is bought there', () => {
   ])('%s -> %s', (typed, id) => {
     const found = resolvePlace(catalog, typed, null)
     expect(found.merchantId).toBe(id)
-    expect(found.said).toBeUndefined()
   })
 
   goldenTest(
@@ -484,50 +501,8 @@ describe('a kind of thing bought at a store is bought there', () => {
         'groceries at costco',
         'restaurant at costco',
         'gift cards from costco',
-        'pharmacy at costco',
       ])
         expect(pick(typed, [GOLD, DOUBLE, COSTCO])?.[0]).toBe(COSTCO)
     },
   )
-})
-
-describe('billed by another company', () => {
-  goldenTest('Netflix through Apple is unsure, with what Apple pays', () => {
-    const rec = answer('netflix through apple', [PREFERRED, 'apple-card'])
-    expect(rec.decision).toMatchObject({
-      cardId: PREFERRED,
-      confidence: 'medium',
-    })
-    expect(rec.warnings).toContain(
-      'If it counts as Apple Services, Apple Card wins (3%).',
-    )
-  })
-
-  goldenTest('a store billed by its own company stays sure', () => {
-    expect(pick('prime video through amazon', [PREFERRED])).toEqual([
-      PREFERRED,
-      6,
-      'high',
-    ])
-  })
-
-  goldenTest("Amazon isn't a third party to Prime Visa", () => {
-    const cards = ['chase-prime-visa', 'citi-strata-premier']
-    expect(pick('whole foods on amazon', cards, PRIME)).toEqual([
-      'chase-prime-visa',
-      5,
-      'high',
-    ])
-  })
-
-  goldenTest('the rates whose terms leave it out are not paid', () => {
-    const rule = (typed: string, card: string) =>
-      answer(typed, [card], PRIME).ranked[0]?.matchedRule
-    expect(
-      rule('disney plus through apple', 'chase-disney-inspire-visa'),
-    ).not.toBe('disney-streaming')
-    expect(rule('netflix', 'citi-strata')).toBe('self-select')
-    expect(rule('netflix through apple', 'citi-strata')).not.toBe('self-select')
-    expect(rule('whole foods through instacart', 'chase-prime-visa')).toBeNull()
-  })
 })

@@ -3,7 +3,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { merchantFamily, settledChannel } from '../merchants/resolve.ts'
-import { purchaseTerms, termKey, type PurchaseTerms } from './purchase-terms.ts'
+import { giftCardTerms, termKey, type GiftCardTerms } from './gift-cards.ts'
 import { EPSILON } from './compare.ts'
 import { isUsTerritory } from './countries.ts'
 import {
@@ -26,10 +26,8 @@ export type PurchaseContext = {
   amount: number | null
   memberships: Set<string>
   payment: PaymentMethod | null
-  // What cards' own terms say about the kind of purchase typed with the
-  // store ("gift card"): absent when none was.
-  terms?: PurchaseTerms
-  inside?: string // the store that store is inside, when it's named
+  terms?: GiftCardTerms // what cards' own terms say, for a gift card
+  inside?: MerchantResolution['inside']
 }
 
 // PayPal checkout happens online, so paying through it says the channel.
@@ -52,7 +50,7 @@ export function purchaseContext(
     category,
     paymentChannel(merchant.channel, payment),
   )
-  const terms = purchaseTerms(catalog, { ...merchant, channel })
+  const terms = giftCardTerms(catalog, { ...merchant, channel })
   return {
     category,
     merchantIds: merchantFamily(catalog, merchant.merchantId),
@@ -73,8 +71,7 @@ export function purchaseContext(
     ),
     payment,
     ...(terms && { terms }),
-    ...(merchant.said?.in !== undefined &&
-      merchant.said.at !== null && { inside: merchant.said.at }),
+    ...(merchant.inside && { inside: merchant.inside }),
   }
 }
 
@@ -108,7 +105,7 @@ export function usableAt(
     return (
       merchant.merchantId !== null &&
       (card.only_at.includes(merchant.merchantId) ||
-        merchant.said?.cards?.includes(card.id) === true)
+        merchant.inside?.cards.includes(card.id) === true)
     )
   return (
     card.network === 'store' ||
@@ -259,12 +256,8 @@ function applicability(
   const inCategory = (cats: string[]) =>
     cats.some((c) => categoryMatches(c, ctx.category))
   const key = termKey(card.id, rule.id)
-  if (
-    ctx.terms?.unpaid.has(key) ||
-    (ctx.terms?.nothing.has(card.id) && !ctx.terms.paid.has(key))
-  )
-    return 'no'
-  const host = ctx.terms?.hosted.get(key)
+  if (ctx.terms?.unpaid.has(key) || ctx.terms?.nothing.has(card.id)) return 'no'
+  const host = ctx.inside?.cards.includes(card.id) ? ctx.inside.at : null
   const named = (ids: string[] | undefined) =>
     ids?.some((id) => ctx.merchantIds.includes(id) || id === host) ?? false
 
@@ -279,8 +272,6 @@ function applicability(
 
   if (exclude?.categories && inCategory(exclude.categories)) return 'no'
   if (named(exclude?.merchants)) return 'no'
-  if (ctx.inside !== undefined && exclude?.merchants?.includes(ctx.inside))
-    return 'no'
   if (exclude?.mccs && ctx.mcc !== null && exclude.mccs.includes(ctx.mcc))
     return 'no'
   if (

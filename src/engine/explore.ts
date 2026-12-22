@@ -101,7 +101,7 @@ import {
   travelSiteOf,
   type OtherBooking,
 } from './travel-sites.ts'
-import { purchaseKind, termQuote } from './purchase-terms.ts'
+import { termQuote } from './gift-cards.ts'
 import { supportingQuote } from './quotes.ts'
 import { taxFeeLines, taxPaidAtHome, type TaxNet } from './tax-payments.ts'
 
@@ -504,7 +504,9 @@ export function exploreCards(
     (query.merchant !== null
       ? resolvePlace(catalog, query.merchant, query.channel)
       : categoryResolution(catalog, query.category ?? 'other', query.channel))
-  const options = given.said ? { ...asOptions, travelSites: false } : asOptions
+  const options = given.giftCard
+    ? { ...asOptions, travelSites: false }
+    : asOptions
   const activationDate = activationAsOf(query.date, options.today)
   const checkout = checkoutChannel(catalog, query, given)
   const assumed = options.travelSites
@@ -1008,6 +1010,7 @@ function creditPicks(
         // A credit for a whole category (every restaurant) isn't a store's.
         .filter(
           (c) =>
+            entry.nothingOn === undefined &&
             c.match?.merchants !== undefined &&
             card !== undefined &&
             creditCovers(catalog, card, c, merchant, country),
@@ -1213,7 +1216,7 @@ function exploreWarnings(
       `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead: ${merchant.ambiguity.note}`,
     )
   }
-  const kind = purchaseKind(catalog, merchant)
-  if (kind) warnings.push(kind.note)
+  const giftNote = catalog.perks?.purchase_words?.gift_cards.note
+  if (merchant.giftCard && giftNote) warnings.push(giftNote)
   return warnings
 }

@@ -8,15 +8,9 @@ import {
   PAYPAL_ONLINE_ASSUMPTION,
 } from './checkout-channel.ts'
 import type { Exploration, ExploreEntry } from './explore.ts'
-import {
-  purchaseKind,
-  purchaseTerms,
-  termKey,
-  termQuote,
-} from './purchase-terms.ts'
+import { giftCardTerms, termKey, termQuote } from './gift-cards.ts'
 import { supportingQuote } from './quotes.ts'
 import {
-  categoryResolution,
   byAmount,
   findMerchant,
   merchantFamily,
@@ -161,7 +155,6 @@ import {
   widerTakenText,
   addAnniversaryText,
   placeAssumption,
-  capitalize,
   ACCEPTANCE_UNCHECKED,
   foreignFeeAssumption,
 } from './text.ts'
@@ -914,18 +907,18 @@ function excludedBy(
   )
 }
 
-// Why a card earns its everyday rate, or nothing, on a kind of purchase
-// typed with the store ("gift card"): its own terms. `rule` is the rate it
-// would have earned.
+// Why a card earns its everyday rate, or nothing, on a gift card: its own
+// terms. `rule` is the rate it would have earned.
 function leftOutByTerms(
   catalog: Catalog,
   wallet: Wallet,
   entry: Entry,
   merchant: MerchantResolution,
   purchase: Purchase,
-): { kind: string; rule: Rule | null } | null {
-  const kind = purchaseKind(catalog, merchant)?.name
-  if (kind === undefined || entry.evaluation.best.rule) return null
+): { nothing: boolean; rule: Rule | null } | null {
+  const { best } = entry.evaluation
+  const nothing = best.rate <= EPSILON
+  if (!merchant.giftCard || (best.rule && !nothing)) return null
   const { terms, ...plain } = purchaseContext(
     catalog,
     wallet,
@@ -933,33 +926,27 @@ function leftOutByTerms(
     merchant.category,
     purchase,
   )
-  if (terms === undefined) return null
-  if (terms.nothing.has(entry.card.id)) return { kind, rule: null }
+  if (terms?.nothing.has(entry.card.id)) return { nothing, rule: null }
   const { rule } = evaluateCard(entry.card, entry.held, plain).best
-  return rule && terms.unpaid.has(termKey(entry.card.id, rule.id))
-    ? { kind, rule }
+  return rule && terms?.unpaid.has(termKey(entry.card.id, rule.id))
+    ? { nothing, rule }
     : null
 }
 
-// Whether the words typed with the store ("gift card", "in kroger") leave a
-// pick sure, and what an answer says when they don't. They don't when the
-// bank's terms leave it open, when terms took the pick from another card, or
-// when the place it's inside, or the company that bills it, could change it.
-function saidCheck(
+// What to know before trusting a pick for a gift card, or null when it's as
+// sure as the store's: the bank's terms leave its rate open, or some card's
+// terms changed the answer.
+function giftCardDoubt(
   catalog: Catalog,
   wallet: Wallet,
   purchase: Purchase,
   merchant: MerchantResolution,
   options: RecommendOptions,
   winner: Entry,
-): {
-  sure: (chosen: Entry) => boolean
-  lines: (chosen: Entry) => string[]
-  as: MerchantResolution | null
-} | null {
-  const { said, ...plain } = merchant
-  const kind = purchaseKind(catalog, merchant)
-  if (!said || !kind) return null
+  chosen: Entry,
+): string | null {
+  const { giftCard, ...plain } = merchant
+  if (!giftCard) return null
   const { terms } = purchaseContext(
     catalog,
     wallet,
@@ -967,47 +954,21 @@ function saidCheck(
     merchant.category,
     purchase,
   )
-  const as =
-    said.at !== null
-      ? resolveMerchantById(catalog, said.at, purchase.channel)
-      : said.in !== undefined
-        ? categoryResolution(catalog, said.in, purchase.channel)
-        : null
-  const other = as ?? plain
+  const { rule } = chosen.evaluation.best
+  const open = terms?.open.get(termKey(chosen.card.id, rule?.id ?? null))
+  if (open !== undefined) return open
   const alt = rankEntries(
     catalog,
     wallet,
     purchase,
-    other,
-    other.category,
+    plain,
+    plain.category,
     options,
   ).entries[0]
-  const samePick = alt?.card.id === winner.card.id
-  const same =
-    samePick &&
+  return alt?.card.id === winner.card.id &&
     Math.abs(alt.effectiveReturnPct - winner.effectiveReturnPct) <= EPSILON
-  const keyOf = (e: Entry) =>
-    termKey(e.card.id, e.evaluation.best.rule?.id ?? null)
-  const ifCounts = `If it counts ${said.at === null && said.in !== undefined ? categoryAs(catalog, said.in) : `as ${other.resolvedName}`}`
-  return {
-    as,
-    sure: (chosen) =>
-      terms?.paid.has(keyOf(chosen)) === true ||
-      (same && terms?.open.has(keyOf(chosen)) !== true),
-    lines: (chosen) => {
-      const open = terms?.open.get(keyOf(chosen))
-      return [
-        open ?? kind.note,
-        ...(as && alt && !same
-          ? [
-              samePick
-                ? `${ifCounts}, ${displayName(alt)} ${earnsWords(alt.rateReturnPct)}.`
-                : `${ifCounts}, ${displayName(alt)} wins${figureAside(alt.rateReturnPct, onlyAtWhere(catalog, alt))}.`,
-            ]
-          : []),
-      ]
-    },
-  }
+    ? null
+    : (catalog.perks?.purchase_words?.gift_cards.note ?? null)
 }
 
 function reasoningFor(
@@ -1044,9 +1005,9 @@ function reasoningFor(
   const leftOut = leftOutByTerms(catalog, wallet, entry, merchant, purchase)
   if (leftOut) {
     lines.push(
-      leftOut.rule === null
-        ? `${capitalize(leftOut.kind)} earn nothing: ${issuerName(catalog, card)} leaves them out.`
-        : `${standard}, its everyday rate${valued}. ${issuerName(catalog, card)} doesn't count ${leftOut.kind} for its ${bareRate(leftOut.rule.rate, card.currency)} ${rulePreposition(catalog, [leftOut.rule])} ${ruleWhat(catalog, leftOut.rule, card)}.`,
+      leftOut.nothing || leftOut.rule === null
+        ? `Gift cards earn nothing: ${issuerName(catalog, card)} leaves them out.`
+        : `${standard}, its everyday rate${valued}. ${issuerName(catalog, card)} doesn't count gift cards for its ${bareRate(leftOut.rule.rate, card.currency)} ${rulePreposition(catalog, [leftOut.rule])} ${ruleWhat(catalog, leftOut.rule, card)}.`,
     )
   } else if (best.rule) {
     const rule = best.rule
@@ -1418,7 +1379,7 @@ function toRanked(
       creditSaid,
     ),
     warnings: warningsFor(catalog, entry, purchase, activationDate),
-    ...(leftOut?.rule === null && { nothingOn: leftOut.kind }),
+    ...(leftOut?.nothing && { nothingOn: 'gift cards' }),
     ...(valuation.onlyAt === null
       ? {}
       : {
@@ -1903,8 +1864,10 @@ export function recommend(
     : resolveMerchant)(catalog, asked.merchant, asked.channel),
   asOptions: RecommendOptions = {},
 ): Recommendation {
-  // A gift card or a restaurant inside a hotel isn't booked on a travel site.
-  const options = given.said ? { ...asOptions, travelSites: false } : asOptions
+  // A gift card isn't booked on a travel site.
+  const options = given.giftCard
+    ? { ...asOptions, travelSites: false }
+    : asOptions
   const checkout = checkoutChannel(catalog, asked, given)
   const assumedKind =
     options.travelSites === true
@@ -2219,7 +2182,7 @@ export function recommend(
   const feeHeld = (e: Entry) =>
     feeFreeBest && e.fee > 0 && e !== first && e !== winner
   // A purchase the issuer pays nothing on doesn't count toward its bonus.
-  const nothing = purchaseTerms(catalog, merchant)?.nothing
+  const nothing = giftCardTerms(catalog, merchant)?.nothing
   const counted = entries.filter((e) => nothing?.has(e.card.id) !== true)
   const regular = bestOrdinary(entries)
   const bestDollars = regular ? ordinaryDollars(regular) : null
@@ -2343,13 +2306,11 @@ export function recommend(
   const chosen = noneSpendable
     ? undefined
     : (leader ?? bonus?.entry ?? creditEntry ?? winner)
-  const saying =
-    winner && saidCheck(catalog, wallet, purchase, merchant, options, winner)
-  const unsure = saying && chosen && !saying.sure(chosen)
-  if (unsure) {
-    warnings.push(...saying.lines(chosen))
-    if (saying.as) scenarios?.push({ merchant: saying.as, assumed: false })
-  }
+  const doubt =
+    winner &&
+    chosen &&
+    giftCardDoubt(catalog, wallet, purchase, merchant, options, winner, chosen)
+  if (doubt) warnings.push(doubt)
   if (
     chosen &&
     resolved.accepts === null &&
@@ -2703,7 +2664,7 @@ export function recommend(
               heldWouldTake ? (passedAbroad?.entry ?? null) : null,
               ruleConfidence(
                 catalog,
-                unsure && merchant.confidence === 'high'
+                doubt && merchant.confidence === 'high'
                   ? { ...merchant, confidence: 'medium' }
                   : merchant,
                 purchase.date,

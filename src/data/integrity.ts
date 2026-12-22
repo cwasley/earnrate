@@ -733,9 +733,8 @@ const OTHER_CHANNEL =
 // "May not" leaves it unsure, so it's no term.
 const MAY_NOT = /\bmay not\b|\bmight not\b/i
 
-// data/perks.yaml's `purchase_words`: each id, category, store, card and
-// rule it names exists, a kind's word isn't a store's own name, and a card's
-// terms say one thing about each kind and rate.
+// data/perks.yaml's `purchase_words`: each category, store, card and rule it
+// names exists, and no word for a gift card is a store's own name.
 function purchaseWordProblems(
   catalog: Catalog,
   merchantIds: ReadonlySet<string>,
@@ -745,60 +744,38 @@ function purchaseWordProblems(
     quotes: { url: string; quote: string }[],
   ) => void,
 ): string[] {
-  const {
-    kinds = [],
-    terms = [],
-    sold_in,
-  } = catalog.perks?.purchase_words ?? {}
+  const words = catalog.perks?.purchase_words
+  if (!words) return []
   const problems: string[] = []
-  const categories = new Set(catalog.categories.map((c) => c.id))
-  const kindIds = new Set(kinds.map((k) => k.id))
-  for (const id of duplicates(kinds.map((k) => k.id)))
-    problems.push(`perks purchase_words: duplicate kind '${id}'`)
-  const wordOwner = new Map<string, string>()
-  for (const k of kinds) {
-    const where = `perks purchase_words ${k.id}`
-    for (const c of k.hosts ?? [])
-      if (!categories.has(c)) problems.push(`${where}: unknown category '${c}'`)
-    for (const m of Object.values(k.known_as ?? {}))
+  const stores = (where: string, ids: string[]) => {
+    for (const m of ids)
       if (!merchantIds.has(m))
         problems.push(`${where}: unknown merchant '${m}'`)
-    for (const w of k.words ?? []) {
-      if (resolveMerchant(catalog, w, null).merchantId !== null)
-        problems.push(`${where}: '${w}' is a store's name`)
-      if (wordOwner.has(w)) problems.push(`${where}: '${w}' is listed twice`)
-      wordOwner.set(w, k.id)
-    }
   }
-  for (const c of [...(sold_in?.things ?? []), ...(sold_in?.stores ?? [])])
-    if (!categories.has(c))
+  for (const w of words.gift_cards.words)
+    if (resolveMerchant(catalog, w, null).merchantId !== null)
+      problems.push(`perks purchase_words: '${w}' is a store's name`)
+  for (const c of words.sold_in.flatMap((s) => [...s.things, ...s.stores]))
+    if (!catalog.categories.some((k) => k.id === c))
       problems.push(`perks purchase_words sold_in: unknown category '${c}'`)
   const seen = new Set<string>()
-  for (const t of terms) {
-    const key = `${t.card} ${t.kind} ${t.rule ?? ''} ${t.at ?? ''} ${String(t.pays)} ${(t.stores ?? []).join()}`
-    const where = `perks purchase_words ${key.trim()}`
+  for (const t of words.gift_cards.terms) {
+    const key = [t.card, t.rule, t.stores?.join()].filter(Boolean).join(' ')
+    const where = `perks purchase_words gift cards ${key}`
     if (seen.has(key)) problems.push(`${where}: listed twice`)
     seen.add(key)
     evidence(where, t.card, t.evidence)
-    if (!kindIds.has(t.kind)) problems.push(`${where}: unknown kind`)
+    stores(where, t.stores ?? [])
     const card = catalog.cards.find((c) => c.id === t.card)
-    if (
-      card &&
-      t.rule !== undefined &&
-      !card.rules.some((r) => r.id === t.rule)
-    )
+    if (card && t.rule && !card.rules.some((r) => r.id === t.rule))
       problems.push(`${where}: ${t.card} has no rule '${t.rule}'`)
-    for (const c of [...(t.categories ?? []), ...(t.hosts ?? [])])
-      if (!categories.has(c)) problems.push(`${where}: unknown category '${c}'`)
-    for (const m of [
-      ...(t.at === undefined ? [] : [t.at]),
-      ...(t.not_at ?? []),
-      ...(t.stores ?? []),
-    ])
-      if (!merchantIds.has(m))
-        problems.push(`${where}: unknown merchant '${m}'`)
     if (t.evidence.some((e) => MAY_NOT.test(e.quote)))
       problems.push(`${where}: a "may not" quote doesn't settle it`)
+  }
+  for (const i of words.inside) {
+    const where = `perks purchase_words inside ${i.card}`
+    evidence(where, i.card, i.evidence)
+    stores(where, [i.store, i.at])
   }
   return problems
 }
