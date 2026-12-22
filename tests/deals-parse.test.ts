@@ -9,7 +9,10 @@ import {
 import { AMEX, deal, saved, type SharedDeal } from './golden/deals-fixtures.ts'
 
 const figures = (amount: string, terms: string | null = null) => {
-  const { reward, minimum, cap, unclear } = parseTerms(amount, terms)
+  const { reward, minimum, cap, unclear } = parseTerms(amount, terms, {
+    store: 'Harbor Drug',
+    seen: '2026-12-21',
+  })
   return [
     reward === null
       ? null
@@ -56,9 +59,14 @@ describe('amounts and terms', () => {
     ['10% back up to $50', null, ['10%', null, 50, false]],
     ['10% back, max $25', null, ['10%', null, 25, false]],
     [
-      'Earn 10% back on purchases, up to a total of $30',
+      'Earn 10% back on purchases, up to $30 back',
       null,
       ['10%', null, 30, false],
+    ],
+    [
+      'Earn 10% back on purchases of $50 or more, up to a total of $30 back',
+      null,
+      ['10%', 50, 30, false],
     ],
     ['Spend $50, earn 10% back, up to $25 back', null, ['10%', 50, 25, false]],
     [
@@ -88,6 +96,12 @@ describe('amounts and terms', () => {
     'Special offer',
     '10% back on your first $500',
     '10% back on up to $500',
+    'Earn 10% back on purchases, up to a total of $30',
+    '10% back up to $500 in purchases',
+    '10% back up to $500, on purchases of $50 or more',
+    '$10 back, up to $30',
+    '$20+ back',
+    'Spend $50 and',
     '10% or $5 back',
     '5% back in store, 10% back online',
     '110% back',
@@ -114,6 +128,14 @@ describe('amounts and terms', () => {
     ['Spend $20, earn $5 back', 'Spend $40 or more.'],
     ['Spend $5, earn $20 back', null],
     ['Spend $20, earn $10 back', 'Up to $5 back.'],
+    ['Spend $20, earn $10 back, up to 3 times (total of $25)', null],
+    ['Spend $20, earn $10 back', 'Up to 3 times.'],
+    ['Spend $20, earn 10% back', 'Up to $50.'],
+    ['Spend $20, earn 10% back', 'Up to $50 back per month.'],
+    ['Spend $20, earn $10 back', 'Valid 1/1/2027 to 2/1/2027'],
+    ['Spend $20, earn $10 back', 'Expires 2/30/2027'],
+    ['Spend $20, earn $10 back', 'Online or in store only'],
+    ['Spend $20, earn $10 back', 'Online'],
   ])('%s with “%s” gives no dollars', (amount, terms) => {
     const read = one(amount, { terms })
     expect(read.unclear).toBe(true)
@@ -138,9 +160,11 @@ describe('amounts and terms', () => {
   test('deal dollars', () => {
     const pays = (amount: string, spend: number) =>
       dealDollars(one(amount), spend)
-    expect(pays('10% back up to $5', 62)).toBe(5)
-    expect(pays('10% back up to $50', 62.99)).toBe(6.29)
-    expect(pays('7% back up to $50', 57.3)).toBe(4.01)
+    expect(pays('Spend $50, get 10% back up to $5', 62)).toBe(5)
+    expect(pays('Spend $50, get 10% back up to $50', 62.99)).toBe(6.29)
+    expect(pays('Spend $50, get 7% back up to $50', 57.3)).toBe(4.01)
+    expect(pays('Spend $50, get 10% back', 500)).toBeNull()
+    expect(pays('10% back up to $50', 500)).toBeNull()
     expect(pays('Spend $50, earn $10 back', 49.99)).toBeNull()
     expect(pays('Spend $50, earn $10 back', 50)).toBe(10)
     expect(pays('$10 back', 500)).toBeNull()
@@ -191,9 +215,11 @@ describe('end dates', () => {
     expect(on('0 days left', '2026-12-31')).toBe('2026-12-31')
   })
 
-  test('with no year, the nearest such day', () => {
+  test('with no year, the next such day unless it has just passed', () => {
     expect(on('Ends Jan 2', '2026-12-31')).toBe('2027-01-02')
     expect(on('Ends Dec 28', '2027-01-03')).toBe('2026-12-28')
     expect(on('Ends Dec 20', '2026-12-21')).toBe('2026-12-20')
+    expect(on('Ends 7/1', '2026-12-21')).toBe('2027-07-01')
+    expect(on('Ends Jun 1', '2026-12-31')).toBe('2027-06-01')
   })
 })

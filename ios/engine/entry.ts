@@ -594,6 +594,7 @@ import type { Catalog } from '../../src/schema/catalog.ts'
 import { z } from 'zod'
 import { IsoDate } from '../../src/schema/common.ts'
 import {
+  WALLET_VERSION,
   WalletSchema,
   type PastCard,
   type Wallet,
@@ -637,6 +638,7 @@ import {
   dealsScreen as dealsScreenOf,
   dealStores,
   keepHeldDeals,
+  savedDeals,
   saveShare,
   spokenDeals,
   type AnswerDeals,
@@ -14906,12 +14908,14 @@ const dealCard = (id: string): DealCard<CardArt> => ({
   art: artOf(id),
 })
 
-// One share of a bank's page, for the card the person said it's for. The app
-// writes `deals` over its file only when `ok`.
+// One share of a bank's page, for the card the person said it's for. `readOn`
+// is the day the page was read, which can be before `today`. The app writes
+// `deals` over its file only when `ok`.
 export function saveDeals(request: {
   deals?: unknown
   share: unknown
   cardId: string
+  readOn: string
   wallet?: unknown
   today?: string
 }): DealsSaved {
@@ -14919,6 +14923,7 @@ export function saveDeals(request: {
     deals: request.deals,
     share: request.share,
     cardId: request.cardId,
+    readOn: request.readOn,
     today: request.today ?? localToday(),
   })
 }
@@ -14937,13 +14942,23 @@ export function editDeal(request: {
     : { ok: true, deals: editDealOf(file, request.key, request.edit) }
 }
 
-// After a wallet change: the deals of cards still in it. Throws on a wallet
-// that can't be read, so that never empties the file.
+// After a wallet change: the deals of cards still in it. Only a wallet that
+// can be read may remove any, one with no cards included; none given isn't
+// an empty one.
 export function keepDeals(request: {
   deals?: unknown
   wallet?: unknown
 }): DealsChanged {
-  const deals = keepHeldDeals(walletOf(request.wallet), request.deals)
+  const { wallet } = request
+  // The schema fills in a missing list as an empty one.
+  const listed = (wallet as { cards?: unknown } | null | undefined)?.cards
+  const read = WalletSchema.safeParse(wallet)
+  const deals =
+    read.success &&
+    listed !== undefined &&
+    (read.data.version ?? 1) <= WALLET_VERSION
+      ? keepHeldDeals(read.data, request.deals)
+      : null
   return deals === null ? { ok: false } : { ok: true, deals }
 }
 
@@ -14956,7 +14971,7 @@ export function dealsScreen(request: {
   filter?: DealsFilter
   query?: string
 }): DealsScreen<CardArt> | null {
-  const file = dealsFile(request.deals)
+  const file = savedDeals(request.deals)
   if (file === null) return null
   return dealsScreenOf(loaded(), walletOf(request.wallet), file, {
     today: request.today ?? localToday(),
@@ -14974,7 +14989,7 @@ export function dealsAtStore(request: {
   today?: string
 }): SpokenDeals<CardArt> | null {
   const c = loaded()
-  const file = dealsFile(request.deals)
+  const file = savedDeals(request.deals)
   if (file === null) return null
   const today = request.today ?? localToday()
   const { resolved, asked } = preparePhonePurchase(

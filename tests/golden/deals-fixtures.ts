@@ -75,7 +75,7 @@ export function merged(
   cardId: string,
   today = TODAY,
 ): DealsFile {
-  const result = mergeDeals(file, shared, { cardId, today })
+  const result = mergeDeals(file, shared, { cardId, readOn: today, today })
   if (!result.ok) throw new Error(`Not merged: ${result.reason}`)
   return result.deals
 }
@@ -93,7 +93,7 @@ export const saved = (
 
 const EVERY_KIND: Partial<SharedDeal>[] = [
   { amount: 'Spend $1, earn $1 back', added: true },
-  { amount: '100% back, up to $500', added: true },
+  { amount: 'Spend $1, earn 100% back, up to $500', added: true },
   { amount: '50% back', added: false },
   { amount: '5X points', added: null },
 ]

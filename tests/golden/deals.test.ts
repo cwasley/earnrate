@@ -121,20 +121,24 @@ describe('how a deal affects the answer', () => {
   test('a cap is shown, and the deal pays the lower of the two', () => {
     const file = saved({
       [CHASE]: [
-        deal('Harbor Drug', '10% back', {
+        deal('Harbor Drug', 'Spend $20, get 10% back', {
           terms: 'Up to $5 back.',
           added: true,
         }),
       ],
-      [USBANK]: [deal('Harbor Drug', '10% back', { terms: 'Up to $5 back.' })],
+      [USBANK]: [
+        deal('Harbor Drug', 'Spend $20, get 10% back', {
+          terms: 'Up to $5 back.',
+        }),
+      ],
     })
     const [own, other] = rowsOf('Harbor Drug $40', file)
     expect(own).toMatchObject({
-      title: 'Plus a 10% back deal, up to $5',
+      title: 'Plus a deal: 10% back on $20, up to $5',
       pays: '$4 back on this purchase',
     })
     expect(other).toMatchObject({
-      title: '10% back, up to $5, with U.S. Bank Cash+',
+      title: '10% back on $20, up to $5, with U.S. Bank Cash+',
       pays: 'Would be $4 back',
     })
     expect(rowsOf('Harbor Drug $80', file)[0]?.pays).toBe(
@@ -148,7 +152,7 @@ describe('how a deal affects the answer', () => {
     const shown = ask('Harbor Drug $40', file)
     expect(shown.deals?.rows[0]?.pays).toBeNull()
     expect(shown.deals?.worked).toEqual([
-      "The 10% deal isn't counted in the 1.5%. It's on this card's Chase page, read Dec 21. Chase's list doesn't show a limit or end date, so check it when you add it.",
+      "The 10% deal isn't counted in the 1.5%. It's on this card's Chase page, read Dec 21. Chase's list doesn't show a minimum, limit or end date, so check it when you add it.",
     ])
   })
 
@@ -254,10 +258,11 @@ describe('a sure deal goes first', () => {
   })
 
   test('a percent whose cap the page gave', () => {
-    const file = fox({ amount: '10% back, up to $25', ends: null })
+    const amount = 'Spend $50, earn 10% back, up to $25'
+    const file = fox({ amount, ends: null })
     expect(leadOf(FOX_62, file)).toMatchObject({
       figure: '$6.20 back',
-      line: 'Added. 10% back, up to $25.',
+      line: 'Added. 10% back on $50, up to $25. $62 meets the $50 minimum.',
     })
   })
 
@@ -322,7 +327,9 @@ describe('a sure deal goes first', () => {
       })
     expect(leadOf(FOX_62, both('10% back'))).toBeNull()
     expect(leadOf(FOX_62, both('Spend $60, earn $10 back'))).toBeNull()
-    expect(leadOf(FOX_62, both('10% back, up to $5'))).not.toBeNull()
+    expect(
+      leadOf(FOX_62, both('Spend $50, get 10% back, up to $5')),
+    ).not.toBeNull()
     expect(leadOf(FOX_62, both('Spend $90, earn $20 back'))).not.toBeNull()
   })
 

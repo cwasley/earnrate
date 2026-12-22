@@ -51,6 +51,17 @@ export type DealCard<Art> = {
 }
 type CardNamer<Art> = (id: string) => DealCard<Art>
 
+let last: { text: string; file: DealsFile | null } | null = null
+
+// The app sends its whole deals file with every question, and checking one is
+// slow on a phone. The same text always reads the same, so the last one's
+// result is kept; its text is compared whole.
+export function savedDeals(raw: unknown): DealsFile | null {
+  const text = JSON.stringify(raw ?? null)
+  if (last?.text !== text) last = { text, file: dealsFile(raw) }
+  return last.file
+}
+
 export type DealRow<Art> = Omit<DealWords, 'worked'> & {
   key: string // for `editDeal`; never shown
   bank: DealBank
@@ -110,7 +121,7 @@ export function answerDeals<Art>(
     card: CardNamer<Art>
   },
 ): AnswerDeals<Art> | null {
-  const file = dealsFile(saved)
+  const file = savedDeals(saved)
   // The banks' deals are for purchases in the U.S.
   if (file === null || at.country !== 'US') return null
   const pickId = rec.decision?.cardId ?? null
@@ -240,9 +251,15 @@ export type DealsSaved =
 export function saveShare(
   catalog: Catalog,
   wallet: Wallet | null,
-  request: { deals: unknown; share: unknown; cardId: string; today: string },
+  request: {
+    deals: unknown
+    share: unknown
+    cardId: string
+    readOn: string
+    today: string
+  },
 ): DealsSaved {
-  const { cardId, today, share } = request
+  const { cardId, readOn, today, share } = request
   const issuer = catalog.cards.find((c) => c.id === cardId)?.issuer
   const bank = (share as { bank?: unknown } | null | undefined)?.bank
   if (
@@ -251,17 +268,17 @@ export function saveShare(
     issuer !== bank
   )
     return { ok: false, reason: 'card' }
-  return mergeDeals(request.deals, share, { cardId, today })
+  return mergeDeals(request.deals, share, { cardId, readOn, today })
 }
 
 export function keepHeldDeals(
-  wallet: Wallet | null,
+  wallet: Pick<Wallet, 'cards'>,
   saved: unknown,
 ): DealsFile | null {
   const file = dealsFile(saved)
   return file === null
     ? null
-    : keepDealCards(file, new Set(wallet?.cards.map((c) => c.id) ?? []))
+    : keepDealCards(file, new Set(wallet.cards.map((c) => c.id)))
 }
 
 // ---------------------------------------------------------------------------
@@ -440,6 +457,20 @@ export type SpokenDeals<Art> = {
   empty: { title: string; detail: string | null } | null
 }
 
+type AddedState = 'added' | 'not' | 'unknown'
+const addedState = (h: DealHere): AddedState =>
+  h.added ? 'added' : h.deal.pageAdded === false ? 'not' : 'unknown'
+const ADDED_WORDS: Record<AddedState, string> = {
+  added: 'Added',
+  not: 'Not added',
+  unknown: "Check it's added",
+}
+const SAID_IN_LIST: Record<AddedState, string> = {
+  added: ', already added',
+  not: ', not added yet',
+  unknown: ", but check it's added",
+}
+
 const COUNTS = ['none', 'one', 'two', 'three', 'four', 'five', 'six']
 const SPOKEN = 3
 
@@ -481,29 +512,35 @@ export function spokenDeals<Art>(
       },
     }
   const spoken = now.slice(0, SPOKEN)
-  const all = spoken.every((h) => h.added)
-  const none = spoken.every((h) => !h.added)
+  const states = new Set(spoken.map(addedState))
+  const [state] = states
+  const alike = states.size === 1
   const said = spoken.map((h) => {
     const only = channelOnly(h.deal)
-    return `${dealWith(h.deal, at.card(h.deal.cardId).name)}${only ? `, ${lowerFirst(only)}` : ''}${all || none ? '' : h.added ? ', already added' : ', not added yet'}`
+    return `${dealWith(h.deal, at.card(h.deal.cardId).name)}${only ? `, ${lowerFirst(only)}` : ''}${alike ? '' : SAID_IN_LIST[addedState(h)]}`
   })
-  // Several, or some added and some not, are a sentence each, for the ear.
+  // Several, or in different states, are a sentence each, for the ear.
   const lines =
-    said.length === 2 && (all || none) ? said.join(', and ') : said.join('. ')
+    said.length === 2 && alike ? said.join(', and ') : said.join('. ')
   const [first] = spoken
-  const after = all
-    ? spoken.length === 1
-      ? "It's added."
-      : spoken.length === 2
-        ? 'Both are added.'
-        : "They're all added."
-    : !none
+  const bank = first ? DEAL_BANKS[first.deal.bank] : ''
+  const count = Math.min(spoken.length, 3) - 1
+  const after =
+    !alike || state === undefined
       ? ''
-      : spoken.length === 1 && first
-        ? `Add it in ${DEAL_BANKS[first.deal.bank]} first.`
-        : spoken.length === 2
-          ? 'Add either one first.'
-          : 'Add the one you want first.'
+      : ({
+          added: ["It's added.", 'Both are added.', "They're all added."],
+          not: [
+            `Add it in ${bank} first.`,
+            'Add either one first.',
+            'Add the one you want first.',
+          ],
+          unknown: [
+            `Check it's added in ${bank}.`,
+            "Check they're added first.",
+            "Check they're added first.",
+          ],
+        }[state][count] ?? '')
   const more = now.length - spoken.length
   return {
     title,
@@ -514,13 +551,9 @@ export function spokenDeals<Art>(
     ].join(' '),
     rows: now.map((h) => ({
       card: at.card(h.deal.cardId),
-      figure: dealBack(h.deal).replace(/ back$/, ''),
+      figure: dealBack(h.deal).replace(/ (?:cash ?)?back$/i, ''),
       detail: [
-        h.added
-          ? 'Added'
-          : h.deal.pageAdded === false
-            ? 'Not added'
-            : "Check it's added",
+        ADDED_WORDS[addedState(h)],
         channelOnly(h.deal),
         dealEnds(h.deal, today),
       ]
@@ -543,7 +576,7 @@ export function dealStores(
   room: number,
   known: (store: string) => boolean,
 ): string[] {
-  const file = dealsFile(saved)
+  const file = savedDeals(saved)
   const typed = normalizeMerchantName(asked)
   if (file === null || typed === '') return []
   const stores = new Map<string, string>()

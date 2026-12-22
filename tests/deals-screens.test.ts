@@ -181,7 +181,6 @@ describe('the Deals page', () => {
       dealsScreen({ deals: { format: 9 }, wallet: WALLET, today: TODAY }),
     ).toBeNull()
     expect(keepDeals({ deals: {}, wallet: WALLET })).toEqual({ ok: false })
-    expect(() => keepDeals({ deals: FILE, wallet: { cards: 'x' } })).toThrow()
   })
 })
 
@@ -189,10 +188,12 @@ describe('saving a share', () => {
   const save = (cardId: string, more: object = {}) =>
     saveDeals({
       share: share('chase', [deal('Harbor Drug', '10% back')], {
+        status: 'partial',
         pageSays: 112,
       }),
       cardId,
       wallet: WALLET,
+      readOn: TODAY,
       today: TODAY,
       ...more,
     })

@@ -70,12 +70,14 @@ describe('full and partial reads', () => {
     expect(at(next, 'Corner Fork').seen).toBe(TODAY)
   })
 
-  test("under 90% of the page's own count is partial, whatever the reader says", () => {
-    const ten = Array.from({ length: 9 }, (_, i) =>
-      deal(`Made Up Shop ${String.fromCharCode(65 + i)}`, '5% back'),
-    )
-    expect(stores(chase(first, ten, { pageSays: 10 }))).toHaveLength(9)
-    expect(stores(chase(first, ten, { pageSays: 11 }))).toHaveLength(11)
+  test("the reader says what is full; the page's own count is only passed on", () => {
+    const next = mergeDeals(first, share('chase', [PETS], { pageSays: 112 }), {
+      cardId: CHASE,
+      readOn: TODAY,
+      today: TODAY,
+    })
+    expect(next).toMatchObject({ full: true, saved: 1, pageSays: 112 })
+    expect(next.ok && stores(next.deals)).toEqual(['Northside Pets'])
   })
 
   test('a malformed deal is left out, and the read then removes nothing', () => {
@@ -153,6 +155,53 @@ describe('I added it, and hidden deals', () => {
     ).toBe(false)
   })
 
+  test('both hold when a later read only adds terms to the same deal', () => {
+    const file = tap(
+      tap(
+        chase(NO_DEALS, [{ ...DRUG, added: null }, FORK]),
+        'Harbor Drug',
+        'added',
+      ),
+      'Corner Fork',
+      'hide',
+    )
+    const next = chase(
+      file,
+      [
+        { ...DRUG, added: null, terms: 'Spend $50 or more. Online only.' },
+        { ...FORK, terms: 'Minimum purchase $20 · Up to $5 back' },
+      ],
+      {},
+      LATER,
+    )
+    expect(at(next, 'Harbor Drug')).toMatchObject({
+      minimum: 50,
+      channel: 'online',
+      personAdded: true,
+    })
+    expect(at(next, 'Corner Fork')).toMatchObject({ minimum: 20, hidden: true })
+  })
+
+  test('but not when it could be another deal', () => {
+    const start = (deals: unknown[]) => {
+      const file = chase(NO_DEALS, deals)
+      return {
+        ...file,
+        deals: file.deals.map((d) => ({ ...d, personAdded: true })),
+      }
+    }
+    const loose = { ...DRUG, added: null }
+    const on50 = { ...loose, terms: 'Spend $50 or more' }
+    const on90 = { ...loose, terms: 'Spend $90 or more' }
+    const carried = (before: unknown[], after: unknown[]) =>
+      chase(start(before), after, {}, LATER).deals.some((d) => d.personAdded)
+    expect(carried([loose], [on50])).toBe(true)
+    expect(carried([loose], [on50, on90])).toBe(false)
+    expect(carried([on50], [on90])).toBe(false)
+    expect(carried([loose], [{ ...on50, amount: '15% back' }])).toBe(false)
+    expect(carried([{ ...loose, terms: 'In store only' }], [on50])).toBe(false)
+  })
+
   test('a hidden deal stays hidden while that deal is listed', () => {
     const hidden = tap(tapped, 'Harbor Drug', 'hide')
     const same = chase(hidden, [DRUG, FORK], {}, LATER)
@@ -223,7 +272,11 @@ describe('what is refused', () => {
     saved: unknown = NO_DEALS,
     today = TODAY,
   ) => {
-    const result = mergeDeals(saved, shared, { cardId: CHASE, today })
+    const result = mergeDeals(saved, shared, {
+      cardId: CHASE,
+      readOn: today,
+      today,
+    })
     return result.ok ? null : result.reason
   }
   const good = share('chase', [DRUG])
@@ -259,12 +312,8 @@ describe('what is refused', () => {
     ]
     for (const d of bad) expect(refused(share('chase', [d]))).toBe('deals')
     expect(refused(share('chase', []))).toBe('deals')
-    expect(refused(share('chase', [], { pageSays: 40 }))).toBe('deals')
-  })
-
-  test('a page that says it has none empties the list', () => {
-    const file = chase(NO_DEALS, [DRUG])
-    expect(stores(chase(file, [], { pageSays: 0 }))).toEqual([])
+    for (const pageSays of [0, 40])
+      expect(refused(share('chase', [], { pageSays }))).toBe('deals')
   })
 
   test("a saved file that can't be read is never written over or read as empty", () => {
