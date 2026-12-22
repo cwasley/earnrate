@@ -7,7 +7,7 @@ The maintainer's full spec (data model, golden tests, milestones, competitive la
 ## Hard rules
 
 - Never store or handle card numbers, CVVs, expiry dates or bank logins. Cards are product IDs only (`amex-gold`).
-- No Plaid, no payments, no checkout automation, no browser extension in v1.
+- No Plaid, no payments, no checkout automation, no browser extension in v1. The one exception is the iPhone's share extension for Deals (`earnrateDeals`, from 1.9): it reads a bank's offers page once, on the phone, only when the person shares it, and never clicks, changes or sends anything.
 - Card earn rates live in data files with `last_verified` and `source_urls`. Never hardcode a rate in engine code. Facts shared across cards live in data too (see `data/CLAUDE.md`).
 - A category bought only on a website or app says so (`channel: online`): a purchase there counts as online unless the person says it's in store, and the answer says it assumed so.
 - Don't invent rates. If a rule is ambiguous, leave a TODO and ask. Wrong rates are worse than missing ones.
