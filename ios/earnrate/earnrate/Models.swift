@@ -1700,25 +1700,22 @@ struct NextCard: Decodable {
 
     let lead: String
     let basis: String
-    let rows: [Row]
+    let rows: [Row] // every one; the tab shows the first `shown`
     let shown: Int
-    let moreLabel: String?
+    let moreLabel: String? // the rest, on their own page
+    let allTitle: String
     let empty: String?
     let members: [String]
+    let allMembers: [String]
     let howTitle: String
     let how: [String]
     let mayDiffer: String
     let filters: FilterMenu
     let noMatch: NoMatch?
-    let best: Link
     let rules: Link
-    let compare: Link
-    let bigPurchase: Link
+    let tools: [Tool]
     let chips: Chips
     let about: String
-    // One row that opens to a trip, phone protection and rental car coverage.
-    let plans: Plans
-    let moreTitle: String
 
     struct NoMatch: Decodable {
         let title: String
@@ -1730,19 +1727,11 @@ struct NextCard: Decodable {
         let noFee: String
     }
 
-    struct Plans: Decodable {
+    struct Tool: Decodable, Identifiable {
+        let id: String // "setups", "compare", "big", "abroad", "phone", "rental"
         let title: String
-        let text: String
-        let rows: [Situation]
-    }
-
-    struct Situation: Decodable, Identifiable {
-        let id: String // "abroad", "phone", "rental"
-        let title: String
-        let value: String?
-        let art: CardArt?
-        let lead: String? // "Abroad:", before the card on A trip
-        let rate: String? // what the card nets, at the row's end
+        let text: String?
+        let hint: String?
     }
 }
 

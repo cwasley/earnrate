@@ -18,7 +18,7 @@ beforeAll(async () => {
 })
 
 test('a next card whose bonus is spendable at one brand says so beside its terms', () => {
-  const { rows } = nextCard({ wallet, all: true, today })
+  const { rows } = nextCard({ wallet, today })
   const terms = (id: string) => rows.find((r) => r.card.id === id)?.offerShort
   expect(terms(CARNIVAL)).toMatch(
     /^50,000 points after .* · Carnival Cruise Line only$/,

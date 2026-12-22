@@ -144,6 +144,54 @@ test(
   TIMEOUT,
 )
 
+test(
+  'the tab shows three offers and counts the rest of each filter, whatever is left of it',
+  () => {
+    const asks: Parameters<typeof nextCard>[0][] = [
+      ...FILTERS.flatMap((filters) => [{ filters }, { wallet, filters }]),
+      { wallet: { ...wallet, cards: wallet.cards.slice(0, 1) } },
+    ]
+    for (const ask of asks) {
+      const n = nextCard({ ...ask, today })
+      expect(n.shown).toBe(Math.min(3, n.rows.length))
+      expect(n.moreLabel).toBe(
+        n.rows.length > 3 ? `Show ${String(n.rows.length - 3)} more` : null,
+      )
+      expect(n.rows.map((r) => r.rank)).toEqual(n.rows.map((_, i) => i + 1))
+    }
+  },
+  TIMEOUT,
+)
+
+test(
+  'with one offer or none ahead the tab still has its tools, and nothing more to show',
+  () => {
+    const only = (ids: string[]) => ({
+      ...catalog,
+      cards: catalog.cards.filter((c) => ids.includes(c.id)),
+    })
+    try {
+      useCatalog(only(['chase-sapphire-preferred']))
+      const one = nextCard({ today })
+      expect([one.rows.length, one.shown, one.moreLabel]).toEqual([1, 1, null])
+      const none = nextCard({
+        today,
+        filters: { kind: 'cash', noAnnualFee: false, business: false },
+      })
+      expect([none.rows.length, none.shown, none.moreLabel]).toEqual([
+        0,
+        0,
+        null,
+      ])
+      expect(none.noMatch?.title).toBeTruthy()
+      expect(none.tools).toEqual(one.tools)
+    } finally {
+      useCatalog({ ...catalog })
+    }
+  },
+  TIMEOUT,
+)
+
 test.each(['NextCardTab', 'BigPurchaseView', 'BestSetupsView'])(
   '%s never says Loaded over an error',
   async (view) => {

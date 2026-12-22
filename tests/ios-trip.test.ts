@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import {
-  nextCard,
   travel,
   tripNote,
   useCatalog,
@@ -252,7 +251,7 @@ describe('the trip page', () => {
     ])
   })
 
-  test("the trip tile names the best card abroad, and Next card's row the best of every card", () => {
+  test('the trip tile names the best card abroad', () => {
     const tile = walletHome({ wallet: SAMPLE, today }).plans.tiles.find(
       (t) => t.id === 'trip',
     )
@@ -260,14 +259,6 @@ describe('the trip page', () => {
       title: 'Trip planner',
       value: 'SoFi Unlimited 2%',
       flag: null,
-    })
-    expect(
-      nextCard({ today }).plans.rows.find((s) => s.id === 'abroad'),
-    ).toMatchObject({
-      title: 'Trip planner',
-      lead: 'Abroad:',
-      value: 'Fidelity Rewards Visa',
-      rate: '2%',
     })
   })
 

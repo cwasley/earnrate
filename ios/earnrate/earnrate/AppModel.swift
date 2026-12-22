@@ -878,7 +878,10 @@ struct BillRequest: Equatable {
         screenshotDetail = parts.count == 2 ? parts[1] : nil
         switch parts.first {
         case "widgets" where screenshotDetail == "easy": showEasyWidgets()
-        case "next": tab = .next // `next:plans` opens A card for a plan
+        case "next":
+            // `next:plans` is scrolled to the tools; `next:offers` is every offer.
+            tab = .next
+            if screenshotDetail == "offers" { nextPath = [.nextOffers] }
         case "setups":
             // `setups:members` and `setups:pairs` are scrolled to those groups.
             tab = .next
@@ -1328,7 +1331,7 @@ struct BillRequest: Equatable {
             ("store (yours)", "answer", ["query": "Whole Foods", "all": false, "wallet": wallet]),
             ("store (every)", "answer", ["query": "Costco", "all": false]),
             ("cheat sheet", "walletHome", ["wallet": wallet]),
-            ("next card", "nextCard", ["filters": filters, "all": false, "wallet": wallet]),
+            ("next card", "nextCard", ["filters": filters, "wallet": wallet]),
             ("best setups", "bestSetups", ["filters": filters, "wallet": wallet]),
             ("card page", "cardPage", ["id": "amex-gold", "feeWorth": false, "wallet": wallet]),
             ("fee check", "cardFeeCheck", ["id": "amex-gold", "wallet": wallet]),
@@ -1596,17 +1599,17 @@ struct BillRequest: Equatable {
         try await request("removal", ["id": id])
     }
 
-    func cachedNextCard(all: Bool) -> NextCard? {
-        done[nextKey(all, sending(), filters)].flatMap { try? JSONDecoder().decode(NextCard.self, from: $0) }
+    func cachedNextCard() -> NextCard? {
+        done[nextKey(sending(), filters)].flatMap { try? JSONDecoder().decode(NextCard.self, from: $0) }
     }
 
-    func nextCard(all: Bool) async throws -> NextCard {
-        try JSONDecoder().decode(NextCard.self, from: try await nextCardData(all: all, filters))
+    func nextCard() async throws -> NextCard {
+        try JSONDecoder().decode(NextCard.self, from: try await nextCardData(filters))
     }
 
-    private func nextCardData(all: Bool, _ filters: NextFilters) async throws -> Data {
+    private func nextCardData(_ filters: NextFilters) async throws -> Data {
         let sent = sending()
-        return try await slow(nextKey(all, sent, filters), "nextCard", ["filters": filters.json, "all": all], sent: sent)
+        return try await slow(nextKey(sent, filters), "nextCard", ["filters": filters.json], sent: sent)
     }
 
     // Next card's answer for every chip, so a tap finds it kept: quick once
@@ -1614,7 +1617,7 @@ struct BillRequest: Equatable {
     func warmNextCardChips() async {
         for filters in filters.chips {
             guard !Task.isCancelled, !holdsForPower else { return }
-            _ = try? await nextCardData(all: false, filters)
+            _ = try? await nextCardData(filters)
         }
     }
 
@@ -2500,7 +2503,7 @@ struct BillRequest: Equatable {
 
     private func setupsKey(_ sent: Sent) -> String { "setups|\(unmarkedKey(sent))|\(Self.text(filters))" }
 
-    private func nextKey(_ all: Bool, _ sent: Sent, _ filters: NextFilters) -> String { "next|\(unmarkedKey(sent))|\(Self.text(filters))|\(all)" }
+    private func nextKey(_ sent: Sent, _ filters: NextFilters) -> String { "next|\(unmarkedKey(sent))|\(Self.text(filters))" }
 
     // The wallet as Next card and Best setups see it, for their keys: without
     // its credit answers, which change neither. Best setups reads only which
@@ -2623,7 +2626,7 @@ struct BillRequest: Equatable {
             guard !Task.isCancelled else { return }
             self.powerSkipped = self.holdsForPower
             guard !self.powerSkipped else { return }
-            _ = try? await self.nextCard(all: false)
+            _ = try? await self.nextCard()
             // Before Best setups, which would hold a chip's tap up for
             // seconds: the engine can't stop a run.
             await self.warmNextCardChips()

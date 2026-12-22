@@ -41,10 +41,9 @@ test(
     const used = everyCard(example, 'all')
     const unused = everyCard(example, 'none')
     expect(JSON.stringify(used)).not.toBe(JSON.stringify(unused))
-    for (const all of [false, true])
-      expect(nextCard({ wallet: used, all, today })).toEqual(
-        nextCard({ wallet: unused, all, today }),
-      )
+    expect(nextCard({ wallet: used, today })).toEqual(
+      nextCard({ wallet: unused, today }),
+    )
     expect(bestSetups({ wallet: used, today })).toEqual(
       bestSetups({ wallet: unused, today }),
     )
@@ -61,7 +60,7 @@ test('the app keys Next card and Best setups on the wallet without its credit an
     'private func setupsKey(_ sent: Sent) -> String { "setups|\\(unmarkedKey(sent))|\\(Self.text(filters))" }',
   )
   expect(model).toContain(
-    'private func nextKey(_ all: Bool, _ sent: Sent, _ filters: NextFilters) -> String { "next|\\(unmarkedKey(sent))|\\(Self.text(filters))|\\(all)" }',
+    'private func nextKey(_ sent: Sent, _ filters: NextFilters) -> String { "next|\\(unmarkedKey(sent))|\\(Self.text(filters))" }',
   )
   expect(model).toMatch(
     /card\["enrolled"\] = nil\s*card\["skipped_credits"\] = nil/,

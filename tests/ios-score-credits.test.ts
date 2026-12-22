@@ -471,7 +471,7 @@ test('a score wanted soon goes first: Next card and Best setups wait for it to l
     /\} else if self\.hasCards && self\.scoreSoon && !self\.scoreFailed && self\.scoreSaved\.key != self\.scoreKey\(\) \{\s*self\.warmingAfterScore = true\s*return\s*\}/,
   )
   expect(warm.indexOf('warmingAfterScore = true')).toBeLessThan(
-    warm.indexOf('self.nextCard(all: false)'),
+    warm.indexOf('self.nextCard()'),
   )
   expect(block(model, 'private func scoreLanded()')).toContain(
     'if warmingAfterScore { warmUp(after: .zero) }',
