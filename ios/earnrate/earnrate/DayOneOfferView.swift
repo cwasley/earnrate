@@ -13,6 +13,8 @@ struct DayOneOfferView: View {
 
     @State private var draft: OfferDraft
     @State private var rewardText: String
+    // What was typed under the units not shown: points are never dollars.
+    @State private var otherRewards: [OfferUnit: String] = [:]
     @State private var shown: DayOneOffer?
     @State private var failure: Failure?
     @State private var moving: String?
@@ -24,6 +26,7 @@ struct DayOneOfferView: View {
     @State private var spentUnreadable = false
     @AccessibilityFocusState private var failureFocused: Bool
     @FocusState private var rewardFocused: Bool
+    @State private var typing = false
 
     private struct Failure {
         let error: String
@@ -80,22 +83,37 @@ struct DayOneOfferView: View {
                     rewardLayout {
                         Text(unitLabel).accessibilityHidden(true)
                         if !size.isAccessibilitySize { Spacer(minLength: 0) }
-                        HStack(spacing: 2) {
+                        // As in DollarField: the width is the pair's, or a long
+                        // figure runs over the "$".
+                        HStack(spacing: 1) {
                             if draft.unit != .points {
-                                Text("$").accessibilityHidden(true)
+                                Text("$")
+                                    .foregroundStyle(rewardText.isEmpty ? Color.inkSecondary.opacity(0.75) : Color.primary)
+                                    .accessibilityHidden(true)
                             }
                             TextField("", text: $rewardText, prompt: Text("0").foregroundStyle(Color.inkSecondary.opacity(0.75)))
                                 .keyboardType(draft.unit == .points ? .numberPad : .decimalPad)
                                 .multilineTextAlignment(.trailing)
-                                .fixedSize(horizontal: true, vertical: false)
-                                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                                .fixedSize()
+                                .frame(minHeight: 44)
                                 .focused($rewardFocused)
                                 .accessibilityLabel(unitLabel)
                         }
+                        .frame(minWidth: 120, alignment: .trailing)
                         .frame(maxWidth: size.isAccessibilitySize ? .infinity : nil, alignment: .trailing)
                     }
                     .contentShape(Rectangle())
                     .onTapGesture { rewardFocused = true }
+                    .toolbar {
+                        if rewardFocused {
+                            ToolbarItemGroup(placement: .keyboard) {
+                                Spacer()
+                                Button("Done") { rewardFocused = false }
+                                    .fontWeight(.semibold)
+                            }
+                        }
+                    }
+                    .id(RevealsFields.reward)
                     DollarField(label: start.labels.spend, value: draft.spend, live: true, unreadable: $spendUnreadable, stackAtAccessibilitySize: true) { draft.spend = $0 }
                     dayRow(start.labels.by, draft.by, .by)
                     DollarField(label: start.labels.spent, value: draft.spent, live: true, unreadable: $spentUnreadable, stackAtAccessibilitySize: true) { draft.spent = $0 ?? 0 }
@@ -104,7 +122,7 @@ struct DayOneOfferView: View {
                         Text(card.shortName).foregroundStyle(Color.inkSecondary)
                     }
                 } footer: {
-                    if rewardText.isEmpty, let needed = start.rewardNeeded {
+                    if rewardText.isEmpty, let needed = (shown?.editor ?? start).rewardNeeded {
                         Text(needed).foregroundStyle(Color.inkSecondary)
                     }
                 }
@@ -132,13 +150,18 @@ struct DayOneOfferView: View {
                     Text(start.privacy).foregroundStyle(Color.inkSecondary)
                 }
             }
+            .modifier(RevealsFields(rewardFocused: rewardFocused))
+            .scrollDismissesKeyboard(.interactively)
             .canvasList()
             .navigationTitle(start.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 SheetClose { dismiss() }
             }
-            .sheetBar {
+            // Save would sit under the keyboard's Done, so it steps aside.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
+            .sheetBar(!typing) {
                 if let failure {
                     Text(failure.error)
                         .font(.footnote)
@@ -150,6 +173,9 @@ struct DayOneOfferView: View {
                     .disabled(saving)
             }
             .task(id: draft) { await rework() }
+            .onChange(of: draft.unit) { old, new in
+                (rewardText, otherRewards) = Self.switched(rewardText, from: old, to: new, others: otherRewards)
+            }
             .onChange(of: rewardText) { draft.reward = Self.number(rewardText) }
             // Save can fill the spend-by day and then fail at once: that
             // failure is about the filled draft, so it stays.
@@ -241,6 +267,13 @@ struct DayOneOfferView: View {
 
     static func latestDay(spendBy: Bool) -> Date? { spendBy ? nil : .now }
 
+    // The reward to show for a newly picked unit, empty until one is typed.
+    static func switched(_ text: String, from old: OfferUnit, to new: OfferUnit, others: [OfferUnit: String]) -> (text: String, others: [OfferUnit: String]) {
+        var kept = others
+        kept[old] = text
+        return (kept[new] ?? "", kept)
+    }
+
     // A day picked into the draft, and whether the next rework moves the
     // spend-by day to the offer's: only a new opening day does, and only
     // while the spend-by day still follows the offer; one picked by hand stays.
@@ -270,5 +303,28 @@ struct DayOneOfferView: View {
 
     static func plain(_ value: Double, locale: Locale = .current) -> String {
         DollarField.editable(value, locale: locale)
+    }
+}
+
+// The keyboard clears the field being typed in, but its Done doesn't.
+private struct RevealsFields: ViewModifier {
+    static let reward = "reward"
+    let rewardFocused: Bool
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            let reveal = RevealField { id in
+                withAnimation { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.25)) }
+            }
+            content
+                .environment(\.revealField, reveal)
+                .onChange(of: rewardFocused) {
+                    guard rewardFocused else { return }
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(350))
+                        reveal(Self.reward)
+                    }
+                }
+        }
     }
 }

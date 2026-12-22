@@ -5,7 +5,8 @@ import Foundation
 // through Spending's writer and log in a folder of their own, never the
 // app's: a purchase from a disconnected Watch counted from its kept route,
 // one the engine's checks still hold kept for review, an estimate it won't
-// settle held with its reason, one from before a clear discarded, estimates and kept routes let go with
+// settle held with its reason, one on a removed card held until it's back,
+// one from before a clear discarded, estimates and kept routes let go with
 // the inbox's 30 days, and an Undo in the log reaching the inbox, final.
 enum WatchReviewChecks {
     static let card = "wells-fargo-active-cash"
@@ -176,6 +177,26 @@ enum WatchReviewChecks {
         let changedRows = try rows("changed")
         precondition(settled == "stale" && changedItem?.kind == .held("stale") && changedItem?.countable == true
                      && changedItem?.estimate == true && changedRows.isEmpty, "a stale estimate was counted unchecked")
+        precondition(changedItem?.cardRemoved(held: [card]) == false && changedItem?.cardRemoved(held: nil) == false,
+                     "a held card, or a wallet not loaded yet, read as removed")
+
+        // Its card gone from My wallet: never counted, and listed as removed
+        // until the card is back.
+        let withCard = writer.wallet.load()
+        try writer.wallet.save(Data(#"{"cards":[{"added":"2026-10-01","id":"citi-double-cash"}]}"#.utf8))
+        let gone: String?
+        do {
+            _ = try await booking.count("changed", cents: ticket, inbox: inbox, engine: engine)
+            gone = nil
+        } catch WatchBooking.NotBooked.review(let reason) {
+            gone = reason
+        }
+        let goneItem = try await queue().first { $0.event == "changed" }
+        let goneRows = try rows("changed")
+        precondition(gone == "stale" && goneRows.isEmpty && goneItem?.cardRemoved(held: ["citi-double-cash"]) == true
+                     && goneItem?.cardRemoved(held: [card]) == false && goneItem?.countable == true,
+                     "a purchase on a removed card was counted, or couldn't be once the card was back")
+        if let withCard { try writer.wallet.save(withCard) }
         let changedCount = try await booking.count("changed", cents: ticket, inbox: inbox, engine: engine)
         let changedBooked = try rows("changed").count
         precondition(changedCount?.state == .recorded && changedBooked == 1, "a held estimate wasn't counted")
