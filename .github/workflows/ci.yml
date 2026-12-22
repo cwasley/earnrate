@@ -163,4 +163,4 @@ jobs:
       - run: yarn smoke:mcpb
       # The deals readers are Swift, so the Linux test shards skip them.
       - if: runner.os == 'macOS'
-        run: yarn test tests/ios-deals-reader.test.ts
+        run: yarn test tests/ios-deals-reader.test.ts tests/ios-deals-store.test.ts

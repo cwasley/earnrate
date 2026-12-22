@@ -607,7 +607,180 @@ struct Answer: Decodable {
     let kind: String?
     let purchase: PurchaseOptions
     let record: RecordAsk?
+    // Only with a saved deal at this store, on the person's own cards.
+    // Nothing else in the answer changes with it.
+    let deals: AnswerDeals?
     let labels: Labels
+}
+
+// Deals, as ios/engine/deals.ts words them: every figure, date and rule is
+// the engine's.
+nonisolated struct DealCard: Decodable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let narrowName: String
+    let art: CardArt
+}
+
+nonisolated struct AnswerDeals: Decodable, Hashable {
+    // A sure deal, in the pick's place. The answer's `pick` is still the pick.
+    struct Lead: Decodable, Hashable {
+        struct Without: Decodable, Hashable {
+            let label: String // "Without the deal"
+            let card: DealCard
+            let rate: String
+            let earned: String?
+        }
+
+        let key: String
+        let label: String // "With your deal"
+        let card: DealCard
+        let figure: String // "$10 back"
+        let status: String // "Added", the start of `line`
+        let line: String
+        let without: Without
+    }
+
+    struct Row: Decodable, Hashable, Identifiable {
+        let key: String // for `editDeal`; never shown
+        let bank: DealsBank
+        let card: DealCard
+        let title: String
+        let status: String? // "Added", the start of `sub`
+        let sub: String
+        let pays: String?
+        let open: String? // "Open Chase"
+        let addedButton: String?
+        let hideButton: String?
+        let amount: String // "$5 back on $25", for a second deal's short row
+        let had: Bool // the dashed box
+        var id: String { key }
+    }
+
+    let lead: Lead?
+    let rows: [Row]
+    let worked: [String] // lines for How this is worked out
+}
+
+nonisolated enum DealsFilter: String, Decodable, Hashable {
+    case all, added, soon, chase, usbank
+}
+
+nonisolated enum DealEdit: String {
+    case added, notAdded = "not-added", hide, show
+
+    var undo: DealEdit {
+        switch self {
+        case .added: .notAdded
+        case .notAdded: .added
+        case .hide: .show
+        case .show: .hide
+        }
+    }
+}
+
+nonisolated struct DealsScreen: Decodable, Hashable {
+    struct Soon: Decodable, Hashable, Identifiable {
+        let key: String
+        let store: String
+        let card: DealCard
+        let amount: String // "$10 back"
+        let ends: String // "ends Fri"
+        var id: String { key }
+    }
+
+    struct Updated: Decodable, Hashable {
+        let day: String // YYYY-MM-DD
+        let text: String // "Updated Dec 21"
+        let from: String // "From Dec 21"
+        let due: Bool // a month ago
+    }
+
+    struct Filter: Decodable, Hashable, Identifiable {
+        let id: DealsFilter
+        let label: String
+        let on: Bool
+    }
+
+    struct Row: Decodable, Hashable, Identifiable {
+        let key: String
+        let store: String // also what a tap asks
+        let card: DealCard
+        let amount: String
+        let added: Bool
+        let detail: String?
+        let had: Bool
+        var id: String { key }
+    }
+
+    struct Bank: Decodable, Hashable, Identifiable {
+        struct Read: Decodable, Hashable {
+            let day: String // YYYY-MM-DD
+            let text: String // "Dec 21"
+            let full: Bool
+        }
+
+        struct Held: Decodable, Hashable, Identifiable {
+            let card: DealCard
+            let count: Int
+            let read: Read? // nil until its page has been saved
+            var id: String { card.id }
+        }
+
+        let bank: DealsBank
+        let name: String
+        let cards: [Held]
+        var id: DealsBank { bank }
+    }
+
+    let count: Int
+    let soon: [Soon]
+    let updated: Updated? // nil until any page has been saved
+    let filters: [Filter]
+    let rows: [Row]
+    let empty: String?
+    var banks: [Bank] // the ones this app can read, held in My wallet
+
+    private enum Key: String, CodingKey { case count, soon, updated, filters, rows, empty, banks }
+    // The engine lists Amex cards too.
+    private struct Listed: Decodable {
+        private enum Key: String, CodingKey { case bank }
+        let bank: Bank?
+
+        init(from decoder: Decoder) throws {
+            let named = try decoder.container(keyedBy: Key.self).decode(String.self, forKey: .bank)
+            bank = DealsBank(rawValue: named) == nil ? nil : try Bank(from: decoder)
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        count = try c.decode(Int.self, forKey: .count)
+        soon = try c.decode([Soon].self, forKey: .soon)
+        updated = try c.decodeIfPresent(Updated.self, forKey: .updated)
+        filters = try c.decode([Filter].self, forKey: .filters)
+        rows = try c.decode([Row].self, forKey: .rows)
+        empty = try c.decodeIfPresent(String.self, forKey: .empty)
+        banks = try c.decode([Listed].self, forKey: .banks).compactMap(\.bank)
+    }
+}
+
+nonisolated struct SpokenDeals: Decodable, Hashable {
+    struct Row: Decodable, Hashable {
+        let card: DealCard
+        let figure: String // "10%"
+        let detail: String // "Not added · Ends Jan 30"
+    }
+
+    struct Empty: Decodable, Hashable {
+        let title: String
+        let detail: String?
+    }
+
+    let title: String
+    let say: String
+    let rows: [Row]
+    let empty: Empty?
 }
 
 // How one purchase is paid: the site's This purchase, as one menu.

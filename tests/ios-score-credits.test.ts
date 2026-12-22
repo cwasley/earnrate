@@ -448,7 +448,7 @@ test('the warm-up after a save works out a score only while the score is in sigh
     'tab == .wallet && MovingUpModifier.showsScore(walletPath) && savingCredits == 0',
   )
   expect(sight).toMatch(
-    /!addingCards && !addCardsOnScreen && !showingSettings\s*&& !showingWelcome && incoming == nil && webPage == nil/,
+    /!addingCards && !addCardsOnScreen && !showingSettings\s*&& !showingWelcome && !showingDealsUpdate && incoming == nil && webPage == nil/,
   )
   const warm = block(model, 'private func warmUp(')
   expect(warm).toMatch(

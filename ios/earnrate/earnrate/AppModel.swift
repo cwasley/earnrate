@@ -175,6 +175,7 @@ struct BillRequest: Equatable {
         case todo // several reminders at once: My wallet's to-do
         case trip // the trip reminder: the trip page
         case dayOne(String) // a card's setup review: its Day one, or My wallet once it's gone
+        case deals // the deals reminder: My wallet, under the update sheet
     }
 
     private(set) var phase: Phase = .loading
@@ -231,7 +232,7 @@ struct BillRequest: Equatable {
     var scoreInSight: Bool {
         tab == .wallet && MovingUpModifier.showsScore(walletPath) && savingCredits == 0
             && !addingCards && !addCardsOnScreen && !showingSettings
-            && !showingWelcome && incoming == nil && webPage == nil
+            && !showingWelcome && !showingDealsUpdate && incoming == nil && webPage == nil
     }
     // A score will be asked for soon: My wallet or the score on top, under
     // a sheet or still saving, or one Back away (card settings, the credits
@@ -269,6 +270,8 @@ struct BillRequest: Equatable {
     var showingSettings = false
     // Settings opens at Watch purchases (`go(.watchPurchases)`).
     var openWatchPurchases = false
+    // Add your deals, or Update your deals, over whichever tab is up.
+    var showingDealsUpdate = false
     // A sent cheat sheet or moved cards, shown before anything is added.
     var incoming: IncomingLink?
     // An earnrate.dev link the app has no screen for, shown as the page.
@@ -298,6 +301,12 @@ struct BillRequest: Equatable {
     let easy = EasyModeStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
     // Day one's record of picker adds: this iPhone only, never in the wallet.
     let dayOne = DayOneStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
+    // The deals shared from banks' own pages: this iPhone only, never in the wallet.
+    #if DEBUG
+    let deals = DealsFixture.launched?.store() ?? DealsStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
+    #else
+    let deals = DealsStore(unlocked: { UIApplication.shared.isProtectedDataAvailable })
+    #endif
     @ObservationIgnored lazy var purchases = PurchaseCommit(
         files: SpendFiles(directory: .applicationSupportDirectory),
         unlocked: { UIApplication.shared.isProtectedDataAvailable },
@@ -327,6 +336,7 @@ struct BillRequest: Equatable {
         replaced: { [unowned self] in
             try easy.reset(notice: nil)
             try dayOne.reset()
+            try deals.reset()
             // A booking file this app can't read books nothing, so it never holds up the journal.
             try? WatchBooking.shared.replaced()
             WatchSender.shared.walletReplaced()
@@ -422,7 +432,7 @@ struct BillRequest: Equatable {
 
     private var canOfferNotifications: Bool {
         walletLoaded && !showingWelcome && !addingCards && !addCardsOnScreen
-            && !showingSettings && dayOneInvite == nil && incoming == nil && webPage == nil
+            && !showingSettings && !showingDealsUpdate && dayOneInvite == nil && incoming == nil && webPage == nil
     }
 
     var walletNotificationOffer: NotificationOffers.Placement? {
@@ -538,6 +548,7 @@ struct BillRequest: Equatable {
                     if model.easy.state == .locked, model.isReady { model.loadEasy() }
                     if model.dayOne.locked, model.isReady { model.dayOne.load() }
                     guard UIApplication.shared.isProtectedDataAvailable else { return }
+                    if model.walletLoaded { Task { await model.settleDeals() } }
                     if model.retryAfterUnlock {
                         model.retryAfterUnlock = false
                         model.phase = .loading
@@ -693,6 +704,11 @@ struct BillRequest: Equatable {
                 if walletRefreshOwed { retryAfterUnlock = true }
                 throw error
             }
+            // Before My wallet shows, or the stack changes height under it.
+            #if DEBUG
+            if let fixture = DealsFixture.launched { await fixture.fill(deals, wallet: wallet.load(), ask: askDeals) }
+            #endif
+            await settleDeals()
             walletLoaded = true
             #if DEBUG
             // `-EarnratePartner capital-one-savor,capital-one-quicksilver`:
@@ -771,6 +787,7 @@ struct BillRequest: Equatable {
     // part lands),
     // `settings` (the wallet's settings),
     // `my-spending` (My spending, from the settings),
+    // `deals:full` (My wallet with made-up deals, `DealsFixtures.swift`),
     // `card-settings:amex-gold#credits` (a saved card's settings, at a part),
     // `day-one:amex-gold` (Day one; `#preview`, `#credit=<id>`, `#offer`
     // its welcome bonus, `#editor` with My offer open),
@@ -925,6 +942,10 @@ struct BillRequest: Equatable {
                            "failed": "Whole Foods||Gold Card"][screenshotDetail ?? ""] {
                 Task { await debugLogPurchases(taps) }
             }
+        case "deals":
+            screenshotDetail = nil
+            tab = .wallet
+            DealsFixture.launched?.show(in: self)
         case "easy":
             tab = .wallet
             openEasy(screenshotDetail)
@@ -1294,6 +1315,7 @@ struct BillRequest: Equatable {
         if !hadWatchPurchases && WatchBooking.enabled { WatchHereTable.shared.invalidate() }
         StoreNudges.shared.featureOffChanged(lockChanged: hadLockScreen != PreviewFeatures.on(.lockScreen))
         shared.updateWatch()
+        if shared.walletLoaded { Task { await shared.settleDeals() } }
     }
 
     // Debug builds can point at another copy of the site, such as
@@ -1392,7 +1414,7 @@ struct BillRequest: Equatable {
         }
         guard isReady,
               let moment: RatingMoment = try? await request("ratingMoment", fields), moment.ask,
-              !showingWelcome, !addingCards, !showingSettings, incoming == nil, webPage == nil
+              !showingWelcome, !addingCards, !showingSettings, !showingDealsUpdate, incoming == nil, webPage == nil
         else { return }
         if let query, [storePath, walletPath, nextPath, cardsPath].contains(where: {
             $0.contains { if case .answer(query, _, _) = $0 { true } else { false } }
@@ -1410,7 +1432,9 @@ struct BillRequest: Equatable {
     // MARK: Engine calls
 
     func suggest(_ query: String) async -> [Suggestion] {
-        let found: Suggestions? = try? await request("suggest", ["query": query])
+        var fields: [String: Any] = ["query": query]
+        addDeals(to: &fields)
+        let found: Suggestions? = try? await request("suggest", fields)
         return found?.suggestions ?? []
     }
 
@@ -1439,6 +1463,7 @@ struct BillRequest: Equatable {
         if let kindFrom { fields["kindFrom"] = kindFrom }
         if let appleKind { fields["appleKind"] = appleKind }
         if let payment { fields["payment"] = payment }
+        if scope != .every { addDeals(to: &fields) }
         return try await request("answer", fields, wallet: true)
     }
 
@@ -2157,6 +2182,198 @@ struct BillRequest: Equatable {
               case .unavailable(let why) = result.text, why.savedChoice, easy.choice == choice
         else { return }
         try? easy.reset(notice: why.message)
+    }
+
+    // MARK: Deals
+
+    // Everything saved from the banks that are switched on. Nil while Deals
+    // is off, or its file can't be used (`deals.state` says why).
+    private(set) var dealsHome: DealsScreen?
+    // Goes up when the deals an answer would show can have changed.
+    private(set) var dealsRevision = 0
+    @ObservationIgnored private var dealsShown: (revision: Int, banks: Set<DealsBank>) = (0, [])
+    @ObservationIgnored private var settlingDeals: Task<Void, Never>?
+    @ObservationIgnored private var settleDealsAgain = false
+    private(set) var dealsNotNow = AppModel.dealsDefaults?.bool(forKey: AppModel.dealsNotNowKey) ?? false
+    private(set) var dealsRemind = AppModel.dealsDefaults?.bool(forKey: AppModel.dealsRemindKey) ?? false
+    private static let dealsNotNowKey = "dealsNotNow"
+    private static let dealsRemindKey = "dealsRemind"
+
+    // A fixture's launch keeps its choices to itself.
+    private static var dealsDefaults: UserDefaults? {
+        #if DEBUG
+        if DealsFixture.launched != nil { return nil }
+        #endif
+        return .standard
+    }
+
+    // The day deals count from: today, or a fixture's own.
+    var dealsToday: String {
+        #if DEBUG
+        if DealsFixture.launched != nil { return DealsFixture.today }
+        #endif
+        return Day.text(.now)
+    }
+
+    enum DealsBlock: Equatable {
+        case add // nothing saved yet: Add my deals, Not now
+        case saved(DealsScreen)
+    }
+
+    // What My wallet shows under the stack, if anything.
+    var dealsBlock: DealsBlock? {
+        guard hasCards, let dealsHome, !dealsHome.banks.isEmpty else { return nil }
+        if dealsHome.updated != nil { return .saved(dealsHome) }
+        return dealsNotNow ? nil : .add
+    }
+
+    // The bank's last page, when it couldn't be read and none has been saved
+    // for that card since.
+    func dealsUnread(_ bank: DealsBank) -> DealsUnread? {
+        deals.unread.last { $0.bank == bank }
+    }
+
+    private func askDeals(_ name: String, _ fields: [String: Any]) async throws -> Data {
+        try await raw(name, fields, wallet: false)
+    }
+
+    private func addDeals(to fields: inout [String: Any]) {
+        guard let saved = deals.sent(DealsBank.allOn) else { return }
+        fields["deals"] = saved
+        #if DEBUG
+        if DealsFixture.launched != nil { fields["today"] = dealsToday }
+        #endif
+    }
+
+    // Brings the saved deals up to date with the wallet, the inbox and the
+    // switches, one run at a time. A call during a run waits for one more.
+    func settleDeals() async {
+        settleDealsAgain = true
+        if settlingDeals == nil {
+            settlingDeals = Task {
+                while settleDealsAgain {
+                    settleDealsAgain = false
+                    await settleDealsOnce()
+                }
+                settlingDeals = nil
+            }
+        }
+        await settlingDeals?.value
+    }
+
+    private func settleDealsOnce() async {
+        // A wallet that can't be read isn't an empty one, and one whose
+        // write isn't committed isn't the wallet yet.
+        let held: () throws -> Any? = { [unowned self] in
+            guard !purchases.committing else { throw SpendFailure.conflict }
+            return try wallet.read().map { try JSONSerialization.jsonObject(with: $0) }
+        }
+        guard UIApplication.shared.isProtectedDataAvailable else { return }
+        do { _ = try held() } catch { return }
+        await deals.open(askDeals)
+        do {
+            try await deals.keep(for: held, ask: askDeals)
+            if PreviewFeatures.on(.deals) {
+                try await deals.take(wallet: held, banks: DealsBank.allOn, today: dealsToday, ask: askDeals)
+            }
+        } catch {
+            // What's waiting stays for the next time the app is opened.
+        }
+        await showDeals()
+    }
+
+    private func showDeals() async {
+        let banks = DealsBank.allOn
+        let at = deals.revision
+        // The extension still needs the cards when the deals can't be used.
+        let screen = try? await dealsScreen(filter: .all, query: "")
+        // Whatever changed them since shows them itself.
+        guard at == deals.revision, banks == DealsBank.allOn else { return }
+        if let screen {
+            let cards = screen.banks.flatMap { bank in
+                bank.cards.map { DealsCards.Card(id: $0.card.id, bank: bank.bank, name: $0.card.name, colors: $0.card.art, read: $0.read?.day) }
+            }
+            let listed = DealsCards(banks: [DealsBank.chase, .usbank].filter(banks.contains), cards: cards)
+            if (try? deals.inbox.cards()) != listed { try? deals.inbox.writeCards(listed) }
+        }
+        let next = PreviewFeatures.on(.deals) && deals.state.usable ? screen : nil
+        if next != dealsHome { dealsHome = next }
+        if dealsShown != (deals.revision, banks) {
+            dealsShown = (deals.revision, banks)
+            dealsRevision += 1
+        }
+        await DealsReminder.plan(on: dealsRemind, deals: dealsHome)
+    }
+
+    private func dealsScreen(filter: DealsFilter, query: String) async throws -> DealsScreen {
+        let banks = DealsBank.allOn
+        var fields: [String: Any] = ["today": dealsToday, "filter": filter.rawValue, "query": query]
+        fields["deals"] = deals.sent(banks)
+        let sent = try readableWallet()
+        let data = try await raw("dealsScreen", fields, wallet: true, worker: false, sent: sent)
+        guard var screen = try JSONDecoder().decode(DealsScreen?.self, from: data) else { throw DealsFailure.unreadable }
+        screen.banks.removeAll { !banks.contains($0.bank) }
+        return screen
+    }
+
+    // The Deals list, filtered and searched by the engine.
+    func dealsList(_ filter: DealsFilter = .all, query: String = "") async throws -> DealsScreen {
+        guard PreviewFeatures.on(.deals) else { throw DealsFailure.off }
+        if let failure = deals.state.failure { throw failure }
+        return try await dealsScreen(filter: filter, query: query)
+    }
+
+    // Siri's "Any deals at …", also before any screen has opened. Throws
+    // rather than say there are none when they can't be read.
+    func dealsAtStore(_ query: String) async throws -> SpokenDeals {
+        guard PreviewFeatures.on(.deals) else { throw DealsFailure.off }
+        guard UIApplication.shared.isProtectedDataAvailable else { throw DealsFailure.locked }
+        await settleDeals()
+        if let failure = deals.state.failure { throw failure }
+        var fields: [String: Any] = ["query": query, "today": dealsToday]
+        fields["deals"] = deals.sent(DealsBank.allOn)
+        let sent: Sent
+        do { sent = try readableWallet() } catch { throw DealsFailure.locked }
+        let data = try await raw("dealsAtStore", fields, wallet: true, worker: false, sent: sent)
+        guard let said = try JSONDecoder().decode(SpokenDeals?.self, from: data) else { throw DealsFailure.unreadable }
+        return said
+    }
+
+    // I added it and Hide deal; `edit.undo` takes either back. False when it
+    // couldn't be saved, with the deal as it was.
+    @discardableResult
+    func editDeal(_ key: String, _ edit: DealEdit) async -> Bool {
+        do { try await deals.edit(key, edit, ask: askDeals) } catch { return false }
+        await showDeals()
+        return true
+    }
+
+    // Settings' Delete all deals: the file, damaged or not, and any share
+    // still waiting. False when it couldn't be deleted.
+    func deleteDeals() async -> Bool {
+        do { try deals.reset() } catch { return false }
+        await showDeals()
+        return true
+    }
+
+    // Not now, for good: My wallet's block stays away until a page is saved.
+    func dismissDeals() {
+        dealsNotNow = true
+        Self.dealsDefaults?.set(true, forKey: Self.dealsNotNowKey)
+    }
+
+    // Remind me. False when the phone won't let earnrate notify.
+    @discardableResult
+    func setDealsReminder(_ on: Bool) async -> Bool {
+        if on {
+            let allowed = await ReminderSchedule.allow()
+            noteNotifications(allowed)
+            guard allowed else { return false }
+        }
+        dealsRemind = on
+        Self.dealsDefaults?.set(on, forKey: Self.dealsRemindKey)
+        await DealsReminder.plan(on: on, deals: dealsHome)
+        return true
     }
 
     // Both on an ordinary answer: the same purchase, as asked there, for
@@ -2942,6 +3159,8 @@ struct BillRequest: Equatable {
         updateElsewhere()
         warmUp()
         if easy.choice != nil { Task { await checkEasy() } }
+        // Not at launch, which waits for it before My wallet shows.
+        if walletLoaded { Task { await settleDeals() } }
     }
 
     #if DEBUG
@@ -3066,7 +3285,7 @@ struct BillRequest: Equatable {
             walletCopyChanged()
             return false
         case "offer":
-            guard !addingCards, !showingSettings, incoming == nil, webPage == nil,
+            guard !addingCards, !showingSettings, !showingDealsUpdate, incoming == nil, webPage == nil,
                   showingWelcome || !Self.presenting
             else { return false }
             if showingWelcome {
@@ -3376,6 +3595,15 @@ struct BillRequest: Equatable {
         case .dayOne(let id):
             tab = .wallet
             setWalletPath(walletCards.contains { $0.id == id } ? [.dayOne(id, preview: false)] : [])
+        case .deals:
+            tab = .wallet
+            setWalletPath([])
+            let tap = routes
+            Task {
+                await afterSheetsClose()
+                guard routes == tap, dealsHome?.banks.isEmpty == false else { return }
+                showingDealsUpdate = true
+            }
         case .watched(let id):
             guard let place = StoreNudges.shared.places.first(where: { $0.id == id }) else { return }
             openPlace(place)
@@ -3476,6 +3704,7 @@ struct BillRequest: Equatable {
         Task {
             showingWelcome = false
             showingSettings = false
+            showingDealsUpdate = false
             addingCards = false
             dayOneInvite = nil
             incoming = nil
