@@ -7,6 +7,10 @@ nonisolated final class PageNode {
     private(set) weak var parent: PageNode?
     private(set) var kids: [PageNode] = []
     private(set) var order: [Any] = []
+    private(set) var placeInParent = 0
+    // Kept, since a long list is asked again for every deal in it. Not `lazy`:
+    // older Swift compilers refuse that in a nonisolated class.
+    private var keptSaysAd: Bool?
     var first = 0
     var end = 0
 
@@ -17,10 +21,18 @@ nonisolated final class PageNode {
         for k in (json.count > 2 ? json[2] as? [Any] : nil) ?? [] {
             if let s = k as? String { order.append(Scrub.line(s)) } else if let a = k as? [Any] {
                 let n = PageNode(a, parent: self)
+                n.placeInParent = kids.count
                 kids.append(n)
                 order.append(n)
             }
         }
+    }
+
+    var saysAd: Bool {
+        if let keptSaysAd { return keptSaysAd }
+        let says = Words.ad.hits(attrs["aria-label"] ?? "") || order.contains { ($0 as? String).map(Words.ad.hits) ?? false }
+        keptSaysAd = says
+        return says
     }
 
     // Parts of the page that hold many things, so never one deal's box.
@@ -107,6 +119,7 @@ nonisolated final class TreeParser {
     private var holdsOffSwitch = Set<ObjectIdentifier>()
     private var amountsBefore = [0]
     private var isCapped = false
+    private var tileNames: [ObjectIdentifier: Set<String>] = [:]
 
     init(_ json: [Any], _ bank: DealsBank, _ rules: BankRules) {
         (self.bank, self.rules) = (bank, rules)
@@ -172,7 +185,7 @@ nonisolated final class TreeParser {
 
     private func flatten(_ n: PageNode, hidden: Bool) {
         n.first = leaves.count
-        if n.isOn { on.append(n) }
+        if n.isOn || selectedName(n.attrs["aria-label"] ?? "") != nil { on.append(n) }
         if n.isOffSwitch { offSwitches.append(n) }
         let hidden = hidden || n.attrs["sr"] != nil
         func add(_ text: String, _ kind: Leaf.Kind) {
@@ -309,9 +322,9 @@ nonisolated final class TreeParser {
         if leaves[n.first..<n.end].contains(where: { Words.ad.hits($0.text) }) { return true }
         var at: PageNode? = n
         while let q = at, let p = q.parent, !p.isWholePage {
-            if Words.ad.hits(p.attrs["aria-label"] ?? "") || p.order.contains(where: { ($0 as? String).map(Words.ad.hits) ?? false }) { return true }
-            if let k = p.kids.firstIndex(where: { $0 === q }), k > 0 {
-                let before = p.kids[k - 1]
+            if p.saysAd { return true }
+            if q.placeInParent > 0 {
+                let before = p.kids[q.placeInParent - 1]
                 if before.end - before.first == 1, Words.ad.hits(leaves[before.first].text) { return true }
             }
             at = p
@@ -339,8 +352,11 @@ nonisolated final class TreeParser {
     // slogan beside the sentence looks like a second store.
     private func wholeTile(_ box: PageNode) -> PageNode {
         func names(_ n: PageNode) -> Set<String> {
+            if let known = tileNames[ObjectIdentifier(n)] { return known }
             let part = n.first..<n.end
-            return Set((seenNames(part) + pictureNames(part) + ownNames(n)).map(Words.key))
+            let found = Set((seenNames(part) + pictureNames(part) + ownNames(n)).map(Words.key))
+            tileNames[ObjectIdentifier(n)] = found
+            return found
         }
         lazy var own = names(box)
         func isSameTile(_ p: PageNode) -> Bool {
@@ -478,7 +494,7 @@ nonisolated final class TreeParser {
         var at: PageNode? = n
         while let q = at, !q.isWholePage, q === n || amounts(n) > 0 && amounts(q) == amounts(n) {
             if holdsOffSwitch.contains(ObjectIdentifier(q)) { return true }
-            if q.isItem || q.attrs["tile"] == "box" { return false }
+            if q.isTile, q.parent?.tile == nil { return false }
             at = q.parent
         }
         return false
@@ -609,11 +625,14 @@ nonisolated final class TreeParser {
         var placed = (0, 0)
         var sectionSum: Int?
         var isWholeTab = false
+        // Every deal is under a group whose own count is what was read there.
+        var isEveryGroupWhole = false
 
         func agree(deals: Int, boxes: Int, _ rules: BankRules) -> Bool {
             // A number of offers with no "all" can be a section's, or a filter's.
             // Every place from 1 to the last taken is a count of them all.
             let hasProof = !all.isEmpty || isWholeTab && placed.1 > 0 && placed.0 == placed.1
+                || rules.groupsProve && isWholeTab && isEveryGroupWhole && boxes == deals && elsewhere.allSatisfy { $0 == deals }
             if rules.needsCount, !hasProof { return false }
             return sectioned.0 == sectioned.1 && placed.0 == placed.1 && all.allSatisfy { $0 == deals }
                 && (numbered + ofTotals).allSatisfy { $0 == deals || rules.countsRepeats && $0 == boxes }
@@ -624,13 +643,18 @@ nonisolated final class TreeParser {
         rules.everything.hits(Words.count.groups(text)?[1] ?? text)
     }
 
+    // The tab in "All deals is selected", from a bank that says it that way.
+    private func selectedName(_ label: String) -> String? {
+        rules.groupsProve ? Words.selected.groups(label)?[1] : nil
+    }
+
     private func view(_ boxes: [Box], _ outside: [Int]) -> View {
         let inBoxes = Set(boxes.map { ObjectIdentifier($0.node) })
         var isWholeTab = false
         var hasOtherTab = false
         var isNarrowed = outside.contains { Words.narrowed.hits(leaves[$0].text) }
         for n in on where !n.above(200, where: { inBoxes.contains(ObjectIdentifier($0)) }) {
-            var says = words(n)
+            var says = Self.unique(words(n).map { selectedName($0) ?? $0 })
             if says.isEmpty, n.tag == "input" { says = wordsBeside(n) }
             if says.count != 1 || !isEverything(says[0]) { isNarrowed = true } else if says[0].lowercased().hasPrefix("all") { isWholeTab = true } else { hasOtherTab = true }
         }
@@ -671,6 +695,8 @@ nonisolated final class TreeParser {
         var out = Counts()
         out.isWholeTab = view.isWholeTab
         var heads: [(at: Int, count: Int, isHeading: Bool)] = []
+        // A group with no count, or one that may be closed, can hold deals that aren't here.
+        var hasOtherGroup = false
         for i in outside {
             let text = leaves[i].text
             if let n = everyCount(i) {
@@ -678,18 +704,25 @@ nonisolated final class TreeParser {
             } else if let g = Words.count.groups(text), let n = Words.number(g[2]), n > 0 {
                 if leaves[i].kind == .seen, !leaves[i].node.above(2, where: \.isControl) {
                     heads.append((i, n, leaves[i].node.above(2) { $0.isHeading }))
-                }
+                } else { hasOtherGroup = true }
             } else if let n = Words.numbered.groups(text).flatMap({ Words.number($0[1]) }) {
                 out.numbered.append(n)
-            } else if let n = Words.ofTotal.groups(text).flatMap({ Words.number($0[1]) }), n > 0 { out.ofTotals.append(n) }
+            } else if let n = Words.ofTotal.groups(text).flatMap({ Words.number($0[1]) }), n > 0 {
+                out.ofTotals.append(n)
+            } else if Words.count.hits(text) || leaves[i].hasWords && leaves[i].node.above(4, where: \.isHeading)
+                && !(heads.isEmpty && (Words.title.hits(text) || rules.everything.hits(text))) {
+                hasOtherGroup = true
+            }
         }
 
         let starts = boxes.map(\.node.first)
         let sum = heads.reduce(0) { $0 + $1.count }
         var sections: [(read: Int, count: Int)] = []
+        out.isEveryGroupWhole = !hasOtherGroup && heads.first.map { h in starts.allSatisfy { $0 > h.at } } ?? false
         for (k, h) in heads.enumerated() {
             let next = k + 1 < heads.count ? heads[k + 1].at : leaves.count
             let read = starts.filter { (h.at..<next).contains($0) }.count
+            if !h.isHeading || read != h.count { out.isEveryGroupWhole = false }
             // A count for the whole page, with the counted sections under it.
             if read == 0, h.isHeading, heads.count > 1, h.count * 2 == sum { sections.append((boxes.count, h.count)) }
             // A row of filters has counts too, with no deals under each.
@@ -729,6 +762,8 @@ nonisolated final class TreeParser {
         if !l.hasWords || isOff(i) { return true }
         if !Scrub.isWhole(l.text) { return false }
         if l.kind == .label, Words.region.hits(l.text) { return true }
+        if let name = selectedName(l.text), isEverything(name) { return true }
+        if let own = rules.ownLines, own.hits(l.text) { return true }
         if Words.category.hits(l.text), l.node.above(2, where: \.isControl) { return true }
         return [
             Words.title, rules.everything, Words.allNumbered, Words.numbered, Words.numberedOf, Words.count, Words.section, Words.endSoon, Words.control, Words.signOut, Words.ad,

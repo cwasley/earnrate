@@ -1755,6 +1755,313 @@ describe.skipIf(process.platform !== 'darwin')(
         }
     })
 
+    describe('U.S. Bank: deals in counted groups', () => {
+      const html = fixture('usbank-groups.html')
+      // One tile as the bank builds it, with its wrappers and its own mark.
+      const card = (name: string, mark: string, extra = '') =>
+        `<section><button aria-label="Non Favorited deal"></button><button aria-disabled="false" aria-label="Offer from ${name} 5% cash back"><img alt="${name}" /><section><p>${name}</p><p>5% cash back</p></section></button><div class="vicinityCard__activate--button"><p class="vicinityCard__activate--text"><span>Online only</span></p>${mark}</div>${extra}</section>`
+      const YES =
+        '<span class="vicinityCard__activated-offer" data-testid="activated-offer"></span>'
+      const NO =
+        '<span class="vicinityCard__activate-offer" data-testid="activate-offer"><svg><title>Activate Offer</title></svg></span>'
+      const save = (share: Page) => {
+        const out = saveDeals({
+          deals: null,
+          share,
+          cardId: USBANK_CARD,
+          wallet: WALLET,
+          readOn: '2026-12-22',
+          today: '2026-12-22',
+        })
+        if (!out.ok) throw new Error(out.reason)
+        return out.deals.deals
+      }
+
+      test('the title and the favorite button add no terms', () => {
+        const out = deals(html, USBANK)
+        expect(out.deals).toHaveLength(15)
+        expect(byStore(out, 'terms')).toEqual({
+          'Tidewater Hotel': 'Online only',
+          'Gull & Anchor Inn': null,
+          'Paper Lantern Tours': 'Online only',
+          'Velvet Curtain Cinema': 'In store only',
+          'Marble Run Arcade': null,
+          'Harbor Drug': null,
+          'Little Fox Books': 'Online only',
+          'Northside Pets': 'Online only',
+          'Juniper Hound Supply': null,
+          Dining: null,
+          Grocery: null,
+          'Fern Bakery': 'In store only',
+          'Gas / EV Charging': null,
+          'Copper Kettle Fuel': 'Pay at pump only',
+          'Willow Street Florist': null,
+        })
+      })
+
+      test('a limit in the title still marks its deals', () => {
+        for (const title of [
+          'Your online-only cash-back deals',
+          'New customer cash-back deals',
+          'Your cash-back deals on your first purchase',
+        ])
+          for (const d of deals(
+            html.replace('Your cash-back deals', title),
+            USBANK,
+          ).deals)
+            expect(d.terms).toContain(MORE)
+      })
+
+      test('a group with a limit in its heading marks only its own deals', () => {
+        const out = deals(html.replace('Travel (3)', 'New members (3)'), USBANK)
+        expect(out.deals.map((d) => d.terms?.endsWith(MORE) ?? false)).toEqual(
+          Array.from({ length: 15 }, (_, i) => i < 3),
+        )
+      })
+
+      test('ends and ways to pay come through saveDeals', () => {
+        const saved = save(deals(html, USBANK))
+        expect(saved).toHaveLength(15)
+        const by = Object.fromEntries(saved.map((d) => [d.store, d]))
+        expect(by).toMatchObject({
+          'Tidewater Hotel': {
+            ends: { date: '2026-12-29' },
+            channel: 'online',
+            unclear: false,
+          },
+          'Paper Lantern Tours': {
+            ends: { date: '2026-12-22' },
+            channel: 'online',
+            unclear: false,
+          },
+          'Little Fox Books': { ends: { date: '2026-12-24' } },
+          'Fern Bakery': { ends: null, channel: 'in_store', unclear: false },
+          'Copper Kettle Fuel': {
+            terms: 'Pay at pump only',
+            channel: null,
+            unclear: true,
+          },
+        })
+        expect(saved.filter((d) => d.unclear)).toHaveLength(1)
+      })
+
+      test('a category is the store only when the label says the offer is from it', () => {
+        const store = (line: string, label: string) => {
+          const out = read(
+            grid(
+              `<div><button aria-label="${label}"><p>${line}</p><p>5% cash back</p></button></div>`,
+            ),
+            USBANK,
+          )
+          return 'deals' in out ? out.deals.map((d) => d.store) : out.refused
+        }
+        expect(store('Dining', 'Offer from Dining 5% cash back')).toEqual([
+          'Dining',
+        ])
+        expect(store('Dining', 'Dining 5% cash back')).toBe('nothing')
+        expect(store('Harbor Drug', 'Offer from Dining 5% cash back')).toBe(
+          'nothing',
+        )
+        expect(store('Hi Jordan', 'Offer from Hi Jordan 5% cash back')).toBe(
+          'nothing',
+        )
+      })
+
+      test("a deal's own mark says whether it is added, never its wrappers", () => {
+        const out = deals(html, USBANK)
+        expect(out.deals.filter((d) => d.added).map((d) => d.store)).toEqual([
+          'Tidewater Hotel',
+          'Velvet Curtain Cinema',
+          'Harbor Drug',
+          'Juniper Hound Supply',
+        ])
+        expect(out.deals.filter((d) => d.added === null)).toEqual([])
+      })
+
+      test.each([
+        ['added', YES, true],
+        ['not added', NO, false],
+        [
+          'not added, with no words',
+          '<span data-testid="activate-offer"></span>',
+          false,
+        ],
+        ['both', YES + NO, null],
+        [
+          'both, with no words',
+          `${YES}<span data-testid="activate-offer"></span>`,
+          null,
+        ],
+        ['neither', '', null],
+        ['added beside Activate', `${YES}<button>Activate</button>`, null],
+        [
+          'not added beside Activated',
+          '<span data-testid="activate-offer"></span><p>Activated</p>',
+          null,
+        ],
+        [
+          'added, with a switch that is off',
+          `${YES}<div role="switch" aria-checked="false"></div>`,
+          null,
+        ],
+        [
+          'a negated name',
+          '<span data-testid="not-activated-offer"></span>',
+          false,
+        ],
+        [
+          'added, with a class that says it is not',
+          '<span class="activated-offer--false" data-testid="activated-offer"></span>',
+          null,
+        ],
+        [
+          'added, beside the button to activate it',
+          '<span data-testid="activated-offer"></span><span class="activate-offer-button"></span>',
+          null,
+        ],
+        [
+          'not added, beside a badge that says it is',
+          '<span data-testid="activate-offer"></span><span class="activated-badge"></span>',
+          null,
+        ],
+      ])('own mark: %s', (_name, mark, added) => {
+        expect(
+          deals(page(`<main>${card('Shop A', mark)}</main>`), USBANK).deals.map(
+            (d) => d.added,
+          ),
+        ).toEqual([added])
+      })
+
+      const status = (body: string) => deals(body, USBANK).status
+
+      test('is full when every group holds what it counts', () => {
+        expect(deals(html, USBANK)).toMatchObject({
+          page: 'offers',
+          status: 'full',
+          pageSays: null,
+        })
+      })
+
+      test.each<[string, string | RegExp, string]>([
+        ['a group one short', 'Shopping (4)', 'Shopping (5)'],
+        ['a group one over', 'Shopping (4)', 'Shopping (3)'],
+        [
+          'two groups off by one',
+          /Travel \(3\)|Entertainment \(2\)/g,
+          'Travel (4)',
+        ],
+        ['a group with no count', 'Travel (3)', 'Travel'],
+        ['a group with none loaded', '<footer>', '<h2>Home (4)</h2><footer>'],
+        [
+          'a closed group',
+          '<footer>',
+          '<button><h2>Home (4)</h2></button><footer>',
+        ],
+        [
+          'an uncounted group with none loaded',
+          '<footer>',
+          '<h2>Ending soon</h2><footer>',
+        ],
+        [
+          'a search typed',
+          '<input type="text" />',
+          '<input type="text" value="x" />',
+        ],
+        [
+          'another tab',
+          '<span aria-label="All deals is selected">All deals</span>',
+          '<span aria-label="Activated deals is selected">Activated deals</span>',
+        ],
+        [
+          'a second tab',
+          '<form',
+          '<b aria-label="Travel is selected"></b><form',
+        ],
+        ...[
+          '<h2><button aria-expanded="false">Home</button></h2>',
+          '<h2><button aria-pressed="false">Home</button></h2>',
+          '<button><h2>Home</h2></button>',
+          '<h2>Home (0)</h2>',
+          '<button>Home (0)</button>',
+          '<h2>Favorites</h2>',
+          '<h2>Just added</h2>',
+          '<h2>Your deals</h2>',
+        ].map((group): [string, string, string] => [
+          `a group that may hold more: ${group}`,
+          '<footer>',
+          `${group}<footer>`,
+        ]),
+        [
+          'a tab not said to be on',
+          'aria-label="All deals is selected"',
+          'aria-label="All deals"',
+        ],
+        ['a filter', '<form', '<p>Deals for one card</p><form'],
+        ['more to load', '<footer>', '<button>Show more</button><footer>'],
+        ['another count of them all', '<form', '<p>All 20 deals</p><form'],
+        [
+          'a tile that cannot be read',
+          /<p>Harbor Drug<\/p>/,
+          '<p>Harbor Mart</p>',
+        ],
+      ])('is partial with %s', (_name, from, to) => {
+        const changed = html.replaceAll(
+          typeof from === 'string' ? from : new RegExp(from.source, 'g'),
+          to,
+        )
+        expect(changed).not.toBe(html)
+        expect(status(changed)).toBe('partial')
+      })
+
+      test('is partial when a repeat fills a group', () => {
+        const group = (name: string, ...stores: string[]) =>
+          `<div><h2>${name} (${String(stores.length)})</h2><div>${stores.map((s) => card(s, NO)).join('')}</div></div>`
+        const load = (...last: string[]) =>
+          status(
+            page(
+              `<button><span aria-label="All deals is selected">All deals</span></button><section>${group('Travel', 'Shop A', 'Shop B')}${group('Shopping', ...last)}</section>`,
+            ),
+          )
+        expect(load('Shop C', 'Shop D')).toBe('full')
+        expect(load('Shop C', 'Shop A')).toBe('partial')
+      })
+
+      test('is no proof on Chase', () => {
+        const body = (tag: string) =>
+          grid(
+            `<h2>Travel (2)</h2>${boxes(2)}`,
+            `<button><span ${tag}>All offers</span></button>`,
+          )
+        for (const tag of [
+          'aria-label="All offers is selected"',
+          'aria-selected="true"',
+        ])
+          expect(deals(body(tag)).status).toBe('partial')
+      })
+    })
+
+    test('a switch that is off beside an article in its list item counts', () => {
+      const off = '<div role="switch" aria-checked="false"></div>'
+      const li = (i: number, extra: string) =>
+        `<li><article><h3>${shop(i)}</h3><p>5% cash back</p><p>Activated</p></article>${extra}</li>`
+      expect(
+        deals(
+          page(`<main><ul>${li(0, off)}${li(1, '')}</ul></main>`),
+          USBANK,
+        ).deals.map((d) => d.added),
+      ).toEqual([null, true])
+    })
+
+    test('nine deals beside thousands of labels take no time', () => {
+      const html = grid(
+        boxes(9) + '<i aria-label="Some words"></i>'.repeat(15_000),
+      )
+      const { json } = readPage(html, CHASE)
+      const start = performance.now()
+      expect(JSON.parse(parse(json))).toMatchObject({ page: 'offers' })
+      expect(performance.now() - start).toBeLessThan(4000)
+    })
+
     test('a signed-out page is refused, whatever it advertises', () => {
       const out = refused(fixture('signed-out.html'))
       expect(out).toMatchObject({ refused: 'signed_out', bank: 'chase' })

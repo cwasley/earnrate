@@ -78,21 +78,22 @@ nonisolated enum Words {
     static let sentenceAmount = re("(?:earn|get|receive)\\s+(?:a |an )?((?:up to )?(?:\(money)|\\d[\\d,]*)\\s*(?:additional |bonus )?(?:points|miles|cash back|back|statement credit))\\b")
     // A label naming a store and its amount together, such as "3 of 86 Fern Bakery 10% cash back".
     static let inLabel = re("^(?:\\d+ of \\d+[.,:]?\\s*)?(.*?)[,.:]?\\s*((?:up to\\s+)?\(money)\\s*(?:cash )?back)\\b(.*)$")
-    static let labelVerb = re(#"^(?:add|activate|added|activated|view|see|open|select)\b.*?\b(?:for|from|at)\s+|^(?:add|activate)\s+"#)
+    static let labelVerb = re(#"^(?:add|activate|added|activated|view|see|open|select)\b.*?\b(?:for|from|at)\s+|^(?:add|activate)\s+|^offer from\s+"#)
+    static let offerFrom = re(#"^offer from\s"#)
     static let labelLead = re(#"[,.:]?\s*(?:earn|get|save|for|[-–])\s*$"#)
     static let placeLead = re(#"^\d{1,4} of \d{1,4}\b[.,:]?"#)
     static let anAmount = re("(?:up to\\s+)?\(money)(?:\\s*(?:cash back|back|statement credit)\\b)?")
     static let countdown = re(#"(\d+)\s?([dhwm])(?:ays?|rs?|ours?|eeks?|onths?)?(?: (?:left|remaining))?$"#)
     static let ofTotal = re(#"(?<!page )(?<!slide )(?<!step )\b\d[\d,]* of (\d[\d,]*)\b"#)
     static let place = re(#"^(\d{1,4}) of (\d{1,4})\b"#)
-    static let expiry = re(#"^(?:offer |deal )?(?:exp\.|(?:expires|expiration|exp|ends|valid (?:thru|through|until|to))\b):?\s*(?:on )?.*(?:\d|today|tomorrow).*$"#)
+    static let expiry = re(#"^(?:offer |deal )?(?:exp\.|(?:expires|expiring|expiration|exp|ends|valid (?:thru|through|until|to))\b):?\s*(?:on )?.*(?:\d|today|tomorrow).*$"#)
     static let left = re(#"\b\d{1,3}\s?(?:d|days?|h|hrs?|hours?) (?:left|remaining)\b"#)
     // An end and nothing else. Whatever follows it in a line is a term.
     static let end = re("(?<![\\p{L}\\d])(?:(?:offer |deal )?\(endLead)\\s*\(endDay)|\\d{1,3}\\s?(?:d|days?|h|hrs?|hours?) (?:left|remaining)|last day)(?=$|[\\s,;:)·]|\\.(?!\\d))")
     static let endLeadOnly = re("^(?:offer |deal )?\(endLead)\\s*")
     static let endSoon = re(#"^(?:(?:offer|deal) )?(?:expir(?:ing|es)|end(?:ing|s)) soon$|^last chance$"#)
     static let over = re("^(?:(?:this )?(?:offer|deal) )?(?:has |is )?(?:expired|ended)(?::? (?:on )?(?:\(endDay)|yesterday|\\d{1,3} days? ago))?[.!]?$")
-    private static let endLead = #"(?:exp\.|(?:expires|expiration(?: date)?|exp|ends|(?:valid|good) (?:thru|through|until|to))\b):?(?: (?:on|in|by)\b)?"#
+    private static let endLead = #"(?:exp\.|(?:expires|expiring|expiration(?: date)?|exp|ends|(?:valid|good) (?:thru|through|until|to))\b):?(?: (?:on|in|by)\b)?"#
     private static let month = #"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"#
     private static let endDay = "(?:(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,? )?(?:\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{4}|\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2})?|\\d{4}-\\d{1,2}-\\d{1,2}|\(month) \\d{1,2}(?:st|nd|rd|th)?(?:,? \\d{4}\\b)?|\(month),? \\d{4})(?:,? (?:at )?\\d{1,2}(?::\\d{2})? ?[ap]\\.?m\\.?(?: ?(?:et|ct|mt|pt|est|cst|mst|pst))?)?|today|tomorrow|\\d{1,3} ?(?:d|days?|h|hrs?|hours?|weeks?|months?))"
     static let condition = re(#"^(?:in[- ]?store.*|online|online(?: only| or .*| & .*| and .*|[,.].*)|(?:pay at pump|in[- ]?app|app|new (?:customers?|members?)|select locations?|curbside|delivery|pickup) only|min(?:imum)?\b.*\$.*|max(?:imum)?\b.*\$.*|\$[\d,.]+ (?:min|max).*|up to \$.*(?:total|max).*|on (?:a |your |purchases? ).*|valid (?:at|on|for|in|only) .*|once per .*|limit \d.*|one[- ]time .*|exclusions .*)$"#)
@@ -101,7 +102,7 @@ nonisolated enum Words {
     static let chrome = re(#"^(?:(?:new|exclusive|limited time)(?: offer| deal)?|(?:just|newly|recently) added|popular|trending|featured|last chance|view (?:details|all|offer|deal|map|activity|more).*|see (?:more|all|details).*|show (?:more|all|deal|details).*|terms(?: and conditions)?(?: apply)?\.?|learn more|explore now|(?:not )?(?:add|activate|enroll)(?:ed|d)?(?: to (?:your )?card| offer| deal| to favorites| now)?|expir(?:ing|es) soon|ending soon|advertisement|recommended|favou?rites?|(?:un)?favou?rite|redeemed|expired|opens? .*(?:window|tab|dialog|modal|overlay).*|(?:.* )?(?:logo|icon|image|banner)|button|link|search(?: .*)?|filter|feedback|select|sort by|more categories|now|shop now|details|close|loading\b.*|back to top|get|earn|save|merchant|store|brand|retailer|company|offer|deal|[^\p{L}\d]*)$"#)
     // Words on a deal's controls and badges, which say nothing of the deal. Only
     // whole phrases: a wildcard here could hide a limit.
-    static let control = re(#"^(?:(?:view|see|show|open)(?: (?:all|more|full|offer|deal|this))*(?: (?:details?|offers?|deals?|terms|map|activity))?|learn more|explore now|shop(?: now)?|(?:more )?info(?:rmation)?|details|(?:see )?(?:offer )?terms(?: (?:and|&) conditions)?(?: apply)?|(?:new|exclusive|limited time|featured|popular|trending)(?: offer| deal)?|(?:just|newly|recently) added|(?:(?:add to|remove from|save to) |un)?favou?rites?|save|close|back to top|opens? (?:in )?an? (?:new )?(?:window|tab|dialog|modal|overlay)|(?:plus|check(?:mark| mark)?|heart|star|arrow|chevron)(?: (?:left|right|up|down))?)(?: (?:icon|button|link|image))?$"#)
+    static let control = re(#"^(?:(?:view|see|show|open)(?: (?:all|more|full|offer|deal|this))*(?: (?:details?|offers?|deals?|terms|map|activity))?|learn more|explore now|shop(?: now)?|(?:more )?info(?:rmation)?|details|(?:see )?(?:offer )?terms(?: (?:and|&) conditions)?(?: apply)?|(?:new|exclusive|limited time|featured|popular|trending)(?: offer| deal)?|(?:just|newly|recently) added|(?:(?:add to|remove from|save to) |un)?favou?rites?|(?:(?:non|not|un)[ -]?)?favou?rited(?: (?:offer|deal))?|save|close|back to top|opens? (?:in )?an? (?:new )?(?:window|tab|dialog|modal|overlay)|(?:plus|check(?:mark| mark)?|heart|star|arrow|chevron)(?: (?:left|right|up|down))?)(?: (?:icon|button|link|image))?$"#)
     // What's left of a control's label without the store and amount in it.
     private static let filler = Set("get earn add activate enroll added activated enrolled view see open details offer deal button link logo image icon merchant brand company retailer at from for with to the this a an your my card".split(separator: " ").map(String.init))
     static func isFiller(_ s: String) -> Bool { s.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" && $0 != "’" }.allSatisfy { filler.contains(String($0)) } }
@@ -113,13 +114,14 @@ nonisolated enum Words {
     static let suggestion = re(#"^(?:you (?:may|might)\b.*|(?:recommended|suggested|picked|selected|chosen|curated|handpicked)\b.*|(?:more|other|similar|new|popular|trending|top|featured|available|additional|related)\b.*\b(?:offers|deals)\b.*|(?:explore|discover)\b.*\b(?:offers|deals|more)\b.*|more to (?:explore|love|like)\b.*|(?:offers|deals) (?:for|you)\b.*|based on .*|because you .*|(?:just )?for you|not (?:yet )?(?:added|activated)\b.+)$"#)
     static let account = re(#"\bbalance\b|\bavailable (?:cash|credit|now|rewards)\b|\bcredit limit\b|\bminimum payment\b|\bpayment due\b|\(\s*[.•*…\u2062-]+\s*\)"#)
     static let count = re(#"^(.{2,60}?)\s*\((\d{1,3}(?:,\d{3})+|\d{1,5})\)(?:\s+view all)?$"#)
+    static let selected = re(#"^(.{2,60}) is selected$"#)
     // Headings over a section of deals, all of which are read.
     static let section = re(#"^(?:(?:just |picked |recommended |suggested |new )?for you|you (?:may|might) also like|more to explore|(?:expiring|ending) soon)$"#)
     static let allNumbered = re(#"^(?:showing |viewing )?all (\d[\d,]*) (?:cash back |merchant )?(?:offers|deals)$"#)
     static let numbered = re(#"^(?:showing |viewing )?(\d[\d,]*) (?:total |available |cash back |merchant )?(?:offers|deals|results)(?: available| found| for you)?$"#)
     static let numberedOf = re(#"^(?:showing |viewing )?\d[\d,]*(?: ?[-–] ?\d[\d,]*)? of \d[\d,]*(?: (?:offers|deals|results))?$"#)
     // The heading over the whole page, which says nothing about its deals.
-    static let title = re(#"^(?:(?:my|your|chase|u\.?s\.? bank|merchant|cash back) )*(?:offers|deals)$"#)
+    static let title = re(#"^(?:(?:my|your|chase|u\.?s\.? bank|merchant|cash[ -]back) )*(?:offers|deals)$"#)
     // The page holds more than it shows, or shows only part of it.
     static let more = re(#"^(?:loading\b.*|(?:see|show|load|view)\s+(?:\d+ )?(?:more|all|additional)\b(?!.*\b(?:terms|details)\b).*|more (?:offers|deals)|page \d.*|next(?: page)?|pagination\b.*|go to page\b.*|.*\(\d[\d,]*\)\s+view all)$"#)
     static let narrowed = re(#"^(?:(?:\d[\d,]* )?(?:search )?(?:results?|matches)\b.*|showing (?:results|matches)\b.*|filter(?:ed|ing) by\b.*|(?:clear|reset|remove)\b.*\b(?:filters?|search|all)\b.*|clear|[1-9]\d* filters?(?: (?:applied|on|selected))?|filters? \([1-9]\d*\))$"#)
@@ -218,7 +220,10 @@ nonisolated struct LabelPair {
     let rest: String
 
     init?(_ label: String) {
-        guard let g = Words.inLabel.groups(label), !Words.inLabel.hits(g[3]), let store = Words.name(Self.lead(g[1])) else { return nil }
+        guard let g = Words.inLabel.groups(label), !Words.inLabel.hits(g[3]) else { return nil }
+        let said = Self.lead(g[1])
+        // "Offer from Dining" says outright that a category is who gives the deal.
+        guard let store = Words.name(said) ?? (Words.offerFrom.hits(g[1]) && Words.category.hits(said) ? said : nil) else { return nil }
         (self.store, amount, rest) = (store, g[2], g[3])
     }
 

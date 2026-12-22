@@ -109,6 +109,11 @@ nonisolated struct BankRules: Sendable {
     var needsCount: Bool
     // The name of a tab or heading that holds every deal, without its count.
     var everything: NSRegularExpression
+    // With the tab for every deal on, groups that each hold what their own
+    // heading counts are proof of a full page too.
+    var groupsProve = false
+    // Lines of the bank's own page that say nothing of which deals it lists.
+    var ownLines: NSRegularExpression?
 }
 
 nonisolated protocol BankReader {
