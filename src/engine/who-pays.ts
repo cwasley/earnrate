@@ -139,6 +139,7 @@ function validBill(
     expected.source === merchant.source &&
     expected.channel === merchant.channel &&
     expected.channelWords === merchant.channelWords &&
+    expected.said?.words === merchant.said?.words &&
     expected.place?.abroad === merchant.place?.abroad &&
     expected.likelyMcc === merchant.likelyMcc &&
     expected.accepts?.join() === merchant.accepts?.join() &&

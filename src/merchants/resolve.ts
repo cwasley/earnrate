@@ -2,6 +2,7 @@ import type { Channel, MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
 import { stripProcessorPrefixes } from './descriptor.ts'
+import { withSaid } from './said.ts'
 import type { Merchant } from '../schema/merchant.ts'
 
 // "Café" finds "cafe" and "Häagen-Dazs" "haagen dazs": accents are dropped.
@@ -14,8 +15,9 @@ export function normalizeMerchantName(input: string): string {
   const name = unaccented(stripProcessorPrefixes(input))
     .toLowerCase()
     .trim()
-    .replace(/^https?:\/\//, '')
+    .replace(/^https?:\/\/(?:[^/\s]*@)?/, '')
     .replace(/^www\./, '')
+    .replace(/^([^\s/?#:]+\.[a-z]{2,})[?#:]\S*/, '$1')
     .replace(/^apple\.com\/bill\b/, 'apple.com bill')
     .replace(/\/.*$/, '')
     .replace(/['’]/g, '')
@@ -90,6 +92,7 @@ const WHOLE_NAMES: Record<string, string> = {
   budget: 'budget',
   national: 'national-car-rental',
   youtube: 'youtube-premium',
+  'youtube.com': 'youtube-premium',
 }
 
 const CRUISE = 'travel.cruise'
@@ -428,6 +431,22 @@ function siteBooking(
     : undefined
 }
 
+// An accented or foreign letter in a web address makes it another site's,
+// though names are matched without their accents.
+const LOOKALIKE_ADDRESS =
+  /^\s*(?:https?:\/\/)?(?=[^\s/]*[^\x20-\x7e])[^\s/]+\.[a-z]{2,}(?:[/?#:]\S*)?\s*$/i
+
+// "netflix-billing.com" reads as Netflix and a word once its hyphen is
+// dropped, so an address with one has to be a store's own.
+const HYPHENATED_ADDRESS =
+  /^\s*(?:https?:\/\/)?(?=[^\s/]*-)[a-z0-9.-]+\.[a-z]{2,}(?:[/?#:]\S*)?\s*$/i
+
+const strangersAddress = (catalog: Catalog, input: string): boolean =>
+  HYPHENATED_ADDRESS.test(input) &&
+  [catalog.merchants.overrides, catalog.merchants.seed].every(
+    (list) => !buildIndex(list).has(normalizeMerchantName(input)),
+  )
+
 const unknownPlace = (
   input: string,
   channel: Channel | null,
@@ -452,6 +471,8 @@ export function resolveMerchant(
   channel: Channel | null,
   placeKind: string | null = null,
 ): MerchantResolution {
+  if (LOOKALIKE_ADDRESS.test(input) || strangersAddress(catalog, input))
+    return unknownPlace(input, channel)
   const allowCruise =
     placeKind === null ? undefined : CRUISE_PLACE_KINDS.has(placeKind)
   const onboard = allowCruise === false ? null : ONBOARD_WORD.exec(input)
@@ -960,14 +981,55 @@ export const namesUsState = (words: string): boolean => {
 const CHANNEL_AT_END =
   /^(.+?)\s+(in store|in-store|in stores|in person|in app|in the app)$/i
 
+// The store some words are or start with, and the part that names it.
+export const knownStore = (
+  catalog: Catalog,
+  words: string,
+  whole = false,
+): Found | null => {
+  const overrides = buildIndex(catalog.merchants.overrides)
+  const seeds = buildIndex(catalog.merchants.seed)
+  if (!whole) return lookup(overrides, words) ?? lookup(seeds, words)
+  const merchant = overrides.get(words) ?? seeds.get(words)
+  return merchant ? { key: words, merchant } : null
+}
+
 // What someone typed: a store earnrate knows, else a category word
 // ("restaurants", "gas"), else unrecognized, with where it's paid when the
-// text ends in one ("in paris", "abroad").
+// text ends in one ("in paris", "abroad"), and the other words that say
+// what's bought or where. A map's name for a place (`placeKind`) has none.
 export function resolvePlace(
   catalog: Catalog,
   text: string,
   channel: Channel | null,
   placeKind: string | null = null,
+): MerchantResolution {
+  const found = placeNamed(catalog, text, channel, placeKind)
+  return placeKind === null
+    ? withSaid(catalog, text, found, (t) => resolvePlace(catalog, t, channel))
+    : found
+}
+
+// `resolvePlace` for text a person typed. Words it can't place may name
+// another business ("delta dental"), so the answer isn't sure. A map's name
+// for a store it has already matched ("Target Optical") goes to
+// `resolvePlace` and stays sure.
+export function resolveTyped(
+  catalog: Catalog,
+  text: string,
+  channel: Channel | null,
+): MerchantResolution {
+  const found = resolvePlace(catalog, text, channel)
+  return found.said?.kind === null && found.confidence === 'high'
+    ? { ...found, confidence: 'medium' }
+    : found
+}
+
+function placeNamed(
+  catalog: Catalog,
+  text: string,
+  channel: Channel | null,
+  placeKind: string | null,
 ): MerchantResolution {
   const asGiven = resolveWords(catalog, text, channel, placeKind)
   const how = CHANNEL_AT_END.exec(text.trim())
@@ -979,7 +1041,7 @@ export function resolvePlace(
     )
       return asGiven
     const [, head = '', words = ''] = how
-    const found = resolvePlace(
+    const found = placeNamed(
       catalog,
       head,
       channel ?? (/app/i.test(words) ? 'online' : 'in_store'),
@@ -1020,7 +1082,7 @@ export function resolvePlace(
   )
     return asGiven
   const qualified = CHANNEL_AT_END.test(head)
-    ? resolvePlace(catalog, head, channel, placeKind)
+    ? placeNamed(catalog, head, channel, placeKind)
     : null
   const resolved =
     qualified?.channelWords &&

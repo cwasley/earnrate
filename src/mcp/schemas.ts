@@ -41,6 +41,15 @@ export const MerchantResolutionSchema = z.object({
     .nullable(),
   place: z.object({ words: z.string(), abroad: z.boolean() }).optional(),
   channelWords: z.string().optional(),
+  said: z
+    .object({
+      words: z.string(),
+      kind: z.string().nullable(),
+      at: z.string().nullable(),
+      of: z.string().optional(),
+      cards: z.array(z.string()).optional(),
+    })
+    .optional(),
   bookedThrough: z
     .object({
       brand: z.string().nullable(),

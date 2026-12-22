@@ -44,7 +44,7 @@ import { llmEnabled, openLlmSession } from '../merchants/from-env.ts'
 import { missedPath, missLogAt } from '../merchants/missed.ts'
 import {
   namedWithNumber,
-  resolvePlace,
+  resolveTyped,
   withCallerCategory,
 } from '../merchants/resolve.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -376,7 +376,7 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
   }
 
   let merchant: MerchantResolution = withCallerCategory(
-    resolvePlace(catalog, purchase.merchant, purchase.channel),
+    resolveTyped(catalog, purchase.merchant, purchase.channel),
     options.category,
     catalog,
   )

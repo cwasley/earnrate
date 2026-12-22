@@ -21,7 +21,7 @@ import {
 } from '../../src/engine/text.ts'
 import type { RankedCard, Recommendation } from '../../src/engine/types.ts'
 import {
-  resolvePlace,
+  resolveTyped,
   withCallerCategory,
 } from '../../src/merchants/resolve.ts'
 import type { PaymentMethod } from '../../src/schema/card.ts'
@@ -100,7 +100,7 @@ export function askWallet(
       payment,
     },
     withCallerCategory(
-      resolvePlace(catalog, merchant, null),
+      resolveTyped(catalog, merchant, null),
       kind === null ? null : kindCategory(kind),
       catalog,
     ),

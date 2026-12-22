@@ -2821,6 +2821,477 @@ offer_days:
       - url: https://www.verizon.com/financial-services/verizon-visa-card/
         quote: 'make one purchase within 90 days to receive the $150 statement credit.'
 
+# Words typed with a store that change what's bought or where: "delta gift
+# card", "target pharmacy", "starbucks in target", "netflix through apple".
+# `kinds` says how each is found and the sentence the answer says; `terms`
+# is what each card's own terms say about it (src/schema/perks.ts). Only what
+# the issuer states: Amex's cards that say a restaurant inside a hotel "may
+# not" earn are left out, so those answers stay unsure. A card that earns
+# nothing on gift cards quotes the clause about earning, not the one about
+# its welcome offer.
+purchase_words:
+  kinds:
+    - id: gift-cards
+      name: gift cards
+      words:
+        [
+          gift card,
+          gift cards,
+          giftcard,
+          giftcards,
+          e gift card,
+          e gift cards,
+          egift card,
+          egift cards,
+          egift,
+          gift certificate,
+          gift certificates,
+        ]
+      note: Some cards earn less on gift cards, or nothing. earnrate applies the terms it has.
+    - id: pharmacy
+      name: pharmacy purchases
+      words: [pharmacy, prescription, prescriptions]
+      may_code_as: drugstore
+      note: A pharmacy counter with its own store code may post as a drugstore.
+    - id: counter
+      name: purchases at a counter inside
+      counters: [dining, drugstore, bakery, liquor_store, salons]
+      note: A counter with its own store code may post as its own kind of store.
+    - id: inside
+      name: stores inside another business
+      beside: inside
+      hosts:
+        [
+          travel.hotels,
+          superstore,
+          grocery.supermarket,
+          warehouse_club,
+          department_store,
+          convenience_store,
+          drugstore,
+          gas,
+          entertainment,
+          movie_theaters,
+        ]
+      note: A store inside another business may post as that business.
+    - id: billed-by-another
+      name: purchases billed by another company
+      beside: biller
+      known_as: { apple: apple-services }
+      note: Billed by another company, it may not earn the rate for the service itself.
+  terms:
+    - card: amex-blue-business-cash
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/bluebusinesscash-credit-card/45094-9-0
+          quote: 'purchases of travelers checks, purchases or reloading of prepaid cards, purchases of gift cards'
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/bluebusinesscash-credit-card/45094-9-0
+          quote: 'Eligible purchases do NOT include fees or interest charges'
+    - card: amex-blue-business-plus
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/bluebusinessplus-credit-card/45094-9-0
+          quote: 'purchases of travelers checks, purchases or reloading of prepaid cards, purchases of gift cards'
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/bluebusinessplus-credit-card/45094-9-0
+          quote: 'Eligible purchases do NOT include fees or interest charges'
+    - card: amex-blue-cash-everyday
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-everyday-credit-card/25330-10-0
+          quote: 'cash advances, purchases of traveler’s checks, purchases or reloading of prepaid cards, purchases of other cash equivalents, gift cards'
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-everyday-credit-card/25330-10-0
+          quote: 'Eligible purchases do NOT include fees or interest charges'
+    - card: amex-blue-cash-preferred
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-preferred-credit-card/25330-10-0#offer-terms
+          quote: 'cash advances, purchases of traveler’s checks, purchases or reloading of prepaid cards, purchases of other cash equivalents, gift cards'
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-preferred-credit-card/25330-10-0#offer-terms
+          quote: 'Eligible purchases do NOT include fees or interest charges'
+    - card: amex-delta-skymiles-blue
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-blue-american-express-card/25330-10-0#offer-terms
+          quote: 'Eligible purchases do NOT include fees or interest charges, cash advances, purchases of travelers checks, purchases of gift cards'
+    - card: amex-delta-skymiles-gold-business
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+          quote: 'Eligible purchases do NOT include fees or interest charges, cash advances, purchases of travelers checks, purchases of gift cards'
+    - card: amex-delta-skymiles-gold
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-gold-american-express-card/25330-10-0#offer-terms
+          quote: 'Eligible purchases do NOT include fees or interest charges, cash advances, purchases of travelers checks, purchases of gift cards'
+    - card: amex-delta-skymiles-platinum-business
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+          quote: 'Eligible purchases do NOT include fees or interest charges, cash advances, purchases of travelers checks, purchases of gift cards'
+    - card: amex-delta-skymiles-platinum
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-platinum-american-express-card/25330-10-0#offer-terms
+          quote: 'Eligible purchases do NOT include fees or interest charges, cash advances, purchases of travelers checks, purchases of gift cards'
+    - card: amex-delta-skymiles-reserve-business
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+          quote: 'Eligible purchases do NOT include fees or interest charges, cash advances, purchases of travelers checks, purchases of gift cards'
+    - card: amex-delta-skymiles-reserve
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-reserve-american-express-card/25330-10-0#offer-terms
+          quote: 'Eligible purchases do NOT include fees or interest charges, cash advances, purchases of travelers checks, purchases of gift cards'
+    - card: amex-gold
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+          quote: 'Eligible purchases do NOT include fees or interest charges, cash advances, person to person payments, purchases of gift cards'
+    - card: amex-hilton-honors-aspire
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-aspire-credit-card/25330-10-0#offer-terms
+          quote: 'cash advances, purchases of travelers checks, purchases or reloading of prepaid cards, purchases of gift cards'
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-aspire-credit-card/25330-10-0#offer-terms
+          quote: 'Eligible purchases do NOT include fees or interest charges'
+    - card: amex-hilton-honors-business
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/hilton-honors-american-express-business-credit-card/45094-9-0#offer-terms
+          quote: 'purchases of travelers checks, purchases or reloading of prepaid cards, purchases of gift cards'
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/hilton-honors-american-express-business-credit-card/45094-9-0#offer-terms
+          quote: 'Eligible purchases do NOT include fees or interest charges'
+    - card: amex-hilton-honors-surpass
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-surpass-credit-card/25330-10-0#offer-terms
+          quote: 'cash advances, purchases of travelers checks, purchases or reloading of prepaid cards, purchases of gift cards'
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-surpass-credit-card/25330-10-0#offer-terms
+          quote: 'Eligible purchases do NOT include fees or interest charges'
+    - card: amex-hilton-honors
+      kind: gift-cards
+      pays: false
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-credit-card/25330-10-0#offer-terms
+          quote: 'cash advances, purchases of travelers checks, purchases or reloading of prepaid cards, purchases of gift cards'
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-credit-card/25330-10-0#offer-terms
+          quote: 'Eligible purchases do NOT include fees or interest charges'
+    - card: capital-one-kohls-rewards-visa
+      kind: gift-cards
+      rule: kohls
+      pays: false
+      evidence:
+        - url: https://www.capitalone.com/credit-cards/kohls/
+          quote: '7.5% at Kohl’s stores or Kohls.com, excluding gift cards'
+    - card: chase-prime-visa
+      kind: gift-cards
+      rule: shopbop
+      pays: false
+      evidence:
+        - url: https://www.amazon.com/primevisa/benefits
+          quote: 'This excludes online purchases of gift cards on Shopbop.com'
+    - card: mylowes-rewards-credit-card
+      kind: gift-cards
+      rule: lowes
+      pays: false
+      evidence:
+        - url: https://www.lowes.com/l/Credit/lowes-advantage-card-credit-offers
+          quote: '(v) fees or taxes; (vi) previous sales; (vii) gift cards; or (viii) Weber, Kichler or Miele products.'
+    - card: td-bank-nordstrom-visa
+      kind: gift-cards
+      rule: nordstrom-rack
+      pays: false
+      evidence:
+        - url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+          quote: 'Eligible purchases exclude gift cards, alterations, charitable donations, taxes, shipping fees'
+    - card: td-bank-nordstrom-credit-card
+      kind: gift-cards
+      rule: nordstrom-rack
+      pays: false
+      evidence:
+        - url: https://www.nordstrom.com/browse/nordy-club/terms-conditions
+          quote: 'Eligible purchases exclude gift cards, alterations, charitable donations, taxes, shipping fees'
+    - card: chase-sapphire-reserve
+      kind: gift-cards
+      rule: lyft
+      pays: false
+      evidence:
+        - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+          quote: 'Purchase of gift cards, car rentals, vehicle service centers, miscellaneous fees and other Lyft products and services are excluded'
+    - card: chase-sapphire-reserve
+      kind: gift-cards
+      rule: peloton
+      pays: false
+      evidence:
+        - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+          quote: 'Purchases made outside the U.S. are not eligible. Gift cards and apparel are not eligible.'
+    - card: chase-southwest-performance-business
+      kind: gift-cards
+      rule: lyft
+      pays: false
+      evidence:
+        - url: https://creditcards.chase.com/southwest/performance-business-credit-card
+          quote: 'Purchase of gift cards, car rentals, vehicle service centers, miscellaneous fees and other Lyft products and services are excluded'
+    - card: chase-southwest-plus
+      kind: gift-cards
+      rule: lyft
+      pays: false
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
+          quote: 'Purchase of gift cards, car rentals, vehicle service centers, miscellaneous fees and other Lyft products and services are excluded'
+    - card: chase-southwest-premier-business
+      kind: gift-cards
+      rule: lyft
+      pays: false
+      evidence:
+        - url: https://creditcards.chase.com/southwest/premier-business-credit-card
+          quote: 'Purchase of gift cards, car rentals, vehicle service centers, miscellaneous fees and other Lyft products and services are excluded'
+    - card: chase-southwest-premier
+      kind: gift-cards
+      rule: lyft
+      pays: false
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+          quote: 'Purchase of gift cards, car rentals, vehicle service centers, miscellaneous fees and other Lyft products and services are excluded'
+    - card: chase-southwest-priority
+      kind: gift-cards
+      rule: lyft
+      pays: false
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
+          quote: 'Purchase of gift cards, car rentals, vehicle service centers, miscellaneous fees and other Lyft products and services are excluded'
+    - card: usbank-smartly
+      kind: gift-cards
+      rule: everything-smartly-25
+      pays: false
+      evidence:
+        - url: https://www.usbank.com/credit-cards/bank-smartly-visa-signature-credit-card.html
+          quote: 'Purchases classified as (1) education/school, gift cards (including discount gift card sites), insurance, or tax'
+    - card: usbank-smartly
+      kind: gift-cards
+      rule: everything-smartly-50
+      pays: false
+      evidence:
+        - url: https://www.usbank.com/credit-cards/bank-smartly-visa-signature-credit-card.html
+          quote: 'Purchases classified as (1) education/school, gift cards (including discount gift card sites), insurance, or tax'
+    - card: usbank-smartly
+      kind: gift-cards
+      rule: everything-smartly-100
+      pays: false
+      evidence:
+        - url: https://www.usbank.com/credit-cards/bank-smartly-visa-signature-credit-card.html
+          quote: 'Purchases classified as (1) education/school, gift cards (including discount gift card sites), insurance, or tax'
+    - card: td-bank-target-circle-card
+      kind: gift-cards
+      rule: target
+      pays: false
+      # Other brands' gift cards sold there do earn it (target.com/circlecard).
+      of:
+        [
+          visa,
+          mastercard,
+          american express,
+          amex,
+          prepaid,
+          game on,
+          draftkings,
+          fanduel,
+          sports betting,
+        ]
+      evidence:
+        - url: https://www.target.com/c/target-circle-card-program-rules/-/N-4tgj0
+          quote: 'Target GiftCard; Visa, Mastercard and American Express prepaid cards; Game On, DraftsKings, and other sports betting gift cards'
+    - card: apple-card
+      kind: gift-cards
+      rule: apple-pay-merchants
+      pays: false
+      evidence:
+        - url: https://www.apple.com/apple-card/
+          quote: 'Excludes online and mobile app gift card purchases and purchases from 3rd party merchants'
+        - url: https://www.apple.com/apple-card/
+          quote: 'all gift card purchases online and in‑app'
+    - card: capital-one-kohls-card
+      kind: gift-cards
+      rule: kohls
+      pays: false
+      evidence:
+        - url: https://www.capitalone.com/credit-cards/kohls/
+          quote: "do not include the purchase of gift cards at Kohl's"
+    - card: chase-aeroplan
+      kind: gift-cards
+      rule: air-canada
+      pays: false
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
+          quote: 'Purchases of gift cards; car rentals, hotel bookings, and other third-party partner products and services'
+    - card: chase-ink-business-cash
+      kind: gift-cards
+      rule: lyft
+      pays: false
+      evidence:
+        - url: https://creditcards.chase.com/business-credit-cards/ink/cash
+          quote: 'Purchase of gift cards, car rentals, vehicle service centers, miscellaneous fees and other Lyft products and services are excluded'
+    - card: chase-sapphire-preferred
+      kind: gift-cards
+      rule: lyft
+      pays: false
+      evidence:
+        - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+          quote: 'Purchase of gift cards, car rentals, vehicle service centers, miscellaneous fees and other Lyft products and services are excluded'
+    - card: chase-sapphire-preferred
+      kind: gift-cards
+      rule: peloton
+      pays: false
+      evidence:
+        - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+          quote: 'Purchases made outside the U.S. are not eligible. Gift cards and apparel are not eligible.'
+    - card: chase-sapphire-preferred
+      kind: gift-cards
+      rule: online-grocery
+      pays: false
+      evidence:
+        - url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+          quote: 'Purchases of gift cards, gift baskets and boxes that include grocery items will not be included.'
+    - card: chase-sapphire-preferred
+      kind: pharmacy
+      rule: online-grocery
+      pays: false
+      evidence:
+        - url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+          quote: 'Pharmacies contained within supermarkets will not earn, regardless of whether it is pickup or delivery.'
+    - card: sams-club-mastercard
+      kind: gift-cards
+      pays: false
+      at: sams-club
+      evidence:
+        - url: https://www.synchrony.com/partner/sams-club
+          quote: 'reloading or purchases of prepaid cards, gift cards (including third party gift cards)'
+    - card: sams-club-mastercard
+      kind: pharmacy
+      pays: false
+      at: sams-club
+      evidence:
+        - url: https://www.synchrony.com/partner/sams-club
+          quote: '(including electronic cigarettes), prescription purchases, reloading or purchases of prepaid cards'
+    - card: citi-custom-cash
+      kind: billed-by-another
+      rule: top-category
+      pays: false
+      categories: [streaming]
+      evidence:
+        - url: https://www.thankyou.com/ccterms
+          quote: 'or if it is billed by a third party such as a digital platform'
+    - card: citi-strata
+      kind: billed-by-another
+      rule: self-select
+      pays: false
+      categories: [streaming]
+      evidence:
+        - url: https://online.citi.com/US/nga/cards/displayterms?app=UNSOL&HKOP=694a2bccaa4fab7c7710d9d9f1f36fbac5552a971559393761b722e87102c50f
+          quote: 'or if it is billed by a third party such as a digital platform'
+    - card: capital-one-rei-co-op-mastercard
+      kind: gift-cards
+      rule: rei
+      pays: true
+      evidence:
+        - url: https://www.capitalone.com/credit-cards/rei/
+          quote: 'Purchases include full-price and discount-price items, REI gift cards, paid REI classes and events, services and fees.'
+    - card: td-bank-target-circle-card
+      kind: pharmacy
+      rule: target
+      pays: false
+      evidence:
+        - url: https://www.target.com/c/target-circle-card-program-rules/-/N-4tgj0
+          quote: 'Prescriptions, over-the-counter items located behind the pharmacy counter and clinic services at Target'
+    - card: usbank-amazon-business
+      kind: pharmacy
+      rule: amazon
+      pays: false
+      evidence:
+        - url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+          quote: 'Purchases made from other Amazon sites including but not limited to pharmacy.amazon.com'
+    - card: usbank-amazon-prime-business
+      kind: pharmacy
+      rule: amazon
+      pays: false
+      evidence:
+        - url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+          quote: 'Purchases made from other Amazon sites including but not limited to pharmacy.amazon.com'
+    - card: citi-custom-cash
+      kind: inside
+      rule: top-category-restaurants
+      pays: false
+      evidence:
+        - url: https://www.thankyou.com/ccterms
+          quote: 'Excludes purchases at bakeries, caterers, restaurants located inside another business'
+    - card: citi-strata
+      kind: inside
+      rule: restaurants
+      pays: false
+      evidence:
+        - url: https://online.citi.com/US/nga/cards/displayterms?app=UNSOL&HKOP=694a2bccaa4fab7c7710d9d9f1f36fbac5552a971559393761b722e87102c50f
+          quote: 'Excludes purchases at bakeries, caterers, and restaurants located inside another business'
+    - card: citi-strata-premier
+      kind: inside
+      rule: restaurants
+      pays: false
+      evidence:
+        - url: https://www.thankyou.com/terms
+          quote: 'Excludes purchases at bakeries, caterers, and restaurants located inside another business'
+    - card: citi-strata-elite
+      kind: inside
+      rule: restaurants
+      pays: false
+      evidence:
+        - url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
+          quote: 'Excludes purchases at bakeries, caterers, and restaurants located inside another business'
+    - card: td-bank-target-circle-card
+      kind: inside
+      rule: target
+      pays: true
+      at: target
+      stores: [starbucks]
+      evidence:
+        - url: https://www.target.com/circlecard
+          quote: 'Save at any in-store Starbucks location.'
+    - card: chase-disney-inspire-visa
+      kind: billed-by-another
+      rule: disney-streaming
+      pays: false
+      evidence:
+        - url: https://creditcards.chase.com/rewards-credit-cards/disney/inspire
+          quote: 'will not earn an additional 9% in Disney Rewards Dollars if your purchase is made through a third-party device'
+    - card: chase-disney-premier-visa
+      kind: billed-by-another
+      rule: disney-streaming
+      pays: false
+      evidence:
+        - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+          quote: 'will not earn an additional 4% in Rewards Dollars if your purchase is made through a third-party device'
+    - card: chase-prime-visa
+      kind: billed-by-another
+      rule: whole-foods
+      pays: false
+      evidence:
+        - url: https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards
+          quote: 'Whole Foods Market products and services through third-party sites such as Eventbrite, Instacart, Google Express and Shipt'
+
 local_currency:
   url: https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion
   quote: 'pay in your home currency, which includes exchange rate and additional fees'

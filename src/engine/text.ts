@@ -908,6 +908,12 @@ export function placeAssumption(
     : `Didn't use "${place.words}": ranked this as a U.S. purchase. ${SAY_ABROAD}`
 }
 
+// The words typed with a store that no part of the answer used.
+export const unusedWordsText = (
+  merchant: Pick<MerchantResolution, 'said'>,
+): string | null =>
+  merchant.said?.kind === null ? `Didn't use "${merchant.said.words}".` : null
+
 // The reason an online store's purchases count as online ones, for answers
 // and the store's page: "since Chewy sells online".
 export const sellsOnline = (name: string) => `since ${name} sells online`

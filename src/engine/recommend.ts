@@ -8,6 +8,13 @@ import {
   PAYPAL_ONLINE_ASSUMPTION,
 } from './checkout-channel.ts'
 import type { Exploration, ExploreEntry } from './explore.ts'
+import {
+  purchaseKind,
+  purchaseKindLines,
+  purchaseTerms,
+  termKey,
+  termQuote,
+} from './purchase-terms.ts'
 import { supportingQuote } from './quotes.ts'
 import {
   byAmount,
@@ -154,6 +161,8 @@ import {
   widerTakenText,
   addAnniversaryText,
   placeAssumption,
+  capitalize,
+  unusedWordsText,
   ACCEPTANCE_UNCHECKED,
   foreignFeeAssumption,
 } from './text.ts'
@@ -580,8 +589,9 @@ function rankEntries(
       } else if (there.best.rate > (option?.rate ?? direct.best.rate) + EPSILON)
         option = { booking: site.booking, rate: there.best.rate }
     }
+    const unpaid = ctx.terms?.nothing.has(card.id) === true
     const own =
-      options.credits === false
+      options.credits === false || unpaid
         ? null
         : creditAt(
             catalog,
@@ -593,7 +603,9 @@ function rankEntries(
           )
     // A credit of its own that counts here and isn't the balance stays the
     // card's; otherwise a card on the balance's network spends the balance.
-    const balance = balances.find((b) => b.network === card.network)
+    const balance = unpaid
+      ? undefined
+      : balances.find((b) => b.network === card.network)
     const credit =
       balance && !(own && counts(own) && !own.anyCard) ? balance.state : own
     const back = credit ? creditDollars(credit, purchase.amount) : null
@@ -606,7 +618,9 @@ function rankEntries(
     // The share of the purchase the card is charged, which is all it earns on.
     const share =
       purchase.amount && charged !== null ? charged / purchase.amount : 1
-    const milestones = milestonesReached(card, held, purchase.date, charged)
+    const milestones = unpaid
+      ? []
+      : milestonesReached(card, held, purchase.date, charged)
     const bonusPoints = milestonePoints(milestones)
     const perDollar =
       evaluation.best.rate +
@@ -899,6 +913,33 @@ function excludedBy(
   )
 }
 
+// Why a card earns its everyday rate, or nothing, on a kind of purchase
+// typed with the store ("gift card"): its own terms. `rule` is the rate it
+// would have earned.
+function leftOutByTerms(
+  catalog: Catalog,
+  wallet: Wallet,
+  entry: Entry,
+  merchant: MerchantResolution,
+  purchase: Purchase,
+): { kind: string; rule: Rule | null } | null {
+  const kind = purchaseKind(catalog, merchant)?.name
+  const ctx = purchaseContext(
+    catalog,
+    wallet,
+    merchant,
+    merchant.category,
+    purchase,
+  )
+  const { terms, ...plain } = ctx
+  if (kind === undefined || terms === undefined) return null
+  if (terms.nothing.has(entry.card.id)) return { kind, rule: null }
+  const { rule } = evaluateCard(entry.card, entry.held, plain).best
+  return rule && terms.unpaid.has(termKey(entry.card.id, rule.id))
+    ? { kind, rule }
+    : null
+}
+
 function reasoningFor(
   catalog: Catalog,
   wallet: Wallet,
@@ -930,7 +971,16 @@ function reasoningFor(
       : currency === 'cash'
         ? ''
         : `, ${pct(best.rate * valuation.centsPerUnit)} back at ${num(valuation.centsPerUnit)}¢ a point`
-  if (best.rule) {
+  const leftOut = best.rule
+    ? null
+    : leftOutByTerms(catalog, wallet, entry, merchant, purchase)
+  if (leftOut) {
+    lines.push(
+      leftOut.rule === null
+        ? `${capitalize(leftOut.kind)} earn nothing: ${issuerName(catalog, card)} leaves them out.`
+        : `${standard}, its everyday rate${valued}. ${issuerName(catalog, card)} doesn't count ${leftOut.kind} for its ${bareRate(leftOut.rule.rate, card.currency)} ${rulePreposition(catalog, [leftOut.rule])} ${ruleWhat(catalog, leftOut.rule, card)}.`,
+    )
+  } else if (best.rule) {
     const rule = best.rule
     const needed = rule.requires?.membership
     const membership =
@@ -1650,6 +1700,8 @@ function assumptionsFor(
   )
   const place = placeAssumption(merchant, isForeign(purchase))
   if (place !== null) assumptions.push(place)
+  const unused = unusedWordsText(merchant)
+  if (unused !== null) assumptions.push(unused)
   assumptions.push(...bookedThroughAssumptions(catalog, merchant))
   if (isForeign(purchase))
     assumptions.push(foreignFeeAssumption(purchase.country))
@@ -1781,8 +1833,11 @@ export function recommend(
   given: MerchantResolution = (asked.payment === 'paypal'
     ? resolvePlace
     : resolveMerchant)(catalog, asked.merchant, asked.channel),
-  options: RecommendOptions = {},
+  asOptions: RecommendOptions = {},
 ): Recommendation {
+  // A gift card or a restaurant inside a hotel isn't booked on a travel site.
+  const options =
+    given.said?.kind == null ? asOptions : { ...asOptions, travelSites: false }
   const checkout = checkoutChannel(catalog, asked, given)
   const assumedKind =
     options.travelSites === true
@@ -1941,6 +1996,26 @@ export function recommend(
     )
   }
 
+  warnings.push(...purchaseKindLines(catalog, merchant))
+  const biller =
+    purchaseKind(catalog, merchant)?.beside === 'biller' && merchant.said?.at
+      ? resolveMerchantById(catalog, merchant.said.at, purchase.channel)
+      : null
+  if (biller && winner) {
+    const alt = rankEntries(
+      catalog,
+      wallet,
+      purchase,
+      biller,
+      biller.category,
+      options,
+    ).entries[0]
+    if (alt && alt.card.id !== winner.card.id)
+      warnings.push(
+        `If it counts as ${biller.resolvedName}, ${displayName(alt)} wins${figureAside(alt.rateReturnPct, onlyAtWhere(catalog, alt))}.`,
+      )
+  }
+
   if (!winner) {
     warnings.push(noCardText(merchant.resolvedName))
     // Only where the merchant's data says what its website takes: without
@@ -2096,6 +2171,9 @@ export function recommend(
   const feeFreeBest = first !== undefined && first.fee <= 0
   const feeHeld = (e: Entry) =>
     feeFreeBest && e.fee > 0 && e !== first && e !== winner
+  // A purchase the issuer pays nothing on doesn't count toward its bonus.
+  const nothing = purchaseTerms(catalog, merchant)?.nothing
+  const countsAtAll = (e: Entry) => nothing?.has(e.card.id) !== true
   const regular = bestOrdinary(entries)
   const bestDollars = regular ? ordinaryDollars(regular) : null
   const bonusCost = (entry: Entry, rate?: number) => {
@@ -2107,14 +2185,14 @@ export function recommend(
   const open = bonusPick(
     catalog,
     wallet,
-    entries.filter((e) => !feeHeld(e)),
+    entries.filter((e) => !feeHeld(e) && countsAtAll(e)),
     purchase.date,
     bonusCost,
   )
   const passedAbroad = bonusPick(
     catalog,
     wallet,
-    entries.filter(feeHeld),
+    entries.filter((e) => feeHeld(e) && countsAtAll(e)),
     purchase.date,
     (e) => bonusCost(e, e.rateReturnPct + e.fee),
   )
@@ -2773,8 +2851,14 @@ export function ruleConfidence(
   let confidence: Confidence = merchant.confidence
   // A store that may code another way is settled for a card whose issuer
   // names it as its usual category.
+  const termed =
+    rule != null &&
+    purchaseTerms(catalog, merchant)?.paid.has(termKey(card.id, rule.id)) ===
+      true
+  if (confidence === 'medium' && termed) confidence = 'high'
   if (
     confidence === 'medium' &&
+    merchant.said === undefined &&
     merchant.ambiguity !== null &&
     namesAsItsCategory(rule, merchant, card)
   )
@@ -2799,10 +2883,11 @@ export function rowWording(
     'evidence' in row
       ? row.evidence
       : card &&
-        supportingQuote(catalog, card, row.matchedRule ?? 'base_rate', {
-          merchantId: row.through?.merchantId ?? merchant.merchantId,
-          category: merchant.category,
-        })
+        (termQuote(catalog, merchant, card.id, row.matchedRule) ??
+          supportingQuote(catalog, card, row.matchedRule ?? 'base_rate', {
+            merchantId: row.through?.merchantId ?? merchant.merchantId,
+            category: merchant.category,
+          }))
   const rule = card?.rules.find((r) => r.id === row.matchedRule)
   const cap =
     card && typeof rule?.cap === 'string' ? capByKey(card, rule.cap) : rule?.cap

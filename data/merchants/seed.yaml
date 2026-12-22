@@ -5,37 +5,76 @@
     id: trader-joes,
     name: "Trader Joe's",
     aliases: [trader joes],
+    domains: [traderjoes.com],
     category: grocery.supermarket,
   }
-- { id: ralphs, name: Ralphs, category: grocery.supermarket }
-- { id: vons, name: Vons, category: grocery.supermarket }
-- { id: safeway, name: Safeway, category: grocery.supermarket }
-- { id: kroger, name: Kroger, category: grocery.supermarket }
-- { id: albertsons, name: Albertsons, category: grocery.supermarket }
+- {
+    id: ralphs,
+    name: Ralphs,
+    domains: [ralphs.com],
+    category: grocery.supermarket,
+  }
+- { id: vons, name: Vons, domains: [vons.com], category: grocery.supermarket }
+- {
+    id: safeway,
+    name: Safeway,
+    domains: [safeway.com],
+    category: grocery.supermarket,
+  }
+- {
+    id: kroger,
+    name: Kroger,
+    domains: [kroger.com],
+    category: grocery.supermarket,
+  }
+- {
+    id: albertsons,
+    name: Albertsons,
+    domains: [albertsons.com],
+    category: grocery.supermarket,
+  }
 - {
     id: sprouts,
     name: Sprouts Farmers Market,
     aliases: [sprouts],
+    domains: [sprouts.com],
     category: grocery.supermarket,
   }
-- { id: aldi, name: Aldi, category: grocery.supermarket }
+- { id: aldi, name: Aldi, domains: [aldi.us], category: grocery.supermarket }
 - id: stater-bros
   name: Stater Bros. Markets
   aliases: [stater bros, stater brothers, stater bros markets]
   domains: [staterbros.com]
   category: grocery.supermarket
-- { id: pavilions, name: Pavilions, category: grocery.supermarket }
+- {
+    id: pavilions,
+    name: Pavilions,
+    domains: [pavilions.com],
+    category: grocery.supermarket,
+  }
 - {
     id: gelsons,
     name: "Gelson's",
     aliases: [gelsons],
+    domains: [gelsons.com],
     category: grocery.supermarket,
   }
-- { id: bristol-farms, name: Bristol Farms, category: grocery.supermarket }
-- { id: erewhon, name: Erewhon, category: grocery.supermarket }
+- {
+    id: bristol-farms,
+    name: Bristol Farms,
+    domains: [bristolfarms.com],
+    category: grocery.supermarket,
+  }
+- {
+    id: erewhon,
+    name: Erewhon,
+    domains: [erewhon.com, erewhonmarket.com],
+    category: grocery.supermarket,
+  }
 - id: food-4-less
   name: Food 4 Less
   aliases: [food for less, food4less]
+  domains: [food4less.com]
   category: grocery.supermarket
 - {
     id: instacart,
@@ -125,7 +164,12 @@
     domains: [shoprite.com],
     category: grocery.supermarket,
   }
-- { id: price-chopper, name: Price Chopper, category: grocery.supermarket }
+- {
+    id: price-chopper,
+    name: Price Chopper,
+    domains: [pricechopper.com],
+    category: grocery.supermarket,
+  }
 - {
     id: raleys,
     name: "Raley's",
@@ -311,14 +355,25 @@
   category: grocery.supermarket
 
 # Restaurants and fast food
-- { id: sweetgreen, name: Sweetgreen, category: dining }
+- {
+    id: sweetgreen,
+    name: Sweetgreen,
+    domains: [sweetgreen.com],
+    category: dining,
+  }
 - {
     id: cheesecake-factory,
     name: The Cheesecake Factory,
     aliases: [cheesecake factory],
+    domains: [thecheesecakefactory.com],
     category: dining,
   }
-- { id: starbucks, name: Starbucks, category: dining.fast_food }
+- {
+    id: starbucks,
+    name: Starbucks,
+    domains: [starbucks.com],
+    category: dining.fast_food,
+  }
 - {
     id: joe-and-the-juice,
     name: Joe & The Juice,
@@ -330,19 +385,27 @@
     id: in-n-out,
     name: In-N-Out Burger,
     aliases: [in n out, in-n-out],
+    domains: [in-n-out.com],
     category: dining.fast_food,
   }
 - {
     id: mcdonalds,
     name: "McDonald's",
     aliases: [mcdonalds],
+    domains: [mcdonalds.com],
     category: dining.fast_food,
   }
-- { id: taco-bell, name: Taco Bell, category: dining.fast_food }
+- {
+    id: taco-bell,
+    name: Taco Bell,
+    domains: [tacobell.com],
+    category: dining.fast_food,
+  }
 - {
     id: chick-fil-a,
     name: Chick-fil-A,
     aliases: [chick fil a],
+    domains: [chick-fil-a.com, chickfila.com],
     category: dining.fast_food,
   }
 - { id: doordash, name: DoorDash, domains: [doordash.com], category: dining }
@@ -350,101 +413,173 @@
     id: uber-eats,
     name: Uber Eats,
     aliases: [ubereats, uber eat],
+    domains: [ubereats.com],
     category: dining,
   }
-- { id: olive-garden, name: Olive Garden, category: dining }
-- { id: applebees, name: "Applebee's", aliases: [applebees], category: dining }
+- {
+    id: olive-garden,
+    name: Olive Garden,
+    domains: [olivegarden.com],
+    category: dining,
+  }
+- {
+    id: applebees,
+    name: "Applebee's",
+    aliases: [applebees],
+    domains: [applebees.com],
+    category: dining,
+  }
 - {
     id: chilis,
     name: "Chili's",
     aliases: [chilis, chilis grill & bar],
+    domains: [chilis.com],
     category: dining,
   }
-- { id: texas-roadhouse, name: Texas Roadhouse, category: dining }
+- {
+    id: texas-roadhouse,
+    name: Texas Roadhouse,
+    domains: [texasroadhouse.com],
+    category: dining,
+  }
 - {
     id: outback-steakhouse,
     name: Outback Steakhouse,
     aliases: [outback],
+    domains: [outback.com],
     category: dining,
   }
-- { id: red-lobster, name: Red Lobster, category: dining }
+- {
+    id: red-lobster,
+    name: Red Lobster,
+    domains: [redlobster.com],
+    category: dining,
+  }
 - {
     id: buffalo-wild-wings,
     name: Buffalo Wild Wings,
     aliases: [bdubs, b dubs, bww],
+    domains: [buffalowildwings.com],
     category: dining,
   }
 - {
     id: cracker-barrel,
     name: Cracker Barrel,
     aliases: [cracker barrel old country store],
+    domains: [crackerbarrel.com],
     category: dining,
   }
-- { id: ihop, name: IHOP, category: dining }
-- { id: dennys, name: "Denny's", aliases: [dennys], category: dining }
+- { id: ihop, name: IHOP, domains: [ihop.com], category: dining }
+- {
+    id: dennys,
+    name: "Denny's",
+    aliases: [dennys],
+    domains: [dennys.com],
+    category: dining,
+  }
 - {
     id: longhorn-steakhouse,
     name: LongHorn Steakhouse,
     aliases: [longhorn],
+    domains: [longhornsteakhouse.com],
     category: dining,
   }
 - {
     id: red-robin,
     name: Red Robin,
     aliases: [red robin gourmet burgers],
+    domains: [redrobin.com],
     category: dining,
   }
 - {
     id: pf-changs,
     name: "P.F. Chang's",
     aliases: [pf changs, p f changs, p.f. changs],
+    domains: [pfchangs.com],
     category: dining,
   }
-- { id: waffle-house, name: Waffle House, category: dining }
+- {
+    id: waffle-house,
+    name: Waffle House,
+    domains: [wafflehouse.com],
+    category: dining,
+  }
 - {
     id: tgi-fridays,
     name: TGI Fridays,
     aliases: [tgif, tgi fridays, t.g.i. fridays],
+    domains: [tgifridays.com],
     category: dining,
   }
-- { id: ruby-tuesday, name: Ruby Tuesday, category: dining }
-- { id: bob-evans, name: Bob Evans, category: dining }
+- {
+    id: ruby-tuesday,
+    name: Ruby Tuesday,
+    domains: [rubytuesday.com],
+    category: dining,
+  }
+- { id: bob-evans, name: Bob Evans, domains: [bobevans.com], category: dining }
 - {
     id: carrabbas,
     name: "Carrabba's Italian Grill",
     aliases: [carrabbas],
+    domains: [carrabbas.com],
     category: dining,
   }
-- { id: hooters, name: Hooters, category: dining }
-- { id: twin-peaks, name: Twin Peaks, category: dining }
-- { id: yard-house, name: Yard House, category: dining }
+- { id: hooters, name: Hooters, domains: [hooters.com], category: dining }
+- {
+    id: twin-peaks,
+    name: Twin Peaks,
+    domains: [twinpeaksrestaurant.com],
+    category: dining,
+  }
+- {
+    id: yard-house,
+    name: Yard House,
+    domains: [yardhouse.com],
+    category: dining,
+  }
 - {
     id: maggianos,
     name: "Maggiano's Little Italy",
     aliases: [maggianos],
+    domains: [maggianos.com],
     category: dining,
   }
 - {
     id: bonefish-grill,
     name: Bonefish Grill,
     aliases: [bonefish],
+    domains: [bonefishgrill.com],
     category: dining,
   }
 - { id: pizza-hut, name: Pizza Hut, domains: [pizzahut.com], category: dining }
-- { id: wendys, name: "Wendy's", aliases: [wendys], category: dining.fast_food }
+- {
+    id: wendys,
+    name: "Wendy's",
+    aliases: [wendys],
+    domains: [wendys.com],
+    category: dining.fast_food,
+  }
 - {
     id: dunkin,
     name: "Dunkin'",
     aliases: [dunkin, dunkin donuts],
+    domains: [dunkindonuts.com],
     category: dining.fast_food,
   }
 - {
     id: burger-king,
     name: Burger King,
     aliases: [bk],
+    domains: [bk.com, burgerking.com],
     category: dining.fast_food,
   }
-- { id: subway, name: Subway, category: dining.fast_food }
+- {
+    id: subway,
+    name: Subway,
+    domains: [subway.com],
+    category: dining.fast_food,
+  }
 - {
     id: dominos,
     name: "Domino's",
@@ -456,33 +591,44 @@
     id: sonic,
     name: Sonic Drive-In,
     aliases: [sonic],
+    domains: [sonicdrivein.com],
     category: dining.fast_food,
   }
 - {
     id: popeyes,
     name: Popeyes,
     aliases: [popeyes louisiana kitchen],
+    domains: [popeyes.com],
     category: dining.fast_food,
   }
 - {
     id: kfc,
     name: KFC,
     aliases: [kentucky fried chicken],
+    domains: [kfc.com],
     category: dining.fast_food,
   }
 - {
     id: dairy-queen,
     name: Dairy Queen,
     aliases: [dq],
+    domains: [dairyqueen.com, dq.com],
     category: dining.fast_food,
   }
 - {
     id: jersey-mikes,
     name: "Jersey Mike's Subs",
     aliases: [jersey mikes],
+    domains: [jerseymikes.com],
     category: dining.fast_food,
   }
-- { id: arbys, name: "Arby's", aliases: [arbys], category: dining.fast_food }
+- {
+    id: arbys,
+    name: "Arby's",
+    aliases: [arbys],
+    domains: [arbys.com],
+    category: dining.fast_food,
+  }
 - {
     id: little-caesars,
     name: Little Caesars,
@@ -497,54 +643,102 @@
     domains: [papajohns.com],
     category: dining.fast_food,
   }
-- { id: jack-in-the-box, name: Jack in the Box, category: dining.fast_food }
-- { id: whataburger, name: Whataburger, category: dining.fast_food }
-- { id: panda-express, name: Panda Express, category: dining.fast_food }
+- {
+    id: jack-in-the-box,
+    name: Jack in the Box,
+    domains: [jackinthebox.com],
+    category: dining.fast_food,
+  }
+- {
+    id: whataburger,
+    name: Whataburger,
+    domains: [whataburger.com],
+    category: dining.fast_food,
+  }
+- {
+    id: panda-express,
+    name: Panda Express,
+    domains: [pandaexpress.com],
+    category: dining.fast_food,
+  }
 - {
     id: raising-canes,
     name: "Raising Cane's",
     aliases: [raising canes, canes],
+    domains: [raisingcanes.com],
     category: dining.fast_food,
   }
-- { id: wingstop, name: Wingstop, category: dining.fast_food }
+- {
+    id: wingstop,
+    name: Wingstop,
+    domains: [wingstop.com],
+    category: dining.fast_food,
+  }
 - {
     id: culvers,
     name: "Culver's",
     aliases: [culvers],
+    domains: [culvers.com],
     category: dining.fast_food,
   }
-- { id: zaxbys, name: "Zaxby's", aliases: [zaxbys], category: dining.fast_food }
+- {
+    id: zaxbys,
+    name: "Zaxby's",
+    aliases: [zaxbys],
+    domains: [zaxbys.com],
+    category: dining.fast_food,
+  }
 - {
     id: jimmy-johns,
     name: "Jimmy John's",
     aliases: [jimmy johns],
+    domains: [jimmyjohns.com],
     category: dining.fast_food,
   }
-- { id: firehouse-subs, name: Firehouse Subs, category: dining.fast_food }
+- {
+    id: firehouse-subs,
+    name: Firehouse Subs,
+    domains: [firehousesubs.com],
+    category: dining.fast_food,
+  }
 - {
     id: bojangles,
     name: Bojangles,
     aliases: [bojangles famous chicken n biscuits],
+    domains: [bojangles.com],
     category: dining.fast_food,
   }
 - {
     id: dutch-bros,
     name: Dutch Bros Coffee,
     aliases: [dutch bros],
+    domains: [dutchbros.com],
     category: dining.fast_food,
   }
 - {
     id: qdoba,
     name: Qdoba Mexican Eats,
     aliases: [qdoba, qdoba mexican grill],
+    domains: [qdoba.com],
     category: dining.fast_food,
   }
-- { id: del-taco, name: Del Taco, category: dining.fast_food }
-- { id: el-pollo-loco, name: El Pollo Loco, category: dining.fast_food }
+- {
+    id: del-taco,
+    name: Del Taco,
+    domains: [deltaco.com],
+    category: dining.fast_food,
+  }
+- {
+    id: el-pollo-loco,
+    name: El Pollo Loco,
+    domains: [elpolloloco.com],
+    category: dining.fast_food,
+  }
 - {
     id: carls-jr,
     name: "Carl's Jr.",
     aliases: [carls jr, carls junior],
+    domains: [carlsjr.com],
     category: dining.fast_food,
   }
 - id: hardees
@@ -568,6 +762,7 @@
 - id: churchs-chicken
   name: "Church's Texas Chicken"
   aliases: [churchs chicken, churchs]
+  domains: [churchs.com]
   category: dining.fast_food
 - id: wienerschnitzel
   name: Wienerschnitzel
@@ -605,6 +800,7 @@
   category: dining.fast_food
 - id: jollibee
   name: Jollibee
+  domains: [jollibeefoods.com, jollibeeusa.com]
   category: dining.fast_food
 - id: tim-hortons
   name: Tim Hortons
@@ -637,6 +833,7 @@
 - id: perkins
   name: Perkins
   aliases: [perkins restaurant and bakery]
+  domains: [perkinsrestaurants.com]
   category: dining
 - id: golden-corral
   name: Golden Corral
@@ -678,6 +875,7 @@
   category: dining
 - id: hard-rock-cafe
   name: Hard Rock Cafe
+  domains: [hardrockcafe.com]
   category: dining
 - id: first-watch
   name: First Watch
@@ -711,57 +909,107 @@
   category: dining
 
 # Gas and EV charging
-- { id: shell, name: Shell, category: gas }
-- { id: chevron, name: Chevron, category: gas }
-- { id: exxon-mobil, name: ExxonMobil, aliases: [exxon, mobil], category: gas }
-- { id: seventy-six, name: '76', aliases: [76 gas], category: gas }
+- { id: shell, name: Shell, domains: [shell.com, shell.us], category: gas }
+- {
+    id: chevron,
+    name: Chevron,
+    domains: [chevron.com, chevronwithtechron.com],
+    category: gas,
+  }
+- {
+    id: exxon-mobil,
+    name: ExxonMobil,
+    aliases: [exxon, mobil],
+    domains: [exxon.com, mobil.com],
+    category: gas,
+  }
+- {
+    id: seventy-six,
+    name: '76',
+    aliases: [76 gas],
+    domains: [76.com],
+    category: gas,
+  }
 - {
     id: tesla-supercharger,
     name: Tesla Supercharger,
     aliases: [supercharger, tesla supercharging],
     category: ev_charging,
   }
-- { id: electrify-america, name: Electrify America, category: ev_charging }
-- { id: chargepoint, name: ChargePoint, category: ev_charging }
-- { id: bp, name: BP, aliases: [bp gas], category: gas }
+- {
+    id: electrify-america,
+    name: Electrify America,
+    domains: [electrifyamerica.com],
+    category: ev_charging,
+  }
+- {
+    id: chargepoint,
+    name: ChargePoint,
+    domains: [chargepoint.com],
+    category: ev_charging,
+  }
+- { id: bp, name: BP, aliases: [bp gas], domains: [bp.com], category: gas }
 - { id: marathon, name: Marathon, aliases: [marathon gas], category: gas }
-- { id: sunoco, name: Sunoco, category: gas }
-- { id: valero, name: Valero, category: gas }
-- { id: citgo, name: Citgo, category: gas }
-- { id: phillips-66, name: Phillips 66, category: gas }
-- { id: evgo, name: EVgo, aliases: [evgo fast charging], category: ev_charging }
-- { id: blink-charging, name: Blink Charging, category: ev_charging }
+- { id: sunoco, name: Sunoco, domains: [sunoco.com], category: gas }
+- { id: valero, name: Valero, domains: [valero.com], category: gas }
+- { id: citgo, name: Citgo, domains: [citgo.com], category: gas }
+- {
+    id: phillips-66,
+    name: Phillips 66,
+    domains: [phillips66.com, phillips66gas.com],
+    category: gas,
+  }
+- {
+    id: evgo,
+    name: EVgo,
+    aliases: [evgo fast charging],
+    domains: [evgo.com],
+    category: ev_charging,
+  }
+- {
+    id: blink-charging,
+    name: Blink Charging,
+    domains: [blinkcharging.com],
+    category: ev_charging,
+  }
 - id: gulf
   name: Gulf
   aliases: [gulf gas]
+  domains: [gulfoil.com]
   category: gas
 - id: conoco
   name: Conoco
   aliases: [conoco gas]
+  domains: [conoco.com]
   category: gas
 - id: sinclair
   name: Sinclair
   aliases: [sinclair gas]
+  domains: [sinclairoil.com]
   category: gas
 - id: texaco
   name: Texaco
+  domains: [texaco.com]
   category: gas
 - id: arco
   name: ARCO
   aliases: [arco ampm, arco gas]
+  domains: [arco.com]
   category: gas
 - id: murphy-usa
   name: Murphy USA
   aliases: [murphy express]
+  domains: [murphyusa.com]
   category: gas
 - id: cenex
   name: Cenex
+  domains: [cenex.com]
   category: gas
 
 # Transit
-- { id: uber, name: Uber, category: transit.rideshare }
+- { id: uber, name: Uber, domains: [uber.com], category: transit.rideshare }
 - { id: uber-one, name: Uber One, category: other, preposition: on }
-- { id: lyft, name: Lyft, category: transit.rideshare }
+- { id: lyft, name: Lyft, domains: [lyft.com], category: transit.rideshare }
 - { id: amtrak, name: Amtrak, domains: [amtrak.com], category: transit }
 - {
     id: greyhound,
@@ -783,9 +1031,16 @@
         long island rail road,
         metro north,
       ],
+    domains: [mta.info],
     category: transit,
   }
-- { id: bart, name: BART, aliases: [bay area rapid transit], category: transit }
+- {
+    id: bart,
+    name: BART,
+    aliases: [bay area rapid transit],
+    domains: [bart.gov],
+    category: transit,
+  }
 - {
     id: nj-transit,
     name: NJ Transit,
@@ -801,7 +1056,13 @@
     domains: [mbta.com],
     category: transit,
   }
-- { id: metra, name: Metra, aliases: [metra rail], category: transit }
+- {
+    id: metra,
+    name: Metra,
+    aliases: [metra rail],
+    domains: [metra.com, metrarail.com],
+    category: transit,
+  }
 - id: wmata
   name: WMATA
   aliases: [washington metro, dc metro, smartrip, metrorail]
@@ -869,54 +1130,89 @@
     id: netflix,
     name: Netflix,
     aliases: [streaming (netflix)],
+    domains: [netflix.com],
     category: streaming,
   }
-- { id: hulu, name: Hulu, category: streaming }
+- { id: hulu, name: Hulu, domains: [hulu.com], category: streaming }
 - {
     id: disney-plus,
     name: Disney+,
     aliases: [disney plus],
+    domains: [disneyplus.com],
     category: streaming,
   }
-- { id: max, name: Max, aliases: [hbo max], category: streaming }
-- { id: peacock, name: Peacock, aliases: [peacock tv], category: streaming }
+- {
+    id: max,
+    name: Max,
+    aliases: [hbo max],
+    domains: [max.com, hbomax.com],
+    category: streaming,
+  }
+- {
+    id: peacock,
+    name: Peacock,
+    aliases: [peacock tv],
+    domains: [peacocktv.com],
+    category: streaming,
+  }
 - {
     id: showtime,
     name: Showtime,
     aliases: [paramount plus with showtime],
     category: streaming,
   }
-- { id: spotify, name: Spotify, category: streaming }
+- { id: spotify, name: Spotify, domains: [spotify.com], category: streaming }
 - {
     id: apple-tv,
     name: Apple TV,
     aliases: [apple tv plus],
+    domains: [tv.apple.com],
     category: streaming,
   }
-- { id: youtube-tv, name: YouTube TV, category: streaming }
+- {
+    id: youtube-tv,
+    name: YouTube TV,
+    domains: [tv.youtube.com],
+    category: streaming,
+  }
 - {
     id: spectrum,
     name: Spectrum,
     aliases: [charter spectrum],
+    domains: [spectrum.com],
     category: tv_internet,
   }
-- { id: verizon, name: Verizon, aliases: [verizon wireless], category: phone }
+- {
+    id: verizon,
+    name: Verizon,
+    aliases: [verizon wireless],
+    domains: [verizon.com, verizonwireless.com],
+    category: phone,
+  }
 - id: verizon-store
   name: Verizon store
   aliases: [verizon store, verizon accessories]
   category: electronics
   note: Phones, devices and accessories bought from Verizon in store, online or by phone. The monthly phone bill counts as Verizon, not this store.
-- { id: t-mobile, name: T-Mobile, aliases: [tmobile], category: phone }
+- {
+    id: t-mobile,
+    name: T-Mobile,
+    aliases: [tmobile],
+    domains: [t-mobile.com, tmobile.com],
+    category: phone,
+  }
 - {
     id: socal-edison,
     name: Southern California Edison,
     aliases: [sce, socal edison],
+    domains: [sce.com],
     category: utilities,
   }
 - {
     id: socalgas,
     name: SoCalGas,
     aliases: [southern california gas],
+    domains: [socalgas.com],
     category: utilities,
   }
 - {
@@ -1023,21 +1319,26 @@
 - id: amc-plus
   name: AMC+
   aliases: [amc plus]
+  domains: [amcplus.com]
   category: streaming
 - id: britbox
   name: BritBox
+  domains: [britbox.com]
   category: streaming
 - id: iheartradio
   name: iHeartRadio
   aliases: [iheart radio]
+  domains: [iheart.com, iheartradio.com]
   category: streaming
 - id: mgm-plus
   name: MGM+
   aliases: [mgm plus, epix]
+  domains: [mgmplus.com]
   category: streaming
 - id: youtube-music
   name: YouTube Music Premium
   aliases: [youtube music]
+  domains: [music.youtube.com]
   category: streaming
 - id: verizon-fios
   name: Verizon Fios
@@ -1098,6 +1399,7 @@
   category: utilities
 - id: national-grid
   name: National Grid
+  domains: [nationalgridus.com]
   category: utilities
 - id: eversource
   name: Eversource
@@ -1140,12 +1442,24 @@
   category: utilities
 
 # Drugstores
-- { id: cvs, name: CVS Pharmacy, aliases: [cvs], category: drugstore }
-- { id: walgreens, name: Walgreens, category: drugstore }
+- {
+    id: cvs,
+    name: CVS Pharmacy,
+    aliases: [cvs],
+    domains: [cvs.com],
+    category: drugstore,
+  }
+- {
+    id: walgreens,
+    name: Walgreens,
+    domains: [walgreens.com],
+    category: drugstore,
+  }
 - { id: duane-reade, name: Duane Reade, category: drugstore }
 - id: health-mart
   name: Health Mart
   aliases: [health mart pharmacy]
+  domains: [healthmart.com]
   category: drugstore
 
 # Entertainment and fitness
@@ -1153,11 +1467,28 @@
     id: amc,
     name: AMC Theatres,
     aliases: [amc, amc theaters],
+    domains: [amctheatres.com],
     category: movie_theaters,
   }
-- { id: regal, name: Regal Cinemas, aliases: [regal], category: movie_theaters }
-- { id: planet-fitness, name: Planet Fitness, category: fitness }
-- { id: twenty-four-hour-fitness, name: 24 Hour Fitness, category: fitness }
+- {
+    id: regal,
+    name: Regal Cinemas,
+    aliases: [regal],
+    domains: [regmovies.com],
+    category: movie_theaters,
+  }
+- {
+    id: planet-fitness,
+    name: Planet Fitness,
+    domains: [planetfitness.com],
+    category: fitness,
+  }
+- {
+    id: twenty-four-hour-fitness,
+    name: 24 Hour Fitness,
+    domains: [24hourfitness.com],
+    category: fitness,
+  }
 - {
     id: cinemark,
     name: Cinemark,
@@ -1234,6 +1565,7 @@
 - id: cinepolis
   name: Cinépolis
   aliases: [cinepolis, cinepolis luxury cinemas]
+  domains: [cinepolisusa.com]
   category: movie_theaters
 - id: megaplex-theatres
   name: Megaplex Theatres
@@ -1400,20 +1732,29 @@
     id: dicks-sporting-goods,
     name: "Dick's Sporting Goods",
     aliases: [dicks sporting goods],
+    domains: [dickssportinggoods.com],
     category: sporting_goods,
   }
 - {
     id: home-depot,
     name: The Home Depot,
     aliases: [home depot],
+    domains: [homedepot.com],
     category: home_improvement,
   }
-- { id: lowes, name: "Lowe's", aliases: [lowes], category: home_improvement }
-- { id: ikea, name: IKEA, category: furniture }
+- {
+    id: lowes,
+    name: "Lowe's",
+    aliases: [lowes],
+    domains: [lowes.com],
+    category: home_improvement,
+  }
+- { id: ikea, name: IKEA, domains: [ikea.com], category: furniture }
 - {
     id: seven-eleven,
     name: 7-Eleven,
     aliases: [7 eleven, seven eleven, 7-11, '711', 7eleven],
+    domains: [7-eleven.com],
     category: convenience_store,
   }
 - { id: etsy, name: Etsy, domains: [etsy.com], category: online_retail }
@@ -1527,6 +1868,7 @@
     id: cabelas,
     name: "Cabela's",
     aliases: [cabelas],
+    domains: [cabelas.com],
     category: sporting_goods,
     note: "U.S. Bank's sample list says Cabelas.com purchases don't count as sporting goods.",
   }
@@ -1573,6 +1915,7 @@
     id: ashley,
     name: Ashley,
     aliases: [ashley furniture, ashley homestore],
+    domains: [ashleyfurniture.com, ashley.com],
     category: furniture,
   }
 - {
@@ -1695,6 +2038,7 @@
 - id: aerie
   name: Aerie
   aliases: [aerie by american eagle]
+  domains: [aerie.com]
   category: clothing
 - id: victorias-secret
   name: "Victoria's Secret"
@@ -1703,6 +2047,7 @@
   category: clothing
 - id: primark
   name: Primark
+  domains: [primark.com]
   category: clothing
 - id: adidas
   name: Adidas
@@ -1869,11 +2214,12 @@
     ]
   domains: [hilton.com]
   category: travel.hotels
-- { id: hertz, name: Hertz, category: travel.car_rental }
+- { id: hertz, name: Hertz, domains: [hertz.com], category: travel.car_rental }
 - {
     id: enterprise,
     name: Enterprise Rent-A-Car,
     aliases: [enterprise],
+    domains: [enterprise.com],
     category: travel.car_rental,
   }
 - id: expedia
@@ -2489,7 +2835,12 @@
   note: "Codes as a travel agency, so airline- and hotel-direct bonuses don't apply."
 
 # Streaming services on Citi Custom Cash's list
-- { id: apple-music, name: Apple Music, category: streaming }
+- {
+    id: apple-music,
+    name: Apple Music,
+    domains: [music.apple.com],
+    category: streaming,
+  }
 - {
     id: discovery-plus,
     name: Discovery+,
@@ -2503,27 +2854,59 @@
     aliases: [directv stream],
     category: streaming,
   }
-- { id: espn, name: ESPN, aliases: [espn+, espn plus], category: streaming }
+- {
+    id: espn,
+    name: ESPN,
+    aliases: [espn+, espn plus],
+    domains: [espn.com, plus.espn.com],
+    category: streaming,
+  }
 - {
     id: fandango-at-home,
     name: Fandango at Home,
     aliases: [vudu],
+    domains: [fandangoathome.com, vudu.com, athome.fandango.com],
     category: streaming,
   }
-- { id: fubotv, name: Fubo, aliases: [fubotv, fubo tv], category: streaming }
-- { id: mlb-tv, name: MLB.TV, aliases: [mlb tv], category: streaming }
+- {
+    id: fubotv,
+    name: Fubo,
+    aliases: [fubotv, fubo tv],
+    domains: [fubo.tv],
+    category: streaming,
+  }
+- {
+    id: mlb-tv,
+    name: MLB.TV,
+    aliases: [mlb tv],
+    domains: [mlb.tv],
+    category: streaming,
+  }
 - { id: nba-league-pass, name: NBA League Pass, category: streaming }
-- { id: pandora, name: Pandora, category: streaming }
+- { id: pandora, name: Pandora, domains: [pandora.com], category: streaming }
 - {
     id: paramount-plus,
     name: Paramount+,
     aliases: [paramount plus],
+    domains: [paramountplus.com],
     category: streaming,
   }
-- { id: siriusxm, name: SiriusXM, aliases: [sirius xm], category: streaming }
-- { id: sling-tv, name: Sling TV, aliases: [sling], category: streaming }
-- { id: starz, name: STARZ, category: streaming }
-- { id: tidal, name: TIDAL, category: streaming }
+- {
+    id: siriusxm,
+    name: SiriusXM,
+    aliases: [sirius xm],
+    domains: [siriusxm.com],
+    category: streaming,
+  }
+- {
+    id: sling-tv,
+    name: Sling TV,
+    aliases: [sling],
+    domains: [sling.com],
+    category: streaming,
+  }
+- { id: starz, name: STARZ, domains: [starz.com], category: streaming }
+- { id: tidal, name: TIDAL, domains: [tidal.com], category: streaming }
 - { id: youtube-premium, name: YouTube Premium, category: streaming }
 
 # Merchants named in card promos
@@ -2574,12 +2957,14 @@
     id: google-ads,
     name: Google Ads,
     aliases: [google adwords],
+    domains: [ads.google.com],
     category: online_advertising,
   }
 - {
     id: meta-ads,
     name: Meta ads,
     aliases: [facebook ads, instagram ads],
+    domains: [adsmanager.facebook.com],
     category: online_advertising,
   }
 - {
@@ -2665,6 +3050,7 @@
 - id: super-1-foods
   name: Super 1 Foods
   aliases: [super one foods]
+  domains: [super1foods.com]
   category: grocery.supermarket
 - id: fiesta-mart
   name: Fiesta Mart
@@ -2785,6 +3171,7 @@
 - id: medicine-shoppe
   name: Medicine Shoppe
   aliases: [the medicine shoppe, medicine shoppe pharmacy]
+  domains: [medicineshoppe.com]
   category: drugstore
 - id: good-neighbor-pharmacy
   name: Good Neighbor Pharmacy
@@ -2804,6 +3191,7 @@
 # Gas and EV charging
 - id: amoco
   name: Amoco
+  domains: [amoco.com]
   category: gas
 - id: irving-oil
   name: Irving Oil
@@ -2987,6 +3375,7 @@
 - id: pappadeaux
   name: Pappadeaux Seafood Kitchen
   aliases: [pappadeaux]
+  domains: [pappadeaux.com]
   category: dining
 - id: joes-crab-shack
   name: "Joe's Crab Shack"
@@ -3079,6 +3468,7 @@
   category: furniture
 - id: mattress-warehouse
   name: Mattress Warehouse
+  domains: [mattresswarehouse.com]
   category: furniture
 - id: raymour-and-flanigan
   name: Raymour & Flanigan
@@ -3399,70 +3789,84 @@
 - id: courtyard
   name: Courtyard by Marriott
   aliases: [courtyard marriott, courtyard]
+  domains: [courtyard.com, courtyard.marriott.com]
   category: travel.hotels
   brand_of: marriott
 - id: residence-inn
   name: Residence Inn by Marriott
   aliases: [residence inn]
+  domains: [residenceinn.com, residence-inn.marriott.com]
   category: travel.hotels
   brand_of: marriott
 - id: fairfield-inn
   name: Fairfield by Marriott
   aliases: [fairfield inn, fairfield inn and suites]
+  domains: [fairfieldinn.com, fairfield.marriott.com]
   category: travel.hotels
   brand_of: marriott
 - id: springhill-suites
   name: SpringHill Suites
   aliases: [springhill suites by marriott, spring hill suites]
+  domains: [springhillsuites.com, springhillsuites.marriott.com]
   category: travel.hotels
   brand_of: marriott
 - id: jw-marriott
   name: JW Marriott
+  domains: [jwmarriott.com, jw-marriott.marriott.com]
   category: travel.hotels
   brand_of: marriott
 - id: sheraton
   name: Sheraton
   aliases: [sheraton hotels]
+  domains: [sheraton.com, sheraton.marriott.com]
   category: travel.hotels
   brand_of: marriott
 - id: westin
   name: Westin
   aliases: [the westin, westin hotels]
+  domains: [westin.com, westin.marriott.com]
   category: travel.hotels
   brand_of: marriott
 - id: w-hotels
   name: W Hotels
   aliases: [w hotel]
+  domains: [whotels.com, w-hotels.marriott.com]
   category: travel.hotels
   brand_of: marriott
 - id: ritz-carlton
   name: The Ritz-Carlton
   aliases: [ritz carlton]
+  domains: [ritzcarlton.com]
   category: travel.hotels
   brand_of: marriott
 - id: st-regis
   name: St. Regis
   aliases: [st regis]
+  domains: [stregis.com, st-regis.marriott.com]
   category: travel.hotels
   brand_of: marriott
 - id: aloft
   name: Aloft Hotels
   aliases: [aloft]
+  domains: [alofthotels.com, aloft-hotels.marriott.com]
   category: travel.hotels
   brand_of: marriott
 - id: moxy
   name: Moxy Hotels
   aliases: [moxy]
+  domains: [moxyhotels.com, moxy-hotels.marriott.com]
   category: travel.hotels
   brand_of: marriott
 - id: four-points
   name: Four Points by Sheraton
   aliases: [four points]
+  domains: [fourpoints.com, four-points.marriott.com]
   category: travel.hotels
   brand_of: marriott
 - id: delta-hotels
   name: Delta Hotels
   aliases: [delta hotels by marriott]
+  domains: [deltahotels.com, deltahotels.marriott.com]
   category: travel.hotels
   brand_of: marriott
 - id: hampton-inn
@@ -3472,66 +3876,80 @@
   brand_of: hilton
 - id: hilton-garden-inn
   name: Hilton Garden Inn
+  domains: [hiltongardeninn.com]
   category: travel.hotels
   brand_of: hilton
 - id: doubletree
   name: DoubleTree by Hilton
   aliases: [doubletree, double tree]
+  domains: [doubletree.com]
   category: travel.hotels
   brand_of: hilton
 - id: embassy-suites
   name: Embassy Suites by Hilton
   aliases: [embassy suites]
+  domains: [embassysuites.com]
   category: travel.hotels
   brand_of: hilton
 - id: homewood-suites
   name: Homewood Suites by Hilton
   aliases: [homewood suites]
+  domains: [homewoodsuites.com]
   category: travel.hotels
   brand_of: hilton
 - id: home2-suites
   name: Home2 Suites by Hilton
   aliases: [home2 suites, home 2 suites]
+  domains: [home2suites.com]
   category: travel.hotels
   brand_of: hilton
 - id: waldorf-astoria
   name: Waldorf Astoria
+  domains: [waldorfastoria.com]
   category: travel.hotels
   brand_of: hilton
 - id: holiday-inn
   name: Holiday Inn
   aliases: [holiday inn hotel]
+  domains: [holidayinn.com]
   category: travel.hotels
   brand_of: ihg
 - id: holiday-inn-express
   name: Holiday Inn Express
   aliases: [holiday inn express and suites]
+  domains: [hiexpress.com, holidayinnexpress.com]
   category: travel.hotels
   brand_of: ihg
 - id: intercontinental
   name: InterContinental Hotels
   aliases: [intercontinental]
+  domains: [intercontinental.com]
   category: travel.hotels
   brand_of: ihg
 - id: kimpton
   name: Kimpton Hotels
   aliases: [kimpton]
+  domains: [kimptonhotels.com]
   category: travel.hotels
   brand_of: ihg
 - id: crowne-plaza
   name: Crowne Plaza
+  domains: [crowneplaza.com]
   category: travel.hotels
   brand_of: ihg
 - id: staybridge-suites
   name: Staybridge Suites
+  domains: [staybridge.com, staybridgesuites.com]
   category: travel.hotels
   brand_of: ihg
 - id: hyatt-regency
   name: Hyatt Regency
+  domains: [hyattregency.com]
   category: travel.hotels
   brand_of: hyatt
 - id: hyatt-place
   name: Hyatt Place
+  domains: [hyattplace.com]
   category: travel.hotels
   brand_of: hyatt
 - id: hyatt-house
@@ -3545,53 +3963,64 @@
 - id: la-quinta
   name: La Quinta by Wyndham
   aliases: [la quinta, la quinta inn]
+  domains: [lq.com, laquinta.com]
   category: travel.hotels
   brand_of: wyndham
 - id: days-inn
   name: Days Inn by Wyndham
   aliases: [days inn]
+  domains: [daysinn.com]
   category: travel.hotels
   brand_of: wyndham
 - id: super-8
   name: Super 8 by Wyndham
   aliases: [super 8, super 8 motel]
+  domains: [super8.com]
   category: travel.hotels
   brand_of: wyndham
 - id: ramada
   name: Ramada by Wyndham
   aliases: [ramada]
+  domains: [ramada.com]
   category: travel.hotels
   brand_of: wyndham
 - id: travelodge
   name: Travelodge by Wyndham
   aliases: [travelodge]
+  domains: [travelodge.com]
   category: travel.hotels
   brand_of: wyndham
 - id: comfort-inn
   name: Comfort Inn
   aliases: [comfort inn and suites]
+  domains: [comfortinn.com]
   category: travel.hotels
   brand_of: choice-hotels
 - id: quality-inn
   name: Quality Inn
+  domains: [qualityinn.com]
   category: travel.hotels
   brand_of: choice-hotels
 - id: sleep-inn
   name: Sleep Inn
+  domains: [sleepinn.com]
   category: travel.hotels
   brand_of: choice-hotels
 - id: econo-lodge
   name: Econo Lodge
+  domains: [econolodge.com]
   category: travel.hotels
   brand_of: choice-hotels
 - id: country-inn-and-suites
   name: Country Inn & Suites by Radisson
   aliases: [country inn and suites, country inn & suites]
+  domains: [countryinns.com]
   category: travel.hotels
   brand_of: radisson
 - id: fairmont
   name: Fairmont Hotels
   aliases: [fairmont]
+  domains: [fairmont.com]
   category: travel.hotels
   brand_of: accor
 # Merchants named in cards' statement credits
@@ -3652,6 +4081,7 @@
       itunes.com,
       apple one,
     ]
+  domains: [icloud.com]
   category: other
 - id: chatgpt
   name: ChatGPT
