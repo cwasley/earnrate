@@ -9,6 +9,7 @@ import {
   type WorthOffer,
 } from '../src/engine/offer-worth.ts'
 import { compareOffers, type OfferSummary } from '../src/engine/offers.ts'
+import { addMonthsTo } from '../src/engine/repeat-bonus.ts'
 import {
   resolveSpendLines,
   spendLineFor,
@@ -55,6 +56,7 @@ const POPULAR = [
   'bank-of-america-unlimited-cash-rewards',
 ]
 const MOST_CARDS = 5
+const MOST_PAST = 3
 // Someone over the last range's low amount can spend more than its top.
 const OVER_TOP = 8000
 
@@ -62,12 +64,13 @@ export type Mix = 'typical' | 'random'
 
 export type SampleRow = {
   wallet: string[]
+  past: string[] // cards closed, with the month their bonus posted
   range: SpendingRange['id']
   mix: Mix
   monthly: number
   cardId: string
-  group: 'keep' | 'bonus'
-  first: boolean // leads its group
+  group: 'keep' | 'bonus' | 'unlikely'
+  first: boolean // leads its group, which `unlikely` never does
   shown: number // two years, as listed
   real: number
   realYearTwo: number
@@ -90,7 +93,11 @@ export function randomFrom(seed: number): () => number {
   return next
 }
 
-function randomWallet(catalog: Catalog, random: () => number): string[] {
+function randomCards(
+  catalog: Catalog,
+  random: () => number,
+  most: number,
+): string[] {
   const known = new Set(catalog.cards.map((c) => c.id))
   const popular = POPULAR.filter((id) => known.has(id))
   const every = catalog.cards
@@ -101,7 +108,7 @@ function randomWallet(catalog: Catalog, random: () => number): string[] {
         c.requires_membership === undefined,
     )
     .map((c) => c.id)
-  const count = Math.floor(random() * (MOST_CARDS + 1))
+  const count = Math.floor(random() * (most + 1))
   const ids = new Set<string>()
   while (ids.size < count) {
     const from = random() < 0.7 ? popular : every
@@ -136,12 +143,40 @@ function linesAt(
   )
 }
 
-const holding = (catalog: Catalog, ids: string[], today: string): Wallet =>
-  WalletSchema.parse({
+// Up to five cards held and three closed. Seven in ten have their bonus
+// posted in the last five years, so many waits are still running.
+function randomWallet(
+  catalog: Catalog,
+  random: () => number,
+  today: string,
+): Wallet {
+  const month = today.slice(0, 7)
+  const bonus = () =>
+    random() < 0.7
+      ? { bonus_received: addMonthsTo(month, -Math.floor(random() * 60)) }
+      : {}
+  const ids = randomCards(catalog, random, MOST_CARDS)
+  const past = randomCards(catalog, random, MOST_PAST)
+  return WalletSchema.parse({
     cards: catalog.cards
       .filter((c) => ids.includes(c.id))
-      .map((c) => idealHolding(c, today)),
+      .map((c) => ({ ...idealHolding(c, today), ...bonus() })),
+    past_cards: past
+      .filter((id) => !ids.includes(id))
+      .map((id) => {
+        const got = bonus()
+        const since = got.bonus_received ?? addMonthsTo(month, -60)
+        const months = Array.from({ length: 60 }, (_, n) =>
+          addMonthsTo(since, n),
+        ).filter((m) => m <= month)
+        return {
+          id,
+          ...got,
+          closed: months[Math.floor(random() * months.length)] ?? month,
+        }
+      }),
   })
+}
 
 // Two years as compareOffers has them, less a bonus it counts that the bank
 // likely won't give, or that the window's days don't leave time for.
@@ -166,8 +201,11 @@ export function sampleOffers(
   const random = randomFrom(seed)
   const sample: Sample = { rows: [], lists: 0, noneKept: 0 }
   for (let i = 0; i < count; i++) {
-    const ids = randomWallet(catalog, random)
-    const wallet = holding(catalog, ids, today)
+    const wallet = randomWallet(catalog, random, today)
+    const ids = wallet.cards.map((c) => c.id)
+    const past = (wallet.past_cards ?? []).map(
+      (c) => `${c.id} ${c.bonus_received || 'no month'}`,
+    )
     for (let n = 0; n < each; n++) {
       const range =
         SPENDING_RANGES[(i * each + n) % SPENDING_RANGES.length] ??
@@ -181,7 +219,7 @@ export function sampleOffers(
       )
       sample.lists++
       if (listed.keep.length === 0) sample.noneKept++
-      const shown = [...listed.keep, ...listed.bonus]
+      const shown = [...listed.keep, ...listed.bonus, ...listed.unlikely]
       const most = range.id === 'over-4000' ? OVER_TOP : range.top
       const monthly = range.low + random() * (most - range.low)
       const mixes = {
@@ -210,12 +248,13 @@ export function sampleOffers(
             if (found == null) throw new Error(`no plan for ${o.cardId}`)
             sample.rows.push({
               wallet: ids,
+              past,
               range: range.id,
               mix,
               monthly,
               cardId: o.cardId,
               group,
-              first: n === 0,
+              first: n === 0 && group !== 'unlikely',
               shown: o.plan.twoYears,
               real: realYears(found, monthly),
               realYearTwo: found.plan?.yearTwo ?? 0,
@@ -224,6 +263,7 @@ export function sampleOffers(
         }
         add(listed.keep, 'keep')
         add(listed.bonus, 'bonus')
+        add(listed.unlikely, 'unlikely')
       }
     }
   }
@@ -237,4 +277,4 @@ export const losingRows = (rows: SampleRow[]): SampleRow[] =>
   rows.filter((r) => r.real < 0 && (r.mix === 'typical' || r.first))
 
 export const rowText = (r: SampleRow): string =>
-  `${r.cardId} (${r.group}${r.first ? ', first' : ''}) shown ${r.shown.toFixed(0)}, really ${r.real.toFixed(0)}: ${r.range}, ${r.monthly.toFixed(0)} a month, ${r.mix} mix, ${r.wallet.join(' + ') || 'no cards'}`
+  `${r.cardId} (${r.group}${r.first ? ', first' : ''}) shown ${r.shown.toFixed(0)}, really ${r.real.toFixed(0)}: ${r.range}, ${r.monthly.toFixed(0)} a month, ${r.mix} mix, ${r.wallet.join(' + ') || 'no cards'}${r.past.length === 0 ? '' : `, had ${r.past.join(' + ')}`}`
