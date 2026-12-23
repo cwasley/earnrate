@@ -76,7 +76,7 @@ export default {
       cache ? `${cache}, no-transform` : 'no-transform',
     )
     if (pathname === AASA_PATH) headers.set('content-type', 'application/json')
-    if (pathname === '/move')
+    if (pathname === '/move' || pathname === '/sample-deals')
       headers.set('content-security-policy', MOVE_POLICY)
     if (STATEMENT_PATHS.includes(pathname) && response.ok) {
       // The page's own policy, which names its hashes, as earnrate.dev's

@@ -467,7 +467,7 @@ describe('tools', () => {
         merchantId: 'costco',
         accepts: null,
       })
-      expect(text(result)).toContain('Networks unchecked.')
+      expect(text(result)).toContain('Card acceptance unchecked here.')
       expect(text(result)).not.toMatch(/Takes only|Takes all/)
     }
   })

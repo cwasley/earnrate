@@ -246,7 +246,8 @@ describe('arguments', () => {
 
   test('rejects bad input', () => {
     expect(argError(['whole foods', '0'])).toMatch(/more than \$0/)
-    expect(argError(['whole foods', '1,2'])).toMatch(/isn't an amount/)
+    for (const amount of ['1,2', '1e9', '$1.5E+3'])
+      expect(argError(['whole foods', amount])).toMatch(/isn't an amount/)
     expect(argError(['costco', '--online', '--in-store'])).toMatch(/not both/)
     expect(argError(['costco', '--valuation', 'max'])).toMatch(
       /flat or points-heavy/,
@@ -364,6 +365,28 @@ describe('wallet errors', () => {
       await walletFile('cards:\n  - name: x\n'),
     )
     expect(add.stderr).toMatch(/can't be read: card 1's "id" is missing/)
+  })
+
+  test('a wallet that is a folder is said in one plain sentence', async () => {
+    const dir = path.dirname(await walletFile(''))
+    for (const argv of [['costco'], ['todo'], ['add', 'amex-gold']])
+      expect(await cli(argv, dir)).toEqual({
+        code: 1,
+        stdout: '',
+        stderr: `The wallet file at ${dir} can't be read: it's a folder, not a file.\n`,
+      })
+  })
+
+  test("todo --ics says when it can't write the calendar", async () => {
+    const dir = path.dirname(await walletFile(''))
+    for (const [file, problem] of [
+      [path.join(dir, 'none', 'x.ics'), 'no such file or folder'],
+      [dir, "it's a folder, not a file"],
+    ] as const) {
+      const { code, stderr } = await cli(['todo', '--ics', file])
+      expect(code).toBe(1)
+      expect(stderr).toBe(`Couldn't write ${file}: ${problem}.\n`)
+    }
   })
 
   test('an empty wallet file answers like no wallet, and add starts it', async () => {
@@ -535,6 +558,30 @@ describe('wallet setup commands', () => {
     )
     expect(memberships.code).toBe(2)
     expect(memberships.stderr).toMatch(/doesn't take card options/)
+  })
+
+  test('update --bonus-opened keeps the terms typed, and says them', async () => {
+    const file = await newWalletPath()
+    const card = 'citi-double-cash'
+    const opened = (date: string) => ['--bonus-opened', date]
+    await cli(
+      [
+        ...['add', card, ...opened('2026-08-05')],
+        ...['--bonus-spend', '500', '--bonus-by', '2026-11-05'],
+      ],
+      file,
+    )
+    const { code, stdout } = await cli(
+      ['update', card, ...opened('2026-08-08')],
+      file,
+    )
+    expect(code).toBe(0)
+    expect(stdout).toContain(
+      'Welcome bonus tracked from Aug 8, 2026, $0 spent so far toward $500 by Nov 8, 2026.',
+    )
+    expect(await readFile(file, 'utf8')).toMatch(
+      /spend: 500\n\s+by: 2026-11-08/,
+    )
   })
 
   test('cards with no match exits 1', async () => {

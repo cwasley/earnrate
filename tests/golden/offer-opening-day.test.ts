@@ -565,7 +565,39 @@ describe('terms already typed or saved', () => {
     },
   )
 
-  test("a new date alone takes the new day's offer whole", () => {
+  goldenTest.each([
+    ['months', '2026-12-05', '2027-03-05', '2026-12-08', '2027-03-08'],
+    ['clamped months', '2026-11-30', '2027-02-28', '2026-11-28', '2027-02-28'],
+    ['days', '2026-12-05', '2027-04-14', '2026-12-08', '2027-04-17'],
+  ])(
+    "a new date alone keeps the person's own offer, its deadline moved by the same %s",
+    (_, from, by, date, moved) => {
+      const own = { spent: 120, spend: 500, dollars: 150 }
+      expect(
+        bonusOf(
+          update(
+            'citi-double-cash',
+            { opened: from, by, ...own },
+            { opened: date },
+          ),
+        ),
+      ).toEqual({ opened: date, by: moved, ...own })
+    },
+  )
+
+  test('a new date with new terms still fills the rest from the offer', () => {
+    expect(
+      bonusOf(
+        update(
+          executive,
+          { ...earlier, points: 90000 },
+          { opened: '2026-10-31', spend: 12000 },
+        ),
+      ),
+    ).toMatchObject({ spend: 12000, by: '2027-03-31', points: 125000 })
+  })
+
+  test("a new date alone takes the new day's offer whole over another public offer", () => {
     expect(
       bonusOf(update(executive, earlier, { opened: '2026-10-31' })),
     ).toEqual({
