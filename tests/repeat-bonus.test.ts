@@ -280,4 +280,165 @@ describe('repeat sign-up bonus rules', () => {
       check('sw-plus', { cards: [{ id: 'sw-premier' }] })?.ask,
     ).toMatchObject({ cardId: 'sw-premier', held: true })
   })
+
+  test('a known bonus still inside its wait refuses, whatever other month is missing', () => {
+    const known = { id: 'sw-plus', bonus_received: '2026-03' }
+    const text =
+      'Not before March 2028: Chase counts 24 months from your last bonus on this card or sw-plus. Yours posted in March 2026 or later.'
+    for (const past_cards of [
+      [known, { id: 'sw-premier' }],
+      [{ id: 'sw-premier' }, known],
+    ])
+      expect(check('sw-premier', { past_cards })).toEqual({
+        state: 'not-yet',
+        from: '2028-03',
+        earliest: true,
+        text,
+        ask: {
+          cardId: 'sw-premier',
+          held: false,
+          pastIndex: past_cards.indexOf(known) === 0 ? 1 : 0,
+          field: 'bonus_received',
+        },
+      })
+    expect(
+      check('sw-plus', {
+        cards: [{ id: 'sw-premier' }],
+        past_cards: [known],
+      }),
+    ).toMatchObject({
+      state: 'not-yet',
+      from: '2028-03',
+      earliest: true,
+      ask: { cardId: 'sw-premier', held: true, pastIndex: null },
+    })
+    expect(
+      check('sw-plus', {
+        cards: [{ id: 'sw-premier', bonus_received: '2026-03' }],
+        past_cards: [{ id: 'sw-plus' }],
+      }),
+    ).toMatchObject({
+      state: 'not-yet',
+      from: '2028-03',
+      earliest: true,
+      ask: { cardId: 'sw-plus', held: false, pastIndex: 0 },
+    })
+  })
+
+  test('the latest known month counts beside a missing one, posted or spend reached', () => {
+    const r = check('sw-premier', {
+      past_cards: [
+        { id: 'sw-premier', bonus_received: '2025-01' },
+        { id: 'sw-premier' },
+        { id: 'sw-plus', bonus_met: '2025-03' },
+      ],
+    })
+    expect(r).toMatchObject({
+      state: 'not-yet',
+      from: '2027-03',
+      earliest: true,
+      ask: { cardId: 'sw-premier', pastIndex: 1 },
+    })
+    expect(r?.text).toBe(
+      'Not before March 2027: Chase counts 24 months from your last bonus on this card or sw-plus. Yours posted in March 2025 or later.',
+    )
+  })
+
+  test('with every known wait over, a missing month is still asked for', () => {
+    for (const known of [
+      { bonus_received: '2024-10' },
+      { bonus_met: '2024-10' },
+      { bonus_received: false },
+    ])
+      expect(
+        check('sw-premier', {
+          past_cards: [{ id: 'sw-plus', ...known }, { id: 'sw-premier' }],
+        }),
+      ).toMatchObject({
+        state: 'needs-date',
+        from: null,
+        earliest: false,
+        text: 'Chase counts 24 months from your last bonus on this card or sw-plus. Tell earnrate when yours posted to get a date.',
+        ask: { cardId: 'sw-premier', pastIndex: 1 },
+      })
+  })
+
+  test('a known wait ending this month stays hedged beside a missing month', () => {
+    for (const known of [
+      { bonus_received: '2024-11' },
+      { bonus_met: '2024-11' },
+    ])
+      expect(
+        check('sw-premier', {
+          past_cards: [{ id: 'sw-premier' }, { id: 'sw-plus', ...known }],
+        }),
+      ).toEqual({
+        state: 'likely',
+        from: '2026-11',
+        earliest: true,
+        text: 'Not until later in November 2026: Chase counts 24 months from your last bonus on this card or sw-plus. Yours posted in November 2024 or later. Tell earnrate when yours posted to be sure.',
+        ask: {
+          cardId: 'sw-premier',
+          held: false,
+          pastIndex: 0,
+          field: 'bonus_received',
+        },
+      })
+  })
+
+  test('a known opening or closing still inside its wait refuses beside a missing one', () => {
+    const opened = check('active-cash', {
+      past_cards: [
+        { id: 'active-cash' },
+        { id: 'active-cash', opened: '2025-06' },
+      ],
+    })
+    expect(opened).toMatchObject({
+      state: 'not-yet',
+      from: '2029-06',
+      earliest: true,
+      ask: { cardId: 'active-cash', pastIndex: 0, field: 'opened' },
+    })
+    expect(opened?.text).toBe(
+      'Wells Fargo says you may not get it before June 2029: it counts 48 months from when you opened this card, in June 2025 or later.',
+    )
+    expect(
+      check('active-cash', {
+        cards: [{ id: 'active-cash' }],
+        past_cards: [{ id: 'active-cash', opened: '2025-06' }],
+      }),
+    ).toMatchObject({ state: 'not-yet', from: '2029-06', ask: null })
+    const closed = check('travel', {
+      past_cards: [{ id: 'travel', closed: '2025-05' }, { id: 'travel' }],
+    })
+    expect(closed).toMatchObject({
+      state: 'not-yet',
+      from: '2027-05',
+      earliest: true,
+      ask: { cardId: 'travel', pastIndex: 1, field: 'closed' },
+    })
+    expect(closed?.text).toBe(
+      'Bank of America says you may not get it before May 2027: it counts 24 months from when you last had this card, in May 2025 or later.',
+    )
+    expect(
+      check('travel', {
+        past_cards: [{ id: 'travel', closed: '2024-11' }, { id: 'travel' }],
+      })?.text,
+    ).toBe(
+      'Bank of America says you may not get it until later in November 2026: it counts 24 months from when you last had this card, in November 2024 or later. Tell earnrate when you closed it to be sure.',
+    )
+    expect(
+      check('active-cash', {
+        past_cards: [
+          { id: 'active-cash', opened: '2022-10' },
+          { id: 'active-cash' },
+        ],
+      }),
+    ).toMatchObject({ state: 'needs-date', from: null })
+    expect(
+      check('travel', {
+        past_cards: [{ id: 'travel', closed: '2024-10' }, { id: 'travel' }],
+      }),
+    ).toMatchObject({ state: 'needs-date', from: null })
+  })
 })
