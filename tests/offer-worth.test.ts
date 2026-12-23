@@ -454,6 +454,7 @@ describe('the words', () => {
               ticked: false,
               detail: null,
               bonusUnlikely: true,
+              refused: null,
             }) + notWorthText(n),
           ).not.toMatch(/[-−–]\s?\$|undefined|NaN/)
   })

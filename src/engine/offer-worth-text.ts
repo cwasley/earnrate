@@ -181,8 +181,14 @@ export function worthSentence(p: {
   ticked: boolean // some credits are counted already
   detail: string | null // under "About even": where the amount doesn't hold
   bonusUnlikely: boolean
+  refused: string | null // the bank likely won't open the card at all
 }): string {
-  const last = p.bonusUnlikely ? ` ${BONUS_UNLIKELY}` : ''
+  const last =
+    p.refused !== null
+      ? ` ${p.refused}`
+      : p.bonusUnlikely
+        ? ` ${BONUS_UNLIKELY}`
+        : ''
   const lead = `${VERDICT_TITLES[p.verdict]}. ${spendingLead(p.spending)}, `
   const beside = againstText(p.against)
   const next = beside === null ? '' : ` ${beside}`

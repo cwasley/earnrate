@@ -410,6 +410,7 @@ export type CardWorthBasis = {
   // member.
   membership: string | null
   eligibility: OfferEligibility
+  refused: CardRefusal | null // the bank likely won't open it for this person
   notes: string[] // all but the one about credits: show CardWorthView's
 }
 
@@ -528,6 +529,7 @@ export function cardWorthBasis(
     }),
     membership: missingMembership(card, paid),
     eligibility,
+    refused: cardRefusal(catalog, history ?? wallet, cardId, today),
     notes: [
       ...howWorthText(spending, against),
       ...(direct === null ? [] : [directBookingText(direct)]),
@@ -552,6 +554,8 @@ export type CardWorthView = {
   }[]
   fees: number // both years', whole dollars
   bonusLine: string | null // "That's 3 to 6 months of your spending."
+  // "Chase likely won't open this card again before March 2028."
+  refusedLine: string | null
   credits: {
     summary: string // "3 of 11 · $900/yr"
     tiles: {
@@ -647,6 +651,7 @@ export function cardWorthView(
     earns: every.filter((p) => p.value > 0),
     fees,
     bonusLine: bonusLineOf(b.bonus),
+    refusedLine: b.refused?.text ?? null,
     credits:
       b.credits.length === 0
         ? null
@@ -682,6 +687,7 @@ export function cardWorthView(
       ticked: chosen.length > 0,
       detail: evenDetail,
       bonusUnlikely: b.bonus?.unlikely === true,
+      refused: b.refused?.text ?? null,
     }),
     notes: [
       ...b.notes,
