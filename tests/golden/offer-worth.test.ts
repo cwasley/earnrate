@@ -96,6 +96,21 @@ const withCards = (cards: ReturnType<typeof made>[]): Catalog => ({
   ],
 })
 const quicksilver = holding(['capital-one-quicksilver'])
+const UNLIKELY =
+  "The bank likely won't give you its bonus, so it isn't counted."
+
+const pageOf = (
+  from: Catalog,
+  wallet: Wallet,
+  id: string,
+  picked: string[] = [],
+  history: Wallet | null = null,
+) => {
+  const spending = spendingAmounts(from, { range: '500-to-1000' })
+  const basis = cardWorthBasis(from, wallet, id, DATE, spending, { history })
+  if (basis === null) throw new Error(`no answer for ${id}`)
+  return cardWorthView(basis, picked)
+}
 
 describe('#67 is this card worth it for me', () => {
   goldenTest(
@@ -229,7 +244,7 @@ describe('#67 is this card worth it for me', () => {
   )
 
   goldenTest(
-    "#67g a card whose bank likely won't give its bonus again is listed last, never first",
+    "#67g a bonus the bank likely won't give again isn't counted on the list or the page",
     () => {
       const offer = { dollars: 900, spend: 500, months: 3 }
       const from = withCards([
@@ -247,8 +262,23 @@ describe('#67 is this card worth it for me', () => {
       }
       const r = next(wallet, '500-to-1000', FILTERS, from)
       expect(r.bonus.map((o) => o.cardId)).toEqual(['new-one'])
-      expect(r.unlikely.map((o) => o.cardId)).toEqual(['had-it'])
-      expect(r.unlikely[0]?.ineligible).not.toBeNull()
+      expect(r.unlikely).toEqual([])
+      expect(r.leftOut).toMatchObject([
+        {
+          cardId: 'had-it',
+          bonusCounted: false,
+          bonusLine: UNLIKELY,
+          plan: { twoYears: 0 },
+        },
+      ])
+      const view = pageOf(from, wallet, 'had-it')
+      expect(view).toMatchObject({
+        verdict: 'not',
+        amount: null,
+        bonusLine: UNLIKELY,
+      })
+      expect(view.sentence).toContain(UNLIKELY)
+      expect(pageOf(from, quicksilver, 'had-it').amount).toBe('+$900')
     },
   )
 
@@ -312,4 +342,89 @@ describe('#67 is this card worth it for me', () => {
     for (const o of today.offers) expect(plans.get(o.cardId)).toEqual(o.plan)
     expect(r.keep[0]?.cardId).toBe('capital-one-venture')
   })
+
+  goldenTest(
+    "#67l a card worth keeping without its bonus ranks by that, so you're not told you don't need one",
+    () => {
+      const offer = { dollars: 900, spend: 500, months: 3, repeat: {} }
+      const from = withCards([
+        made('had-it', { base_rate: 2, welcome_offer: offer }),
+        made('small', {
+          base_rate: 1.8,
+          welcome_offer: { dollars: 20, spend: 500, months: 3 },
+        }),
+      ])
+      const wallet: Wallet = {
+        ...quicksilver,
+        past_cards: [{ id: 'had-it', opened: '2025-06', closed: '2026-06' }],
+      }
+      const r = next(wallet, '500-to-1000', FILTERS, from)
+      expect(r.none).toBeNull()
+      expect(r.keep).toMatchObject([
+        { cardId: 'had-it', then: 'Then +$45 a year', plan: { twoYears: 90 } },
+        { cardId: 'small', plan: { twoYears: 74 } },
+      ])
+      expect(pageOf(from, wallet, 'had-it')).toMatchObject({
+        verdict: 'keep',
+        amount: '+$90',
+      })
+    },
+  )
+
+  goldenTest(
+    "#67m a card the bank won't open beside one you hold is apart, but not one that only loses its bonus",
+    () => {
+      const card = (id: string, repeat: object) =>
+        made(id, {
+          base_rate: 2,
+          welcome_offer: {
+            dollars: 900,
+            spend: 500,
+            months: 3,
+            not_with: ['capital-one-quicksilver'],
+            repeat,
+          },
+        })
+      const from = withCards([
+        card('not-available', { after_months: 24, from: 'bonus' }),
+        card('no-bonus', { may: true }),
+      ])
+      const r = next(quicksilver, '500-to-1000', FILTERS, from)
+      expect(r.keep).toMatchObject([
+        { cardId: 'no-bonus', bonusLine: UNLIKELY, plan: { twoYears: 90 } },
+      ])
+      expect(r.unlikely).toMatchObject([
+        { cardId: 'not-available', group: 'keep', plan: { twoYears: 90 } },
+      ])
+    },
+  )
+
+  goldenTest(
+    '#67n starting from no cards, the cards someone has had decide the bonus on the list and the page alike',
+    () => {
+      const from = withCards([
+        made('had-it', {
+          base_rate: 3,
+          welcome_offer: { dollars: 900, spend: 500, months: 3, repeat: {} },
+        }),
+      ])
+      const history = WalletSchema.parse({
+        cards: [],
+        past_cards: [{ id: 'had-it', opened: '2025-06', closed: '2026-06' }],
+      })
+      const r = worthOffers(
+        from,
+        none,
+        FILTERS,
+        DATE,
+        spendingAmounts(from, { range: '500-to-1000' }),
+        { history },
+      )
+      const offer = r.keep.find((o) => o.cardId === 'had-it')
+      expect(offer?.bonusLine).toBe(UNLIKELY)
+      const view = pageOf(from, none, 'had-it', [], history)
+      expect(view.bonusLine).toBe(UNLIKELY)
+      expect(view.twoYears).toBe(Math.round(offer?.plan.twoYears ?? 0))
+    },
+  )
 })

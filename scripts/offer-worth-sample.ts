@@ -8,7 +8,7 @@ import {
   worthRuns,
   type WorthOffer,
 } from '../src/engine/offer-worth.ts'
-import { compareOffers } from '../src/engine/offers.ts'
+import { compareOffers, type OfferSummary } from '../src/engine/offers.ts'
 import {
   resolveSpendLines,
   spendLineFor,
@@ -143,6 +143,16 @@ const holding = (catalog: Catalog, ids: string[], today: string): Wallet =>
       .map((c) => idealHolding(c, today)),
   })
 
+// Two years as compareOffers has them, less a bonus it counts that the bank
+// likely won't give.
+function realYears(o: OfferSummary): number {
+  if (o.plan === null) throw new Error(`no plan for ${o.cardId}`)
+  const counted = o.plan.minimumSpend?.reachable ?? true
+  return counted && o.ineligible !== null
+    ? o.plan.twoYears - o.bonusValue
+    : o.plan.twoYears
+}
+
 // `each`: how many of the five ranges each wallet is tried at, in turn.
 export function sampleOffers(
   catalog: Catalog,
@@ -190,12 +200,12 @@ export function sampleOffers(
             { lines, typical: false },
             null,
             worthRuns(catalog, wallet, spending, today).middle,
-          ).offers.map((o) => [o.cardId, o.plan]),
+          ).offers.map((o) => [o.cardId, o]),
         )
         const add = (offers: WorthOffer[], group: SampleRow['group']) => {
           for (const [n, o] of offers.entries()) {
-            const plan = real.get(o.cardId)
-            if (plan == null) throw new Error(`no plan for ${o.cardId}`)
+            const found = real.get(o.cardId)
+            if (found == null) throw new Error(`no plan for ${o.cardId}`)
             sample.rows.push({
               wallet: ids,
               range: range.id,
@@ -205,8 +215,8 @@ export function sampleOffers(
               group,
               first: n === 0,
               shown: o.plan.twoYears,
-              real: plan.twoYears,
-              realYearTwo: plan.yearTwo,
+              real: realYears(found),
+              realYearTwo: found.plan?.yearTwo ?? 0,
             })
           }
         }

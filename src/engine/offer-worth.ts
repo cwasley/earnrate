@@ -1,7 +1,8 @@
 // "Is this card worth it for me?": new cards grouped into worth keeping and
 // just for the bonus (worthOffers), and one card's answer on its page
 // (cardWorthBasis, cardWorthView). Rewards count at the spending's middle
-// amount, a bonus only when the low amount reaches it. Node-free.
+// amount, a bonus only when the low amount reaches it and the bank is likely
+// to give it to this person. Node-free.
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { WalletCardSchema, type Wallet } from '../schema/wallet.ts'
@@ -17,6 +18,7 @@ import {
   afterText,
   bestYearText,
   BONUS_NOT_COUNTED,
+  BONUS_UNLIKELY,
   bonusTimeText,
   creditsNeededText,
   creditsSummary,
@@ -35,7 +37,6 @@ import {
   compareOffers,
   minimumSpend,
   offerEligibility,
-  offerOrder,
   offerPlan,
   RANKED_LEAD,
   WEEKS_A_MONTH,
@@ -124,32 +125,54 @@ export function worthRuns(
 
 type Bonus = {
   value: number // dollars
-  counted: boolean // the low amount reaches it
+  reached: boolean // the low amount reaches it
+  unlikely: boolean // the bank likely won't give it to this person
+  counted: boolean // reached, and not unlikely
   // How long the minimum takes, from the top amount to the low one; null
   // with no minimum or when it isn't counted.
   months: { from: number; to: number } | null
 }
 
+type Terms = { spend: number; months: number }
+
+// An offer's minimum spend at a monthly amount.
+const minimumAt = (offer: Terms, monthly: number) =>
+  minimumSpend(offer.spend, offer.months, monthly)
+
 function bonusOf(
-  offer: { value: number; spend: number; months: number } | null,
+  offer: Terms & { value: number },
   spending: SpendingAmounts,
+  unlikely: boolean,
 ): Bonus {
-  if (offer === null) return { value: 0, counted: false, months: null }
-  const at = (level: RangeLevel) =>
-    minimumSpend(offer.spend, offer.months, spending[level].monthly)
-  const low = at('low')
-  const counted = low === null || low.reachable
+  const low = minimumAt(offer, spending.low.monthly)
+  const reached = low === null || low.reachable
   const months = (minimum: OfferPlan['minimumSpend']) =>
     Math.max(1, Math.round((minimum?.weeks ?? 0) / WEEKS_A_MONTH))
   return {
     value: offer.value,
-    counted,
+    reached,
+    unlikely,
+    counted: reached && !unlikely,
     months:
-      low === null || !counted
+      low === null || !reached || unlikely
         ? null
-        : { from: months(at('top')), to: months(low) },
+        : {
+            from: months(minimumAt(offer, spending.top.monthly)),
+            to: months(low),
+          },
   }
 }
+
+const bonusLineOf = (bonus: Bonus | null): string | null =>
+  bonus === null
+    ? null
+    : bonus.unlikely
+      ? BONUS_UNLIKELY
+      : !bonus.reached
+        ? BONUS_NOT_COUNTED
+        : bonus.months === null
+          ? null
+          : bonusTimeText(bonus.months)
 
 // A card's plan at each amount, its bonus counted by the low one's rule.
 const plansOf =
@@ -157,18 +180,18 @@ const plansOf =
     runs: WorthRuns,
     spending: SpendingAmounts,
     card: Card,
-    offer: { spend: number; months: number } | null,
-    bonus: Bonus,
+    offer: Terms | null,
+    bonus: Bonus | null,
   ) =>
   (level: RangeLevel): OfferPlan => {
     const minimum =
-      offer === null
-        ? null
-        : minimumSpend(offer.spend, offer.months, spending[level].monthly)
+      offer === null ? null : minimumAt(offer, spending[level].monthly)
     return offerPlan(
       card,
-      bonus.value,
-      minimum === null ? null : { ...minimum, reachable: bonus.counted },
+      bonus?.counted === true ? bonus.value : 0,
+      minimum === null
+        ? null
+        : { ...minimum, reachable: bonus?.reached === true },
       runs[level].tried(card),
     )
   }
@@ -199,16 +222,19 @@ export type WorthOffer = Omit<OfferSummary, 'plan'> & {
   group: 'keep' | 'bonus' | null // null: left out of the list
   bonusCounted: boolean
   bonusMonths: { from: number; to: number } | null
+  // Why its bonus isn't counted, or how long the bonus takes.
+  bonusLine: string | null
   then: string // "Then about even"
 }
 
 export type WorthComparison = {
   against: WorthAgainst
-  // Each in Next card's order: two years, first-year value, card id.
+  // Each in Next card's order: two years, first-year value, card id. A bonus
+  // the bank likely won't give this person isn't counted in any of them.
   keep: WorthOffer[]
   bonus: WorthOffer[]
-  // In a group, but the bank likely won't give this person the bonus: shown
-  // last, never as the first pick.
+  // Worth a group, but the bank likely won't open the card while the person
+  // holds another of its cards: shown last, never as the first pick.
   unlikely: WorthOffer[]
   leftOut: WorthOffer[]
   // Cards that need a membership the person hasn't given, valued for a member.
@@ -220,6 +246,28 @@ export type WorthComparison = {
   notes: string[] // `how`, then what compareOffers says besides
   withoutOffer: string[] // card ids that match the filters but publish no offer
 }
+
+// Whether a card held rules out the new card itself, not only its bonus.
+// Amex's terms say a cardholder "may not" get the offer and still open the
+// card; the banks that say it flatly say the card isn't available.
+function heldRulesOut(card: Card | undefined, wallet: Wallet): boolean {
+  const offer = card?.welcome_offer
+  return (
+    offer?.repeat?.may !== true &&
+    (offer?.not_with ?? []).some((id) => wallet.cards.some((c) => c.id === id))
+  )
+}
+
+// First-year value, less a bonus the bank likely won't give.
+const firstYear = (o: OfferSummary) =>
+  o.ineligible === null
+    ? o.firstYearValue
+    : roundCents(o.firstYearValue - o.bonusValue)
+
+const worthOrder = (a: WorthOffer, b: WorthOffer) =>
+  b.plan.twoYears - a.plan.twoYears ||
+  firstYear(b) - firstYear(a) ||
+  a.cardId.localeCompare(b.cardId)
 
 export function worthOffers(
   catalog: Catalog,
@@ -257,7 +305,7 @@ export function worthOffers(
         o.points ?? undefined,
         o.dollars ?? undefined,
       ) ?? 0
-    const bonus = bonusOf({ ...o, value }, spending)
+    const bonus = bonusOf({ ...o, value }, spending, o.ineligible !== null)
     return { bonus, at: plansOf(runs, spending, card, o, bonus) }
   }
   const worthOf = <T extends OfferSummary>(o: T) => {
@@ -277,13 +325,16 @@ export function worthOffers(
         group,
         bonusCounted: bonus.counted,
         bonusMonths: bonus.months,
+        bonusLine: bonusLineOf(bonus),
         then: thenText(group === 'keep', plan.yearTwo),
       },
     ]
   }
   const all: WorthOffer[] = comparison.offers.flatMap((o) => worthOf(o))
-  all.sort(offerOrder)
-  const likely = all.filter((o) => o.ineligible === null)
+  all.sort(worthOrder)
+  const who = options.history ?? wallet
+  const ruledOut = (o: WorthOffer) => heldRulesOut(cards.get(o.cardId), who)
+  const likely = all.filter((o) => !ruledOut(o))
   const pick = (group: WorthOffer['group']) =>
     likely.filter((o) => o.group === group)
   const keep = pick('keep')
@@ -307,11 +358,11 @@ export function worthOffers(
     against,
     keep,
     bonus: pick('bonus'),
-    unlikely: all.filter((o) => o.ineligible !== null && o.group !== null),
+    unlikely: all.filter((o) => ruledOut(o) && o.group !== null),
     leftOut: all.filter((o) => o.group === null),
     membersOnly: comparison.membersOnly
       .flatMap((o) => worthOf(o))
-      .sort(offerOrder),
+      .sort(worthOrder),
     held: comparison.offers.filter((o) => o.plan === null),
     none:
       keep.length > 0 || best === null
@@ -370,7 +421,11 @@ export function cardWorthBasis(
   cardId: string,
   today: string,
   spending: SpendingAmounts,
-  options: { startingOut?: boolean; runs?: WorthRuns } = {},
+  options: {
+    history?: Wallet | null // as worthOffers takes it
+    startingOut?: boolean
+    runs?: WorthRuns
+  } = {},
 ): CardWorthBasis | null {
   const card = catalog.cards.find((c) => c.id === cardId)
   if (
@@ -385,21 +440,31 @@ export function cardWorthBasis(
   const { against } = runs
   const open = card.welcome_offer
   const offer = open !== undefined && inEffect(open, today) ? open : null
-  const bonus = bonusOf(
+  const history = options.history ?? null
+  const eligibility = offerEligibility(
+    catalog,
+    history ?? wallet,
+    cardId,
+    today,
+    history !== null,
+  )
+  const bonus =
     offer === null
       ? null
-      : {
-          ...offer,
-          value:
-            bonusDollars(
-              card,
-              cardValuation(catalog, wallet, card).centsPerUnit,
-              offer.points,
-              offer.dollars,
-            ) ?? 0,
-        },
-    spending,
-  )
+      : bonusOf(
+          {
+            ...offer,
+            value:
+              bonusDollars(
+                card,
+                cardValuation(catalog, wallet, card).centsPerUnit,
+                offer.points,
+                offer.dollars,
+              ) ?? 0,
+          },
+          spending,
+          eligibility.ineligible !== null,
+        )
   const at = plansOf(runs, spending, card, offer, bonus)
   const years = (level: RangeLevel): Years => {
     const { yearOne, yearTwo, twoYears } = at(level)
@@ -436,7 +501,7 @@ export function cardWorthBasis(
     years: { low: years('low'), middle: years('middle'), top: years('top') },
     fees:
       (card.first_year_fee ?? card.annual_fee ?? 0) + (card.annual_fee ?? 0),
-    bonus: offer === null ? null : bonus,
+    bonus,
     credits: choices(today).flatMap((c) =>
       c.yearly === null || c.yearly <= 0
         ? []
@@ -453,7 +518,7 @@ export function cardWorthBasis(
           ],
     ),
     membership: missingMembership(card, paid),
-    eligibility: offerEligibility(catalog, wallet, cardId, today),
+    eligibility,
     notes: [
       ...howWorthText(spending, against),
       ...(direct === null ? [] : [directBookingText(direct)]),
@@ -560,14 +625,7 @@ export function cardWorthView(
     yearAfter: afterText(yearTwo),
     earns: every.filter((p) => p.value > 0),
     fees,
-    bonusLine:
-      b.bonus === null
-        ? null
-        : !b.bonus.counted
-          ? BONUS_NOT_COUNTED
-          : b.bonus.months === null
-            ? null
-            : bonusTimeText(b.bonus.months),
+    bonusLine: bonusLineOf(b.bonus),
     credits:
       b.credits.length === 0
         ? null
@@ -598,6 +656,7 @@ export function cardWorthView(
       yearOne,
       yearTwo,
       needed,
+      bonusUnlikely: b.bonus?.unlikely === true,
     }),
   }
 }

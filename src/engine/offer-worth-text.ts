@@ -35,6 +35,8 @@ export const NO_NEW_CARD = "You don't need a new card"
 export const NONE_KEEP = 'None of these is worth keeping'
 export const BONUS_NOT_COUNTED =
   "That's more than you spend, so it isn't counted."
+export const BONUS_UNLIKELY =
+  "The bank likely won't give you its bonus, so it isn't counted."
 
 // Beside the amount.
 export const againstText = (a: WorthAgainst): string | null =>
@@ -162,12 +164,14 @@ export function worthSentence(p: {
   yearOne: number
   yearTwo: number
   needed: number | null // dollars of credits a year
+  bonusUnlikely: boolean
 }): string {
+  const last = p.bonusUnlikely ? ` ${BONUS_UNLIKELY}` : ''
   const lead = `${VERDICT_TITLES[p.verdict]}. ${spendingLead(p.spending)}, `
   const beside = againstText(p.against)
   const next = beside === null ? '' : ` ${beside}`
   if (p.verdict === 'credits')
-    return `${lead}the ${p.name} pays off${next} only if you'd use about ${wholeDollars(p.needed ?? 0)} of its credits a year.`
+    return `${lead}the ${p.name} pays off${next} only if you'd use about ${wholeDollars(p.needed ?? 0)} of its credits a year.${last}`
   if (p.verdict === 'not')
     return `${lead}the ${p.name} ${
       Math.round(p.twoYears) < 0
@@ -175,9 +179,9 @@ export function worthSentence(p: {
         : Math.round(p.twoYears) === 0
           ? `adds nothing${next} over two years`
           : `adds only about ${wholeDollars(p.twoYears)}${next} over two years`
-    }.`
+    }.${last}`
   const after = afterText(p.yearTwo)
   return `${lead}the ${p.name} comes out about ${wholeDollars(p.twoYears)} ahead${next} over two years: ${inYear(p.yearOne, 'in year one')}, then ${
     after === 'About even' ? 'about even' : after.replace('+', '')
-  } each year after.`
+  } each year after.${last}`
 }

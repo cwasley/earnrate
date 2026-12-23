@@ -151,12 +151,22 @@ describe('Next card', () => {
         )
         const before = [...today.offers, ...today.membersOnly]
         expect(now.size).toBe(before.length)
-        for (const o of before) expect(now.get(o.cardId)).toMatchObject(o)
+        for (const o of before)
+          if (o.ineligible === null) expect(now.get(o.cardId)).toMatchObject(o)
       }
   })
 
   test("a card's page has the same amount and group as Next card at every range", () => {
-    for (const wallet of [WALLETS[0], WALLETS[1], holding([])]) {
+    const hadSome: Wallet = {
+      ...holding(['chase-freedom-flex', 'chase-southwest-plus']),
+      past_cards: ['usbank-cash-plus', 'capital-one-venture'].map((id) => ({
+        id,
+        opened: '2025-02',
+        closed: '2026-10',
+        bonus_received: '2025-05',
+      })),
+    }
+    for (const wallet of [WALLETS[0], hadSome, holding([])]) {
       if (wallet === undefined) continue
       for (const { id: range } of SPENDING_RANGES) {
         const spending = spendingAmounts(catalog, { range })
@@ -416,6 +426,7 @@ describe('the words', () => {
               yearOne: n,
               yearTwo: n,
               needed: 40,
+              bonusUnlikely: true,
             }) + notWorthText(n),
           ).not.toMatch(/[-−–]\s?\$|undefined|NaN/)
   })
