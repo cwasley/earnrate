@@ -1,3 +1,4 @@
+import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { CheckedBy } from '../schema/checks.ts'
 import { offerChecked, offerCheckedOn } from './checked.ts'
@@ -12,8 +13,10 @@ import {
   directBookingListText,
   simulateAdditions,
   typicalSpendLines,
+  type Addition,
   type AdditionsRun,
   type MembersOnly,
+  type WalletWhatIf,
 } from './simulate.ts'
 import { missingMembership, paidMemberships } from './memberships.ts'
 import { bonusEligibility, type MonthAsk } from './repeat-bonus.ts'
@@ -304,9 +307,9 @@ export const offerOrder = (a: OfferSummary, b: OfferSummary) =>
   b.firstYearValue - a.firstYearValue ||
   a.cardId.localeCompare(b.cardId)
 
-const WEEKS_A_MONTH = 52 / 12
+export const WEEKS_A_MONTH = 52 / 12
 
-function minimumSpend(
+export function minimumSpend(
   spend: number,
   months: number,
   monthly: number,
@@ -317,6 +320,39 @@ function minimumSpend(
   return {
     reachable: monthly * months >= spend,
     weeks: Number.isFinite(weeks) ? weeks : 0,
+  }
+}
+
+// A card's two years from what it adds a year (AdditionsRun.tried): its bonus
+// counts when `minimum` is null or reachable.
+export function offerPlan(
+  card: Card,
+  bonusValue: number, // dollars
+  minimum: OfferPlan['minimumSpend'],
+  tried: {
+    addition: Pick<Addition, 'extraRewards' | 'annualFee' | 'simulation'>
+    direct: Pick<WalletWhatIf['direct'][number], 'simulation'> | null
+  },
+): OfferPlan {
+  const { addition, direct } = tried
+  const reached = minimum === null || minimum.reachable
+  // Yearly points come after each anniversary, so not in year one.
+  const anniversary = (direct?.simulation ?? addition.simulation).yearlyPoints
+    .filter((y) => y.cardId === card.id)
+    .reduce((sum, y) => sum + y.value, 0)
+  const yearOne = roundCents(
+    addition.extraRewards -
+      anniversary +
+      (reached ? bonusValue : 0) -
+      (card.first_year_fee ?? card.annual_fee ?? 0),
+  )
+  const yearTwo = roundCents(addition.extraRewards - addition.annualFee)
+  return {
+    extraRewards: addition.extraRewards,
+    minimumSpend: minimum,
+    yearOne,
+    yearTwo,
+    twoYears: roundCents(yearOne + yearTwo),
   }
 }
 
@@ -412,29 +448,10 @@ export function compareOffers(
     const addition = added.get(card.id)
     const minimum = minimumSpend(offer.spend, offer.months, monthly)
     const plan: OfferPlan | null = addition
-      ? (() => {
-          const reached = minimum === null || minimum.reachable
-          // Yearly points come after each anniversary, so not in year one.
-          const anniversary = (
-            bookedDirect.get(card.id)?.simulation ?? addition.simulation
-          ).yearlyPoints
-            .filter((y) => y.cardId === card.id)
-            .reduce((sum, y) => sum + y.value, 0)
-          const yearOne = roundCents(
-            addition.extraRewards -
-              anniversary +
-              (reached ? value : 0) -
-              (firstYearFee ?? 0),
-          )
-          const yearTwo = roundCents(addition.extraRewards - addition.annualFee)
-          return {
-            extraRewards: addition.extraRewards,
-            minimumSpend: minimum,
-            yearOne,
-            yearTwo,
-            twoYears: roundCents(yearOne + yearTwo),
-          }
-        })()
+      ? offerPlan(card, value, minimum, {
+          addition,
+          direct: bookedDirect.get(card.id) ?? null,
+        })
       : null
     const brandOnly =
       offer.points === undefined
