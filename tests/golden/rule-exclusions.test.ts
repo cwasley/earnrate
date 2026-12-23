@@ -71,6 +71,49 @@ describe("rules that leave out what the issuer's terms exclude", () => {
   )
 })
 
+describe('Bilt cards on tax payments', () => {
+  const BILT = ['bilt-blue', 'bilt-obsidian', 'bilt-palladium']
+  const ranking = (merchant: string, cards: string[]) =>
+    recommend(
+      catalog,
+      WalletSchema.parse({ cards: cards.map((id) => ({ id })) }),
+      purchase(merchant, { amount: 1000 }),
+      resolvePlace(catalog, merchant, null),
+      { today: TODAY },
+    )
+
+  goldenTest.each(['IRS', 'property tax'])(
+    '%s earns nothing on all three, and a 1%% card is the pick over them',
+    (merchant) => {
+      const rec = ranking(merchant, [...BILT, 'amex-gold'])
+      expect(rec.merchant.category).toBe('government.taxes')
+      expect(rec.decision?.cardId).toBe('amex-gold')
+      for (const cardId of BILT)
+        expect(rec.ranked.find((r) => r.cardId === cardId)).toMatchObject({
+          rate: 0,
+          effectiveReturnPct: 0,
+          matchedRule: 'taxes',
+        })
+    },
+  )
+
+  goldenTest.each(BILT)(
+    '%s says property tax billed with rent or a mortgage earns as a housing payment',
+    (cardId) => {
+      const rec = ranking('property tax', [cardId])
+      const row = rec.ranked[0]
+      if (!row) throw new Error('No ranking')
+      expect(rowWording(catalog, rec.merchant, row).conditions.join(' ')).toBe(
+        'Property tax billed with rent or a mortgage, paid through Bilt, earns as a housing payment.',
+      )
+    },
+  )
+
+  goldenTest('other government fees keep the everyday rate', () => {
+    expect(earns('bilt-palladium', 'DMV')).toEqual({ rate: 2, rule: null })
+  })
+})
+
 describe("Nordstrom Rack's 5% needs the card itself, not Apple Pay or PayPal", () => {
   const DOUBLE_CASH = 'citi-double-cash'
   const VISA = 'td-bank-nordstrom-visa'

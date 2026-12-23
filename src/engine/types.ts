@@ -47,6 +47,13 @@ export type MerchantResolution = {
   // How it's paid, typed after what's bought: "in store", "in app". The
   // answer then takes `channel` as given.
   channelWords?: string
+  // A gift card, sold at this store: the words that say so, those that say
+  // whose (`of`), whether it's the store's own, and how it's bought when
+  // that's typed.
+  giftCard?: { words: string; of: string; own: boolean; how?: 'app' | 'web' }
+  // The store this one is inside ("starbucks in target"), and the cards whose
+  // terms pay that store's rate here.
+  inside?: { at: string; cards: string[] }
   // A booking made through a travel site or agency: "Hilton through Chase
   // Travel" is ranked as that site's hotel booking and `brand` names the
   // hotel left out; "hotel through Expedia" keeps the agency, with no brand.
@@ -125,6 +132,8 @@ export type RankedCard = {
   // `place` names the brand in a sentence ("Gap brands"); `where` lists
   // every store, for the cheat sheet's footer only.
   brandOnly?: { where: string; place: string; short: string }
+  // What was bought, when the card earns nothing on it ("gift cards").
+  nothingOn?: string
 }
 
 export type TravelSiteBooking = {

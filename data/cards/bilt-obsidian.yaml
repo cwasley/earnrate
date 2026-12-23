@@ -2,8 +2,6 @@ id: bilt-obsidian
 name: Bilt Obsidian Card
 color: '#1a1a1a'
 # Issued by Column N.A. and serviced by Cardless; Bilt runs the rewards.
-# Full earning terms: https://www.bilt.com/terms/bilt-card-offer-terms (PDF,
-# not in source_urls because the source checker can't read PDFs).
 issuer: column
 network: mastercard # World Elite Mastercard
 currency: BILT
@@ -12,6 +10,7 @@ verified_by: claude
 source_urls:
   - https://www.bilt.com/card/obsidian
   - https://www.bilt.com/card
+  - https://www.bilt.com/terms/bilt-card-offer-terms
 base_rate: 1
 annual_fee: 95
 foreign_transaction_fee: 0
@@ -57,6 +56,10 @@ rules:
       }
     rate: 2
     note: Booked directly with airlines, hotels, motels, resorts, cruise lines and car rental agencies, by Mastercard category code. Travel agencies and transit don't count.
+  - id: taxes
+    match: { categories: [government.taxes] }
+    rate: 0
+    note: Property tax billed with rent or a mortgage, paid through Bilt, earns as a housing payment.
 # Not modeled on purpose: the $200 Bilt Cash welcome bonus.
 todo:
   - Rent and mortgage paid through Bilt earn 0X-1.25X depending on the cycle's everyday spend as a share of the housing payment (25%/50%/75%/100% tiers give 0.5X/0.75X/1X/1.25X; below 25% a flat 250 points). earnrate has no spend-ratio rule, so answers for rent and mortgage give only the category's note, which states it.
@@ -103,6 +106,15 @@ evidence:
   - rule: other-travel
     url: https://www.bilt.com/card/obsidian
     quote: '3X on flights through Bilt Travel, 2X on other travel'
+  - rule: taxes
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'tax payments (except property taxes included as Bilt Housing Payments)'
+  - rule: taxes
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'do not qualify as “Eligible Purchases” and do not earn Bilt Points or Bilt Cash'
+  - rule: taxes
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'other housing-related fees billed directly by your property manager or mortgage servicer, such as HOA dues, utilities, property taxes'
   - rule: annual_fee
     url: https://www.bilt.com/card/obsidian
     quote: '$95 annual fee'

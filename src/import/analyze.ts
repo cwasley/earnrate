@@ -20,6 +20,7 @@ import {
 import { roundCents } from '../engine/text.ts'
 import type { MerchantResolution, Purchase } from '../engine/types.ts'
 import { resolveMerchant, withCallerCategory } from '../merchants/resolve.ts'
+import { giftCardLine } from '../merchants/said.ts'
 import type { Card, Milestone } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet } from '../schema/wallet.ts'
@@ -305,7 +306,10 @@ export function analyzeStatement(
       progress &&
       (!progress.firstPurchase || (progress.after === 0 && line.amount > 0)) &&
       countsTowardBonus(progress, line.date) &&
-      bonusMerchantQualifies(catalog, cardId, merchant.merchantId) &&
+      bonusMerchantQualifies(catalog, cardId, {
+        ...merchant,
+        ...giftCardLine(catalog, line.description),
+      }) &&
       !alreadyRecorded(entry, 'bonus')
     ) {
       progress.after = roundCents(Math.max(0, progress.after + line.amount))
