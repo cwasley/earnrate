@@ -43,10 +43,6 @@ const ALLOWED: Record<string, { reads: number; why: string }> = {
     reads: 1,
     why: "list_wallet's review fallback, used only where cardChecked found no later check",
   },
-  'ios/engine/entry.ts': {
-    reads: 3,
-    why: "the app's cardChecked: the version file's day when later than the review, else the review",
-  },
   'scripts/smoke-checked.ts': {
     reads: 1,
     why: "the packed package's smoke test, building its expected line",
@@ -69,15 +65,7 @@ const ALLOWED: Record<string, { reads: number; why: string }> = {
   },
 }
 
-const DIRS = [
-  'src',
-  'site',
-  'scripts',
-  'ios/engine',
-  'remote',
-  'pass',
-  'monitor',
-]
+const DIRS = ['src', 'site', 'scripts', 'remote', 'pass', 'monitor']
 const READ =
   /last_verified|offer_checked|offerCheckedOn\b|lastVerified|\.reviewed\b|\{[^}]*\breviewed\b[^}]*\}\s*=/
 

@@ -4,13 +4,6 @@ import { cardNews, recentCardChanges } from '../src/engine/card-news.ts'
 import { shortCardName } from '../src/engine/text.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { ReleaseSchema, type Release } from '../src/schema/changes.ts'
-import {
-  cardNews as appCardNews,
-  useCatalog,
-  walletHome,
-  walletSettings,
-  whatChanged,
-} from '../ios/engine/entry.ts'
 
 const today = '2026-12-10'
 const SOURCE = 'https://www.americanexpress.com/us/credit-cards/card/gold-card/'
@@ -230,39 +223,5 @@ describe('the What changed list', () => {
       label: 'americanexpress.com',
     })
     expect(list[0]?.card).toBe('Amex Gold')
-  })
-
-  test('the app shows it for the saved cards, with a row on My wallet', () => {
-    useCatalog(
-      withChanges([...(real.changes ?? []), release('2026.12.08', [goldFee])]),
-    )
-    const wallet = {
-      version: 1,
-      valuations: {},
-      memberships: [],
-      cards: [{ id: 'amex-gold', added: '2026-12-01' }],
-    }
-    const screen = whatChanged({ wallet, today })
-    expect(screen.title).toBe('What changed')
-    expect(screen.changes.map((c) => c.what)).toEqual([
-      'Annual fee: $325 → $350',
-    ])
-    expect(screen.changes[0]?.art.color).toMatch(/^#/)
-    expect(walletHome({ wallet, today }).changes).toEqual({
-      title: 'What changed',
-      count: '1 change',
-    })
-    expect(walletHome({ today }).changes).toBeNull()
-    expect(whatChanged({ today }).changes).toEqual([])
-    expect(walletSettings({ wallet }).cardChanges.label).toBe(
-      'When my cards change',
-    )
-    expect(
-      appCardNews({
-        cards: [gold, { id: 'not-a-card', since: '2026-01-01' }],
-        after: '2026.12.07',
-      }).news?.body,
-    ).toBe('Annual fee: $325 → $350')
-    useCatalog(real)
   })
 })

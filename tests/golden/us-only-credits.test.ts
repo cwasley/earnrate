@@ -1,5 +1,4 @@
 import { beforeAll, describe, expect, test } from 'vitest'
-import { answer as iosAnswer, useCatalog } from '../../ios/engine/entry.ts'
 import { loadCatalog } from '../../src/data/load.ts'
 import { creditAt } from '../../src/engine/credits.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
@@ -18,7 +17,6 @@ const BOTH = [GOLD, PLATINUM]
 let catalog: Catalog
 beforeAll(async () => {
   catalog = await loadCatalog()
-  useCatalog(catalog)
 })
 
 const wallet = (
@@ -114,18 +112,6 @@ describe('a credit its issuer limits to the U.S. covers nothing abroad', () => {
       expect(ids('GB')).not.toContain(`${PLATINUM} uber-cash`)
     },
   )
-
-  goldenTest('the iPhone app abroad says no Uber Cash covers it', () => {
-    const app = JSON.stringify(
-      iosAnswer({
-        query: 'Uber',
-        wallet: { cards: BOTH.map((id) => ({ id })) },
-        abroad: true,
-        today: DATE,
-      }),
-    )
-    expect(app).not.toMatch(/Uber Cash/)
-  })
 
   goldenTest(
     'Gold\'s Dunkin\' credit, which needs enrolling, gets no "enroll" line and counts nothing abroad',

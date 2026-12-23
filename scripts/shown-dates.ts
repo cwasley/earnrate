@@ -13,6 +13,7 @@ export const GUARDED_BUILDS: ReadonlySet<string> = new Set([
   'site:deploy',
   'remote:build',
   'remote:deploy',
+  // The iPhone app's build, in its own repo, runs this guard by this name.
   'ios:engine',
   'deploy',
 ])

@@ -14,12 +14,12 @@ import {
 } from '../pass/src/pass.ts'
 import { makeRenderer } from '../pass/src/render.ts'
 import { cardFit, stripSvg } from '../pass/src/strip.ts'
+import { PASS_URL, passForm } from '../site/app/pass-request.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { cheatSheet } from '../src/engine/cheat-sheet.ts'
 import { pct } from '../src/engine/text.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
-import { useCatalog, walletPass } from '../ios/engine/entry.ts'
 
 const ROOT = path.join(import.meta.dirname, '..')
 const IDENTITY = {
@@ -546,7 +546,6 @@ describe('the cheat-sheet pass', () => {
   })
 
   test("the iPhone app's request makes a pass and isn't counted", async () => {
-    useCatalog(catalog)
     const wallet = WalletSchema.parse({
       version: 1,
       valuations: {},
@@ -557,9 +556,8 @@ describe('the cheat-sheet pass', () => {
         { id: 'citi-double-cash' },
       ],
     })
-    const pass = walletPass({ wallet, today: '2026-11-03' })
-    if (!pass) throw new Error('no pass request')
-    // As PassRequest.swift encodes it: every byte but A-Z a-z 0-9 - . _ ~
+    const form = passForm(wallet, '2026-11-03')
+    // As installed apps encode it: every byte but A-Z a-z 0-9 - . _ ~
     // percent-encoded, fields joined with &.
     const encode = (v: string) =>
       [...new TextEncoder().encode(v)]
@@ -570,12 +568,10 @@ describe('the cheat-sheet pass', () => {
             : `%${b.toString(16).toUpperCase().padStart(2, '0')}`
         })
         .join('')
-    const body = pass.fields
-      .map((f) => `${encode(f.name)}=${encode(f.value)}`)
-      .join('&')
+    const body = `wallet=${encode(form.wallet)}&date=${encode(form.date)}`
     const points: { blobs?: string[] }[] = []
     const res = await worker().fetch(
-      new Request(pass.url, {
+      new Request(PASS_URL, {
         method: 'POST',
         headers: {
           'content-type': 'application/x-www-form-urlencoded',

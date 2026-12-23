@@ -15,14 +15,9 @@ function section(page: string, id: string) {
 
 describe('the privacy page on the earnrate score', () => {
   test('the iPhone section says how many months of score history the app keeps', async () => {
-    const [page, history] = await Promise.all([
-      read('site/privacy.html'),
-      read('ios/earnrate/earnrate/ScoreHistory.swift'),
-    ])
-    const kept = /static let monthsKept = (\d+)/.exec(history)?.[1]
-    expect(kept).toBe('24')
+    const page = await read('site/privacy.html')
     const iphone = section(page, 'iphone')
-    expect(iphone).toContain(`for up to ${kept ?? ''} months`)
+    expect(iphone).toContain('for up to 24 months')
     expect(iphone).toContain('The earnrate score is worked out on the phone')
     expect(iphone).toContain('with no amounts')
     expect(iphone).toContain('It never shows what you spend.')

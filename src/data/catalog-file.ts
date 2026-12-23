@@ -92,9 +92,8 @@ export type AppChecks = Record<string, string | OfferChecks>
 // source check (`checks`, by card id), which iPhone 1.4 (build 49 on) shows
 // as its checked date, with its offer days under `checks.offers`. Installed
 // apps decode the file with Codable, which ignores keys it doesn't know, and
-// keep `checks` as sent; engines before build 65 keep only its string values
-// (`useChecks` in ios/engine/entry.ts), so they drop `offers`
-// (tests/ios-version-file.test.ts). `news` (site/app-news.yaml) sits beside
+// keep `checks` as sent; engines before build 65 keep only its string values,
+// so they drop `offers` (tests/version-file.test.ts). `news` (site/app-news.yaml) sits beside
 // `checks`, never inside it, and only when there's an announcement to send,
 // so the file and its ETag don't change without one.
 export const AppOffSchema = z.array(

@@ -935,7 +935,7 @@ export function bestSimulation(
   base: WalletCard[],
   card: Card,
   lines: ResolvedLine[],
-  options: SimulateOptions,
+  options: Omit<SimulateOptions, 'filters'>,
 ): Simulation {
   let best: Simulation | null = null
   for (const picks of picksToTry(
@@ -1363,14 +1363,26 @@ export function projectedWallet(
   }
 }
 
-export function simulateAdditions(
+// Each card tried beside one wallet on one spending, worked out the first
+// time it's asked for. Filters only choose which cards are asked about, so a
+// caller that asks again with others can pass the same run; a different
+// wallet (its issuers left out aside), spending, date or catalog needs a new
+// one.
+export type AdditionsRun = {
+  current: Simulation
+  tried: (card: Card) => {
+    addition: Addition
+    membership: string | null
+    direct: WalletWhatIf['direct'][number] | null
+  }
+}
+
+export function additionsRun(
   catalog: Catalog,
   wallet: Wallet,
   lines: ResolvedLine[],
-  options: SimulateOptions,
-  // Only these cards are tried, beyond the filters.
-  consider: (card: Card) => boolean = () => true,
-): WalletWhatIf {
+  options: Pick<SimulateOptions, 'start' | 'parts'>,
+): AdditionsRun {
   const projected = projectedWallet(wallet, catalog, options.start)
   const heldIds = wallet.cards.map((c) => c.id)
   const current = simulateWallet(
@@ -1380,11 +1392,7 @@ export function simulateAdditions(
     options.start,
     heldIds,
   )
-  const held = new Set(heldIds)
   const has = membersOf(catalog, wallet.memberships, heldIds, lines)
-  const additions: Addition[] = []
-  const membersOnly: MembersOnly<Addition>[] = []
-  const direct: WalletWhatIf['direct'] = []
   // The held cards' year and the words for each other way, the same for
   // every card tried.
   const currents = new Map<string, Simulation>()
@@ -1439,14 +1447,8 @@ export function simulateAdditions(
     }
     return d
   }
-  for (const card of catalog.cards) {
-    if (
-      held.has(card.id) ||
-      !matchesFilters(card, options.filters) ||
-      !consider(card) ||
-      (wallet.skipped_issuers ?? []).includes(card.issuer)
-    )
-      continue
+  const kept = new Map<string, ReturnType<AdditionsRun['tried']>>()
+  const tryCard = (card: Card): ReturnType<AdditionsRun['tried']> => {
     const membership = missingMembership(card, has)
     const settings = {
       ...options,
@@ -1486,12 +1488,6 @@ export function simulateAdditions(
         return best > floorOn(i) + EPSILON
       },
     )
-    if (added.direct !== null)
-      direct.push({
-        ...added.direct,
-        cardId: card.id,
-        simulation: added.withCard,
-      })
     const extraRewards = roundCents(
       added.withCard.rewards - added.without.rewards,
     )
@@ -1513,15 +1509,61 @@ export function simulateAdditions(
       gainIfCreditsUsed: roundCents(gain + credits),
       simulation,
     }
-    if (membership === null) additions.push(addition)
-    else membersOnly.push({ ...addition, membership })
+    return {
+      addition,
+      membership,
+      direct:
+        added.direct === null
+          ? null
+          : {
+              ...added.direct,
+              cardId: card.id,
+              simulation: added.withCard,
+            },
+    }
+  }
+  return {
+    current,
+    tried: (card) => {
+      const found = kept.get(card.id) ?? tryCard(card)
+      kept.set(card.id, found)
+      return found
+    },
+  }
+}
+
+export function simulateAdditions(
+  catalog: Catalog,
+  wallet: Wallet,
+  lines: ResolvedLine[],
+  options: SimulateOptions,
+  // Only these cards are tried, beyond the filters.
+  consider: (card: Card) => boolean = () => true,
+  run: AdditionsRun = additionsRun(catalog, wallet, lines, options),
+): WalletWhatIf {
+  const held = new Set(wallet.cards.map((c) => c.id))
+  const additions: Addition[] = []
+  const membersOnly: MembersOnly<Addition>[] = []
+  const direct: WalletWhatIf['direct'] = []
+  for (const card of catalog.cards) {
+    if (
+      held.has(card.id) ||
+      !matchesFilters(card, options.filters) ||
+      !consider(card) ||
+      (wallet.skipped_issuers ?? []).includes(card.issuer)
+    )
+      continue
+    const tried = run.tried(card)
+    if (tried.direct !== null) direct.push(tried.direct)
+    if (tried.membership === null) additions.push(tried.addition)
+    else membersOnly.push({ ...tried.addition, membership: tried.membership })
   }
   const byGain = (a: Addition, b: Addition) =>
     gainOrder(a, b) ||
     byAcceptance(networkOf(catalog, a.cardId), networkOf(catalog, b.cardId))
   additions.sort(byGain)
   membersOnly.sort(byGain)
-  return { current, additions, membersOnly, direct }
+  return { current: run.current, additions, membersOnly, direct }
 }
 
 // Rough monthly amounts for a U.S. household: the starting point when someone

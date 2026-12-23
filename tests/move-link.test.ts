@@ -1,7 +1,5 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { createContext, runInContext } from 'node:vm'
-import { build } from 'esbuild'
 import { describe, expect, test } from 'vitest'
 import { walletProblems } from '../src/data/integrity.ts'
 import { loadCatalog } from '../src/data/load.ts'
@@ -21,19 +19,9 @@ import { appRoute, categoryAddress, slugify } from '../src/engine/site-paths.ts'
 import { resolvePlace } from '../src/merchants/resolve.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
 import { AASA_PATH, MOVE_POLICY } from '../site/app-links.ts'
-import { encodeSheet } from '../site/sheet/link.ts'
-import {
-  addCards,
-  applyMove,
-  moveOffer,
-  openLink,
-  sentSheet,
-  useCatalog,
-} from '../ios/engine/entry.ts'
 import { ROOT } from './helpers.ts'
 
 const catalog = await loadCatalog()
-useCatalog(catalog)
 const TODAY = '2026-11-22'
 
 const FULL: Wallet = {
@@ -317,138 +305,6 @@ describe("the app's choice for a moved wallet", () => {
     )
     expect(next.memberships).toEqual(moved.memberships)
   })
-
-  test('the app offers both, and adds only when asked', () => {
-    const fragment = encodeMove(catalog, moved, TODAY)
-    const fresh = moveOffer({ fragment })
-    expect(fresh).toMatchObject({
-      ok: true,
-      title: 'Add these 6 cards to your wallet?',
-      add: 'Add these cards',
-      replace: null,
-      unknown: null,
-    })
-    const offer = moveOffer({ fragment, wallet: app })
-    if (!offer.ok) throw new Error(offer.message)
-    expect(offer.replace).toBe('Replace my wallet')
-    expect(offer.cards.find((c) => c.id === 'amex-gold')?.held).toBe(true)
-    const added = applyMove({
-      fragment,
-      wallet: app,
-      mode: 'add',
-      today: TODAY,
-    })
-    expect(added.ok && added.wallet?.cards.length).toBe(6)
-    const replaced = applyMove({
-      fragment,
-      wallet: app,
-      mode: 'replace',
-      today: TODAY,
-    })
-    expect(replaced.ok && replaced.wallet?.cards[0]?.anniversary).toBe(
-      undefined,
-    )
-    expect(moveOffer({ fragment: 'm=1/nope' })).toMatchObject({
-      ok: false,
-      title: "Couldn't open this link",
-    })
-  })
-
-  test('an empty wallet is asked to add every card in the link', () => {
-    const fragment = encodeMove(catalog, moved, TODAY)
-    const offer = moveOffer({ fragment, wallet: { ...app, cards: [] } })
-    if (!offer.ok) throw new Error(offer.message)
-    expect(offer).toMatchObject({
-      title: 'Add these 6 cards to your wallet?',
-      add: 'Add these cards',
-      replace: null,
-      confirmReplace: null,
-    })
-    expect(offer.cards.map((c) => c.id)).toEqual(moved.cards.map((c) => c.id))
-    expect(offer.cards.some((c) => c.held)).toBe(false)
-    const one = { ...moved, cards: moved.cards.slice(0, 1) }
-    expect(
-      moveOffer({ fragment: encodeMove(catalog, one, TODAY) }),
-    ).toMatchObject({
-      title: 'Add this card to your wallet?',
-      add: 'Add this card',
-    })
-  })
-
-  test('with some cards held, the app counts only the new ones and lists them first', () => {
-    const fragment = encodeMove(catalog, moved, TODAY)
-    const offer = moveOffer({ fragment, wallet: app })
-    if (!offer.ok) throw new Error(offer.message)
-    expect(offer).toMatchObject({
-      title: 'Add 5 new cards to your wallet?',
-      add: 'Add 5 cards',
-      replace: 'Replace my wallet',
-      held: 'In your wallet',
-    })
-    expect(offer.cards.map((c) => [c.id, c.held])).toEqual([
-      ...moved.cards
-        .filter((c) => c.id !== 'amex-gold')
-        .map((c) => [c.id, false]),
-      ['amex-gold', true],
-    ])
-    const allButOne = {
-      ...app,
-      cards: moved.cards.slice(1).map((c) => ({ ...c, added: TODAY })),
-    }
-    expect(moveOffer({ fragment, wallet: allButOne })).toMatchObject({
-      title: 'Add 1 new card to your wallet?',
-      add: 'Add 1 card',
-    })
-  })
-
-  test('Replace my wallet asks first, counting both wallets', () => {
-    const fragment = encodeMove(catalog, moved, TODAY)
-    expect(moveOffer({ fragment, wallet: app })).toMatchObject({
-      confirmReplace: {
-        title: 'Replace your wallet?',
-        message:
-          'Your card and its settings will be replaced by the 6 cards from earnrate.dev.',
-        replace: 'Replace',
-      },
-    })
-    const one = { ...moved, cards: moved.cards.slice(0, 1) }
-    const single = { ...app, cards: moved.cards.slice(2, 3) }
-    expect(
-      moveOffer({ fragment: encodeMove(catalog, one, TODAY), wallet: single }),
-    ).toMatchObject({
-      confirmReplace: {
-        message:
-          'Your card and its settings will be replaced by the card from earnrate.dev.',
-      },
-    })
-    const several = { ...app, cards: moved.cards.slice(1, 4) }
-    expect(moveOffer({ fragment, wallet: several })).toMatchObject({
-      confirmReplace: {
-        message:
-          'Your 3 cards and their settings will be replaced by the 6 cards from earnrate.dev.',
-      },
-    })
-  })
-
-  test('with every card held, the app offers only Replace my wallet', () => {
-    const fragment = encodeMove(catalog, moved, TODAY)
-    const offer = moveOffer({ fragment, wallet: moved })
-    if (!offer.ok) throw new Error(offer.message)
-    expect(offer).toMatchObject({
-      title: 'These cards are already in your wallet.',
-      add: null,
-      replace: 'Replace my wallet',
-      cancel: 'Cancel',
-    })
-    expect(offer.cards.every((c) => c.held)).toBe(true)
-    const one = { ...moved, cards: moved.cards.slice(0, 1) }
-    expect(
-      moveOffer({ fragment: encodeMove(catalog, one, TODAY), wallet: moved }),
-    ).toMatchObject({
-      title: 'This card is already in your wallet.',
-      add: null,
-    })
-  })
 })
 
 describe('earnrate.dev links the app opens', () => {
@@ -716,75 +572,6 @@ describe('/move without the app', () => {
     expect(privacy).toContain('id="move-links"')
     expect(privacy).toContain('earnrate never receives it')
     expect(privacy).toContain('<code>app-move</code>')
-  })
-})
-
-describe("the app's engine", () => {
-  test('opens a sent cheat sheet and adds its cards only when asked', () => {
-    const sheet = encodeSheet(catalog, FULL, TODAY)
-    const route = openLink({ url: `https://earnrate.dev/sheet#${sheet}` })
-    if (route.kind !== 'sheet') throw new Error(route.kind)
-    const shown = sentSheet({ fragment: route.fragment, today: TODAY })
-    if (!shown.ok) throw new Error(shown.message)
-    expect(shown.rows.length).toBeGreaterThan(5)
-    expect(shown.cards).toHaveLength(6)
-    expect(shown.add).toBe('Add these cards')
-    expect(shown.ask).toBe('Add these 6 cards to your wallet?')
-    const mine = { cards: [{ id: 'amex-gold' }] }
-    const partly = sentSheet({
-      fragment: route.fragment,
-      wallet: mine,
-      today: TODAY,
-    })
-    expect(partly.ok && partly.ask).toBe('Add these 5 cards to your wallet?')
-    const added = addCards({
-      wallet: mine,
-      ids: FULL.cards.map((c) => c.id),
-      today: TODAY,
-    })
-    expect(added.ok && added.wallet?.cards.map((c) => c.id)).toEqual([
-      'amex-gold',
-      ...FULL.cards.map((c) => c.id).filter((id) => id !== 'amex-gold'),
-    ])
-    expect(sentSheet({ fragment: 's=1/x' }).ok).toBe(false)
-  })
-
-  test('the bundle reads a move link the site made, without a URL class, as in JavaScriptCore', async () => {
-    const bundle = await build({
-      entryPoints: [path.join(ROOT, 'ios/engine/entry.ts')],
-      bundle: true,
-      format: 'iife',
-      platform: 'neutral',
-      target: 'es2022',
-      write: false,
-      logLevel: 'silent',
-    })
-    const context = createContext({})
-    expect(runInContext('typeof URL', context)).toBe('undefined')
-    runInContext(bundle.outputFiles[0]?.text ?? '', context)
-    const engine = runInContext('earnrate', context) as Record<
-      string,
-      (json: string) => string
-    >
-    engine.load?.(JSON.stringify({ version: '2026.01.01', catalog }))
-    const ask = (name: string, request: unknown): unknown =>
-      JSON.parse(engine[name]?.(JSON.stringify(request)) ?? '')
-    const url = moveUrl(catalog, FULL, TODAY)
-    const route = ask('openLink', { url }) as { kind: string; fragment: string }
-    expect(route).toEqual({ kind: 'move', fragment: url.split('#')[1] })
-    const offer = ask('moveOffer', { fragment: route.fragment }) as {
-      ok: boolean
-      cards: { id: string }[]
-    }
-    expect(offer.ok).toBe(true)
-    expect(offer.cards.map((c) => c.id)).toEqual(FULL.cards.map((c) => c.id))
-    const applied = ask('applyMove', {
-      fragment: route.fragment,
-      mode: 'add',
-      today: TODAY,
-    }) as { ok: boolean; wallet: Wallet }
-    expect(applied.ok).toBe(true)
-    expect(applied.wallet).toEqual(replaceWithMoved(FULL, TODAY))
   })
 })
 

@@ -61,9 +61,5 @@ monitor/dist/
 # Parallel sessions' git worktrees (EnterWorktree)
 .claude/worktrees/
 
-# Xcode per-user state and build output
-xcuserdata/
-ios/**/DerivedData/
-*.xcuserstate
-# Built by `yarn ios:engine`
-ios/earnrate/earnrate/Engine/
+# The iPhone app is in its own repo; build leftovers stay out of this one
+/ios/

@@ -11,7 +11,7 @@
 - The build draws a 1200x630 preview image per card and store page in Chromium (`scripts/pages/og.ts`, cached in `node_modules/.cache/earnrate-og`; `EARNRATE_OG=off` skips them, `CHROMIUM_PATH` picks another Chromium; CI alone sets `EARNRATE_OG_PRUNE=1`, which deletes cached images the build didn't use, and it stays off locally because worktrees share `node_modules`).
 - `yarn site:build` ends with `scripts/make-score-images.ts`, the short report links' score pictures (`site/CLAUDE.md`, Report links). `EARNRATE_OG=off` doesn't skip them: a deploy without them would preview broken links.
 - A page's sitemap `lastmod` is when its facts last changed in git (`scripts/lastmod.ts`: a card page follows its card file, a comparison the later of its two, a store or category page the card files and the store, category, currency, issuer and membership entries it shows, dated by `git blame`), never the build date or a source-check date (a page about many cards says "Checked Dec 4, 2026 · Last changed Nov 20, 2026": `updatedHtml` in `scripts/pages/context.ts`, with schema.org `lastReviewed`; `dateModified` stays `lastmod`), and `yarn site:deploy` ends by sending pages whose `lastmod` changed to IndexNow (`scripts/indexnow.ts`; the key file is `site/public/<key>.txt`, and the gitignored `.indexnow-sent.json` remembers what this machine sent). They state current rates and quarterly bonuses publicly, so redeploy the site after every data change and when a quarter turns over.
-- The home page's counts, sample cheat sheet and quoted answer are filled in at build time by `scripts/landing.ts` (the `<!--earnrate:…-->` placeholders in `site/index.html`), and `node scripts/make-images.ts` redraws the icons, `favicon.ico`, the Desktop bundle icon and the social preview.
+- The home page's counts, sample cheat sheet and quoted answer are filled in at build time by `scripts/landing.ts` (the `<!--earnrate:…-->` placeholders in `site/index.html`), and `node scripts/make-images.ts` redraws the icons, `favicon.ico`, the Desktop bundle icon and the social preview (`--app-icon <folder>` draws only the iPhone app's icons, there).
 - earnrate.dev's own rules (what may leave the browser, counting, selector privacy) are in `site/CLAUDE.md`.
 
 ## Releasing
@@ -23,15 +23,6 @@
 5. Run `yarn deploy remote` (Deploying, below; it ends with the live check): the hosted server's `list_wallet` says "Running earnrate <version> (<commit>, data <version>)" from its build, so until then it names the previous release. The Claude plugin (`plugin/`) and the ChatGPT package (`chatgpt/`) keep their own versions.
 
 A data release (any change under `data/`) also needs the site, the hosted server and the pass signer redeployed: see `data/CLAUDE.md`.
-
-### iPhone archives (`scripts/ios-archive.ts`, `tests/ios-archive.test.ts`)
-
-TestFlight preview and App Store archives still use separate build numbers. Both ship the four features in `PreviewFeatures` on by default (`ios/CLAUDE.md`).
-
-- `yarn ios:archive --out <dir>` makes the App Store archive; `yarn ios:archive --out <dir> --preview` makes a preview archive, passing `SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) EARNRATE_PREVIEW'` on the command line so the app, widgets, Watch and Watch widgets all get it. Both refuse when the archive they'd make already exists, and an App Store archive refuses a set `EARNRATE_CHECKS` (a preview one warns), then run `yarn ios:engine`, write `archive.log`, name the archive `earnrate-<version>-<build>[-preview].xcarchive`, check its binary is the kind asked for, and write `build.txt` saying which kind it is. Never put `EARNRATE_PREVIEW` in the project's Release configuration (the test fails on it).
-- `yarn ios:archive kind <archive>` says which kind an archive is: a preview binary carries `PreviewFeatures.label` ("Preview build for TestFlight", also the last line of a preview build's Settings).
-- `yarn ios:archive upload <archive>` exports and uploads to App Store Connect (`upload.log` beside the archive). A preview archive refuses without `--testflight-only`, and then uploads with `testFlightInternalTestingOnly`, which App Store Connect won't let anyone submit for App Review or external testing. The export sets `manageAppVersionAndBuildNumber` to false, so a build number already uploaded fails rather than being renumbered.
-- Before Submit for Review: the build chosen must be one archived without `--preview` (`yarn ios:archive kind` says App Store build, and its Settings has no Preview build line). Never upload a preview archive from Xcode's Organizer: it skips the TestFlight-only mark, so only `yarn ios:archive upload --testflight-only` sends one.
 
 ## Deploying
 
@@ -49,4 +40,4 @@ TestFlight preview and App Store archives still use separate build numbers. Both
 - `rightcard-benchmark.ts` (`node scripts/rightcard-benchmark.ts [--rightcard <dir>]`): the golden cases and merchant coverage list run through earnrate and, with `--rightcard`, a rightcard-mcp installed in `<dir>` over stdio, printed as Markdown for `docs/benchmark.md`, whose verdicts are written by hand. Without `--rightcard` only earnrate's columns are filled.
 - `check-fast.ts`, `static-checks.ts`, `run-parallel.ts`, `validate-slot.ts`, `worktree-setup.sh`: the root `CLAUDE.md` (Tooling). `data-renumber.ts`: `data/CLAUDE.md`.
 - `check-dates.ts`, `fetch-checks.ts`, `push-source-checks.sh`, `smoke-checked.ts`: `src/sources/CLAUDE.md` (checked dates).
-- `live-check.ts`: `remote/CLAUDE.md`. `build-app-catalog.ts`, `app-news.ts`: `ios/CLAUDE.md`. `build-mcpb.ts`, `smoke-mcpb.ts`: `src/mcp/CLAUDE.md`. `pack-chatgpt.ts`: `chatgpt/CLAUDE.md`. `typical-audit.ts`, `fee-audit.ts`: `src/engine/CLAUDE.md`.
+- `live-check.ts`: `remote/CLAUDE.md`. `build-app-catalog.ts`, `app-news.ts`: `site/CLAUDE.md` (What the iPhone app reads). `build-mcpb.ts`, `smoke-mcpb.ts`: `src/mcp/CLAUDE.md`. `pack-chatgpt.ts`: `chatgpt/CLAUDE.md`. `typical-audit.ts`, `fee-audit.ts`: `src/engine/CLAUDE.md`.

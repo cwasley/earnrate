@@ -25,18 +25,11 @@ import { walletSummary } from '../src/engine/wallet-summary.ts'
 import { formatWalletSummary } from '../src/format/wallet.ts'
 import type { Card } from '../src/schema/card.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
-import * as credits from '../src/engine/credits.ts'
-import * as entry from '../ios/engine/entry.ts'
+import { creditStates, walletCreditsAt } from '../src/engine/credits.ts'
+import { resolveMerchant } from '../src/merchants/resolve.ts'
 import { passContents, type PassWallet } from '../pass/src/pass.ts'
-import {
-  reminders,
-  useCatalog,
-  walletHome,
-  widgets,
-} from '../ios/engine/entry.ts'
 
 const catalog = { ...(await loadCatalog()), changes: [] }
-useCatalog(catalog)
 
 const DEC_14 = '2026-12-14'
 const DEC_15 = '2026-12-15'
@@ -141,15 +134,12 @@ describe("today's date and time zones", () => {
     expect(eastern.format(pacificEvening)).toBe(JAN_1)
   })
 
-  test('the local MCP server, the CLI and the iPhone engine take today from the local clock', async () => {
+  test('the local MCP server and the CLI take today from the local clock', async () => {
     expect(await readFile('src/mcp/serve.ts', 'utf8')).toMatch(
       /localToday as today/,
     )
     expect(await readFile('src/cli/bin.ts', 'utf8')).toMatch(
       /today: localToday\(\)/,
-    )
-    expect(await readFile('ios/engine/entry.ts', 'utf8')).toMatch(
-      /request\.today \?\? localToday\(\)/,
     )
   })
 })
@@ -451,9 +441,7 @@ describe('statement credits across the new year', () => {
   if (!held) throw new Error('unreachable')
   const platinum = cardOf('amex-platinum')
   const state = (id: string, date: string) =>
-    credits
-      .creditStates(catalog, platinum, held, date)
-      .find((s) => s.credit.id === id)
+    creditStates(catalog, platinum, held, date).find((s) => s.credit.id === id)
 
   test.each([
     ['uber-cash', 35, 25, '2026-12-31', 15, 15, '2027-01-31'],
@@ -667,145 +655,28 @@ describe('category picks across the new year', () => {
   })
 })
 
-describe('the iPhone engine across the new year', () => {
-  const wallet = {
-    cards: [
-      { id: 'chase-freedom-flex', activated: ['q4-2026-grocery'] },
-      { id: 'amex-platinum', enrolled: ['resy'] },
-    ],
-  }
-
-  test("widgets get Dec 31's sheet and Q1's, which starts on Jan 1", () => {
-    const { sheets } = widgets({ wallet, today: DEC_31 })
-    expect(sheets.map((s) => [s.from, s.until, s.quarter])).toEqual([
-      [DEC_31, DEC_31, 'Q4 2026'],
-      [JAN_1, '2027-03-31', 'Q1 2027'],
-    ])
-    const dining = sheets.map(
-      (s) => s.rows.find((r) => r.label === 'Dining')?.line,
-    )
-    expect(dining).toEqual([
-      'Dining · Chase Freedom Flex 7%',
-      'Dining · Chase Freedom Flex 3%',
-    ])
-  })
-
-  test("widgets on Jan 1 show Q1's sheet and Q2's next", () => {
-    const { sheets } = widgets({ wallet, today: JAN_1 })
-    expect(sheets.map((s) => s.quarter)).toEqual(['Q1 2027', 'Q2 2027'])
-  })
-
-  test("reminders set in December reach Q1's activation and credits", () => {
-    const found = reminders({ wallet, today: '2026-12-10' }).reminders
-    const resy = found.filter((r) => r.title === 'Use Resy credit')
-    expect(resy.map((r) => r.due)).toEqual([DEC_31, '2027-03-31'])
-    expect(found.every((r) => r.remindOn >= '2026-12-10')).toBe(true)
-    expect(found.every((r) => r.remindOn <= r.due)).toBe(true)
-  })
-
-  test("My wallet's sheet and to-do on Jan 1 are Q1's", () => {
-    const home = walletHome({ wallet, today: JAN_1 }) as unknown as {
-      sheet: { subtitle: string } | null
-      todo: { title: string; when: string | null }[]
-    }
-    expect(home.sheet?.subtitle).toMatch(/^Q1 2027 · /)
-    expect(home.todo.find((t) => t.title === 'Use Resy credit')?.when).toBe(
-      'by Mar 31',
-    )
+describe('credits that pay here, across the new year', () => {
+  test("a Q4 credit's money left on Dec 31 is Q1's whole credit on Jan 1", () => {
+    const wallet = WalletSchema.parse({
+      cards: [
+        {
+          id: 'amex-platinum',
+          enrolled: ['resy'],
+          credit_usage: { resy: { period: '2026-Q4', used: 40 } },
+        },
+      ],
+    })
+    const resy = resolveMerchant(catalog, 'Resy', null)
+    const at = (date: string) =>
+      walletCreditsAt(catalog, wallet, resy, date, 'US').map((c) => [
+        c.cardId,
+        c.state.left,
+        c.state.until,
+      ])
+    expect(at(DEC_31)).toEqual([['amex-platinum', 60, DEC_31]])
+    expect(at(JAN_1)).toEqual([['amex-platinum', 100, '2027-03-31']])
   })
 })
-
-// On the iPhone 1.4 branch (build 49) only, until it merges: the Welcome
-// bonus widget and the wallet-wide credit lookup.
-type BonusWidgetFn = (request: { wallet?: unknown; today?: string }) => {
-  days: { day: string; bonuses: { cardId: string; days: string | null }[] }[]
-}
-type WalletCreditsAtFn = (
-  catalog: unknown,
-  wallet: Wallet,
-  merchant: unknown,
-  date: string,
-  country: string,
-) => { cardId: string; state: { left: number | null; until: string | null } }[]
-const bonusWidget = (entry as Record<string, unknown>).bonusWidget as
-  BonusWidgetFn | undefined
-const walletCreditsAt = (credits as Record<string, unknown>).walletCreditsAt as
-  WalletCreditsAtFn | undefined
-
-describe.runIf(bonusWidget !== undefined)(
-  "the Welcome bonus widget's days across the new year",
-  () => {
-    test('days left count down through Jan 1 without a jump', () => {
-      const wallet = {
-        cards: [
-          {
-            id: 'chase-sapphire-preferred',
-            bonus: { opened: '2026-11-30', spent: 1000 },
-          },
-        ],
-      }
-      const days = bonusWidget?.({ wallet, today: '2026-12-30' }).days ?? []
-      const left = (day: string) =>
-        days.find((d) => d.day === day)?.bonuses[0]?.days
-      expect(left('2026-12-30')).toBe('60 days left')
-      expect(left(DEC_31)).toBe('59 days left')
-      expect(left(JAN_1)).toBe('58 days left')
-    })
-  },
-)
-
-describe.runIf(walletCreditsAt !== undefined)(
-  'credits that pay here, across the new year',
-  () => {
-    test("a Q4 credit's money left on Dec 31 is Q1's whole credit on Jan 1", async () => {
-      const { resolveMerchant } = await import('../src/merchants/resolve.ts')
-      const wallet = WalletSchema.parse({
-        cards: [
-          {
-            id: 'amex-platinum',
-            enrolled: ['resy'],
-            credit_usage: { resy: { period: '2026-Q4', used: 40 } },
-          },
-        ],
-      })
-      const resy = resolveMerchant(catalog, 'Resy', null)
-      const at = (date: string) =>
-        walletCreditsAt?.(catalog, wallet, resy, date, 'US').map((c) => [
-          c.cardId,
-          c.state.left,
-          c.state.until,
-        ])
-      expect(at(DEC_31)).toEqual([['amex-platinum', 60, DEC_31]])
-      expect(at(JAN_1)).toEqual([['amex-platinum', 100, '2027-03-31']])
-    })
-  },
-)
-
-type NoticeFn = (request: {
-  log?: unknown
-  today: string
-  kind: 'nudge' | 'change' | 'offer' | 'question' | 'note'
-  id?: string
-}) => { send: 'now' | 'wait' | 'drop'; on: string | null; log: unknown }
-const notice = (entry as Record<string, unknown>).notice as NoticeFn | undefined
-
-describe.runIf(notice !== undefined)(
-  'the daily notification limit across the new year',
-  () => {
-    test("Dec 31's four notices don't count on Jan 1, and a wait on Dec 31 lands on Jan 1", () => {
-      const full = { day: DEC_31, sent: 4, booked: [] }
-      expect(
-        notice?.({ log: full, today: DEC_31, kind: 'change', id: 'c1' }),
-      ).toMatchObject({ send: 'wait', on: JAN_1 })
-      expect(
-        notice?.({ log: full, today: DEC_31, kind: 'nudge', id: 'n1' }),
-      ).toMatchObject({ send: 'drop' })
-      expect(
-        notice?.({ log: full, today: JAN_1, kind: 'nudge', id: 'n1' }),
-      ).toMatchObject({ send: 'now' })
-    })
-  },
-)
 
 describe('a purchase recorded late, dated in the quarter before', () => {
   const flex = WalletSchema.parse({
@@ -909,33 +780,6 @@ describe("next quarter's category picks, made when the to-do asks", () => {
     const next = change.wallet
     expect(next.cards[0]?.chosen?.period).toBe('2026-Q4')
     expect(rateOf(next, 'Verizon', '2026-12-20', 'usbank-cash-plus')).toBe(5)
-  })
-
-  test("the iPhone's row for it doesn't open Settings at the picks", () => {
-    const picked = {
-      cards: [
-        {
-          id: 'usbank-cash-plus',
-          chosen: {
-            period: '2026-Q4',
-            picks: {
-              'five-percent': ['fast-food', 'ground-transportation'],
-              'two-percent': ['grocery-stores'],
-            },
-          },
-        },
-      ],
-    }
-    const home = walletHome({
-      wallet: picked,
-      today: '2026-12-20',
-    }) as unknown as {
-      todo: { title: string; button: string | null; focus: string | null }[]
-    }
-    const row = home.todo.find(
-      (t) => t.title === "Choose next quarter's categories at U.S. Bank",
-    )
-    expect(row).toMatchObject({ button: null, focus: null })
   })
 
   test("after U.S. Bank's last day the row says picks made now start three business days later and aren't backdated", () => {
@@ -1322,7 +1166,7 @@ describe("Bilt Obsidian's 3X pick, kept until it's changed in January", () => {
     )
   })
 
-  test("the pass's front line leaves the January row off and the iPhone row opens nothing", () => {
+  test("the pass's front line leaves the January row off", () => {
     const { pass } = passContents(
       catalog,
       {
@@ -1350,24 +1194,5 @@ describe("Bilt Obsidian's 3X pick, kept until it's changed in January", () => {
         value: "Activate Bilt Obsidian's bonus",
       }),
     ])
-    const home = walletHome({
-      wallet: {
-        cards: [
-          {
-            id: 'bilt-obsidian',
-            chosen: {
-              period: '2026',
-              picks: { 'three-x-category': ['grocery'] },
-            },
-          },
-        ],
-      },
-      today: '2027-01-15',
-    }) as unknown as {
-      todo: { title: string; button: string | null; focus: string | null }[]
-    }
-    expect(
-      home.todo.find((t) => t.title === '3x category changes only in January'),
-    ).toMatchObject({ button: null, focus: null })
   })
 })

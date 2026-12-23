@@ -1,5 +1,4 @@
 import { assert, expect, test } from 'vitest'
-import { answer, useCatalog } from '../ios/engine/entry.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
 import { recommend } from '../src/engine/recommend.ts'
@@ -16,7 +15,6 @@ import { whoPays } from '../src/engine/who-pays.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 
 const catalog = await loadCatalog()
-useCatalog(catalog)
 const today = '2026-12-08'
 const savor = 'capital-one-savor'
 const active = 'wells-fargo-active-cash'
@@ -144,20 +142,6 @@ test.each(['online', 'in_store'] as const)(
   },
 )
 
-test('the ordinary personal answer keeps typed abroad after a category correction', () => {
-  const wallet = WalletSchema.parse({ cards: [{ id: active }] })
-  for (const [query, abroad, detail] of [
-    ['Online retail abroad 80', false, /Costs .*0\.80/],
-    ['Online retail 80', true, /Costs .*0\.80/],
-    ['Online retail 80', false, /1\.60/],
-  ] as const) {
-    const result = answer({ query, kind: 'dining', wallet, today, abroad })
-    expect(result.scopeChip?.category).toBe('dining')
-    expect(result.pick?.cardId).toBe(active)
-    expect(result.pick?.detail).toMatch(detail)
-  }
-})
-
 test.each([
   ['Online retail abroad 80', 'US', null, -0.8],
   ['Online retail abroad 80', 'US', 'in_store', -0.8],
@@ -178,19 +162,12 @@ test.each([
 )
 
 test.each([
-  ['Online retail in app 80', 'online', 'in app', '$2.40', everyday],
-  ['Online retail in store 80', 'in_store', 'in store', '$0.80', active],
-  ['Online retail 80', null, undefined, '$0.80', active],
+  ['Online retail in app 80', 'online', 'in app', '$2.40'],
+  ['Online retail in store 80', 'in_store', 'in store', '$0.80'],
+  ['Online retail 80', null, undefined, '$0.80'],
 ] as const)(
   '%s keeps the explicit channel when corrected to electronics',
-  (query, channel, channelWords, figure, picked) => {
-    const wallet = WalletSchema.parse({
-      cards: [{ id: active }, { id: everyday }],
-    })
-    const personal = answer({ query, kind: 'electronics', wallet, today })
-    expect(personal.scopeChip?.category).toBe('electronics')
-    expect(personal.pick?.cardId).toBe(picked)
-
+  (query, channel, channelWords, figure) => {
     const input = bill(query, { category: 'electronics' })
     expect(input.merchant.channel).toBe(channel)
     expect(input.merchant.channelWords).toBe(channelWords)
@@ -303,44 +280,10 @@ test.each(['Hotels 200', 'Amazon', 'Costco in app', 'Gas', 'rent'])(
         input.merchant,
       ),
     )
-    const phone = answer({
-      query,
-      wallet: local,
-      today,
-      scope: 'every',
-      all: true,
-    })
-    expect(every.ranked.map((r) => r.cardId)).toEqual([
-      ...(phone.pick ? [phone.pick.cardId] : []),
-      ...phone.rows.map((r) => r.card.id),
-    ])
     expect(every).not.toHaveProperty('confidence')
     expect({ local, input }).toEqual(before)
   },
 )
-
-test('abroad, Maps, kind and payment options agree with the phone without a wallet', () => {
-  for (const request of [
-    { query: 'Hotels 200', abroad: true },
-    { query: 'Hotels', whole: true, amount: 120 },
-    { query: 'Pier 39', whole: true, category: 'dining', kindFrom: 'guess' },
-    { query: 'Costco 80', payment: 'paypal', amount: 0 },
-  ] as const) {
-    const input = bill(request.query, request)
-    const result = whoPaysAnswer(catalog, input, {})
-    expect(result).toMatchObject({ local: 'empty', other: 'empty', view: null })
-    const phone = answer({
-      ...request,
-      kind: 'category' in request ? request.category : null,
-      today,
-      all: true,
-    })
-    expect(result.every?.ranked.map((r) => r.cardId)).toEqual([
-      phone.pick?.cardId,
-      ...phone.rows.map((r) => r.card.id),
-    ])
-  }
-})
 
 test('Costco through PayPal ranks the online purchase in every answer', () => {
   const paypal = 'paypal-cashback-mastercard'
@@ -352,9 +295,6 @@ test('Costco through PayPal ranks the online purchase in every answer', () => {
   const assumedOnline =
     'Assumes an online purchase, since PayPal checkout is online.'
   expect(personal.assumptions).toContain(assumedOnline)
-  const phone = answer({ query: 'Costco 80', payment: 'paypal', wallet, today })
-  expect(phone.pick?.cardId).toBe(paypal)
-  expect(phone.pick?.detail).toContain('$2.40')
 
   const owners = whoPays(catalog, input, wallet, [active], today)
   expect(owners.rows.map((r) => r.pick?.earned)).toEqual([2.4, 1.6])
