@@ -1,9 +1,7 @@
-// The earnrate score picture, as the iPhone app draws it (`ScorePicture` in
-// ios/earnrate/earnrate/ScoreShare.swift, its colors `PicturePalette` in
-// SheetPicture.swift): what earnrate saves or shares of a score, from any
-// surface. Sizes are in the iPhone's points; the file is SCALE times that.
-// tests/score-picture-parity.test.ts fails when the iPhone's code and these
-// numbers part. Pure: no DOM, Node or engine imports, so the site, a build
+// The earnrate score picture, as the iPhone app draws it: what earnrate saves
+// or shares of a score, from any surface. Sizes are in the iPhone's points; the
+// file is SCALE times that. The app's own tests hold its drawing to these
+// numbers, so change both together. Pure: no DOM, Node or engine imports, so the site, a build
 // script and tests can all read it.
 
 export const SCORE_PICTURE = {

@@ -15,7 +15,6 @@ import {
   type CatalogFile,
 } from '../src/data/catalog-file.ts'
 import { catalogFile, loadCatalog } from '../src/data/load.ts'
-import { answer, useCatalog } from '../ios/engine/entry.ts'
 import worker from '../site/worker.ts'
 import { CardSchema } from '../src/schema/card.ts'
 
@@ -331,23 +330,6 @@ describe("the iPhone app's card data download", () => {
       const plus = 'bank-of-america-royal-one-plus'
       const carnival = 'barclays-carnival-rewards-mastercard'
       const legacy = parseCatalogFile(written).catalog
-      useCatalog(legacy)
-      const today = '2026-12-21'
-      for (const [id, query] of [
-        [royal, 'supermarket'],
-        [carnival, 'Whole Foods'],
-      ] as const) {
-        const wallet = {
-          version: 1,
-          cards: [id, 'bank-of-america-unlimited-cash-rewards'].map((id) => ({
-            id,
-            added: today,
-          })),
-        }
-        expect(
-          answer({ query, amount: 100, today, wallet }).pick?.cardId,
-        ).not.toBe(id)
-      }
       const current = JSON.parse(
         await readFile(
           path.join(out, `app/catalog/${file.version}.full.json`),

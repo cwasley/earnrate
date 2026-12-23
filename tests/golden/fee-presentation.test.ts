@@ -1,10 +1,5 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, vi } from 'vitest'
-import {
-  cardFeeCheck,
-  feeCheckView as phoneView,
-  useCatalog,
-} from '../../ios/engine/entry.ts'
 import { additionText, additionTo } from '../../src/engine/card-vs-card.ts'
 import {
   FEE_CHECK_LINE_MAX,
@@ -47,7 +42,6 @@ const fixture = JSON.parse(readFileSync(file, 'utf8')) as {
   results: Record<string, unknown>
 }
 const { catalog, wallet, date } = fixture
-useCatalog(catalog)
 
 type Selection = NonNullable<Parameters<typeof feeCheckView>[1]>
 let states: unknown[]
@@ -305,7 +299,7 @@ test('every three-step comparison and spending path keeps the golden wallet amou
 // Each group is written in full on first use per product. A path refers to
 // that selection's identical group. Credit taps only list groups that differ
 // from the default at the same level and comparator.
-function groups(v: FeeCheckView, raw: object, spoken: string) {
+function groups(v: FeeCheckView, raw: object) {
   const {
     against,
     tap,
@@ -323,6 +317,11 @@ function groups(v: FeeCheckView, raw: object, spoken: string) {
     ...result
   } = v
   const { earns, fee: cost } = feeBar(v)
+  const spoken = [
+    `${earns.label} ${earns.value}`,
+    ...feeLegend(v).map((l) => `${l.label} ${wholeDollars(l.value)}`),
+    `${cost.label} ${cost.value}`,
+  ].join(', ')
   return {
     calculation: { raw, against, tap, rows },
     notes: { counted, said, notCounted },
@@ -388,12 +387,9 @@ function capture(id: string, cases: Map<string, FeeCheckBasis | null>) {
           )
             expect(v, where).toEqual(opened)
           checkRender(basis, selection, v, where)
-          const { spoken } = phoneView({ basis, ...selection })
           const raw = { ...lv[against], perks: lv.perks }
           const record: Record<string, unknown> = {}
-          for (const [group, fields] of Object.entries(
-            groups(v, raw, spoken),
-          )) {
+          for (const [group, fields] of Object.entries(groups(v, raw))) {
             const signature = group + JSON.stringify(fields)
             if (defaults.get(group) === signature) continue
             if (choice === 'default') defaults.set(group, signature)
@@ -464,7 +460,12 @@ for (const card of catalog.cards) {
       cases.set(
         name,
         s.invalid
-          ? cardFeeCheck({ id, today, wallet: saved }).basis
+          ? feeCheckBasis(catalog, card, today, {
+              wallet: {
+                ...saved,
+                cards: saved.cards.filter((h) => h.id === id),
+              },
+            })
           : feeCheckBasis(catalog, product, today, {
               wallet: saved,
               spending: s.lines

@@ -1,34 +1,16 @@
-import { beforeAll, describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { WALLET_ENV_VAR } from '../../src/brand.ts'
 import { run } from '../../src/cli/run.ts'
-import {
-  loadApplePoi,
-  loadCatalog,
-  loadPlaceWords,
-} from '../../src/data/load.ts'
+import { loadCatalog } from '../../src/data/load.ts'
 import {
   resolveMerchant,
   splitPurchaseText,
 } from '../../src/merchants/resolve.ts'
-import {
-  answer,
-  brief,
-  suggest,
-  useApplePoi,
-  useCatalog,
-  usePlaceWords,
-} from '../../ios/engine/entry.ts'
 import { askedPurchase } from '../../site/app/typed-amount.ts'
 import { EXAMPLE_WALLET } from '../helpers.ts'
 import { TODAY } from './fixtures.ts'
 
 const catalog = await loadCatalog()
-
-beforeAll(async () => {
-  useCatalog(catalog)
-  useApplePoi(await loadApplePoi(undefined, catalog))
-  usePlaceWords(await loadPlaceWords(undefined, catalog))
-})
 
 // Every name or alias in the data whose last word one box would read as an
 // amount.
@@ -43,6 +25,12 @@ const numbered = [...catalog.merchants.overrides, ...catalog.merchants.seed]
     ...s,
     name: resolveMerchant(catalog, s.term, null).resolvedName,
   }))
+
+// What the site's one box reads: the store's name and the amount.
+function asked(query: string) {
+  const { merchant, amount } = askedPurchase(catalog, query)
+  return [resolveMerchant(catalog, merchant, null).resolvedName, amount]
+}
 
 async function cli(argv: string[]) {
   let stdout = ''
@@ -77,7 +65,7 @@ describe('a store whose name ends in a number', () => {
   })
 
   test.each(numbered)(
-    '"$term" alone is that store with no amount, in the app, Siri and on the site',
+    '"$term" alone is that store with no amount, in the CLI and on the site',
     ({ term, name }) => {
       expect(splitPurchaseText(catalog, term)).toEqual({
         merchant: term,
@@ -88,23 +76,18 @@ describe('a store whose name ends in a number', () => {
         amount: null,
         problem: null,
       })
-      const asked = answer({ query: term, today: TODAY })
-      expect([asked.title, asked.amount]).toEqual([name, null])
-      expect(brief({ query: term, today: TODAY }).title).toBe(name)
+      expect(asked(term)).toEqual([name, null])
     },
   )
 
   test.each(numbered)(
-    '"$term 40" is that store at $40, in the app, Siri and on the site',
+    '"$term 40" is that store at $40, in the CLI and on the site',
     ({ term, name }) => {
       expect(splitPurchaseText(catalog, `${term} 40`)).toEqual({
         merchant: term,
         amount: 40,
       })
-      expect(askedPurchase(catalog, `${term} 40`).amount).toBe(40)
-      const asked = answer({ query: `${term} 40`, today: TODAY })
-      expect([asked.title, asked.amount]).toEqual([name, '$40'])
-      expect(brief({ query: `${term} 40`, today: TODAY }).title).toBe(name)
+      expect(asked(`${term} 40`)).toEqual([name, 40])
     },
   )
 
@@ -124,65 +107,28 @@ describe('a store whose name ends in a number', () => {
     },
   )
 
-  test('with no cards, Forever 21 picks the 5% card and Phillips 66 a 5% gas card', () => {
-    const forever = answer({ query: 'Forever 21', today: TODAY }).pick
-    expect([forever?.cardId, forever?.detail]).toEqual([
-      'usbank-cash-plus',
-      '5% back',
-    ])
-    expect(answer({ query: 'Phillips 66', today: TODAY }).pick?.detail).toBe(
-      '5% back',
-    )
-  })
-
-  test('the first suggestion is the store, with no amount', () => {
-    for (const [typed, store] of [
-      ['Phillips 66', 'Phillips 66'],
-      ['Super 8', 'Super 8 by Wyndham'],
-      ['Big 5', 'Big 5 Sporting Goods'],
-    ]) {
-      expect(suggest({ query: typed ?? '' }).suggestions[0]).toEqual({
-        text: store,
-        kind: 'store',
-        query: store,
-        label: store,
-      })
-    }
-  })
-
   test('a dollar sign, cents or a separate number still make an amount', () => {
-    const asked = (query: string) => {
-      const a = answer({ query, today: TODAY })
-      return [a.title, a.amount]
-    }
-    expect(asked('Phillips 66 40')).toEqual(['Phillips 66', '$40'])
-    expect(asked('Motel 6 $89')).toEqual(['Motel 6', '$89'])
-    expect(asked('forever 21 35.50')).toEqual(['Forever 21', '$35.50'])
-    expect(asked('$50 at Forever 21')).toEqual(['Forever 21', '$50'])
-    expect(asked('Phillips $66')).toEqual(['“Phillips”', '$66'])
+    expect(asked('Phillips 66 40')).toEqual(['Phillips 66', 40])
+    expect(asked('Motel 6 $89')).toEqual(['Motel 6', 89])
+    expect(asked('forever 21 35.50')).toEqual(['Forever 21', 35.5])
+    expect(asked('$50 at Forever 21')).toEqual(['Forever 21', 50])
+    expect(asked('Phillips $66')).toEqual(['Phillips', 66])
     expect(asked('at Phillips 66')).toEqual(['Phillips 66', null])
   })
 
   test('other stores, kinds of places and numbers read as before', () => {
-    const asked = (query: string) => {
-      const a = answer({ query, today: TODAY })
-      return [a.title, a.amount]
-    }
-    expect(asked('Target 50')).toEqual(['Target', '$50'])
-    expect(asked('costco 120')).toEqual(['Costco', '$120'])
-    expect(asked('whole foods 80')).toEqual(['Whole Foods Market', '$80'])
-    expect(asked('uber eats 25')).toEqual(['Uber Eats', '$25'])
+    expect(asked('Target 50')).toEqual(['Target', 50])
+    expect(asked('costco 120')).toEqual(['Costco', 120])
+    expect(asked('whole foods 80')).toEqual(['Whole Foods Market', 80])
+    expect(asked('uber eats 25')).toEqual(['Uber Eats', 25])
     expect(asked('Hilton through Chase Travel 300')).toEqual([
       'Hilton through Chase Travel',
-      '$300',
+      300,
     ])
-    expect(asked('groceries 200')).toEqual(['Groceries', '$200'])
-    expect(asked('40')).toEqual(['“40”', null])
-    expect(asked("joe's diner 40")).toEqual(["“joe's diner”", '$40'])
-    expect(asked('Motel 55')).toEqual(['Motel', '$55'])
-    expect(suggest({ query: 'Motel 55' }).suggestions[0]?.label).toBe(
-      'Motel 6 · $55',
-    )
+    expect(asked('groceries 200')).toEqual(['groceries', 200])
+    expect(asked('40')).toEqual(['40', null])
+    expect(asked("joe's diner 40")).toEqual(["joe's diner", 40])
+    expect(asked('Motel 55')).toEqual(['Motel', 55])
   })
 
   test.each([

@@ -15,11 +15,9 @@ import { VALUATION_PROFILES } from '../src/engine/profiles.ts'
 import { ABROAD, recommend } from '../src/engine/recommend.ts'
 import { resolvePlace } from '../src/merchants/resolve.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
-import { answer, useCatalog } from '../ios/engine/entry.ts'
 import { EXAMPLE_WALLET } from './helpers.ts'
 
 const catalog = await loadCatalog()
-useCatalog(catalog)
 
 const TODAY = '2026-12-06'
 const NEXT_QUARTER = '2027-02-15'
@@ -112,10 +110,6 @@ const CASES: Case[] = [
   ]),
 ]
 
-const SEVERAL = new Set(
-  CASES.filter((c) => c.wallet.cards.length > 1).map((c) => c.name),
-)
-
 const EVERY_CARD = [
   { name: 'every card', valuations: {}, memberships: [] as string[] },
   {
@@ -126,8 +120,8 @@ const EVERY_CARD = [
   { name: 'every card, memberships', valuations: {}, memberships: MEMBERSHIPS },
 ]
 
-const keys = (surfaces: string[], wallet: string, rows: string[]) =>
-  surfaces.flatMap((s) => rows.map((r) => `${s} · ${wallet} · ${r}`))
+const keys = (wallet: string, rows: string[]) =>
+  rows.map((r) => `search · ${wallet} · ${r}`)
 
 // Disagreements waiting on a decision or a merge, by surface · wallet · row.
 const KNOWN: { name: string; why: string; keys: string[] }[] = [
@@ -136,17 +130,15 @@ const KNOWN: { name: string; why: string; keys: string[] }[] = [
     why: 'The answer picks the card working on its welcome bonus (abroad too, when the best earner also charges a foreign fee) where it earns less; the row keeps the best earner for the quarter. Where they earn exactly the same, the row names the bonus card too.',
     keys: [
       ...keys(
-        ['search', 'iPhone'],
         'Sapphire Preferred with a welcome bonus open, and Freedom Unlimited',
         ['Groceries', 'Amazon', 'Costco', 'Drugstores', 'Everything else'],
       ),
+      ...keys('Freedom Unlimited with a welcome bonus open, and Savor', [
+        'Groceries',
+        'Hotels',
+        'Streaming (Netflix)',
+      ]),
       ...keys(
-        ['search', 'iPhone'],
-        'Freedom Unlimited with a welcome bonus open, and Savor',
-        ['Groceries', 'Hotels', 'Streaming (Netflix)'],
-      ),
-      ...keys(
-        ['search', 'iPhone'],
         'Blue Cash Preferred with a welcome bonus open, and Double Cash',
         [
           'Dining',
@@ -155,12 +147,8 @@ const KNOWN: { name: string; why: string; keys: string[] }[] = [
           'Hotels',
           'Drugstores',
           'Everything else',
+          'Abroad',
         ],
-      ),
-      ...keys(
-        ['search'],
-        'Blue Cash Preferred with a welcome bonus open, and Double Cash',
-        ['Abroad'],
       ),
     ],
   },
@@ -185,12 +173,6 @@ function differs(row: Said, tap: Said): boolean {
   if (row.pct === null || tap.pct === null) return row.pct !== tap.pct
   return Math.abs(row.pct - tap.pct) > EPSILON
 }
-
-const namesSite = (pick: object | null) =>
-  pick !== null &&
-  'site' in pick &&
-  pick.site !== null &&
-  pick.site !== undefined
 
 const searchOf = (i: number) => {
   const item = EVERYDAY_PURCHASES[i]
@@ -228,17 +210,6 @@ function disagreements(): Map<string, string> {
         pct: top?.effectiveReturnPct ?? null,
         via: top?.through !== undefined,
       })
-      if (abroad || !SEVERAL.has(name)) return
-      const pick = answer({ query, wallet, today: date }).pick
-      note(
-        `iPhone · ${name} · ${row.label}`,
-        { ...said(row), pct: null },
-        {
-          cardId: pick?.cardId ?? null,
-          pct: null,
-          via: namesSite(pick),
-        },
-      )
     })
   }
   for (const { name, valuations, memberships } of EVERY_CARD) {
@@ -274,7 +245,7 @@ function disagreements(): Map<string, string> {
   return found
 }
 
-describe('a cheat-sheet row and the answer its tap or search opens', () => {
+describe('a cheat-sheet row and the answer its search opens', () => {
   const found = disagreements()
 
   test('name the same card, rate and travel site', () => {

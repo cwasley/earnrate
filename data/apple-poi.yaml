@@ -5,9 +5,8 @@
 # breweries, stadiums, museums and transit stops map to none.
 #
 # Not part of the catalog: the app's engine bundles this file when the app
-# is built (scripts/build-ios-engine.ts), so the card data the app downloads,
-# the site and the hosted server never carry it. A change here reaches
-# people with the next app update.
+# is built, so the card data the app downloads, the site and the hosted server
+# never carry it. A change here reaches people with the next app update.
 
 MKPOICategoryRestaurant: dining
 MKPOICategoryCafe: dining.fast_food

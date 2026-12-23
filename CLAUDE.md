@@ -1,18 +1,19 @@
 # earnrate
 
-Rewards rules engine: given a merchant (plus optional amount and channel), pick the card that earns the most, from every card or the user's own, and explain why. Exposed as a CLI, a local MCP server, the hosted server at mcp.earnrate.dev and the website earnrate.dev.
+Rewards rules engine: given a merchant (plus optional amount and channel), pick the card that earns the most, from every card or the user's own, and explain why. Exposed as a CLI, a local MCP server, the hosted server at mcp.earnrate.dev and the website earnrate.dev. The iPhone and Apple Watch apps use this engine and data from a private repo of their own. What the site serves to them is here (`site/CLAUDE.md`, What the iPhone app reads).
 
 The maintainer's full spec (data model, golden tests, milestones, competitive landscape) is `private/PROJECT_CONTEXT.md`, a separate private repo checked out inside this one and ignored by it. Read the relevant section before starting a milestone when it's there. This file is only the summary.
 
 ## Hard rules
 
+- Nothing from the app's repo goes in this one: no app code, screenshots or test cases, and no word about an app feature that isn't released yet, in a file, branch name, commit, PR or issue. Whatever is pushed here is public and MIT for good.
 - Never store or handle card numbers, CVVs, expiry dates or bank logins. Cards are product IDs only (`amex-gold`).
 - No Plaid, no payments, no checkout automation, no browser extension in v1.
 - Card earn rates live in data files with `last_verified` and `source_urls`. Never hardcode a rate in engine code. Facts shared across cards live in data too (see `data/CLAUDE.md`).
 - A category bought only on a website or app says so (`channel: online`): a purchase there counts as online unless the person says it's in store, and the answer says it assumed so.
 - Don't invent rates. If a rule is ambiguous, leave a TODO and ask. Wrong rates are worse than missing ones.
 - Matching and math are pure and deterministic. The LLM is only a cached, labeled fallback for merchant → category.
-- Every recommendation states its matched rule, assumptions and confidence. The Apple Watch is the one exception (see `ios/CLAUDE.md`). It still never shows a wrong card or rate.
+- Every recommendation states its matched rule, assumptions and confidence. The Apple Watch app is the one exception. It still never shows a wrong card or rate.
 - Any picture earnrate makes to share or save follows the person's light or dark mode at the moment it's made (Collin, 2026-12-10).
 - Cards are optional. No command, MCP tool or page may require the user to enter any: with no cards, answer from every card earnrate knows; with cards named for one answer (`--cards`, the MCP `cards` input), use only those; a saved wallet adds tracking. The hosted connector signs in once when it's added, to an anonymous wallet that may stay empty (Collin's call, 2026-10-31); the CLI, local MCP server and earnrate.dev need no sign-in. Spending is optional too (typical amounts, said so). A statement is read only on the person's device: by the CLI, or by earnrate.dev's `/statement` page, which can't send it anywhere (below). Never by the hosted server, a Claude or ChatGPT tool, or any page that can make a request.
 
@@ -39,15 +40,14 @@ Each area's rules sit in a `CLAUDE.md` in its folder, which Claude Code loads wh
 - `src/schema/CLAUDE.md`: why a new card field breaks installed iPhone apps.
 - `src/sources/CLAUDE.md`: the source checker (points to `data/CLAUDE.md`).
 - `src/mcp/CLAUDE.md`: the MCP server, `strictInput`, stdio, and the tool and prompt lists in `mcpb/manifest.json` (also `mcpb/CLAUDE.md`). `chatgpt/CLAUDE.md`: the ChatGPT package.
-- `site/CLAUDE.md`: browser privacy, site features and service worker.
+- `site/CLAUDE.md`: browser privacy, site features, service worker and what the iPhone app reads from the site.
 - `scripts/CLAUDE.md`: static pages, previews, releasing and deploying.
 - `remote/CLAUDE.md`: hosted server and live check. `monitor/CLAUDE.md`: check dispatcher.
-- `ios/CLAUDE.md`: iPhone card data, the JavaScriptCore `URL` shim, Watch recommendations.
 - `pass/CLAUDE.md`: the Apple Wallet pass signer at `pass.earnrate.dev`.
 
 ## Releasing
 
-The steps are in `scripts/CLAUDE.md` (Releasing): `yarn check:no-minus`, the version in four files, a GitHub release that stages the npm package for Collin's 2FA approval, the registry workflow, then `yarn deploy remote`. Nothing is live until he approves. iPhone archives come from `yarn ios:archive` (`scripts/CLAUDE.md`, iPhone archives): App Review only ever gets one made without `--preview`. A data release (any change under `data/`) also needs the site, the hosted server and the pass signer redeployed: see `data/CLAUDE.md`.
+The steps are in `scripts/CLAUDE.md` (Releasing): `yarn check:no-minus`, the version in four files, a GitHub release that stages the npm package for Collin's 2FA approval, the registry workflow, then `yarn deploy remote`. Nothing is live until he approves. A data release (any change under `data/`) also needs the site, the hosted server and the pass signer redeployed: see `data/CLAUDE.md`.
 
 ## Working agreement
 
@@ -62,18 +62,18 @@ The steps are in `scripts/CLAUDE.md` (Releasing): `yarn check:no-minus`, the ver
 Every PR pays the same fixed cost (checks, CI, a review), so pay it once per batch. No check is dropped: CI runs the full `yarn validate` on every PR, and nothing merges or deploys on red.
 
 - Plan the ask as asked; offer extras (more states, surfaces, audits) with their cost. A small ask needs no plan-and-wait.
-- Batch related changes and review fixes in one area into one job and PR. Commit per item, push the reviewed batch together and combine simulator checks in one session. The orchestrator handles one- or two-line edits.
+- Batch related changes and review fixes in one area into one job and PR. Commit per item, and push the reviewed batch together. The orchestrator handles one- or two-line edits.
 - Run focused tests while editing. Run the local checks below once on the finished batch. Skip full runs between small edits, including broad `check:fast` runs. Reuse passing results for the same tree. If a gate fails, fix and retest the cause before repeating the affected gate. Keep full CI on the final PR revision.
-- Build light, test per version (Collin, 2026-12-16). While building, a batch runs only the tests that cover what it touches, then `yarn check:fast` once when it's finished. An iPhone batch also builds once for the simulator. CI's full `yarn validate` on every PR is the gate. Agents don't run a local `yarn validate`, simulator screenshots or a new-user walk per task or per PR: those happen in the version round below.
+- Build light, test per version (Collin, 2026-12-16). While building, a batch runs only the tests that cover what it touches, then `yarn check:fast` once when it's finished. CI's full `yarn validate` on every PR is the gate. Agents don't run a local `yarn validate` or a new-user walk per task or per PR: those happen in the version round below.
 - A different agent checks each agent PR's diff, started when the PR opens so it runs beside CI.
 - Several green PRs at once (Collin, 2026-12-11): when they touch different files, merge them one after another without bringing each up to date first (no `gh pr update-branch`, no second CI run). Main's own CI run after each merge checks the combination, so never deploy, release or cut a build from main until its latest run is green. PRs that touch the same files, or a data change beside code that reads that data, still go one at a time: merge, update the next, wait for CI.
-- Once per version (each iPhone release, each npm release), when it's feature-complete, while Collin tests the TestFlight build: `yarn validate`, wide test, smoke run, `yarn ios:sim shoot` at default and largest text, the new-user walk, rc and Desktop test (every npm version), `check:no-minus`, `SURFACES.md` (in `~/Desktop/earnrate_review/`), handoff. Then one fix round (see Test-and-fix rounds).
+- Once per npm version, when it's feature-complete: `yarn validate`, wide test, the new-user walk, rc and Desktop test, `check:no-minus`, `SURFACES.md` (in `~/Desktop/earnrate_review/`), handoff. Then one fix round (see Test-and-fix rounds).
 - Surfaces may ship at different times (Collin, 2026-12-12): a feature goes out on whichever surface is ready, and none waits for another. Every gap is tagged the day it opens: a line in `SURFACES.md`'s parity list saying which surfaces are ahead and which are behind, removed when the last one has it. A fix to a wrong card pick, rate or dollar figure is not a feature: it still reaches the site, hosted server and pass that day. Other data fixes share a daily data release and deploy. Pure wording rides the next npm release.
 
 ## Test-and-fix rounds (Collin, 2026-12-07)
 
-- Test wide once, before any fix: parallel testers, one lens each (a new user on a fresh install, the changed screens or answers, text sizes, Siri/widgets/pass, a function-level run of any rule that guesses from names). One merged findings list.
-- The bar. A blocker is a crash, a wrong card or rate, a raw id or developer string, or a main path that doesn't work. Fix in this build: anything a person would plausibly hit at normal text sizes. Everything else goes to the backlog (the iPhone's text-size bar is in `ios/CLAUDE.md`).
+- Test wide once, before any fix: parallel testers, one lens each (a new user on a fresh install, the changed screens or answers, text sizes, the pass, a function-level run of any rule that guesses from names). One merged findings list.
+- The bar. A blocker is a crash, a wrong card or rate, a raw id or developer string, or a main path that doesn't work. Fix in this build: anything a person would plausibly hit at normal text sizes. Everything else goes to the backlog.
 - One fix round, then a 15-minute check of its diff by a different agent. After two rounds, stop and bring Collin what's left with a recommendation.
 - Fixes are the smallest local change: no app-wide modifier or shared-layout change in a fix round. A fix that needs a growing list of special cases is a design question for Collin.
 - Test each feature when it merges to a release branch (a new-user walk each time), not only the release at the end. Freeze before the final test: nothing new goes into a build on its test day without saying what it costs in hours.

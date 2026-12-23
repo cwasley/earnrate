@@ -7,7 +7,7 @@ You are a worker here, not the orchestrator. Your global instructions (`~/.codex
 ## Read first
 
 1. The root `CLAUDE.md`, all of it, before any change.
-2. Before reading or editing files in one of these folders, its `CLAUDE.md`: `chatgpt/`, `data/`, `ios/`, `mcpb/`, `monitor/`, `pass/`, `remote/`, `scripts/`, `site/`, `src/cli/`, `src/data/`, `src/engine/`, `src/import/`, `src/mcp/`, `src/schema/`, `src/sources/`.
+2. Before reading or editing files in one of these folders, its `CLAUDE.md`: `chatgpt/`, `data/`, `mcpb/`, `monitor/`, `pass/`, `remote/`, `scripts/`, `site/`, `src/cli/`, `src/data/`, `src/engine/`, `src/import/`, `src/mcp/`, `src/schema/`, `src/sources/`.
 3. The task brief Collin gives you. It names the base branch, the files in scope, what not to touch, the checks and what done looks like.
 
 ## Style (Collin's, not written elsewhere in the repo)
@@ -20,14 +20,13 @@ You are a worker here, not the orchestrator. Your global instructions (`~/.codex
 ## How you work
 
 - One job per branch and PR, against the base branch the brief names. A commit per item. Stage files by path, never `git add -A` or `git add .`.
-- On Collin's Mac, work in your own git worktree (`git worktree add ../earnrate-<task> -b <branch> origin/<base>`, then `sh scripts/worktree-setup.sh`), never in the main checkout. Another agent may be running checks or simulators there.
+- On Collin's Mac, work in your own git worktree (`git worktree add ../earnrate-<task> -b <branch> origin/<base>`, then `sh scripts/worktree-setup.sh`), never in the main checkout. Another agent may be running checks there.
 - Follow the batching rule in CLAUDE.md under Shipping a change. Run focused checks while editing, group related fixes before pushing and run required local validation once per finished batch. Report checks and gaps in the PR.
-- iPhone work needs Xcode and the simulators, so it runs on the Mac, not in Codex cloud.
 
 ## Never
 
 - Push to `main`, merge a PR, deploy, release, publish, bump a version or build number, or run `gh workflow run`. The orchestrator does those.
-- Archive or upload an iPhone build, or touch App Store Connect.
+- Add code from the iPhone or Watch app, or words about an app feature that isn't released yet. The apps are in a repo of their own.
 - Edit `plugin/`: it's frozen while an appeal is open.
 - Install software (brew, global npm), `yarn add` or `yarn install` through a linked `node_modules`, or call a real LLM API.
 - Read, print or commit secrets.

@@ -35,7 +35,7 @@ export type PassEnv = {
 }
 
 const MAX_FORM = 16 * 1024
-// Sent by PassRequest.swift; keep the two in step.
+// Installed iPhone apps send exactly this.
 export const APP_AGENT = 'earnrate (iPhone)'
 const WALLET_PAGE = 'https://earnrate.dev/#wallet'
 

@@ -1,11 +1,15 @@
 // Draws earnrate's icons and social preview image from HTML, so a palette or
 // wording change is one command: node scripts/make-images.ts
 // (The plugin's icon is left alone while the plugin is in directory review.)
+// `--app-icon <folder>` draws only the iPhone app's three icons, there.
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { parseArgs } from 'node:util'
 import { chromium } from 'playwright'
 
 const ROOT = path.join(import.meta.dirname, '..')
+const appIcons = parseArgs({ options: { 'app-icon': { type: 'string' } } })
+  .values['app-icon']
 const ACCENT = '#9a5020'
 // The site's accent in dark mode (site/public/pages.css).
 const ACCENT_DARK = '#e8a877'
@@ -31,7 +35,6 @@ const mark = (
 // little up and right: centered exactly, the solid front card looks low-left.
 // Its dark and tinted versions are the mark alone on a clear background,
 // which iOS fills: in the dark accent, and in white for iOS to tint.
-const APP_ICON = 'ios/earnrate/earnrate/Assets.xcassets/AppIcon.appiconset'
 const APP_MARK = '8 9 98 72'
 const appIcon = (background: string, card?: string, chip?: string) => `
 <html><body style="margin:0;background:transparent">
@@ -69,12 +72,14 @@ const og = `
   </div>
 </div></body></html>`
 
-const outputs: {
+type Output = {
   file: string
   size: [number, number]
   html: string
   transparent?: boolean
-}[] = [
+}
+
+const siteOutputs: Output[] = [
   {
     file: 'site/public/icon-512.png',
     size: [512, 512],
@@ -103,23 +108,6 @@ const outputs: {
     transparent: true,
   },
   { file: 'site/public/og.png', size: [1200, 630], html: og },
-  {
-    file: `${APP_ICON}/AppIcon.png`,
-    size: [1024, 1024],
-    html: appIcon(ACCENT),
-  },
-  {
-    file: `${APP_ICON}/AppIcon-dark.png`,
-    size: [1024, 1024],
-    html: appIcon('transparent', ACCENT_DARK, '#1c1714'),
-    transparent: true,
-  },
-  {
-    file: `${APP_ICON}/AppIcon-tinted.png`,
-    size: [1024, 1024],
-    html: appIcon('transparent', '#fff', '#000'),
-    transparent: true,
-  },
   // Apple Wallet: icon 29pt and logo up to 160x50pt, at 1x, 2x and 3x.
   ...[1, 2, 3].flatMap((scale) => {
     const suffix = scale === 1 ? '' : `@${String(scale)}x`
@@ -138,6 +126,29 @@ const outputs: {
     ]
   }),
 ]
+
+const appOutputs: Output[] = [
+  {
+    file: 'AppIcon.png',
+    size: [1024, 1024],
+    html: appIcon(ACCENT),
+  },
+  {
+    file: 'AppIcon-dark.png',
+    size: [1024, 1024],
+    html: appIcon('transparent', ACCENT_DARK, '#1c1714'),
+    transparent: true,
+  },
+  {
+    file: 'AppIcon-tinted.png',
+    size: [1024, 1024],
+    html: appIcon('transparent', '#fff', '#000'),
+    transparent: true,
+  },
+]
+
+const outputs = appIcons === undefined ? siteOutputs : appOutputs
+const folder = appIcons === undefined ? ROOT : path.resolve(appIcons)
 
 // favicon.ico: a 48px PNG inside an ICO wrapper, which every browser and
 // favicon service reads.
@@ -162,13 +173,13 @@ for (const o of outputs) {
   })
   await page.setContent(o.html)
   await page.screenshot({
-    path: path.join(ROOT, o.file),
+    path: path.join(folder, o.file),
     omitBackground: o.transparent === true,
   })
   await page.close()
   console.log(o.file)
 }
-{
+if (appIcons === undefined) {
   const page = await browser.newPage({ viewport: { width: 48, height: 48 } })
   await page.setContent(icon({ inset: 14, radius: 0, outlines: 1 }))
   const png = await page.screenshot()

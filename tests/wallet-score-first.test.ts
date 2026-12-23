@@ -1,10 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest'
-import {
-  editCard,
-  useCatalog,
-  walletScore as screen,
-} from '../ios/engine/entry.ts'
-import { loadCatalog, loadWallet } from '../src/data/load.ts'
+import { loadCatalog } from '../src/data/load.ts'
 import type { Spending } from '../src/engine/renewal.ts'
 import {
   cardToAddPoints,
@@ -27,7 +22,6 @@ import {
   SCORE_TODAY,
   typical,
 } from './golden/score-wallets.ts'
-import { EXAMPLE_WALLET } from './helpers.ts'
 
 const today = SCORE_TODAY
 let catalog: Catalog
@@ -38,7 +32,6 @@ beforeAll(async () => {
   catalog = await loadCatalog()
   spending = typical(catalog)
   scratch = scratchBest(catalog, plain([]), today, spending)
-  useCatalog(catalog)
 }, 60_000)
 
 // The two calls, then the one: each must give what the whole score gives
@@ -123,46 +116,4 @@ describe('the score in two parts', () => {
       cardToAddPoints(fresh, input, today, spending, first, { kept: true }),
     ).not.toBeUndefined()
   }, 60_000)
-
-  test("the app's screen: the number with the card's points to come, then the whole score", async () => {
-    const wallet = JSON.parse(
-      JSON.stringify(await loadWallet(EXAMPLE_WALLET)),
-    ) as { cards: { id: string }[] }
-    // A catalog of its own, so nothing is kept from the tests above.
-    useCatalog(await loadCatalog())
-    const request = { wallet, today }
-    const first = screen({ ...request, part: 'first' })
-    const card = screen({ ...request, part: 'card' })
-    const whole = screen(request)
-    expect(first?.cardPending).toBe(true)
-    expect(first?.score).toBe(whole?.score)
-    expect(first?.sentence).toBe(whole?.sentence)
-    expect(first?.rows).toStrictEqual(whole?.rows)
-    expect(first?.cardPoints).toStrictEqual([])
-    const row = first?.raise.rows.find((r) => r.kind === 'card')
-    expect(row?.points).toBeNull()
-    expect(row?.label).not.toMatch(/point/)
-    expect(first?.raise.rows.map((r) => r.id)).toStrictEqual(
-      whole?.raise.rows.map((r) => r.id),
-    )
-    expect(card).toStrictEqual(whole)
-    expect(whole?.cardPending).toBeUndefined()
-
-    // A credit answer keeps both searches: one call gives the whole score.
-    const id = request.wallet.cards[0]?.id ?? ''
-    const tapped = editCard({
-      wallet: request.wallet,
-      id,
-      edit: { credits: 'all' },
-      today,
-    })
-    expect(tapped.ok).toBe(true)
-    const after = {
-      ...request,
-      wallet: tapped.ok ? tapped.wallet : request.wallet,
-    }
-    const one = screen({ ...after, part: 'first' })
-    expect(one?.cardPending).toBeUndefined()
-    expect(one).toStrictEqual(screen(after))
-  }, 120_000)
 })

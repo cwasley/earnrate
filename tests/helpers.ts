@@ -1,7 +1,6 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { JsonBackend } from '../src/data/store.ts'
-import type { Catalog } from '../src/schema/catalog.ts'
 import type {
   CachedClassification,
   MerchantCache,
@@ -38,25 +37,5 @@ export function memoryBackend(initial: string | null = null): JsonBackend {
       text = null
       return Promise.resolve()
     },
-  }
-}
-
-// The catalog without these cards' rule notes: a glance keeps a note that
-// plain_rule_notes doesn't list on the phone, so tests of what it shows
-// beside a rate start from none.
-export function withoutRuleNotes(
-  catalog: Catalog,
-  cardIds: readonly string[],
-): Catalog {
-  return {
-    ...catalog,
-    cards: catalog.cards.map((card) =>
-      cardIds.includes(card.id)
-        ? {
-            ...card,
-            rules: card.rules.map(({ note: _note, ...rule }) => rule),
-          }
-        : card,
-    ),
   }
 }

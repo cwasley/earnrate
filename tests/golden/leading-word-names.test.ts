@@ -1,32 +1,15 @@
-import { beforeAll, describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { WALLET_ENV_VAR } from '../../src/brand.ts'
 import { run } from '../../src/cli/run.ts'
-import {
-  loadApplePoi,
-  loadCatalog,
-  loadPlaceWords,
-} from '../../src/data/load.ts'
+import { loadCatalog } from '../../src/data/load.ts'
 import {
   resolveMerchant,
   splitPurchaseText,
 } from '../../src/merchants/resolve.ts'
-import {
-  answer,
-  brief,
-  useApplePoi,
-  useCatalog,
-  usePlaceWords,
-} from '../../ios/engine/entry.ts'
 import { askedPurchase } from '../../site/app/typed-amount.ts'
 import { TODAY } from './fixtures.ts'
 
 const catalog = await loadCatalog()
-
-beforeAll(async () => {
-  useCatalog(catalog)
-  useApplePoi(await loadApplePoi(undefined, catalog))
-  usePlaceWords(await loadPlaceWords(undefined, catalog))
-})
 
 // Every name or alias in the data that starts with a word one box reads as
 // "at", "on", "for" or, after an amount, "in".
@@ -76,7 +59,7 @@ describe('a store whose name starts with "at", "on", "for" or "in"', () => {
   })
 
   test.each(leading)(
-    '"$term" keeps its first word, alone and with an amount, in the app, Siri and on the site',
+    '"$term" keeps its first word, alone and with an amount, in the CLI and on the site',
     ({ term, name }) => {
       expect(splitPurchaseText(catalog, term)).toEqual({
         merchant: term,
@@ -95,10 +78,11 @@ describe('a store whose name starts with "at", "on", "for" or "in"', () => {
         amount: 25,
         problem: null,
       })
-      expect(answer({ query: term, today: TODAY }).title).toBe(name)
-      const priced = answer({ query: `${term} 40`, today: TODAY })
-      expect([priced.title, priced.amount]).toEqual([name, '$40'])
-      expect(brief({ query: term, today: TODAY }).title).toBe(name)
+      const priced = askedPurchase(catalog, `${term} 40`)
+      expect([
+        resolveMerchant(catalog, priced.merchant, null).resolvedName,
+        priced.amount,
+      ]).toEqual([name, 40])
     },
   )
 
@@ -119,7 +103,7 @@ describe('a store whose name starts with "at", "on", "for" or "in"', () => {
     ['at and t', 'att', null],
     ['AT&T 80', 'att', 80],
   ] as const)(
-    '"%s" picks the card the CLI picks for it',
+    '"%s" is the store the CLI and the site read',
     async (typed, id, amount) => {
       const split = splitPurchaseText(catalog, typed)
       expect(split.amount).toBe(amount)
@@ -128,9 +112,6 @@ describe('a store whose name starts with "at", "on", "for" or "in"', () => {
       expect([site.merchant, site.amount]).toEqual([split.merchant, amount])
       const cliAnswer = await cli(typed.split(/\s+/))
       expect(cliAnswer.merchant.merchantId).toBe(id)
-      const app = answer({ query: typed, today: TODAY })
-      expect(app.title).toBe(resolveMerchant(catalog, id, null).resolvedName)
-      expect(app.pick?.cardId).toBe(cliAnswer.ranked[0]?.cardId)
     },
   )
 
@@ -163,7 +144,6 @@ describe('a store whose name starts with "at", "on", "for" or "in"', () => {
       merchant: "joe's diner",
       amount: 40,
     })
-    expect(answer({ query: 'on Amazon 50', today: TODAY }).title).toBe('Amazon')
   })
 
   test('a store named at the start of longer words keeps its first word', () => {

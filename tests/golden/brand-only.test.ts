@@ -22,13 +22,6 @@ import { resolvePlace } from '../../src/merchants/resolve.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 import { plain, SCORE_TODAY, typical } from './score-wallets.ts'
-import {
-  answer as iosAnswer,
-  bills,
-  travel,
-  useCatalog,
-  walletHome,
-} from '../../ios/engine/entry.ts'
 
 const goldenTest = test
 const DATE = '2026-12-14'
@@ -52,7 +45,6 @@ const ONE_PERCENT = 'amex-blue-cash-everyday'
 let catalog: Catalog
 beforeAll(async () => {
   catalog = await loadCatalog()
-  useCatalog(catalog)
 })
 
 const wallet = (ids: string[]): Wallet =>
@@ -206,14 +198,6 @@ describe('rewards spendable only at one brand count only on purchases there', ()
       expect(text).toContain(NONE_SPENDABLE)
       const phrases = recommendationPhrases(rec)
       expect(phrases.ranked[0]?.returnText).toBe('Costs 3%')
-      const app = iosAnswer({
-        query: 'Nike',
-        wallet: { cards: [{ id: KOHLS_VISA }] },
-        abroad: true,
-        today: DATE,
-      })
-      expect(app.pick).toBeNull()
-      expect(app.verdict).toBe(NONE_SPENDABLE)
     },
   )
 
@@ -232,15 +216,6 @@ describe('rewards spendable only at one brand count only on purchases there', ()
         const { rec, text } = ask(wallet([id]), 'Costco')
         expect(rec.warnings, id).toContain(line)
         expect(text, id).not.toMatch(/\(0%\)|(?<![\d.])0%/)
-        const app = JSON.stringify(
-          iosAnswer({
-            query: 'Costco',
-            wallet: { cards: [{ id }] },
-            today: DATE,
-          }),
-        )
-        expect(app, id).toContain(line)
-        expect(app, id).not.toMatch(/\(0%\)/)
       }
       const { rec } = ask(wallet(['citi-double-cash']), 'Costco')
       expect(rec.warnings).toContain(
@@ -458,17 +433,6 @@ describe('a wallet whose cards earn nothing spendable here gets no pick', () => 
           'TJX Rewards Platinum Mastercard · 1% · TJX only',
         ],
       })
-      const screen = bills({
-        wallet: gapTjx(),
-        picked: [{ key: 'netflix', monthly: 20 }],
-        today: DATE,
-      })
-      expect(screen.total).toBeNull()
-      expect(screen.rows[0]?.card).toBeNull()
-      expect(screen.rows[0]?.none).toBe(
-        [NONE_SPENDABLE, ...(audit.bills[0]?.brandOnlyRows ?? [])].join('\n'),
-      )
-      expect(screen.rows[0]?.why.join(' ')).not.toMatch(/sure answer/)
     },
   )
 
@@ -531,13 +495,6 @@ describe('a wallet whose cards earn nothing spendable here gets no pick', () => 
           /1\. TJX Rewards Platinum Mastercard +2% · TJX only\n[^]*2\. Gap Encore Mastercard +1% · Gap only\n/,
         )
         expect(recommendationPhrases(rec).decision).toBeNull()
-        const app = iosAnswer({
-          query: place,
-          wallet: { cards: [{ id: GAP_MASTERCARD }, { id: TJX_MASTERCARD }] },
-          today: DATE,
-        })
-        expect(app.pick).toBeNull()
-        expect(app.verdict).toBe(NONE_SPENDABLE)
       },
     )
 
@@ -620,9 +577,6 @@ describe('a brand-only card names its brand short in a headline, reason and call
       expect(rec.ranked[1]?.effectiveReturnPct).toBe(-1.5)
       expect(text).toContain(line)
       expect(text).not.toContain('already subtracted')
-      const request = { wallet: w, today: DATE }
-      expect(walletHome(request).sheet?.rows.at(-1)?.note).toBe(line)
-      expect(travel(request).best?.why).toContain(line)
     },
   )
 
@@ -660,13 +614,6 @@ describe('a brand-only card names its brand short in a headline, reason and call
       expect(recommendationPhrases(rec).decision?.returnText).toBe(
         '2% · TJX only',
       )
-      const pick = iosAnswer({
-        query: 'Restaurants',
-        wallet: { cards: [{ id: TJX_MASTERCARD }, { id: ONE_PERCENT }] },
-        abroad: true,
-        today: DATE,
-      }).pick
-      expect(pick?.detail).toBe('2% · TJX only')
     },
   )
 
