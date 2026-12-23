@@ -5,6 +5,7 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
 import { CLI_NAME } from '../brand.ts'
+import { fileProblem } from '../data/file-problem.ts'
 import { walletProblems } from '../data/integrity.ts'
 import { loadCatalog, walletPath } from '../data/load.ts'
 import { writeProgress } from '../data/wallet-edit.ts'
@@ -113,28 +114,39 @@ function formatAnalysis(
 ): string {
   const several = a.byCard.length > 1
   const names = a.byCard.map((t) => labelOf(t.cardId))
-  const out = [
-    several
-      ? `${String(a.byCard.length)} statements (${names.join(', ')}) · ${a.from} to ${a.to}`
-      : `${names[0] ?? ''} statement · ${a.from} to ${a.to}`,
-    `${String(a.purchases)} purchases, ${dollarsAndCents(a.spend)}${a.refunds > 0 ? ` (refunds and credits: ${dollarsAndCents(a.refunds)})` : ''}`,
-    '',
-  ]
-  if (several) {
-    out.push(`Earned on the cards you used: about ${dollarsAndCents(a.earned)}`)
-    const width = Math.max(...names.map((n) => n.length))
-    for (const t of a.byCard) {
+  const out =
+    a.purchases === 0
+      ? [
+          `No purchases found, only ${dollarsAndCents(a.refunds)} in refunds and credits.`,
+        ]
+      : [
+          several
+            ? `${String(a.byCard.length)} statements (${names.join(', ')}) · ${a.from} to ${a.to}`
+            : `${names[0] ?? ''} statement · ${a.from} to ${a.to}`,
+          `${String(a.purchases)} purchases, ${dollarsAndCents(a.spend)}${a.refunds > 0 ? ` (refunds and credits: ${dollarsAndCents(a.refunds)})` : ''}`,
+          '',
+        ]
+  if (a.purchases > 0) {
+    if (several) {
       out.push(
-        `  ${labelOf(t.cardId).padEnd(width)}  ${String(t.purchases).padStart(4)} × ${dollarsAndCents(t.spend).padStart(11)}  ${dollarsAndCents(t.earned)}`,
+        `Earned on the cards you used: about ${dollarsAndCents(a.earned)}`,
+      )
+      const width = Math.max(...names.map((n) => n.length))
+      for (const t of a.byCard) {
+        out.push(
+          `  ${labelOf(t.cardId).padEnd(width)}  ${String(t.purchases).padStart(4)} × ${dollarsAndCents(t.spend).padStart(11)}  ${dollarsAndCents(t.earned)}`,
+        )
+      }
+    } else {
+      out.push(
+        `Earned on ${names[0] ?? ''}: about ${dollarsAndCents(a.earned)}`,
       )
     }
-  } else {
-    out.push(`Earned on ${names[0] ?? ''}: about ${dollarsAndCents(a.earned)}`)
+    out.push(
+      `With earnrate's picks: about ${dollarsAndCents(a.best)} (+${dollarsAndCents(a.best - a.earned)})`,
+      valuation,
+    )
   }
-  out.push(
-    `With earnrate's picks: about ${dollarsAndCents(a.best)} (+${dollarsAndCents(a.best - a.earned)})`,
-    valuation,
-  )
   if (a.missed.length > 0) {
     out.push('', 'Where another card would have earned more:')
     const shown = a.missed.slice(0, 10)
@@ -282,8 +294,9 @@ export async function runImport(argv: string[], io: Io): Promise<number> {
     try {
       statement = parseStatement(await readFile(file, 'utf8'))
     } catch (e) {
+      const problem = fileProblem(e)
       io.stderr(
-        `Couldn't read ${displayPath(path.resolve(file))}: ${e instanceof Error ? e.message : String(e)}\n`,
+        `Couldn't read ${displayPath(path.resolve(file))}: ${problem === null ? (e instanceof Error ? e.message : String(e)) : `${problem}.`}\n`,
       )
       return RUNTIME_ERROR
     }
@@ -293,7 +306,14 @@ export async function runImport(argv: string[], io: Io): Promise<number> {
       )
       return USAGE_ERROR
     }
+    if (statement.lines.length === 0)
+      io.stdout(`No purchases found in ${displayPath(path.resolve(file))}.\n`)
     for (const line of statement.lines) entries.push({ cardId: card.id, line })
+  }
+
+  if (entries.length === 0) {
+    io.stdout('Nothing was written.\n')
+    return 0
   }
 
   const ledgerFile = path.join(path.dirname(walletFile), 'imported.json')

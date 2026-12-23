@@ -91,6 +91,16 @@ export function savedReward(
     : `Saved reward: ${money(bonus.dollars)}`
 }
 
+export function trackedBonus(
+  bonus: NonNullable<WalletCard['bonus']>,
+  currency: string,
+) {
+  const target =
+    bonus.spend === undefined ? '' : ` toward ${money(bonus.spend)}`
+  const deadline = bonus.by === undefined ? '' : ` by ${shortDate(bonus.by)}`
+  return `welcome bonus tracked from ${shortDate(bonus.opened)}, ${money(bonus.spent)} spent so far${target}${deadline}. ${savedReward(bonus, currency)}`
+}
+
 export function formatWalletSummary(
   summary: WalletSummary,
   wallet?: Wallet,

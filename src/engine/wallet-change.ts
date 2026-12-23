@@ -11,7 +11,7 @@ import {
   type Wallet,
   type WalletCard,
 } from '../schema/wallet.ts'
-import { bonusTerms } from './bonus.ts'
+import { addMonths, bonusTerms } from './bonus.ts'
 import { capByKey } from './evaluate.ts'
 import {
   openingDeadline,
@@ -19,7 +19,13 @@ import {
   savedAtOffer,
   savedOffer,
 } from './opening-offer.ts'
-import { choicePeriod, isAnniversary, periodKey } from './periods.ts'
+import {
+  addDays,
+  choicePeriod,
+  daysBetween,
+  isAnniversary,
+  periodKey,
+} from './periods.ts'
 import { periodAmount, tracksUse } from './credits.ts'
 import {
   knownMemberships,
@@ -84,6 +90,8 @@ export type CardInput = {
     // person's own the wallet holds when the change is written, never a
     // caller's copy. Terms that are all the old date's offer become the new
     // date's; otherwise only a deadline that followed an offer's window moves.
+    // A new date with no terms and no keepTerms does the same, but a deadline
+    // of the person's own moves too.
     keepTerms?: boolean
   } | null
   // YYYY-MM the welcome bonus posted, or 'none' when the card never paid
@@ -167,6 +175,17 @@ const positive = (n: number) => Number.isFinite(n) && n > 0
 function pickKey(card: Card, today: string): string | null {
   const period = choicePeriod(card)
   return period === null ? null : periodKey(period, today, null)
+}
+
+// The deadline as long after `to` as `by` is after `from`: in months when it's
+// a whole number of them, in days otherwise.
+function movedDeadline(by: string, from: string, to: string): string {
+  const month = (date: string) =>
+    Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7))
+  const months = month(by) - month(from)
+  return months > 0 && addMonths(from, months) === by
+    ? addMonths(to, months)
+    : addDays(to, daysBetween(from, by))
 }
 
 export function cardFields(
@@ -452,7 +471,17 @@ export function cardFields(
     // The terms are saved with the bonus, so a later change to the published
     // offer, or a wallet exported and imported again, keeps the user's own.
     const offer = openingOffer(catalog, card, b.opened)
-    const saved = input.bonus?.keepTerms === true ? held?.bonus : undefined
+    const dateOnly =
+      input.bonus?.keepTerms !== true &&
+      held?.bonus !== undefined &&
+      held.bonus.opened !== b.opened &&
+      b.spend === undefined &&
+      b.by === undefined &&
+      b.points === undefined &&
+      b.dollars === undefined &&
+      input.bonus?.statementCredit === undefined
+    const saved =
+      dateOnly || input.bonus?.keepTerms === true ? held?.bonus : undefined
     const savedAt =
       saved &&
       (savedOffer(catalog, card, saved, today) ??
@@ -489,7 +518,11 @@ export function cardFields(
     const spend = b.spend ?? before?.spend ?? offer?.spend
     const by =
       b.by ??
-      (keptOffer ? undefined : before?.by) ??
+      (keptOffer
+        ? undefined
+        : dateOnly && validOpening && kept?.by !== undefined
+          ? movedDeadline(kept.by, kept.opened, b.opened)
+          : before?.by) ??
       (validOpening && windowOf
         ? openingDeadline(catalog, card, windowOf, b.opened)
         : undefined)

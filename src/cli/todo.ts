@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { CLI_NAME } from '../brand.ts'
+import { fileProblem } from '../data/file-problem.ts'
 import { loadCatalog, walletPath } from '../data/load.ts'
 import { checklist, checklistCalendar } from '../engine/checklist.ts'
 import { cardText } from '../format/card-text.ts'
@@ -72,7 +73,14 @@ export async function runTodo(argv: string[], io: Io): Promise<number> {
   )
   if (values.ics !== undefined) {
     const stamp = `${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`
-    await writeFile(values.ics, checklistCalendar(items, stamp))
+    try {
+      await writeFile(values.ics, checklistCalendar(items, stamp))
+    } catch (e) {
+      const problem = fileProblem(e)
+      if (problem === null) throw e
+      io.stderr(`Couldn't write ${displayPath(values.ics)}: ${problem}.\n`)
+      return RUNTIME_ERROR
+    }
     io.stdout(
       `Wrote ${displayPath(values.ics)}; open it to add the dates to your calendar.\n`,
     )
