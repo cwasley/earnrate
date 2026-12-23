@@ -105,6 +105,7 @@ export const AppOffSchema = z.array(
     'deals',
     'dealsChase',
     'dealsUSBank',
+    'dealsAmex',
   ]),
 )
 
