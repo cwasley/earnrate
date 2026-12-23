@@ -752,8 +752,8 @@ const OTHER_CHANNEL =
 // "May not" leaves it unsure, so it's no term.
 const MAY_NOT = /\bmay not\b|\bmight not\b/i
 
-// data/perks.yaml's `purchase_words`: each category, store, card and rule it
-// names exists, and no word for a gift card is a store's own name.
+// data/perks.yaml's `purchase_words`: each category, store, card, rule and
+// credit it names exists, and no word for a gift card is a store's own name.
 function purchaseWordProblems(
   catalog: Catalog,
   merchantIds: ReadonlySet<string>,
@@ -779,7 +779,9 @@ function purchaseWordProblems(
       problems.push(`perks purchase_words sold_in: unknown category '${c}'`)
   const seen = new Set<string>()
   for (const t of words.gift_cards.terms) {
-    const key = [t.card, t.rule, t.stores?.join()].filter(Boolean).join(' ')
+    const key = [t.card, t.rule, t.credit, t.stores?.join()]
+      .filter(Boolean)
+      .join(' ')
     const where = `perks purchase_words gift cards ${key}`
     if (seen.has(key)) problems.push(`${where}: listed twice`)
     seen.add(key)
@@ -788,6 +790,8 @@ function purchaseWordProblems(
     const card = catalog.cards.find((c) => c.id === t.card)
     if (card && t.rule && !card.rules.some((r) => r.id === t.rule))
       problems.push(`${where}: ${t.card} has no rule '${t.rule}'`)
+    if (card && t.credit && !card.credits.some((c) => c.id === t.credit))
+      problems.push(`${where}: ${t.card} has no credit '${t.credit}'`)
     if (t.evidence.some((e) => MAY_NOT.test(e.quote)))
       problems.push(`${where}: a "may not" quote doesn't settle it`)
   }

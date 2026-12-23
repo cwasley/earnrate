@@ -4,6 +4,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { creditKind, type CreditKind } from './checkout.ts'
 import { categoryMatches, usableAt } from './evaluate.ts'
+import { giftCardTerms, termKey, type Sold } from './gift-cards.ts'
 import { inEffect, periodEnd, periodKey } from './periods.ts'
 import { creditLabel, creditName, creditTileLabel } from './rule-text.ts'
 import {
@@ -43,6 +44,24 @@ export const creditPaysIn = (
 // A credit's note that leaves gift cards out: "Not outlets, gift cards, or …".
 const NOT_GIFT_CARDS = /\bnot\b[^.]*\bgift cards?\b/i
 
+// A gift card is no subscription, and nothing comes off one at checkout.
+// Every other credit pays on one unless its note or the card's terms say not.
+function paysOnGiftCard(
+  catalog: Catalog,
+  card: Pick<Card, 'id'>,
+  credit: Credit,
+  merchant: Sold,
+): boolean {
+  const terms = giftCardTerms(catalog, merchant)
+  return !(
+    credit.subscription === true ||
+    creditKind(catalog, card, credit).checkout ||
+    NOT_GIFT_CARDS.test(credit.note ?? '') ||
+    terms?.nothing.has(card.id) ||
+    terms?.credits.has(termKey(card.id, credit.id))
+  )
+}
+
 // Only a store itself has a credit: a search for a kind of purchase
 // ("clothing") never does, and a listed credit covers no purchase at all.
 // A credit naming a merchant also covers its brands (Hilton's covers Hampton).
@@ -50,14 +69,12 @@ export function creditCovers(
   catalog: Catalog,
   card: Pick<Card, 'id'>,
   credit: Credit,
-  merchant: Pick<
-    MerchantResolution,
-    'merchantId' | 'category' | 'source' | 'giftCard'
-  >,
+  merchant: Sold & Pick<MerchantResolution, 'category' | 'source'>,
   country: string,
 ): boolean {
   if (merchant.source === 'category' || merchant.source === 'none') return false
-  if (merchant.giftCard && NOT_GIFT_CARDS.test(credit.note ?? '')) return false
+  if (merchant.giftCard && !paysOnGiftCard(catalog, card, credit, merchant))
+    return false
   if (!creditPaysIn(catalog, card.id, credit, country)) return false
   const { match } = credit
   if (match === undefined) return false
@@ -169,7 +186,7 @@ export function creditAt(
   catalog: Catalog,
   card: Card,
   held: WalletCard,
-  merchant: Pick<MerchantResolution, 'merchantId' | 'category' | 'source'>,
+  merchant: Parameters<typeof creditCovers>[3],
   date: string,
   country: string,
 ): CreditState | null {

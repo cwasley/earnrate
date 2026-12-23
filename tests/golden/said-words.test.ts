@@ -340,6 +340,42 @@ describe('gift cards', () => {
   })
 
   goldenTest.each([
+    ['lyft', 'chase-sapphire-reserve'],
+    ['doordash', 'chase-sapphire-reserve'],
+    ['uber', 'amex-platinum'],
+    ['hulu', 'chase-disney-inspire-visa'],
+    ['avis', 'citi-aadvantage-executive'],
+    ['jetblue vacations', 'barclays-jetblue-plus'],
+  ])("%s's credit on %s doesn't count on its gift card", (store, id) => {
+    const wallet = WalletSchema.parse({
+      cards: [
+        { id, enrolled: ['lyft-credit', 'doordash', 'streaming-credit'] },
+        { id: DOUBLE },
+      ],
+    })
+    const at = (typed: string) =>
+      recommend(
+        catalog,
+        wallet,
+        purchase(typed, { amount: 100 }),
+        resolvePlace(catalog, typed, null),
+        { today: TODAY },
+      )
+    expect(at(store).ranked.find((r) => r.cardId === id)?.credit).toBeTruthy()
+    const gift = at(`${store} gift card`)
+    if (store === 'lyft' || store === 'uber')
+      expect(gift.decision?.cardId).toBe(DOUBLE)
+    expect(gift.ranked.find((r) => r.cardId === id)?.credit).toBeFalsy()
+  })
+
+  goldenTest('a credit on any purchase there still counts on one', () => {
+    expect(
+      answer('air canada gift card', ['chase-sapphire-reserve', DOUBLE])
+        .ranked[0]?.cardId,
+    ).toBe('chase-sapphire-reserve')
+  })
+
+  goldenTest.each([
     ['visa gift card at kroger', 'kroger'],
     ['amazon gift card at kroger', 'kroger'],
     ['target gift card at costco', 'costco'],

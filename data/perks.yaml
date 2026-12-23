@@ -3153,6 +3153,26 @@ purchase_words:
         evidence:
           - url: https://www.apple.com/apple-card/
             quote: 'Uber Gift Card purchases made on any web browser'
+      - card: chase-sapphire-reserve
+        credit: lyft-credit
+        evidence:
+          - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+            quote: 'fees, taxes, tip, and gift card purchases are excluded'
+      - card: citi-aadvantage-executive
+        credit: avis-budget
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: 'when eligible prepaid car rentals are booked directly on avis.com or budget.com'
+      - card: citi-aadvantage-executive
+        credit: aa-vacations
+        evidence:
+          - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
+            quote: 'on eligible American Airlines Vacations℠ travel packages or experiences'
+      - card: barclays-jetblue-plus
+        credit: jetblue-vacations
+        evidence:
+          - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+            quote: 'you purchase a JetBlue Vacations package of $100 or more with your Card Account'
   sold_in:
     - things: [grocery, dining, bakery, liquor_store, convenience_store]
       stores:

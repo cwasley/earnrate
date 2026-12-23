@@ -678,6 +678,11 @@ test('purchase_words takes only what an issuer states, about real ids', async ()
     },
   ]
   term.stores = ['no-such-store']
+  words.gift_cards.terms.push({
+    card: 'chase-sapphire-reserve',
+    credit: 'no-such-credit',
+    evidence: term.evidence,
+  })
   words.gift_cards.words.push('starbucks')
   words.sold_in[0]?.things.push('no-such-category')
   const where =
@@ -686,6 +691,7 @@ test('purchase_words takes only what an issuer states, about real ids', async ()
     expect.arrayContaining([
       `${where}: a "may not" quote doesn't settle it`,
       `${where}: unknown merchant 'no-such-store'`,
+      "perks purchase_words gift cards chase-sapphire-reserve no-such-credit: chase-sapphire-reserve has no credit 'no-such-credit'",
       "perks purchase_words: 'starbucks' is a store's name",
       "perks purchase_words sold_in: unknown category 'no-such-category'",
     ]),

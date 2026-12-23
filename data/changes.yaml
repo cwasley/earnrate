@@ -63,6 +63,13 @@
         ]
       summary: A bonus rate whose terms leave out gift cards no longer counts when the purchase is a gift card. Where the page leaves out only ones bought online, only those.
     - cause: correction
+      card: chase-sapphire-reserve
+      summary: The $10 Lyft credit no longer counts on a Lyft gift card, which its terms leave out.
+      source: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+    - cause: correction
+      cards: [barclays-jetblue-plus, citi-aadvantage-executive]
+      summary: Credits for a JetBlue Vacations package, an American Airlines Vacations package or a prepaid Avis or Budget rental no longer count on those companies' gift cards.
+    - cause: correction
       card: sams-club-mastercard
       summary: Gift cards bought at Sam's Club earn nothing, as the card's terms say.
       source: https://www.synchrony.com/partner/sams-club

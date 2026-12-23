@@ -2,13 +2,15 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { GiftCardTerm } from '../schema/perks.ts'
 import type { MerchantResolution } from './types.ts'
 
-type Sold = Pick<MerchantResolution, 'merchantId' | 'channel' | 'giftCard'>
+export type Sold = Pick<MerchantResolution, 'merchantId' | 'giftCard'> &
+  Partial<Pick<MerchantResolution, 'channel'>>
 
 export type GiftCardTerms = {
   nothing: Set<string> // cards that earn nothing on it
   unpaid: Set<string> // `termKey`s of the rates not paid on it
   // `termKey`s of the rates the words typed leave open, to what to know.
   open: Map<string, string>
+  credits: Set<string> // `termKey`s of the credits not paid on it
 }
 
 export const termKey = (cardId: string, ruleId: string | null) =>
@@ -21,7 +23,7 @@ const termsOf = (catalog: Pick<Catalog, 'perks'>): GiftCardTerm[] =>
 // leave it open (whose it is, or how it's bought).
 function covers(
   term: GiftCardTerm,
-  { giftCard, merchantId, channel }: Sold,
+  { giftCard, merchantId, channel = null }: Sold,
 ): boolean | null {
   if (!giftCard) return false
   if (term.stores && (merchantId === null || !term.stores.includes(merchantId)))
@@ -47,12 +49,14 @@ export function giftCardTerms(
     nothing: new Set(),
     unpaid: new Set(),
     open: new Map(),
+    credits: new Set(),
   }
   for (const t of termsOf(catalog)) {
     const covered = covers(t, merchant)
     if (covered === false) continue
-    const key = termKey(t.card, t.rule ?? null)
-    if (covered === null) found.open.set(key, t.note ?? '')
+    const key = termKey(t.card, t.rule ?? t.credit ?? null)
+    if (t.credit !== undefined) found.credits.add(key)
+    else if (covered === null) found.open.set(key, t.note ?? '')
     else if (t.rule === undefined) found.nothing.add(t.card)
     else found.unpaid.add(key)
   }
@@ -76,7 +80,10 @@ export function termQuote(
   matchedRule: string | null,
 ): { quote: string; url: string } | null {
   const own = termsOf(catalog).filter(
-    (t) => t.card === cardId && covers(t, merchant) === true,
+    (t) =>
+      t.card === cardId &&
+      t.credit === undefined &&
+      covers(t, merchant) === true,
   )
   const term =
     matchedRule === null && own.length > 0

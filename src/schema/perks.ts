@@ -331,8 +331,8 @@ export const OfferDaysSchema = z.strictObject({
   evidence: z.array(Evidence).min(1),
 })
 
-// What a card's own terms say about gift cards: the `rule` that isn't paid on
-// them, or with none, that the card earns nothing. What narrows it: `stores`,
+// What a card's own terms say about gift cards: the `rule` or `credit` that
+// isn't paid on them, or with neither, that the card earns nothing. What narrows it: `stores`,
 // where it's bought; `where`, how (`online` in a browser or the store's app,
 // `web` in a browser only); and `of`, whose it is (the store's own, and those
 // named: "visa"). `note` says what to know when the words typed leave that
@@ -341,6 +341,7 @@ export const GiftCardTermSchema = z
   .strictObject({
     card: KebabId,
     rule: KebabId.optional(),
+    credit: KebabId.optional(),
     stores: z.array(KebabId).min(1).optional(),
     where: z.enum(['online', 'web']).optional(),
     of: z.array(z.string().min(1)).min(1).optional(),
@@ -351,6 +352,12 @@ export const GiftCardTermSchema = z
     (t) =>
       t.note !== undefined || (t.where === undefined && t.of === undefined),
     'a term the words may leave open needs a note',
+  )
+  .refine(
+    (t) =>
+      t.credit === undefined ||
+      (t.rule === undefined && t.where === undefined && t.of === undefined),
+    "a credit's term names no rule and leaves nothing open",
   )
 
 // Words typed with a store that change what's bought or where, read by
