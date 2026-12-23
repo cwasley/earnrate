@@ -84,6 +84,11 @@
       now: '2 or more ChatGPT Business seats in one purchase, bought directly from OpenAI in the U.S.'
       summary: The ChatGPT Business credit now needs 2 or more seats in one purchase, as Amex's terms say since this week. The amount, $300 a calendar year, and the need to enroll are unchanged.
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
+    - cause: correction
+      cards: [bilt-blue, bilt-obsidian, bilt-palladium]
+      field: rules.taxes
+      summary: Bilt's three cards earn nothing on tax payments, as its offer terms say. The IRS and property tax had counted at each card's everyday rate. Property tax billed with rent or a mortgage and paid through Bilt still earns as a housing payment.
+      source: https://www.bilt.com/terms/bilt-card-offer-terms
 
 - version: '2026.12.22.1'
   date: 2026-12-22

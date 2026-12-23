@@ -28,6 +28,10 @@ rules:
     rate: 3
     requires: { activation: true }
     note: 1X card earn plus 2X Bilt bonus on eligible rides after linking Bilt and Lyft accounts in the Bilt app. Uncapped.
+  - id: taxes
+    match: { categories: [government.taxes] }
+    rate: 0
+    note: Property tax billed with rent or a mortgage, paid through Bilt, earns as a housing payment.
 todo:
   - Rent and mortgage paid through Bilt earn 0.5X-1.25X depending on the cycle's everyday spend as a share of the housing payment (25%/50%/75%/100% give 0.5X/0.75X/1X/1.25X; below 25% a flat 250 points). earnrate has no spend-ratio rule, so answers for rent and mortgage give only the category's note, which states it.
   - Bilt Neighborhood Dining restaurants add a per-restaurant bonus (up to 4X total). It varies by restaurant, so it isn't modeled.
@@ -51,6 +55,15 @@ evidence:
   - rule: lyft
     url: https://www.bilt.com/card/blue
     quote: 'On Lyft, link your Bilt and Lyft accounts in the Bilt app.'
+  - rule: taxes
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'tax payments (except property taxes included as Bilt Housing Payments)'
+  - rule: taxes
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'do not qualify as “Eligible Purchases” and do not earn Bilt Points or Bilt Cash'
+  - rule: taxes
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'other housing-related fees billed directly by your property manager or mortgage servicer, such as HOA dues, utilities, property taxes'
   - rule: annual_fee
     url: https://www.bilt.com/card/blue
     quote: 'The Bilt Blue Card is a $0 annual fee World Elite Mastercard.'
