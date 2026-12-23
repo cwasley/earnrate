@@ -22,6 +22,7 @@ import {
   type SourceStatus,
 } from '../src/schema/checks.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
+import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
 import { compareOffers } from '../src/engine/offers.ts'
 import { EMPTY_WALLET } from '../src/engine/transient.ts'
 import { walletSummary } from '../src/engine/wallet-summary.ts'
@@ -88,6 +89,114 @@ describe('the checked date', () => {
       cards: { [card.id]: { full: pass(card, '2000-01-01', 'automatic') } },
     }
     expect(cardChecked(card, { ...catalog, checks: before }).by).toBe('review')
+  })
+
+  test('a remembered day follows whatever it was worked out from', () => {
+    const own = structuredClone(checks)
+    const dated = { ...catalog, checks: own }
+    const day = (c = card, from: typeof dated = dated) =>
+      cardChecked(c, from).day
+    expect([day(), day()]).toEqual(['2099-01-04', '2099-01-04'])
+
+    const later = structuredClone(own)
+    const full = later.cards[card.id]?.full
+    if (!full) throw new Error('no full pass')
+    full.passed = '2099-02-01'
+    expect(day(card, { ...catalog, checks: later })).toBe('2099-02-01')
+    expect(day()).toBe('2099-01-04')
+
+    full.passed = '2099-02-08'
+    expect(day(card, { ...catalog, checks: later })).toBe('2099-02-08')
+    full.hash = '0'.repeat(16)
+    expect(day(card, { ...catalog, checks: later })).toBe(card.last_verified)
+
+    own.cards[card.id] = { full: pass(card, '2099-03-01', 'automatic') }
+    expect(day()).toBe('2099-03-01')
+
+    const [first, ...rest] = card.evidence
+    if (!first) throw new Error('no quotes')
+    const replaced = {
+      ...card,
+      evidence: [{ ...first, quote: 'new words' }, ...rest],
+    }
+    expect(day(replaced)).toBe(card.last_verified)
+    expect(day({ ...card, last_verified: '2099-04-01' })).toBe('2099-04-01')
+    expect(day()).toBe('2099-03-01')
+  })
+
+  test("a remembered day follows the catalog's perk quotes and its cards", () => {
+    const platinum = catalog.cards.find((c) => c.id === 'amex-platinum')
+    if (!platinum) throw new Error('no amex-platinum')
+    const dated = {
+      ...catalog,
+      checks: {
+        version: 1 as const,
+        cards: {
+          [platinum.id]: { full: pass(platinum, '2099-01-04', 'automatic') },
+        },
+      },
+    }
+    const by = (from: typeof dated) => cardChecked(platinum, from).by
+    const changed = [
+      { perks: { checkout: [], perks: [], activate: [] } },
+      { protections: { cell_phone: [], car_rental: [] } },
+      { travelSites: [] },
+      { cards: [] },
+    ]
+    for (const part of changed) {
+      expect(by(dated)).toBe('automatic')
+      expect(by({ ...dated, ...part }), Object.keys(part)[0]).toBe('review')
+    }
+    expect(by({ ...dated, cards: [...dated.cards] })).toBe('automatic')
+  })
+
+  test('answers are the same with days remembered or worked out fresh', () => {
+    const dated = {
+      ...catalog,
+      checks: {
+        version: 1 as const,
+        cards: Object.fromEntries(
+          catalog.cards
+            .filter((_, i) => i % 3 !== 0)
+            .map((c, i) => [
+              c.id,
+              {
+                full: pass(c, i % 2 ? '2026-12-21' : '2099-01-04', 'automatic'),
+              },
+            ]),
+        ),
+      },
+    }
+    const ask = (from: typeof dated, merchant: string, date: string) =>
+      JSON.stringify(
+        exploreCards(
+          from,
+          {
+            merchant,
+            category: null,
+            amount: null,
+            channel: null,
+            date,
+            country: 'US',
+            payment: null,
+          },
+          {
+            filters: ALL_PERSONAL_CARDS,
+            memberships: [],
+            valuations: {},
+            today: date,
+          },
+        ),
+      )
+    const dates = ['2026-12-23', '2027-01-02', '2027-08-15']
+    for (const merchant of ['Costco', 'Whole Foods', 'Marriott', 'Shell'])
+      for (const date of dates) {
+        const fresh = { ...dated, checks: structuredClone(dated.checks) }
+        const answer = ask(dated, merchant, date)
+        expect(answer, `${merchant} ${date}`).toBe(ask(fresh, merchant, date))
+        if (date === '2027-08-15')
+          expect(answer).toContain('last verified Dec 21, 2026')
+      }
   })
 
   test("a pass the checker recorded with a card's perk and protection quotes counts where dates are shown", () => {
