@@ -240,8 +240,11 @@ describe('Next card', () => {
 
 describe('a card page', () => {
   const spending = spendingAmounts(catalog, { range: '2000-to-4000' })
-  const basisOf = (id: string, wallet = WALLETS[0] ?? holding([])) =>
-    cardWorthBasis(catalog, wallet, id, DATE, spending)
+  const basisOf = (
+    id: string,
+    wallet = WALLETS[0] ?? holding([]),
+    from = catalog,
+  ) => cardWorthBasis(from, wallet, id, DATE, spending)
 
   test('a card held, or closed to applicants, has no such answer', () => {
     expect(basisOf('discover-it-cash-back')).toBeNull()
@@ -276,7 +279,22 @@ describe('a card page', () => {
   })
 
   test('an amount that only holds at higher spending is about even, and says so', () => {
-    const view = basisOf('amex-platinum')
+    const view = basisOf('amex-platinum', WALLETS[0], {
+      ...catalog,
+      cards: catalog.cards.map((c) =>
+        c.id === 'amex-platinum'
+          ? {
+              ...c,
+              welcome_offer: {
+                points: 175000,
+                spend: 12000,
+                months: 6,
+                varies: true,
+              },
+            }
+          : c,
+      ),
+    })
     if (view === null) throw new Error('no answer')
     expect(cardWorthView(view)).toMatchObject({
       verdict: 'even',

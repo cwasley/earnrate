@@ -12,12 +12,31 @@ import {
   spendingAmounts,
   type SpendingRangeId,
 } from '../../src/engine/spending-range.ts'
-import { CardSchema } from '../../src/schema/card.ts'
+import { CardSchema, type Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 
 const goldenTest = test
-const catalog = await loadCatalog()
+const loaded = await loadCatalog()
+// A few cards with their offers set here, so a bank's new offer, or a new
+// card, changes no answer below.
+const OFFERS: Record<string, Card['welcome_offer']> = {
+  'capital-one-quicksilver': { dollars: 200, spend: 500, months: 3 },
+  'discover-it-cash-back': { dollars: 200, spend: 500, months: 3 },
+  'chase-freedom-flex': { dollars: 200, spend: 500, months: 3 },
+  'wells-fargo-active-cash': { dollars: 100, spend: 500, months: 3 },
+  'amex-blue-cash-preferred': { dollars: 300, spend: 3000, months: 6 },
+  'amex-gold': { points: 100000, spend: 8000, months: 6 },
+  'amex-platinum': { points: 175000, spend: 12000, months: 6 },
+  'capital-one-venture': { points: 75000, spend: 4000, months: 3 },
+  'usbank-cash-plus': { dollars: 200, spend: 1000, months: 3 },
+}
+const catalog: Catalog = {
+  ...loaded,
+  cards: loaded.cards.flatMap((c) =>
+    OFFERS[c.id] === undefined ? [] : [{ ...c, welcome_offer: OFFERS[c.id] }],
+  ),
+}
 const DATE = '2026-12-22'
 const FILTERS: OfferFilters = {
   kind: 'any',

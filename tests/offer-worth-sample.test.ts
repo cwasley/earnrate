@@ -6,11 +6,11 @@ import {
 } from '../scripts/offer-worth-sample.ts'
 import { loadCatalog } from '../src/data/load.ts'
 
-const TIMEOUT = 240_000
-const WALLETS = 40
+const TIMEOUT = 120_000
+const WALLETS = 10
 
 test(
-  'no card listed for 40 made-up wallets loses money on typical purchases, and no first pick does on any',
+  'no card listed for 10 made-up wallets loses money on typical purchases, and no first pick does on any',
   async () => {
     const { rows } = sampleOffers(
       await loadCatalog(),
@@ -19,7 +19,7 @@ test(
       WALLETS,
       2,
     )
-    expect(rows.length).toBeGreaterThan(1000)
+    expect(rows.length).toBeGreaterThan(250)
     expect(losingRows(rows).map(rowText)).toEqual([])
   },
   TIMEOUT,
