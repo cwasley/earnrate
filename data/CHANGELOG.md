@@ -2,6 +2,23 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.22.3
+
+392 stores earnrate took for unknown are now known by name and, for all but a few, by web address. An unknown store gets each card's everyday rate and a note that it's a guess, so a card's bonus there never showed. Each address was tried on December 22: most opened as the store's own site, about a hundred are the store's own name refusing an automated visit, and eight didn't answer (Revolve, Zenni Optical, QuickBooks, The Washington Post, Mandalay Bay, Luxor, New York-New York and The Cosmopolitan).
+
+- Meal kits (`meal_kit`): Blue Apron, HelloFresh, EveryPlate, Green Chef and Purple Carrot. Chase leaves meal kits out of dining, and counts them as online groceries on Sapphire Preferred.
+- Membership organizations and charities (`membership_orgs`), such as AARP and AAA, and insurance (`insurance`), such as State Farm and Progressive. Bank of America's online shopping pick leaves both out.
+- Phone, internet, utilities, streaming, supermarkets, liquor stores, gas stations, fast food, bakeries, restaurants, clothing, shoes, jewelry, toys, pets, cosmetics, furniture, home improvement, electronics, auto service, tires, hair salons, storage, hotels, airlines, travel agencies, car sharing, parking, tolls, transit, gyms, movie theaters, tickets, amusement parks, arenas, software, news and other subscriptions.
+- Names that matched the wrong store: Delta Dental, United Healthcare, United Way, Express Scripts, Express Oil Change, Southwest Gas, Apple Vacations, United Dairy Farmers, United Rentals, Ashley Stewart, Tidal Wave Auto Spa and Hotwire Communications no longer count as the airline, clothing store or other company whose name they start with. Neither do arenas named for a company, such as Target Field, United Center and T-Mobile Park.
+- Marriott, Wyndham, Choice Hotels and Best Western each find more of their brands, such as Autograph Collection, Gaylord Hotels, Hawthorn Suites, WoodSpring Suites and SureStay.
+- Where banks may code a store differently (a mail-order pharmacy, a mattress brand with showrooms, a clothing brand sold mostly online, a Toys"R"Us inside Macy's), its answer says so. U.S. Bank lists WeightWatchers under gyms and CenturyLink under cell phone service, and their answers say that too.
+- "Washington Post Office" is USPS, not the newspaper.
+- Left out: Thrive Market, Misfits Market, GNC, Tractor Supply and GameStop, whose category isn't clear; Boot Barn, Lids, Kate Spade, Michael Kors and W.B. Mason, whose bank category couldn't be confirmed; and names that are also everyday words or other businesses' names, such as Coach, Guess, Vince and Quest. They stay unknown.
+- Google Fi earns the everyday rate on `amex-business-gold` and `amex-marriott-bonvoy-business`, not their 4x on wireless service. The terms say "Any purchases from Google Fi, third parties, authorized retailers or resellers are excluded" ([Business Gold](https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms)) and "(excludes Google Fi)" ([Marriott Bonvoy Business](https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/marriott-bonvoy-business-american-express-card/45094-9-0#offer-terms)). The wireless credit on `amex-business-platinum` [leaves it out too](https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0#offer-terms), and its note now says so.
+- Tickets from AXS, viagogo, TickPick, Gametime, TodayTix, Tickets.com, Broadway.com, Fandango and Atom Tickets earn 1% on `capital-one-savor`, not 3%. Its [terms](https://disclosures.capitalone.com/disclosure.43007.en-US.html) say "Entertainment purchases made through a third party site" earn 1%, and count a movie ticket as entertainment. A ticket bought from the theater itself still earns 3%. AXS, viagogo, Fandango and Atom Tickets had been wrong before this release.
+
+The terms were read on December 23. No other rate, credit or offer changed.
+
 ## 2026.12.22.2
 
 Gift cards ("delta gift card", "visa gift card at kroger"), things bought at a store ("groceries at target") and a Starbucks inside Target now count as each card's own terms say. A new `purchase_words` section of `data/perks.yaml` holds the words and the terms, each quoted. The pages were read on December 22, except Lowe's, which refuses automated visits.

@@ -3,6 +3,534 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.22.3'
+  date: 2026-12-22
+  changes:
+    - cause: addition
+      merchants: [blue-apron, hellofresh, everyplate, green-chef, purple-carrot]
+      summary: "Meal kits: 5 stores earnrate didn't know."
+    - cause: addition
+      merchants: [aarp, aaa, aspca, st-jude, unicef-usa, united-way]
+      summary: "Membership organizations and charities: 6 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          state-farm,
+          progressive-insurance,
+          allstate,
+          liberty-mutual,
+          nationwide-insurance,
+          farmers-insurance,
+          usaa-insurance,
+          travelers-insurance,
+          american-family-insurance,
+          lemonade-insurance,
+          metlife,
+          aflac,
+          unitedhealthcare,
+          aetna,
+          cigna,
+          humana,
+          blue-cross-blue-shield,
+          delta-dental,
+          trupanion,
+        ]
+      summary: "Insurance: 19 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          google-fi-wireless,
+          puretalk,
+          c-spire,
+          hughesnet,
+          viasat,
+          earthlink,
+          sparklight,
+          breezeline,
+          centurylink,
+          quantum-fiber,
+          brightspeed,
+          hotwire-communications,
+          southwest-gas,
+          atmos-energy,
+          nv-energy,
+          txu-energy,
+          reliant-energy,
+          alabama-power,
+          firstenergy,
+          pepco,
+          bge,
+          washington-gas,
+          columbia-gas,
+        ]
+      summary: "Phone, internet and utilities: 23 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          crunchyroll,
+          criterion-channel,
+          shudder,
+          philo-tv,
+          curiositystream,
+          soundcloud,
+          nfl-plus,
+        ]
+      summary: "Streaming: 7 stores earnrate didn't know."
+    - cause: addition
+      merchants: [express-scripts, optum-rx, cost-plus-drugs]
+      summary: "Drugstores and mail-order pharmacies: 3 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          the-fresh-market,
+          fresh-thyme-market,
+          natural-grocers,
+          new-seasons-market,
+          pcc-community-markets,
+          uwajimaya,
+          mitsuwa-marketplace,
+          lucky-supermarkets,
+          berkeley-bowl,
+          seafood-city-supermarket,
+          patel-brothers,
+          jungle-jims,
+          food-bazaar,
+          king-kullen,
+          the-fresh-grocer,
+          shoppers-food,
+        ]
+      summary: "Grocery: 16 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          bevmo,
+          binnys-beverage-depot,
+          abc-fine-wine-and-spirits,
+          fine-wine-and-good-spirits,
+        ]
+      summary: "Liquor stores: 4 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          buc-ees,
+          loves-travel-stops,
+          flying-j,
+          travelcenters-of-america,
+          turkey-hill-minit-markets,
+          united-dairy-farmers,
+          ampm,
+          puma-energy,
+          bp-pulse,
+          mercedes-benz-charging,
+          pilot-flying-j,
+        ]
+      summary: "Gas and EV charging: 11 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          krispy-kreme,
+          auntie-annes,
+          cinnabon,
+          wetzels-pretzels,
+          einstein-bros-bagels,
+          brueggers-bagels,
+          charleys-cheesesteaks,
+          quiznos,
+          dicks-drive-in,
+          braums,
+          nathans-famous,
+          sbarro,
+          rubios,
+          baja-fresh,
+          l-and-l-hawaiian-barbecue,
+          yoshinoya,
+          pieology,
+          black-rock-coffee-bar,
+          blue-bottle-coffee,
+          la-colombe,
+          ben-and-jerrys,
+          haagen-dazs,
+          carvel,
+          jenis-splendid-ice-creams,
+          salt-and-straw,
+          yogurtland,
+          playa-bowls,
+          kung-fu-tea,
+          gong-cha,
+          chopt,
+          just-salad,
+          corner-bakery-cafe,
+          pret-a-manger,
+          au-bon-pain,
+          piada-italian-street-food,
+          city-barbeque,
+          mission-bbq,
+          crumbl,
+          insomnia-cookies,
+          nothing-bundt-cakes,
+          portos-bakery,
+          85c-bakery-cafe,
+          paris-baguette,
+        ]
+      summary: "Fast food: 43 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          cicis-pizza,
+          romanos-macaroni-grill,
+          bubba-gump-shrimp-co,
+          rainforest-cafe,
+          saltgrass-steak-house,
+          true-food-kitchen,
+          north-italia,
+          ninety-nine-restaurant,
+          kura-sushi,
+          din-tai-fung,
+          marugame-udon,
+          the-old-spaghetti-factory,
+        ]
+      summary: "Restaurants: 12 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          levis,
+          calvin-klein,
+          tommy-hilfiger,
+          ralph-lauren,
+          tory-burch,
+          vineyard-vines,
+          brooks-brothers,
+          lands-end,
+          llbean,
+          patagonia,
+          the-north-face,
+          columbia-sportswear,
+          under-armour,
+          carhartt,
+          duluth-trading,
+          white-house-black-market,
+          zumiez,
+          dxl-big-plus-tall,
+          everlane,
+          skims,
+          spanx,
+          vuori,
+          alo-yoga,
+          fabletics,
+          puma,
+          bombas,
+          revolve,
+          ashley-stewart,
+        ]
+      summary: "Clothing: 28 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          skechers,
+          crocs,
+          ugg,
+          birkenstock,
+          steve-madden,
+          journeys-shoes,
+          finish-line-shoes,
+          jd-sports,
+          shoe-carnival,
+          rack-room-shoes,
+          new-balance,
+          converse-shoes,
+          dr-martens,
+          hoka,
+          brilliant-earth,
+          james-avery,
+          kendra-scott,
+          swarovski,
+          helzberg-diamonds,
+          claires,
+          mac-cosmetics,
+          glossier,
+          the-container-store,
+          toys-r-us,
+          american-girl,
+          funko,
+          petland,
+          pet-food-express,
+        ]
+      summary: "Specialty stores: 28 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          qvc,
+          hsn,
+          fanatics,
+          nfl-shop,
+          meundies,
+          quince,
+          stitch-fix,
+          thredup,
+          fashion-nova,
+          ruggable,
+          1-800-flowers,
+          ftd,
+          teleflora,
+          shutterfly,
+          snapfish,
+          kiwico,
+          zenni-optical,
+          glassesusa,
+          1-800-contacts,
+          dollar-shave-club,
+          the-farmers-dog,
+          saatva,
+        ]
+      summary: "Online stores: 22 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          crate-and-barrel,
+          cb2,
+          pottery-barn,
+          pottery-barn-kids,
+          west-elm,
+          purple-mattress,
+          casper-mattress,
+          arhaus,
+          lovesac,
+          sleep-number,
+          bassett-furniture,
+          sherwin-williams,
+          floor-and-decor,
+          do-it-best,
+          northern-tool,
+        ]
+      summary: "Furniture and home improvement: 15 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          hp,
+          lenovo,
+          samsung,
+          sonos,
+          google-store,
+          garmin,
+          sony-electronics,
+          abt-electronics,
+          pc-richard-and-son,
+          crutchfield,
+        ]
+      summary: "Electronics: 10 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          goodyear-auto-service,
+          meineke,
+          take-5-oil-change,
+          express-oil-change,
+          safelite,
+          les-schwab,
+          big-o-tires,
+          mavis,
+          national-tire-and-battery,
+          tidal-wave-auto-spa,
+        ]
+      summary: "Auto service and tires: 10 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          public-storage,
+          extra-space-storage,
+          cubesmart,
+          great-clips,
+          supercuts,
+          sport-clips,
+          drybar,
+          aspen-dental,
+          united-rentals,
+        ]
+      summary: "Salons, clinics and storage: 9 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          kalahari-resorts,
+          mandarin-oriental,
+          mandalay-bay,
+          cosmopolitan-las-vegas,
+          luxor-las-vegas,
+          new-york-new-york-hotel,
+          harrahs,
+          fontainebleau-las-vegas,
+          resorts-world-las-vegas,
+          flamingo-las-vegas,
+          paris-las-vegas,
+        ]
+      summary: "Hotels: 11 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          iberia-airlines,
+          swiss-international-air-lines,
+          tap-air-portugal,
+          scandinavian-airlines,
+          finnair,
+          ita-airways,
+          ryanair,
+          easyjet,
+          eva-air,
+          air-new-zealand,
+          el-al,
+          cheaptickets,
+          hoteltonight,
+          united-vacations,
+          apple-vacations,
+        ]
+      summary: "Airlines and travel agencies: 15 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          turo,
+          zipcar,
+          ace-parking,
+          wallypark,
+          parkchicago,
+          pikepass,
+          good-to-go,
+          metrolink,
+          tri-rail,
+          ac-transit,
+          capmetro,
+          peter-pan-bus,
+          trailways,
+          nyc-ferry,
+          waymo,
+        ]
+      summary: "Car sharing, parking, tolls and transit: 15 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          ufc-gym,
+          vasa-fitness,
+          retro-fitness,
+          9round,
+          burn-boot-camp,
+          jazzercise,
+          puregym,
+        ]
+      summary: "Gyms: 7 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          landmark-theatres,
+          showcase-cinemas,
+          tickpick,
+          gametime-tickets,
+          broadway-com,
+          todaytix,
+          tickets-com,
+          six-flags,
+          cedar-point,
+          seaworld,
+          busch-gardens,
+          legoland,
+          dollywood,
+          hersheypark,
+          knotts-berry-farm,
+          silver-dollar-city,
+          fanatics-sportsbook,
+          universal-studios,
+        ]
+      summary: "Movie theaters, tickets and amusement parks: 18 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          state-farm-arena,
+          state-farm-stadium,
+          allstate-arena,
+          metlife-stadium,
+          levis-stadium,
+          target-field,
+          target-center,
+          t-mobile-park,
+          t-mobile-arena,
+          delta-center,
+          united-center,
+          american-airlines-center,
+          spectrum-center,
+          xfinity-mobile-arena,
+          at-and-t-stadium,
+          little-caesars-arena,
+          enterprise-center,
+          smoothie-king-center,
+        ]
+      summary: "Arenas and stadiums: 18 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          adobe,
+          microsoft-365,
+          microsoft-azure,
+          google-workspace,
+          google-cloud,
+          google-one,
+          dropbox,
+          canva,
+          zoom,
+          github,
+          godaddy,
+          quickbooks,
+          turbotax,
+          1password,
+          norton,
+          mcafee,
+          grammarly,
+          ynab,
+          monarch-money,
+          linkedin-ads,
+          tiktok-ads,
+          microsoft-advertising,
+        ]
+      summary: "Software: 22 stores earnrate didn't know."
+    - cause: addition
+      merchants:
+        [
+          google-play,
+          claude,
+          duolingo,
+          headspace,
+          strava,
+          myfitnesspal,
+          weightwatchers,
+          ancestry,
+          playstation-store,
+          xbox-game-pass,
+          roblox,
+          the-washington-post,
+          los-angeles-times,
+          the-economist,
+          consumer-reports,
+        ]
+      summary: "Subscriptions and digital goods: 15 stores earnrate didn't know."
+    - cause: addition
+      merchants: [marriott, wyndham, choice-hotels, best-western]
+      field: aliases
+      summary: "More of each hotel group's brands find the group, such as Autograph Collection, Gaylord Hotels, Hawthorn Suites, WoodSpring Suites and SureStay."
+    - cause: addition
+      merchants: [usps]
+      field: aliases
+      summary: '"Washington Post Office" finds USPS, not the newspaper.'
+    - cause: correction
+      cards: [amex-business-gold, amex-marriott-bonvoy-business]
+      summary: Google Fi earns these cards' everyday rate, not their 4x on wireless phone service, as American Express's terms say.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
+    - cause: wording
+      card: amex-business-platinum
+      field: credits.wireless.note
+      summary: The wireless credit's note now says it doesn't count Google Fi, as American Express's terms say.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0#offer-terms
+    - cause: correction
+      card: capital-one-savor
+      field: rules.entertainment
+      summary: Tickets from AXS, viagogo, TickPick, Gametime, TodayTix, Tickets.com, Broadway.com, Fandango and Atom Tickets earn 1%, not 3%. Capital One's terms pay 1% on entertainment bought through a third-party site.
+      source: https://disclosures.capitalone.com/disclosure.43007.en-US.html
+
 - version: '2026.12.22.2'
   date: 2026-12-22
   changes:

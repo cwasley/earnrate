@@ -47,7 +47,11 @@ rules:
       choice: top-two
       categories:
         [online_advertising, electronics, software, dining, gas, phone]
-    exclude: { categories: [gas.grocery_store, gas.superstore] }
+    exclude:
+      {
+        categories: [gas.grocery_store, gas.superstore],
+        merchants: [google-fi-wireless],
+      }
     rate: 4
     geography: us_only
     cap: top-two

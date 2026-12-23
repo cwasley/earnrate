@@ -34,6 +34,15 @@ describe("rules that leave out what the issuer's terms exclude", () => {
     'Vivid Seats',
     'Eventbrite',
     'Ticketmaster',
+    'AXS',
+    'viagogo',
+    'TickPick',
+    'Gametime Tickets',
+    'TodayTix',
+    'Tickets.com',
+    'Broadway.com',
+    'Fandango',
+    'Atom Tickets',
   ])(
     'Savor earns 1%% on tickets from %s, a third-party ticket site',
     (merchant) => {
@@ -44,12 +53,15 @@ describe("rules that leave out what the issuer's terms exclude", () => {
     },
   )
 
-  goldenTest('Savor keeps 3% on entertainment bought from the promoter', () => {
-    expect(earns('capital-one-savor', 'Live Nation')).toEqual({
-      rate: 3,
-      rule: 'entertainment',
-    })
-  })
+  goldenTest.each(['Live Nation', 'AMC', 'Regal'])(
+    'Savor keeps 3%% on entertainment bought from %s itself',
+    (merchant) => {
+      expect(earns('capital-one-savor', merchant)).toEqual({
+        rate: 3,
+        rule: 'entertainment',
+      })
+    },
+  )
 
   goldenTest.each(['pub', 'nightclub'])(
     "Marriott Bevy keeps 4x at a %s, with Amex's nightclub exclusion as a condition",
@@ -201,6 +213,40 @@ describe("Nordstrom Rack's 5% needs the card itself, not Apple Pay or PayPal", (
       expect(earns(VISA, "Macy's")).toEqual({ rate: 1, rule: null })
     },
   )
+})
+
+describe('Google Fi, which American Express leaves out of its wireless rates', () => {
+  const earnsPicked = (merchant: string) =>
+    recommend(
+      catalog,
+      WalletSchema.parse({
+        cards: [
+          {
+            id: 'amex-business-gold',
+            chosen: {
+              period: TODAY.slice(0, 7),
+              picks: { 'top-two': ['us-wireless-phone', 'us-restaurants'] },
+            },
+          },
+        ],
+      }),
+      purchase(merchant),
+      resolvePlace(catalog, merchant, null),
+      { today: TODAY },
+    ).ranked[0]?.rate
+
+  goldenTest('Marriott Bonvoy Business earns its everyday 2x', () => {
+    expect(earns('amex-marriott-bonvoy-business', 'Google Fi')).toEqual({
+      rate: 2,
+      rule: null,
+    })
+    expect(earns('amex-marriott-bonvoy-business', 'Verizon').rate).toBe(4)
+  })
+
+  goldenTest('Business Gold earns 1x with wireless as a top category', () => {
+    expect(earnsPicked('Google Fi')).toBe(1)
+    expect(earnsPicked('Verizon')).toBe(4)
+  })
 })
 
 describe('quotes and notes', () => {

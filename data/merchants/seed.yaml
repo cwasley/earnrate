@@ -909,6 +909,10 @@
   category: dining
 
 # Gas and EV charging
+- id: puma-energy
+  name: Puma Energy
+  domains: [pumaenergy.com]
+  category: gas
 - { id: shell, name: Shell, domains: [shell.com, shell.us], category: gas }
 - {
     id: chevron,
@@ -2177,6 +2181,14 @@
       le meridien,
       element hotels,
       ac hotels,
+      autograph collection,
+      tribute portfolio,
+      gaylord hotels,
+      gaylord opryland,
+      gaylord national,
+      gaylord palms,
+      gaylord texan,
+      gaylord rockies,
     ]
   domains: [marriott.com]
   category: travel.hotels
@@ -2311,7 +2323,17 @@
 - {
     id: wyndham,
     name: Wyndham Hotels & Resorts,
-    aliases: [wyndham, microtel, baymont, howard johnson, wingate by wyndham],
+    aliases:
+      [
+        wyndham,
+        microtel,
+        baymont,
+        howard johnson,
+        wingate by wyndham,
+        hawthorn suites,
+        hawthorn extended stay,
+        americinn,
+      ],
     domains: [wyndhamhotels.com],
     category: travel.hotels,
   }
@@ -2319,14 +2341,22 @@
     id: choice-hotels,
     name: Choice Hotels,
     aliases:
-      [comfort suites, clarion, rodeway inn, cambria hotels, mainstay suites],
+      [
+        comfort suites,
+        clarion,
+        rodeway inn,
+        cambria hotels,
+        mainstay suites,
+        woodspring suites,
+        suburban studios,
+      ],
     domains: [choicehotels.com],
     category: travel.hotels,
   }
 - {
     id: best-western,
     name: Best Western,
-    aliases: [best western plus],
+    aliases: [best western plus, surestay],
     domains: [bestwestern.com],
     category: travel.hotels,
   }
@@ -2949,7 +2979,8 @@
 - {
     id: usps,
     name: USPS,
-    aliases: [post office, united states postal service],
+    aliases:
+      [post office, united states postal service, washington post office],
     domains: [usps.com],
     category: shipping,
   }
@@ -4136,3 +4167,1140 @@
   aliases: [aa vacations, american vacations]
   domains: [aavacations.com]
   category: travel
+
+# Meal kits
+- id: blue-apron
+  name: Blue Apron
+  aliases: [blueapron]
+  domains: [blueapron.com]
+  category: meal_kit
+- id: hellofresh
+  name: HelloFresh
+  aliases: [hello fresh]
+  domains: [hellofresh.com]
+  category: meal_kit
+- id: everyplate
+  name: EveryPlate
+  aliases: [every plate]
+  domains: [everyplate.com]
+  category: meal_kit
+- id: green-chef
+  name: Green Chef
+  aliases: [greenchef]
+  domains: [greenchef.com]
+  category: meal_kit
+- id: purple-carrot
+  name: Purple Carrot
+  domains: [purplecarrot.com]
+  category: meal_kit
+
+# Membership organizations and charities
+- id: aarp
+  name: AARP
+  domains: [aarp.org]
+  category: membership_orgs
+- id: aspca
+  name: ASPCA
+  domains: [aspca.org]
+  category: membership_orgs
+- id: st-jude
+  name: St. Jude Children's Research Hospital
+  aliases: [st jude childrens hospital, st jude donation]
+  domains: [stjude.org]
+  category: membership_orgs
+- id: unicef-usa
+  name: UNICEF USA
+  aliases: [unicef]
+  domains: [unicefusa.org]
+  category: membership_orgs
+- id: united-way
+  name: United Way
+  domains: [unitedway.org]
+  category: membership_orgs
+
+# Insurance
+- id: state-farm
+  name: State Farm
+  domains: [statefarm.com]
+  category: insurance
+- id: progressive-insurance
+  name: Progressive Insurance
+  aliases: [progressive auto insurance, progressive car insurance]
+  domains: [progressive.com]
+  category: insurance
+- id: allstate
+  name: Allstate
+  domains: [allstate.com]
+  category: insurance
+- id: liberty-mutual
+  name: Liberty Mutual
+  domains: [libertymutual.com]
+  category: insurance
+- id: nationwide-insurance
+  name: Nationwide Insurance
+  aliases: [nationwide mutual]
+  domains: [nationwide.com]
+  category: insurance
+- id: farmers-insurance
+  name: Farmers Insurance
+  domains: [farmers.com]
+  category: insurance
+- id: usaa-insurance
+  name: USAA Insurance
+  aliases: [usaa auto insurance, usaa car insurance, usaa home insurance]
+  category: insurance
+- id: travelers-insurance
+  name: Travelers Insurance
+  domains: [travelers.com]
+  category: insurance
+- id: american-family-insurance
+  name: American Family Insurance
+  aliases: [amfam]
+  domains: [amfam.com]
+  category: insurance
+- id: lemonade-insurance
+  name: Lemonade Insurance
+  domains: [lemonade.com]
+  category: insurance
+- id: metlife
+  name: MetLife
+  domains: [metlife.com]
+  category: insurance
+- id: aflac
+  name: Aflac
+  domains: [aflac.com]
+  category: insurance
+- id: unitedhealthcare
+  name: UnitedHealthcare
+  aliases: [united healthcare, united health care, united health]
+  domains: [uhc.com]
+  category: insurance
+- id: aetna
+  name: Aetna
+  domains: [aetna.com]
+  category: insurance
+- id: cigna
+  name: Cigna
+  domains: [cigna.com]
+  category: insurance
+- id: humana
+  name: Humana
+  domains: [humana.com]
+  category: insurance
+- id: blue-cross-blue-shield
+  name: Blue Cross Blue Shield
+  aliases: [bcbs]
+  domains: [bcbs.com]
+  category: insurance
+- id: delta-dental
+  name: Delta Dental
+  domains: [deltadental.com]
+  category: insurance
+- id: trupanion
+  name: Trupanion
+  domains: [trupanion.com]
+  category: insurance
+
+# Phone, internet and utilities
+- id: google-fi-wireless
+  name: Google Fi Wireless
+  aliases: [google fi, google project fi]
+  domains: [fi.google.com]
+  category: phone
+- id: puretalk
+  name: PureTalk
+  aliases: [pure talk]
+  domains: [puretalk.com]
+  category: phone
+- id: hughesnet
+  name: HughesNet
+  aliases: [hughes net]
+  domains: [hughesnet.com]
+  category: tv_internet
+- id: viasat
+  name: Viasat
+  domains: [viasat.com]
+  category: tv_internet
+- id: earthlink
+  name: EarthLink
+  domains: [earthlink.net]
+  category: tv_internet
+- id: sparklight
+  name: Sparklight
+  aliases: [cable one, cableone]
+  domains: [sparklight.com]
+  category: tv_internet
+- id: breezeline
+  name: Breezeline
+  domains: [breezeline.com]
+  category: tv_internet
+- id: quantum-fiber
+  name: Quantum Fiber
+  domains: [quantumfiber.com]
+  category: tv_internet
+- id: brightspeed
+  name: Brightspeed
+  domains: [brightspeed.com]
+  category: tv_internet
+- id: hotwire-communications
+  name: Hotwire Communications
+  aliases: [hotwire fision]
+  domains: [hotwirecommunications.com]
+  category: tv_internet
+- id: southwest-gas
+  name: Southwest Gas
+  domains: [swgas.com]
+  category: utilities
+- id: atmos-energy
+  name: Atmos Energy
+  domains: [atmosenergy.com]
+  category: utilities
+- id: nv-energy
+  name: NV Energy
+  domains: [nvenergy.com]
+  category: utilities
+- id: txu-energy
+  name: TXU Energy
+  domains: [txu.com]
+  category: utilities
+- id: reliant-energy
+  name: Reliant Energy
+  domains: [reliant.com]
+  category: utilities
+- id: alabama-power
+  name: Alabama Power
+  domains: [alabamapower.com]
+  category: utilities
+- id: firstenergy
+  name: FirstEnergy
+  aliases: [ohio edison]
+  domains: [firstenergycorp.com]
+  category: utilities
+- id: pepco
+  name: Pepco
+  domains: [pepco.com]
+  category: utilities
+- id: bge
+  name: BGE
+  aliases: [baltimore gas and electric]
+  domains: [bge.com]
+  category: utilities
+- id: washington-gas
+  name: Washington Gas
+  domains: [washingtongas.com]
+  category: utilities
+- id: columbia-gas
+  name: Columbia Gas
+  domains: [columbiagas.com]
+  category: utilities
+
+# Streaming
+- id: crunchyroll
+  name: Crunchyroll
+  domains: [crunchyroll.com]
+  category: streaming
+- id: criterion-channel
+  name: Criterion Channel
+  aliases: [the criterion channel]
+  domains: [criterionchannel.com]
+  category: streaming
+- id: shudder
+  name: Shudder
+  domains: [shudder.com]
+  category: streaming
+- id: philo-tv
+  name: Philo TV
+  domains: [philo.com]
+  category: streaming
+- id: curiositystream
+  name: CuriosityStream
+  aliases: [curiosity stream]
+  domains: [curiositystream.com]
+  category: streaming
+- id: soundcloud
+  name: SoundCloud
+  domains: [soundcloud.com]
+  category: streaming
+- id: nfl-plus
+  name: NFL+
+  aliases: [nfl plus]
+  category: streaming
+
+# Grocery
+- id: the-fresh-market
+  name: The Fresh Market
+  domains: [thefreshmarket.com]
+  category: grocery.supermarket
+- id: fresh-thyme-market
+  name: Fresh Thyme Market
+  domains: [freshthyme.com]
+  category: grocery.supermarket
+- id: natural-grocers
+  name: Natural Grocers
+  domains: [naturalgrocers.com]
+  category: grocery.supermarket
+- id: new-seasons-market
+  name: New Seasons Market
+  domains: [newseasonsmarket.com]
+  category: grocery.supermarket
+- id: pcc-community-markets
+  name: PCC Community Markets
+  aliases: [pcc markets]
+  domains: [pccmarkets.com]
+  category: grocery.supermarket
+- id: uwajimaya
+  name: Uwajimaya
+  domains: [uwajimaya.com]
+  category: grocery.supermarket
+- id: mitsuwa-marketplace
+  name: Mitsuwa Marketplace
+  aliases: [mitsuwa]
+  domains: [mitsuwa.com]
+  category: grocery.supermarket
+- id: lucky-supermarkets
+  name: Lucky Supermarkets
+  aliases: [lucky supermarket]
+  domains: [luckysupermarkets.com]
+  category: grocery.supermarket
+- id: berkeley-bowl
+  name: Berkeley Bowl
+  domains: [berkeleybowl.com]
+  category: grocery.supermarket
+- id: seafood-city-supermarket
+  name: Seafood City Supermarket
+  domains: [seafoodcity.com]
+  category: grocery.supermarket
+- id: patel-brothers
+  name: Patel Brothers
+  aliases: [patel bros]
+  domains: [patelbros.com]
+  category: grocery.supermarket
+- id: jungle-jims
+  name: Jungle Jim's
+  domains: [junglejims.com]
+  category: grocery.supermarket
+- id: food-bazaar
+  name: Food Bazaar
+  domains: [foodbazaar.com]
+  category: grocery.supermarket
+- id: king-kullen
+  name: King Kullen
+  domains: [kingkullen.com]
+  category: grocery.supermarket
+- id: the-fresh-grocer
+  name: The Fresh Grocer
+  domains: [thefreshgrocer.com]
+  category: grocery.supermarket
+- id: shoppers-food
+  name: Shoppers Food
+  domains: [shoppersfood.com]
+  category: grocery.supermarket
+
+# Gas and EV charging
+- id: bp-pulse
+  name: bp pulse
+  domains: [bppulse.com]
+  category: ev_charging
+- id: mercedes-benz-charging
+  name: Mercedes-Benz Charging
+  aliases: [mercedes-benz high-power charging]
+  category: ev_charging
+
+# Fast food
+- id: auntie-annes
+  name: Auntie Anne's
+  domains: [auntieannes.com]
+  category: dining.fast_food
+- id: cinnabon
+  name: Cinnabon
+  domains: [cinnabon.com]
+  category: dining.fast_food
+- id: wetzels-pretzels
+  name: Wetzel's Pretzels
+  domains: [wetzels.com]
+  category: dining.fast_food
+- id: charleys-cheesesteaks
+  name: Charleys Cheesesteaks
+  aliases: [charleys philly steaks]
+  domains: [charleys.com]
+  category: dining.fast_food
+- id: quiznos
+  name: Quiznos
+  domains: [quiznos.com]
+  category: dining.fast_food
+- id: dicks-drive-in
+  name: Dick's Drive-In
+  domains: [ddir.com]
+  category: dining.fast_food
+- id: braums
+  name: Braum's
+  domains: [braums.com]
+  category: dining.fast_food
+- id: nathans-famous
+  name: Nathan's Famous
+  aliases: [nathans hot dogs]
+  domains: [nathansfamous.com]
+  category: dining.fast_food
+- id: sbarro
+  name: Sbarro
+  domains: [sbarro.com]
+  category: dining.fast_food
+- id: l-and-l-hawaiian-barbecue
+  name: L&L Hawaiian Barbecue
+  aliases: [l&l hawaiian bbq, l and l hawaiian barbecue]
+  domains: [hawaiianbarbecue.com]
+  category: dining.fast_food
+- id: yoshinoya
+  name: Yoshinoya
+  domains: [yoshinoyaamerica.com]
+  category: dining.fast_food
+- id: black-rock-coffee-bar
+  name: Black Rock Coffee Bar
+  aliases: [black rock coffee]
+  domains: [br.coffee]
+  category: dining.fast_food
+- id: blue-bottle-coffee
+  name: Blue Bottle Coffee
+  domains: [bluebottlecoffee.com]
+  category: dining.fast_food
+- id: la-colombe
+  name: La Colombe
+  domains: [lacolombe.com]
+  category: dining.fast_food
+- id: ben-and-jerrys
+  name: Ben & Jerry's
+  aliases: [ben and jerrys]
+  domains: [benjerry.com]
+  category: dining.fast_food
+- id: haagen-dazs
+  name: Häagen-Dazs
+  domains: [haagendazs.us]
+  category: dining.fast_food
+- id: carvel
+  name: Carvel
+  domains: [carvel.com]
+  category: dining.fast_food
+- id: jenis-splendid-ice-creams
+  name: Jeni's Splendid Ice Creams
+  aliases: [jenis ice cream]
+  domains: [jenis.com]
+  category: dining.fast_food
+- id: salt-and-straw
+  name: Salt & Straw
+  aliases: [salt and straw]
+  domains: [saltandstraw.com]
+  category: dining.fast_food
+- id: yogurtland
+  name: Yogurtland
+  domains: [yogurt-land.com]
+  category: dining.fast_food
+- id: playa-bowls
+  name: Playa Bowls
+  domains: [playabowls.com]
+  category: dining.fast_food
+- id: kung-fu-tea
+  name: Kung Fu Tea
+  domains: [kungfutea.com]
+  category: dining.fast_food
+- id: gong-cha
+  name: Gong Cha
+  aliases: [gongcha]
+  domains: [gong-cha.com]
+  category: dining.fast_food
+
+# Restaurants
+- id: cicis-pizza
+  name: Cicis Pizza
+  aliases: [cicis]
+  domains: [cicis.com]
+  category: dining
+- id: romanos-macaroni-grill
+  name: Romano's Macaroni Grill
+  aliases: [macaroni grill]
+  domains: [macaronigrill.com]
+  category: dining
+- id: bubba-gump-shrimp-co
+  name: Bubba Gump Shrimp Co.
+  aliases: [bubba gump, bubba gump shrimp]
+  domains: [bubbagump.com]
+  category: dining
+- id: rainforest-cafe
+  name: Rainforest Cafe
+  domains: [rainforestcafe.com]
+  category: dining
+- id: saltgrass-steak-house
+  name: Saltgrass Steak House
+  aliases: [saltgrass]
+  domains: [saltgrass.com]
+  category: dining
+- id: true-food-kitchen
+  name: True Food Kitchen
+  domains: [truefoodkitchen.com]
+  category: dining
+- id: north-italia
+  name: North Italia
+  domains: [northitalia.com]
+  category: dining
+- id: ninety-nine-restaurant
+  name: Ninety Nine Restaurant
+  aliases: [99 restaurants]
+  domains: [99restaurants.com]
+  category: dining
+- id: kura-sushi
+  name: Kura Sushi
+  aliases: [kura revolving sushi bar]
+  domains: [kurasushi.com]
+  category: dining
+- id: din-tai-fung
+  name: Din Tai Fung
+  domains: [dtf.com]
+  category: dining
+- id: marugame-udon
+  name: Marugame Udon
+  domains: [marugameudon.com]
+  category: dining
+- id: the-old-spaghetti-factory
+  name: The Old Spaghetti Factory
+  aliases: [old spaghetti factory]
+  domains: [osf.com]
+  category: dining
+
+# Clothing
+- id: levis
+  name: Levi's
+  aliases: [levi strauss]
+  domains: [levi.com]
+  category: clothing
+- id: calvin-klein
+  name: Calvin Klein
+  domains: [calvinklein.us]
+  category: clothing
+- id: tommy-hilfiger
+  name: Tommy Hilfiger
+  domains: [usa.tommy.com]
+  category: clothing
+- id: ralph-lauren
+  name: Ralph Lauren
+  aliases: [polo ralph lauren]
+  domains: [ralphlauren.com]
+  category: clothing
+- id: tory-burch
+  name: Tory Burch
+  domains: [toryburch.com]
+  category: clothing
+- id: vineyard-vines
+  name: Vineyard Vines
+  domains: [vineyardvines.com]
+  category: clothing
+- id: brooks-brothers
+  name: Brooks Brothers
+  domains: [brooksbrothers.com]
+  category: clothing
+- id: lands-end
+  name: Lands' End
+  domains: [landsend.com]
+  category: clothing
+- id: under-armour
+  name: Under Armour
+  domains: [underarmour.com]
+  category: clothing
+- id: carhartt
+  name: Carhartt
+  domains: [carhartt.com]
+  category: clothing
+- id: duluth-trading
+  name: Duluth Trading
+  domains: [duluthtrading.com]
+  category: clothing
+- id: white-house-black-market
+  name: White House Black Market
+  domains: [whitehouseblackmarket.com]
+  category: clothing
+- id: zumiez
+  name: Zumiez
+  domains: [zumiez.com]
+  category: clothing
+- id: dxl-big-plus-tall
+  name: DXL Big + Tall
+  aliases: [dxl, destination xl]
+  domains: [dxl.com]
+  category: clothing
+- id: everlane
+  name: Everlane
+  domains: [everlane.com]
+  category: clothing
+- id: skims
+  name: SKIMS
+  domains: [skims.com]
+  category: clothing
+- id: spanx
+  name: Spanx
+  domains: [spanx.com]
+  category: clothing
+- id: vuori
+  name: Vuori
+  domains: [vuoriclothing.com]
+  category: clothing
+- id: alo-yoga
+  name: Alo Yoga
+  domains: [aloyoga.com]
+  category: clothing
+- id: fabletics
+  name: Fabletics
+  domains: [fabletics.com]
+  category: clothing
+- id: puma
+  name: Puma
+  domains: [puma.com, us.puma.com]
+  category: clothing
+- id: ashley-stewart
+  name: Ashley Stewart
+  domains: [ashleystewart.com]
+  category: clothing
+
+# Online stores
+- id: qvc
+  name: QVC
+  domains: [qvc.com]
+  category: online_retail
+- id: hsn
+  name: HSN
+  aliases: [home shopping network]
+  domains: [hsn.com]
+  category: online_retail
+- id: fanatics
+  name: Fanatics
+  domains: [fanatics.com]
+  category: online_retail
+- id: nfl-shop
+  name: NFL Shop
+  aliases: [nflshop]
+  domains: [nflshop.com]
+  category: online_retail
+- id: meundies
+  name: MeUndies
+  domains: [meundies.com]
+  category: online_retail
+- id: quince
+  name: Quince Clothing
+  aliases: [quince online store]
+  domains: [quince.com]
+  category: online_retail
+- id: stitch-fix
+  name: Stitch Fix
+  aliases: [stitchfix]
+  domains: [stitchfix.com]
+  category: online_retail
+- id: thredup
+  name: ThredUp
+  domains: [thredup.com]
+  category: online_retail
+- id: fashion-nova
+  name: Fashion Nova
+  domains: [fashionnova.com]
+  category: online_retail
+- id: ruggable
+  name: Ruggable
+  domains: [ruggable.com]
+  category: online_retail
+- id: 1-800-flowers
+  name: 1-800-Flowers
+  aliases: [1800flowers, 1 800 flowers.com]
+  domains: [1800flowers.com]
+  category: online_retail
+- id: ftd
+  name: FTD
+  domains: [ftd.com]
+  category: online_retail
+- id: teleflora
+  name: Teleflora
+  domains: [teleflora.com]
+  category: online_retail
+- id: shutterfly
+  name: Shutterfly
+  domains: [shutterfly.com]
+  category: online_retail
+- id: snapfish
+  name: Snapfish
+  domains: [snapfish.com]
+  category: online_retail
+- id: kiwico
+  name: KiwiCo
+  aliases: [kiwi crate]
+  domains: [kiwico.com]
+  category: online_retail
+- id: zenni-optical
+  name: Zenni Optical
+  aliases: [zenni]
+  domains: [zennioptical.com]
+  category: online_retail
+- id: glassesusa
+  name: GlassesUSA
+  domains: [glassesusa.com]
+  category: online_retail
+- id: 1-800-contacts
+  name: 1-800 Contacts
+  aliases: [1800contacts]
+  domains: [1800contacts.com]
+  category: online_retail
+- id: dollar-shave-club
+  name: Dollar Shave Club
+  domains: [dollarshaveclub.com]
+  category: online_retail
+- id: the-farmers-dog
+  name: The Farmer's Dog
+  aliases: [farmers dog]
+  domains: [thefarmersdog.com]
+  category: online_retail
+
+# Furniture and home improvement
+- id: arhaus
+  name: Arhaus
+  domains: [arhaus.com]
+  category: furniture
+- id: lovesac
+  name: Lovesac
+  domains: [lovesac.com]
+  category: furniture
+- id: sleep-number
+  name: Sleep Number
+  domains: [sleepnumber.com]
+  category: furniture
+- id: bassett-furniture
+  name: Bassett Furniture
+  domains: [bassettfurniture.com]
+  category: furniture
+- id: sherwin-williams
+  name: Sherwin-Williams
+  domains: [sherwin-williams.com]
+  category: home_improvement
+- id: floor-and-decor
+  name: Floor & Decor
+  aliases: [floor and decor]
+  domains: [flooranddecor.com]
+  category: home_improvement
+- id: do-it-best
+  name: Do it Best
+  domains: [doitbest.com]
+  category: home_improvement
+- id: northern-tool
+  name: Northern Tool
+  domains: [northerntool.com]
+  category: home_improvement
+
+# Electronics
+- id: abt-electronics
+  name: Abt Electronics
+  domains: [abt.com]
+  category: electronics
+- id: pc-richard-and-son
+  name: P.C. Richard & Son
+  aliases: [pc richard, pc richards, pc richard and son]
+  domains: [pcrichard.com]
+  category: electronics
+- id: crutchfield
+  name: Crutchfield
+  domains: [crutchfield.com]
+  category: electronics
+
+# Salons, clinics and storage
+- id: public-storage
+  name: Public Storage
+  domains: [publicstorage.com]
+  category: other
+  note: 'Storage units, which no card gives a bonus.'
+- id: extra-space-storage
+  name: Extra Space Storage
+  domains: [extraspace.com]
+  category: other
+  note: 'Storage units, which no card gives a bonus.'
+- id: cubesmart
+  name: CubeSmart
+  aliases: [cube smart]
+  domains: [cubesmart.com]
+  category: other
+  note: 'Storage units, which no card gives a bonus.'
+- id: great-clips
+  name: Great Clips
+  domains: [greatclips.com]
+  category: salons
+- id: supercuts
+  name: Supercuts
+  domains: [supercuts.com]
+  category: salons
+- id: sport-clips
+  name: Sport Clips
+  domains: [sportclips.com]
+  category: salons
+- id: drybar
+  name: Drybar
+  domains: [drybarshops.com]
+  category: salons
+- id: aspen-dental
+  name: Aspen Dental
+  domains: [aspendental.com]
+  category: medical
+
+# Hotels
+- id: kalahari-resorts
+  name: Kalahari Resorts
+  aliases: [kalahari resort]
+  domains: [kalahariresorts.com]
+  category: travel.hotels
+- id: mandarin-oriental
+  name: Mandarin Oriental
+  domains: [mandarinoriental.com]
+  category: travel.hotels
+
+# Airlines and travel agencies
+- id: iberia-airlines
+  name: Iberia Airlines
+  domains: [iberia.com]
+  category: travel.flights
+- id: swiss-international-air-lines
+  name: SWISS International Air Lines
+  aliases: [swiss air, swiss airlines]
+  domains: [swiss.com]
+  category: travel.flights
+- id: tap-air-portugal
+  name: TAP Air Portugal
+  aliases: [tap portugal]
+  domains: [flytap.com]
+  category: travel.flights
+- id: scandinavian-airlines
+  name: Scandinavian Airlines
+  aliases: [sas airlines]
+  domains: [flysas.com]
+  category: travel.flights
+- id: finnair
+  name: Finnair
+  domains: [finnair.com]
+  category: travel.flights
+- id: ita-airways
+  name: ITA Airways
+  domains: [ita-airways.com]
+  category: travel.flights
+- id: ryanair
+  name: Ryanair
+  domains: [ryanair.com]
+  category: travel.flights
+- id: easyjet
+  name: easyJet
+  domains: [easyjet.com]
+  category: travel.flights
+- id: eva-air
+  name: EVA Air
+  domains: [evaair.com]
+  category: travel.flights
+- id: air-new-zealand
+  name: Air New Zealand
+  domains: [airnewzealand.com]
+  category: travel.flights
+- id: el-al
+  name: El Al
+  domains: [elal.com]
+  category: travel.flights
+
+# Car sharing, parking, tolls and transit
+- id: metrolink
+  name: Metrolink
+  domains: [metrolinktrains.com]
+  category: transit
+- id: tri-rail
+  name: Tri-Rail
+  aliases: [trirail]
+  domains: [tri-rail.com]
+  category: transit
+- id: ac-transit
+  name: AC Transit
+  domains: [actransit.org]
+  category: transit
+- id: capmetro
+  name: CapMetro
+  aliases: [capital metro]
+  domains: [capmetro.org]
+  category: transit
+- id: peter-pan-bus
+  name: Peter Pan Bus
+  domains: [peterpanbus.com]
+  category: transit
+- id: trailways
+  name: Trailways
+  domains: [trailways.com]
+  category: transit
+- id: nyc-ferry
+  name: NYC Ferry
+  domains: [ferry.nyc]
+  category: transit
+- id: waymo
+  name: Waymo
+  domains: [waymo.com]
+  category: transit.rideshare
+
+# Gyms
+- id: ufc-gym
+  name: UFC Gym
+  domains: [ufcgym.com]
+  category: fitness
+- id: vasa-fitness
+  name: VASA Fitness
+  domains: [vasafitness.com]
+  category: fitness
+- id: retro-fitness
+  name: Retro Fitness
+  domains: [retrofitness.com]
+  category: fitness
+- id: 9round
+  name: 9Round
+  domains: [9round.com]
+  category: fitness
+- id: burn-boot-camp
+  name: Burn Boot Camp
+  domains: [burnbootcamp.com]
+  category: fitness
+- id: jazzercise
+  name: Jazzercise
+  domains: [jazzercise.com]
+  category: fitness
+- id: puregym
+  name: PureGym
+  aliases: [blink fitness]
+  domains: [puregym.com]
+  category: fitness
+
+# Movie theaters, tickets and amusement parks
+- id: landmark-theatres
+  name: Landmark Theatres
+  aliases: [landmark theaters]
+  domains: [landmarktheatres.com]
+  category: movie_theaters
+- id: showcase-cinemas
+  name: Showcase Cinemas
+  domains: [showcasecinemas.com]
+  category: movie_theaters
+- id: tickpick
+  name: TickPick
+  domains: [tickpick.com]
+  category: entertainment
+- id: gametime-tickets
+  name: Gametime Tickets
+  domains: [gametime.co]
+  category: entertainment
+- id: broadway-com
+  name: Broadway.com
+  domains: [broadway.com]
+  category: entertainment
+- id: todaytix
+  name: TodayTix
+  domains: [todaytix.com]
+  category: entertainment
+- id: tickets-com
+  name: Tickets.com
+  domains: [tickets.com]
+  category: entertainment
+- id: six-flags
+  name: Six Flags
+  domains: [sixflags.com]
+  category: entertainment.amusement_parks
+- id: cedar-point
+  name: Cedar Point
+  domains: [cedarpoint.com]
+  category: entertainment.amusement_parks
+- id: seaworld
+  name: SeaWorld
+  aliases: [sea world]
+  domains: [seaworld.com]
+  category: entertainment.amusement_parks
+- id: busch-gardens
+  name: Busch Gardens
+  domains: [buschgardens.com]
+  category: entertainment.amusement_parks
+- id: legoland
+  name: Legoland
+  domains: [legoland.com]
+  category: entertainment.amusement_parks
+- id: dollywood
+  name: Dollywood
+  domains: [dollywood.com]
+  category: entertainment.amusement_parks
+- id: hersheypark
+  name: Hersheypark
+  aliases: [hershey park]
+  domains: [hersheypark.com]
+  category: entertainment.amusement_parks
+- id: knotts-berry-farm
+  name: Knott's Berry Farm
+  domains: [knotts.com]
+  category: entertainment.amusement_parks
+- id: silver-dollar-city
+  name: Silver Dollar City
+  domains: [silverdollarcity.com]
+  category: entertainment.amusement_parks
+- id: universal-studios
+  name: Universal Studios
+  aliases: [universal orlando]
+  domains: [universalorlando.com, universalstudioshollywood.com]
+  category: entertainment.amusement_parks
+
+# Software
+- id: adobe
+  name: Adobe Creative Cloud
+  aliases: [adobe acrobat, adobe photoshop, adobe inc]
+  domains: [adobe.com]
+  category: software
+- id: microsoft-365
+  name: Microsoft 365
+  aliases: [office 365, microsoft office]
+  category: software
+- id: microsoft-azure
+  name: Microsoft Azure
+  domains: [azure.microsoft.com]
+  category: software
+- id: google-workspace
+  name: Google Workspace
+  aliases: [g suite]
+  domains: [workspace.google.com]
+  category: software
+- id: google-cloud
+  name: Google Cloud
+  domains: [cloud.google.com]
+  category: software
+- id: google-one
+  name: Google One
+  aliases: [google drive storage]
+  domains: [one.google.com]
+  category: software
+- id: dropbox
+  name: Dropbox
+  domains: [dropbox.com]
+  category: software
+- id: canva
+  name: Canva
+  domains: [canva.com]
+  category: software
+- id: zoom
+  name: Zoom Workplace
+  aliases: [zoom pro, zoom video communications]
+  domains: [zoom.com, zoom.us]
+  category: software
+- id: github
+  name: GitHub
+  domains: [github.com]
+  category: software
+- id: godaddy
+  name: GoDaddy
+  aliases: [go daddy]
+  domains: [godaddy.com]
+  category: software
+- id: quickbooks
+  name: QuickBooks
+  aliases: [intuit quickbooks]
+  domains: [quickbooks.intuit.com]
+  category: software
+- id: turbotax
+  name: TurboTax
+  aliases: [intuit turbotax]
+  domains: [turbotax.intuit.com]
+  category: software
+- id: 1password
+  name: 1Password
+  domains: [1password.com]
+  category: software
+- id: norton
+  name: Norton Antivirus
+  aliases: [norton 360, norton lifelock]
+  domains: [norton.com]
+  category: software
+- id: mcafee
+  name: McAfee
+  domains: [mcafee.com]
+  category: software
+- id: grammarly
+  name: Grammarly
+  domains: [grammarly.com]
+  category: software
+- id: ynab
+  name: YNAB
+  aliases: [you need a budget]
+  domains: [ynab.com]
+  category: software
+- id: monarch-money
+  name: Monarch Money
+  domains: [monarch.com]
+  category: software
+- id: linkedin-ads
+  name: LinkedIn Ads
+  aliases: [linkedin marketing solutions]
+  category: online_advertising
+- id: tiktok-ads
+  name: TikTok Ads
+  domains: [ads.tiktok.com]
+  category: online_advertising
+- id: microsoft-advertising
+  name: Microsoft Advertising
+  aliases: [bing ads, microsoft ads]
+  domains: [ads.microsoft.com]
+  category: online_advertising
+
+# Subscriptions and digital goods
+- id: google-play
+  name: Google Play
+  domains: [play.google.com]
+  category: other
+- id: claude
+  name: Claude AI
+  aliases: [claude pro, anthropic]
+  domains: [claude.ai, claude.com, anthropic.com]
+  category: other
+- id: duolingo
+  name: Duolingo
+  domains: [duolingo.com]
+  category: other
+- id: headspace
+  name: Headspace
+  domains: [headspace.com]
+  category: other
+- id: strava
+  name: Strava
+  domains: [strava.com]
+  category: other
+- id: myfitnesspal
+  name: MyFitnessPal
+  domains: [myfitnesspal.com]
+  category: other
+- id: ancestry
+  name: Ancestry
+  domains: [ancestry.com]
+  category: other
+- id: playstation-store
+  name: PlayStation Store
+  aliases: [playstation network, playstation plus]
+  domains: [store.playstation.com]
+  category: other
+- id: xbox-game-pass
+  name: Xbox Game Pass
+  aliases: [xbox live]
+  domains: [xbox.com]
+  category: other
+- id: roblox
+  name: Roblox
+  domains: [roblox.com]
+  category: other
+- id: the-washington-post
+  name: The Washington Post
+  aliases: [washington post]
+  domains: [washingtonpost.com]
+  category: other
+- id: los-angeles-times
+  name: Los Angeles Times
+  aliases: [la times]
+  domains: [latimes.com]
+  category: other
+- id: the-economist
+  name: The Economist
+  domains: [economist.com]
+  category: other
+- id: consumer-reports
+  name: Consumer Reports
+  domains: [consumerreports.org]
+  category: other

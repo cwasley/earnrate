@@ -1895,3 +1895,1010 @@
     aliases: [credit one travel car rental],
     category: travel,
   }
+
+# Membership organizations and charities
+- id: aaa
+  name: AAA Auto Club
+  aliases:
+    [aaa membership, aaa roadside assistance, american automobile association]
+  domains: [aaa.com]
+  category: membership_orgs
+  ambiguity:
+    may_code_as: [insurance, travel]
+    note: AAA's membership fee. Insurance and trips bought through AAA may code as insurance or travel.
+
+# Phone, internet and utilities
+- id: c-spire
+  name: C Spire
+  aliases: [cspire]
+  domains: [cspire.com]
+  category: phone
+  ambiguity:
+    may_code_as: [tv_internet]
+    note: C Spire sells cell service and home internet. A wireless bill is cell phone service; a home internet bill is TV and internet service.
+- id: centurylink
+  name: CenturyLink
+  aliases: [century link]
+  domains: [centurylink.com]
+  category: tv_internet
+  ambiguity:
+    may_code_as: [phone]
+    note: CenturyLink sells home internet and home phone. U.S. Bank lists it under cell phone service, so check your statement before counting on an internet bonus.
+
+# Drugstores and mail-order pharmacies
+- id: express-scripts
+  name: Express Scripts
+  domains: [express-scripts.com]
+  category: drugstore
+  ambiguity:
+    may_code_as: [other]
+    note: 'A mail-order pharmacy, so a bank may not count it as a drugstore. Check your statement before counting on a drugstore bonus.'
+- id: optum-rx
+  name: Optum Rx
+  aliases: [optumrx]
+  domains: [optumrx.com]
+  category: drugstore
+  ambiguity:
+    may_code_as: [other]
+    note: 'A mail-order pharmacy, so a bank may not count it as a drugstore. Check your statement before counting on a drugstore bonus.'
+- id: cost-plus-drugs
+  name: Cost Plus Drugs
+  aliases: [mark cuban cost plus drugs]
+  domains: [costplusdrugs.com]
+  category: drugstore
+  ambiguity:
+    may_code_as: [other]
+    note: 'A mail-order pharmacy, so a bank may not count it as a drugstore. Check your statement before counting on a drugstore bonus.'
+
+# Liquor stores
+- id: bevmo
+  name: BevMo!
+  aliases: [beverages and more]
+  domains: [bevmo.com]
+  category: liquor_store
+  note: 'Codes as a liquor store, not a supermarket.'
+- id: binnys-beverage-depot
+  name: Binny's Beverage Depot
+  aliases: [binnys]
+  domains: [binnys.com]
+  category: liquor_store
+  note: 'Codes as a liquor store, not a supermarket.'
+- id: abc-fine-wine-and-spirits
+  name: ABC Fine Wine & Spirits
+  aliases: [abc fine wine and spirits]
+  domains: [abcfws.com]
+  category: liquor_store
+  note: 'Codes as a liquor store, not a supermarket.'
+- id: fine-wine-and-good-spirits
+  name: Fine Wine & Good Spirits
+  aliases: [fine wine and good spirits]
+  domains: [finewineandgoodspirits.com]
+  category: liquor_store
+  note: 'Codes as a liquor store, not a supermarket.'
+
+# Gas and EV charging
+- id: buc-ees
+  name: Buc-ee's
+  aliases: [bucees]
+  domains: [buc-ees.com]
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: Buc-ee's is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.
+- id: loves-travel-stops
+  name: Love's Travel Stops
+  aliases: [loves travel stop]
+  domains: [loves.com]
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: Love's Travel Stops is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.
+- id: flying-j
+  name: Flying J
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: Flying J is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.
+- id: travelcenters-of-america
+  name: TravelCenters of America
+  aliases: [ta travel center, petro stopping center]
+  domains: [ta-petro.com]
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: TravelCenters of America is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.
+- id: turkey-hill-minit-markets
+  name: Turkey Hill Minit Markets
+  aliases: [turkey hill minit market]
+  domains: [turkeyhillstores.com]
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: Turkey Hill Minit Markets is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.
+- id: united-dairy-farmers
+  name: United Dairy Farmers
+  aliases: [udf]
+  domains: [udfinc.com]
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: United Dairy Farmers is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.
+- id: ampm
+  name: ampm
+  domains: [ampm.com]
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: ampm is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.
+- id: pilot-flying-j
+  name: Pilot Flying J
+  aliases: [pilot travel center, pilot travel centers]
+  domains: [pilotflyingj.com]
+  category: gas
+  ambiguity:
+    may_code_as: [convenience_store]
+    note: Pilot Flying J is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.
+
+# Fast food
+- id: krispy-kreme
+  name: Krispy Kreme
+  domains: [krispykreme.com]
+  category: dining.fast_food
+  ambiguity:
+    may_code_as: [bakery]
+    note: A bank may code a doughnut shop as a bakery instead of fast food; a statement shows which.
+- id: einstein-bros-bagels
+  name: Einstein Bros. Bagels
+  aliases:
+    [
+      einstein bagels,
+      einstein bros,
+      einstein brothers,
+      einstein brothers bagels,
+    ]
+  domains: [einsteinbros.com]
+  category: dining.fast_food
+  ambiguity:
+    may_code_as: [dining]
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
+- id: brueggers-bagels
+  name: Bruegger's Bagels
+  aliases: [brueggers]
+  domains: [brueggers.com]
+  category: dining.fast_food
+  ambiguity:
+    may_code_as: [dining]
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
+- id: rubios
+  name: Rubio's
+  domains: [rubios.com]
+  category: dining.fast_food
+  ambiguity:
+    may_code_as: [dining]
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
+- id: baja-fresh
+  name: Baja Fresh
+  domains: [bajafresh.com]
+  category: dining.fast_food
+  ambiguity:
+    may_code_as: [dining]
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
+- id: pieology
+  name: Pieology
+  domains: [pieology.com]
+  category: dining.fast_food
+  ambiguity:
+    may_code_as: [dining]
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
+- id: chopt
+  name: Chopt
+  domains: [choptsalad.com]
+  category: dining.fast_food
+  ambiguity:
+    may_code_as: [dining]
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
+- id: just-salad
+  name: Just Salad
+  domains: [justsalad.com]
+  category: dining.fast_food
+  ambiguity:
+    may_code_as: [dining]
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
+- id: corner-bakery-cafe
+  name: Corner Bakery Cafe
+  domains: [cornerbakerycafe.com]
+  category: dining.fast_food
+  ambiguity:
+    may_code_as: [dining]
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
+- id: pret-a-manger
+  name: Pret A Manger
+  domains: [pret.com]
+  category: dining.fast_food
+  ambiguity:
+    may_code_as: [dining]
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
+- id: au-bon-pain
+  name: Au Bon Pain
+  domains: [aubonpain.com]
+  category: dining.fast_food
+  ambiguity:
+    may_code_as: [dining]
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
+- id: piada-italian-street-food
+  name: Piada Italian Street Food
+  aliases: [piada]
+  domains: [mypiada.com]
+  category: dining.fast_food
+  ambiguity:
+    may_code_as: [dining]
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
+- id: city-barbeque
+  name: City Barbeque
+  aliases: [city bbq]
+  domains: [citybbq.com]
+  category: dining.fast_food
+  ambiguity:
+    may_code_as: [dining]
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
+- id: mission-bbq
+  name: Mission BBQ
+  aliases: [mission barbecue]
+  domains: [mission-bbq.com]
+  category: dining.fast_food
+  ambiguity:
+    may_code_as: [dining]
+    note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
+- id: crumbl
+  name: Crumbl
+  domains: [crumblcookies.com]
+  category: bakery
+  ambiguity:
+    may_code_as: [dining.fast_food]
+    note: A bank may code a bakery chain as fast food instead; a statement shows which.
+- id: insomnia-cookies
+  name: Insomnia Cookies
+  domains: [insomniacookies.com]
+  category: bakery
+  ambiguity:
+    may_code_as: [dining.fast_food]
+    note: A bank may code a bakery chain as fast food instead; a statement shows which.
+- id: nothing-bundt-cakes
+  name: Nothing Bundt Cakes
+  domains: [nothingbundtcakes.com]
+  category: bakery
+  ambiguity:
+    may_code_as: [dining.fast_food]
+    note: A bank may code a bakery chain as fast food instead; a statement shows which.
+- id: portos-bakery
+  name: Porto's Bakery
+  domains: [portosbakery.com]
+  category: bakery
+  ambiguity:
+    may_code_as: [dining.fast_food]
+    note: A bank may code a bakery chain as fast food instead; a statement shows which.
+- id: 85c-bakery-cafe
+  name: 85C Bakery Cafe
+  aliases: [85 degrees bakery]
+  domains: [85cbakerycafe.com]
+  category: bakery
+  ambiguity:
+    may_code_as: [dining.fast_food]
+    note: A bank may code a bakery chain as fast food instead; a statement shows which.
+- id: paris-baguette
+  name: Paris Baguette
+  domains: [parisbaguette.com]
+  category: bakery
+  ambiguity:
+    may_code_as: [dining.fast_food]
+    note: A bank may code a bakery chain as fast food instead; a statement shows which.
+
+# Clothing
+- id: llbean
+  name: L.L.Bean
+  aliases: [ll bean, l.l. bean, l l bean]
+  domains: [llbean.com]
+  category: clothing
+  ambiguity:
+    may_code_as: [sporting_goods]
+    note: L.L.Bean sells outdoor clothing and gear. Check your statement before counting on a sporting goods bonus there.
+- id: patagonia
+  name: Patagonia
+  domains: [patagonia.com]
+  category: clothing
+  ambiguity:
+    may_code_as: [sporting_goods]
+    note: Patagonia sells outdoor clothing and gear. Check your statement before counting on a sporting goods bonus there.
+- id: the-north-face
+  name: The North Face
+  aliases: [north face]
+  domains: [thenorthface.com]
+  category: clothing
+  ambiguity:
+    may_code_as: [sporting_goods]
+    note: The North Face sells outdoor clothing and gear. Check your statement before counting on a sporting goods bonus there.
+- id: columbia-sportswear
+  name: Columbia Sportswear
+  domains: [columbia.com]
+  category: clothing
+  ambiguity:
+    may_code_as: [sporting_goods]
+    note: Columbia Sportswear sells outdoor clothing and gear. Check your statement before counting on a sporting goods bonus there.
+- id: bombas
+  name: Bombas
+  domains: [bombas.com]
+  category: clothing
+  ambiguity:
+    may_code_as: [online_retail]
+    note: Bombas has a few stores of its own and sells mostly online, so a bank may code it as an online store instead of a clothing store.
+- id: revolve
+  name: Revolve Clothing
+  domains: [revolve.com]
+  category: clothing
+  ambiguity:
+    may_code_as: [online_retail]
+    note: Revolve has a few stores of its own and sells mostly online, so a bank may code it as an online store instead of a clothing store.
+
+# Specialty stores
+- id: skechers
+  name: Skechers
+  domains: [skechers.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
+- id: crocs
+  name: Crocs
+  domains: [crocs.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
+- id: ugg
+  name: UGG
+  domains: [ugg.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
+- id: birkenstock
+  name: Birkenstock
+  domains: [birkenstock.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
+- id: steve-madden
+  name: Steve Madden
+  domains: [stevemadden.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
+- id: journeys-shoes
+  name: Journeys Shoes
+  domains: [journeys.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
+- id: finish-line-shoes
+  name: Finish Line Shoes
+  domains: [finishline.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
+- id: jd-sports
+  name: JD Sports
+  domains: [jdsports.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
+- id: shoe-carnival
+  name: Shoe Carnival
+  domains: [shoecarnival.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
+- id: rack-room-shoes
+  name: Rack Room Shoes
+  domains: [rackroomshoes.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
+- id: new-balance
+  name: New Balance
+  domains: [newbalance.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
+- id: converse-shoes
+  name: Converse Shoes
+  aliases: [converse store]
+  domains: [converse.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
+- id: dr-martens
+  name: Dr. Martens
+  aliases: [doc martens, dr martens]
+  domains: [drmartens.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
+- id: hoka
+  name: HOKA
+  domains: [hoka.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
+- id: brilliant-earth
+  name: Brilliant Earth
+  domains: [brilliantearth.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A jewelry store, with no bonus category in store. Its website counts as online retail.'
+- id: james-avery
+  name: James Avery
+  domains: [jamesavery.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A jewelry store, with no bonus category in store. Its website counts as online retail.'
+- id: kendra-scott
+  name: Kendra Scott
+  domains: [kendrascott.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A jewelry store, with no bonus category in store. Its website counts as online retail.'
+- id: swarovski
+  name: Swarovski
+  domains: [swarovski.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A jewelry store, with no bonus category in store. Its website counts as online retail.'
+- id: helzberg-diamonds
+  name: Helzberg Diamonds
+  aliases: [helzberg]
+  domains: [helzberg.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A jewelry store, with no bonus category in store. Its website counts as online retail.'
+- id: claires
+  name: Claire's Accessories
+  domains: [claires.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A jewelry store, with no bonus category in store. Its website counts as online retail.'
+- id: mac-cosmetics
+  name: MAC Cosmetics
+  domains: [maccosmetics.com]
+  category: cosmetics
+  online:
+    category: online_retail
+  note: A cosmetics store. Its website counts as online retail.
+- id: glossier
+  name: Glossier
+  domains: [glossier.com]
+  category: cosmetics
+  online:
+    category: online_retail
+  note: A cosmetics store. Its website counts as online retail.
+- id: the-container-store
+  name: The Container Store
+  aliases: [container store]
+  domains: [containerstore.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A storage and organizing store, with no bonus category in store. Its website counts as online retail.'
+- id: toys-r-us
+  name: 'Toys"R"Us'
+  domains: [toysrus.com]
+  category: toy_store
+  online:
+    category: online_retail
+  ambiguity:
+    may_code_as: [department_store]
+    note: Many Toys"R"Us shops are inside a Macy's, where a purchase may code as a department store. Its website counts as online retail.
+- id: american-girl
+  name: American Girl
+  domains: [americangirl.com]
+  category: toy_store
+  online:
+    category: online_retail
+  note: A toy store. Its website counts as online retail.
+- id: funko
+  name: Funko
+  domains: [funko.com]
+  category: toy_store
+  online:
+    category: online_retail
+  note: A toy store. Its website counts as online retail.
+- id: petland
+  name: Petland
+  domains: [petland.com]
+  category: pet_store
+  online:
+    category: online_retail
+  note: A pet store. Its website counts as online retail.
+- id: pet-food-express
+  name: Pet Food Express
+  domains: [petfood.express]
+  category: pet_store
+  online:
+    category: online_retail
+  note: A pet store. Its website counts as online retail.
+
+# Online stores
+- id: saatva
+  name: Saatva
+  domains: [saatva.com]
+  category: online_retail
+  ambiguity:
+    may_code_as: [furniture]
+    note: 'Saatva sells mostly online, but a bank may code it as a furniture store (category code 5712). A statement shows which.'
+
+# Furniture and home improvement
+- id: purple-mattress
+  name: Purple Mattress
+  domains: [purple.com]
+  category: furniture
+  ambiguity:
+    may_code_as: [online_retail]
+    note: 'Purple has its own showrooms and sells online, so a bank may code it as an online store instead of a furniture store (category code 5712). A statement shows which.'
+- id: casper-mattress
+  name: Casper Mattress
+  aliases: [casper sleep]
+  domains: [casper.com]
+  category: furniture
+  ambiguity:
+    may_code_as: [online_retail]
+    note: 'Casper has its own showrooms and sells online, so a bank may code it as an online store instead of a furniture store (category code 5712). A statement shows which.'
+- id: crate-and-barrel
+  name: Crate & Barrel
+  aliases: [crate and barrel]
+  domains: [crateandbarrel.com]
+  category: furniture
+  ambiguity:
+    may_code_as: [other]
+    note: 'Sells furniture and housewares. Bank of America counts it as home furnishings, but another bank may not count it as a furniture store.'
+- id: cb2
+  name: CB2
+  domains: [cb2.com]
+  category: furniture
+  ambiguity:
+    may_code_as: [other]
+    note: 'Sells furniture and housewares, and a bank may not count it as a furniture store. Check your statement before counting on a furniture bonus.'
+- id: pottery-barn
+  name: Pottery Barn
+  domains: [potterybarn.com]
+  category: furniture
+  ambiguity:
+    may_code_as: [other]
+    note: 'Sells furniture and housewares. Bank of America counts it as home furnishings, but another bank may not count it as a furniture store.'
+- id: pottery-barn-kids
+  name: Pottery Barn Kids
+  domains: [potterybarnkids.com]
+  category: furniture
+  ambiguity:
+    may_code_as: [other]
+    note: 'Sells furniture and housewares, and a bank may not count it as a furniture store. Check your statement before counting on a furniture bonus.'
+- id: west-elm
+  name: West Elm
+  domains: [westelm.com]
+  category: furniture
+  ambiguity:
+    may_code_as: [other]
+    note: 'Sells furniture and housewares, and a bank may not count it as a furniture store. Check your statement before counting on a furniture bonus.'
+
+# Electronics
+- id: hp
+  name: HP Store
+  aliases: [hewlett packard]
+  domains: [hp.com]
+  category: online_retail
+  ambiguity:
+    may_code_as: [electronics]
+    note: HP sells its own electronics online. Your bank may classify it as an electronics store. Check your statement before counting on an online retail bonus.
+- id: lenovo
+  name: Lenovo
+  domains: [lenovo.com]
+  category: online_retail
+  ambiguity:
+    may_code_as: [electronics]
+    note: Lenovo sells its own electronics online. Your bank may classify it as an electronics store. Check your statement before counting on an online retail bonus.
+- id: samsung
+  name: Samsung
+  domains: [samsung.com]
+  category: online_retail
+  ambiguity:
+    may_code_as: [electronics]
+    note: Samsung sells its own electronics online. Your bank may classify it as an electronics store. Check your statement before counting on an online retail bonus.
+- id: sonos
+  name: Sonos
+  domains: [sonos.com]
+  category: online_retail
+  ambiguity:
+    may_code_as: [electronics]
+    note: Sonos sells its own electronics online. Your bank may classify it as an electronics store. Check your statement before counting on an online retail bonus.
+- id: google-store
+  name: Google Store
+  domains: [store.google.com]
+  category: online_retail
+  ambiguity:
+    may_code_as: [electronics]
+    note: Google sells its own electronics online. Your bank may classify it as an electronics store. Check your statement before counting on an online retail bonus.
+- id: garmin
+  name: Garmin
+  domains: [garmin.com]
+  category: online_retail
+  ambiguity:
+    may_code_as: [electronics]
+    note: Garmin sells its own electronics online. Your bank may classify it as an electronics store. Check your statement before counting on an online retail bonus.
+- id: sony-electronics
+  name: Sony Electronics
+  aliases: [sony store]
+  domains: [electronics.sony.com]
+  category: online_retail
+  ambiguity:
+    may_code_as: [electronics]
+    note: Sony sells its own electronics online. Your bank may classify it as an electronics store. Check your statement before counting on an online retail bonus.
+
+# Auto service and tires
+- id: goodyear-auto-service
+  name: Goodyear Auto Service
+  aliases: [goodyear tire, goodyear tires]
+  domains: [goodyearautoservice.com]
+  category: other
+  note: 'Auto service, which no card gives a bonus. It codes as a repair shop or car wash, not as gas.'
+- id: meineke
+  name: Meineke
+  domains: [meineke.com]
+  category: other
+  note: 'Auto service, which no card gives a bonus. It codes as a repair shop or car wash, not as gas.'
+- id: take-5-oil-change
+  name: Take 5 Oil Change
+  domains: [take5.com]
+  category: other
+  note: 'Auto service, which no card gives a bonus. It codes as a repair shop or car wash, not as gas.'
+- id: express-oil-change
+  name: Express Oil Change
+  domains: [expressoil.com]
+  category: other
+  note: 'Auto service, which no card gives a bonus. It codes as a repair shop or car wash, not as gas.'
+- id: safelite
+  name: Safelite
+  domains: [safelite.com]
+  category: other
+  note: 'Auto service, which no card gives a bonus. It codes as a repair shop or car wash, not as gas.'
+- id: les-schwab
+  name: Les Schwab
+  domains: [lesschwab.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A tire store, with no bonus category in store. Its website counts as online retail.'
+- id: big-o-tires
+  name: Big O Tires
+  domains: [bigotires.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A tire store, with no bonus category in store. Its website counts as online retail.'
+- id: mavis
+  name: Mavis Discount Tire
+  aliases: [mavis tires, mavis tire]
+  domains: [mavis.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A tire store, with no bonus category in store. Its website counts as online retail.'
+- id: national-tire-and-battery
+  name: National Tire & Battery
+  aliases: [ntb, national tire and battery]
+  domains: [ntb.com]
+  category: other
+  online:
+    category: online_retail
+  note: 'A tire store, with no bonus category in store. Its website counts as online retail.'
+- id: tidal-wave-auto-spa
+  name: Tidal Wave Auto Spa
+  aliases: [tidal wave car wash]
+  domains: [tidalwaveautospa.com]
+  category: other
+  note: 'Auto service, which no card gives a bonus. It codes as a repair shop or car wash, not as gas.'
+
+# Salons, clinics and storage
+- id: united-rentals
+  name: United Rentals
+  domains: [unitedrentals.com]
+  category: other
+  note: 'Equipment and tool rentals, not car rentals.'
+
+# Hotels
+- id: mandalay-bay
+  name: Mandalay Bay
+  domains: [mandalaybay.mgmresorts.com]
+  category: travel.hotels
+  ambiguity:
+    may_code_as: [dining, entertainment]
+    note: 'Restaurants inside a hotel may code as dining, or as lodging if charged to the room. Shows and casino charges code separately.'
+- id: cosmopolitan-las-vegas
+  name: The Cosmopolitan of Las Vegas
+  aliases: [cosmopolitan of las vegas, cosmopolitan las vegas]
+  domains: [cosmopolitanlasvegas.mgmresorts.com]
+  category: travel.hotels
+  ambiguity:
+    may_code_as: [dining, entertainment]
+    note: 'Restaurants inside a hotel may code as dining, or as lodging if charged to the room. Shows and casino charges code separately.'
+- id: luxor-las-vegas
+  name: Luxor Las Vegas
+  aliases: [luxor hotel]
+  domains: [luxor.mgmresorts.com]
+  category: travel.hotels
+  ambiguity:
+    may_code_as: [dining, entertainment]
+    note: 'Restaurants inside a hotel may code as dining, or as lodging if charged to the room. Shows and casino charges code separately.'
+- id: new-york-new-york-hotel
+  name: New York-New York Hotel
+  aliases: [new york new york las vegas]
+  domains: [newyorknewyork.mgmresorts.com]
+  category: travel.hotels
+  ambiguity:
+    may_code_as: [dining, entertainment]
+    note: 'Restaurants inside a hotel may code as dining, or as lodging if charged to the room. Shows and casino charges code separately.'
+- id: harrahs
+  name: Harrah's
+  category: travel.hotels
+  ambiguity:
+    may_code_as: [dining, entertainment]
+    note: 'Restaurants inside a hotel may code as dining, or as lodging if charged to the room. Shows and casino charges code separately.'
+- id: fontainebleau-las-vegas
+  name: Fontainebleau Las Vegas
+  domains: [fontainebleaulasvegas.com]
+  category: travel.hotels
+  ambiguity:
+    may_code_as: [dining, entertainment]
+    note: 'Restaurants inside a hotel may code as dining, or as lodging if charged to the room. Shows and casino charges code separately.'
+- id: resorts-world-las-vegas
+  name: Resorts World Las Vegas
+  domains: [rwlasvegas.com]
+  category: travel.hotels
+  ambiguity:
+    may_code_as: [dining, entertainment]
+    note: 'Restaurants inside a hotel may code as dining, or as lodging if charged to the room. Shows and casino charges code separately.'
+- id: flamingo-las-vegas
+  name: Flamingo Las Vegas
+  category: travel.hotels
+  ambiguity:
+    may_code_as: [dining, entertainment]
+    note: 'Restaurants inside a hotel may code as dining, or as lodging if charged to the room. Shows and casino charges code separately.'
+- id: paris-las-vegas
+  name: Paris Las Vegas
+  category: travel.hotels
+  ambiguity:
+    may_code_as: [dining, entertainment]
+    note: 'Restaurants inside a hotel may code as dining, or as lodging if charged to the room. Shows and casino charges code separately.'
+
+# Airlines and travel agencies
+- id: cheaptickets
+  name: CheapTickets
+  domains: [cheaptickets.com]
+  category: travel
+  note: "Codes as a travel agency, so airline- and hotel-direct bonuses don't apply."
+- id: hoteltonight
+  name: HotelTonight
+  aliases: [hotel tonight]
+  domains: [hoteltonight.com]
+  category: travel
+  note: "Codes as a travel agency, so hotel-direct bonuses don't apply."
+- id: united-vacations
+  name: United Vacations
+  domains: [vacations.united.com]
+  category: travel
+  note: "Codes as a travel agency, so airline- and hotel-direct bonuses don't apply."
+- id: apple-vacations
+  name: Apple Vacations
+  domains: [applevacations.com]
+  category: travel
+  note: "Codes as a travel agency, so airline- and hotel-direct bonuses don't apply."
+
+# Car sharing, parking, tolls and transit
+- id: turo
+  name: Turo
+  domains: [turo.com]
+  category: other
+  ambiguity:
+    may_code_as: [travel.car_rental]
+    note: "It's car sharing, rented from the car's owner."
+- id: zipcar
+  name: Zipcar
+  domains: [zipcar.com]
+  category: other
+  ambiguity:
+    may_code_as: [travel.car_rental]
+    note: "It's car sharing, billed by the hour or the day."
+- id: ace-parking
+  name: Ace Parking
+  domains: [aceparking.com]
+  category: transit.parking
+  note: Parking's category code is 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't.
+- id: wallypark
+  name: WallyPark
+  aliases: [wally park]
+  domains: [wallypark.com]
+  category: transit.parking
+  note: Parking's category code is 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't.
+- id: parkchicago
+  name: ParkChicago
+  aliases: [park chicago]
+  domains: [parkchicago.com]
+  category: transit.parking
+  note: Parking's category code is 7523. Amex and Chase count parking as transit; U.S. Bank's ground transportation doesn't.
+- id: pikepass
+  name: PikePass
+  aliases: [pike pass]
+  domains: [pikepass.com]
+  category: transit.tolls
+  note: Tolls' category code is 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations.
+- id: good-to-go
+  name: Good To Go! Pass
+  aliases: [good to go tolls]
+  domains: [mygoodtogo.com]
+  category: transit.tolls
+  note: Tolls' category code is 4784. Amex and Chase count tolls as transit; U.S. Bank's ground transportation leaves out toll stations.
+
+# Movie theaters, tickets and amusement parks
+- id: fanatics-sportsbook
+  name: Fanatics Sportsbook
+  aliases: [fanatics betting]
+  category: other
+  note: "Sports betting, not Fanatics' clothing store."
+
+# Arenas and stadiums
+- id: state-farm-arena
+  name: State Farm Arena
+  domains: [statefarmarena.com]
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: state-farm-stadium
+  name: State Farm Stadium
+  domains: [statefarmstadium.com]
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: allstate-arena
+  name: Allstate Arena
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: metlife-stadium
+  name: MetLife Stadium
+  domains: [metlifestadium.com]
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: levis-stadium
+  name: Levi's Stadium
+  domains: [levisstadium.com]
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: target-field
+  name: Target Field
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: target-center
+  name: Target Center
+  domains: [targetcenter.com]
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: t-mobile-park
+  name: T-Mobile Park
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: t-mobile-arena
+  name: T-Mobile Arena
+  domains: [t-mobilearena.com]
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: delta-center
+  name: Delta Center
+  domains: [deltacenter.com]
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: united-center
+  name: United Center
+  domains: [unitedcenter.com]
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: american-airlines-center
+  name: American Airlines Center
+  domains: [americanairlinescenter.com]
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: spectrum-center
+  name: Spectrum Center
+  domains: [spectrumcentercharlotte.com]
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: xfinity-mobile-arena
+  name: Xfinity Mobile Arena
+  domains: [xfinitymobilearena.com]
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: at-and-t-stadium
+  name: AT&T Stadium
+  domains: [attstadium.com]
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: little-caesars-arena
+  name: Little Caesars Arena
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: enterprise-center
+  name: Enterprise Center
+  domains: [enterprisecenter.com]
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+- id: smoothie-king-center
+  name: Smoothie King Center
+  domains: [smoothiekingcenter.com]
+  category: entertainment
+  ambiguity:
+    may_code_as: [dining]
+    note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+
+# Subscriptions and digital goods
+- id: weightwatchers
+  name: WeightWatchers
+  aliases: [weight watchers]
+  domains: [weightwatchers.com]
+  category: other
+  ambiguity:
+    may_code_as: [fitness]
+    note: Most cards give a WeightWatchers membership no bonus. U.S. Bank lists it under gyms and fitness centers.
