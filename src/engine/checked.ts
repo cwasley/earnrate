@@ -51,12 +51,35 @@ function checkedOn(
     : { day: reviewed, by: 'review', reviewed }
 }
 
-const fullPass = (card: Checkable, catalog: CheckCatalog) =>
-  validPass(
-    catalog.checks,
-    { id: card.id, evidence: checkedEvidence(catalog, card) },
-    'full',
-  )
+// Hashing a card's quotes is slow, and a ranking asks once per card. `from` is
+// all a pass depends on besides the quotes: anything new there, or a new
+// checks object or list of quotes, works it out again.
+type KeptPass = { from: unknown[]; pass: CheckPass | null }
+const fullPasses = new WeakMap<object, WeakMap<object, KeptPass>>()
+
+function fullPass(card: Checkable, catalog: CheckCatalog): CheckPass | null {
+  const { checks, cards, perks, protections, travelSites } = catalog
+  const full = checks?.cards[card.id]?.full
+  if (!checks || !full) return null
+  const listed = cards.some((c) => c.id === card.id)
+  const from = [
+    card.id,
+    listed,
+    full,
+    full.hash,
+    perks,
+    protections,
+    travelSites,
+  ]
+  let byQuotes = fullPasses.get(checks)
+  if (!byQuotes) fullPasses.set(checks, (byQuotes = new WeakMap()))
+  const kept = byQuotes.get(card.evidence)
+  if (kept?.from.every((v, i) => v === from[i])) return kept.pass
+  const evidence = checkedEvidence(catalog, card)
+  const pass = validPass(checks, { id: card.id, evidence }, 'full')
+  byQuotes.set(card.evidence, { from, pass })
+  return pass
+}
 
 export const cardChecked = (card: Checkable, catalog: CheckCatalog) =>
   checkedOn(card.last_verified, fullPass(card, catalog))
