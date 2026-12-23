@@ -119,11 +119,12 @@
           turkey-hill-minit-markets,
           united-dairy-farmers,
           ampm,
+          puma-energy,
           bp-pulse,
           mercedes-benz-charging,
           pilot-flying-j,
         ]
-      summary: "Gas and EV charging: 10 stores earnrate didn't know."
+      summary: "Gas and EV charging: 11 stores earnrate didn't know."
     - cause: addition
       merchants:
         [
@@ -196,9 +197,7 @@
           calvin-klein,
           tommy-hilfiger,
           ralph-lauren,
-          michael-kors,
           tory-burch,
-          kate-spade,
           vineyard-vines,
           brooks-brothers,
           lands-end,
@@ -218,12 +217,12 @@
           vuori,
           alo-yoga,
           fabletics,
-          boot-barn,
-          lids,
           puma,
+          bombas,
+          revolve,
           ashley-stewart,
         ]
-      summary: "Clothing: 30 stores earnrate didn't know."
+      summary: "Clothing: 28 stores earnrate didn't know."
     - cause: addition
       merchants:
         [
@@ -265,11 +264,9 @@
           fanatics,
           nfl-shop,
           meundies,
-          bombas,
           quince,
           stitch-fix,
           thredup,
-          revolve,
           fashion-nova,
           ruggable,
           1-800-flowers,
@@ -283,11 +280,9 @@
           1-800-contacts,
           dollar-shave-club,
           the-farmers-dog,
-          purple-mattress,
-          casper-mattress,
           saatva,
         ]
-      summary: "Online stores: 26 stores earnrate didn't know."
+      summary: "Online stores: 22 stores earnrate didn't know."
     - cause: addition
       merchants:
         [
@@ -296,6 +291,8 @@
           pottery-barn,
           pottery-barn-kids,
           west-elm,
+          purple-mattress,
+          casper-mattress,
           arhaus,
           lovesac,
           sleep-number,
@@ -305,7 +302,7 @@
           do-it-best,
           northern-tool,
         ]
-      summary: "Furniture and home improvement: 13 stores earnrate didn't know."
+      summary: "Furniture and home improvement: 15 stores earnrate didn't know."
     - cause: addition
       merchants:
         [
@@ -489,9 +486,8 @@
           linkedin-ads,
           tiktok-ads,
           microsoft-advertising,
-          wb-mason,
         ]
-      summary: "Software and office supplies: 23 stores earnrate didn't know."
+      summary: "Software: 22 stores earnrate didn't know."
     - cause: addition
       merchants:
         [
@@ -516,6 +512,20 @@
       merchants: [marriott, wyndham, choice-hotels, best-western]
       field: aliases
       summary: "More of each hotel group's brands find the group, such as Autograph Collection, Gaylord Hotels, Hawthorn Suites, WoodSpring Suites and SureStay."
+    - cause: correction
+      cards: [amex-business-gold, amex-marriott-bonvoy-business]
+      summary: Google Fi earns these cards' everyday rate, not their 4x on wireless phone service, as American Express's terms say.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
+    - cause: wording
+      card: amex-business-platinum
+      field: credits.wireless.note
+      summary: The wireless credit's note now says it doesn't count Google Fi, as American Express's terms say.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0#offer-terms
+    - cause: correction
+      card: capital-one-savor
+      field: rules.entertainment
+      summary: Tickets from AXS, viagogo, TickPick, Gametime, TodayTix, Tickets.com and Broadway.com earn 1%, not 3%. Capital One's terms pay 1% on entertainment bought through a third-party site.
+      source: https://disclosures.capitalone.com/disclosure.43007.en-US.html
 
 - version: '2026.12.22.2'
   date: 2026-12-22

@@ -83,14 +83,33 @@ function lookup(
   return null
 }
 
-// Merchants known by an everyday word that, alone, means them: "Budget" is
+// Merchants known by a name that, alone, means them but other businesses
+// also start with (an everyday word, a place, a family name): "Budget" is
 // the car rental company, "Budget Inn" isn't. Not aliases in data/merchants:
 // an alias also matches the start of a longer name, in installed iPhone
 // apps too.
 const WHOLE_NAMES: Record<string, string> = {
+  'alabama power': 'alabama-power',
+  ampm: 'ampm',
   'b&h': 'bh-photo',
   budget: 'budget',
+  'cedar point': 'cedar-point',
+  cicis: 'cicis-pizza',
+  'columbia gas': 'columbia-gas',
+  crutchfield: 'crutchfield',
+  'hershey park': 'hersheypark',
+  'lands end': 'lands-end',
+  levis: 'levis',
   national: 'national-car-rental',
+  'new balance': 'new-balance',
+  patagonia: 'patagonia',
+  puma: 'puma',
+  rubios: 'rubios',
+  'sea world': 'seaworld',
+  'swiss air': 'swiss-international-air-lines',
+  'washington gas': 'washington-gas',
+  'washington post': 'the-washington-post',
+  'west elm': 'west-elm',
   youtube: 'youtube-premium',
   'youtube.com': 'youtube-premium',
 }

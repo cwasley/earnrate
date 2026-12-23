@@ -2024,7 +2024,7 @@
     may_code_as: [convenience_store]
     note: United Dairy Farmers is a gas station with a convenience store. A location without fuel pumps may code as a convenience store.
 - id: ampm
-  name: ampm
+  name: ampm Convenience Store
   domains: [ampm.com]
   category: gas
   ambiguity:
@@ -2070,7 +2070,8 @@
     may_code_as: [dining]
     note: Fast-casual chains can post as fast food (category code 5814) or as a restaurant (5812); a statement shows which.
 - id: rubios
-  name: Rubio's
+  name: Rubio's Coastal Grill
+  aliases: [rubios fresh mexican grill]
   domains: [rubios.com]
   category: dining.fast_food
   ambiguity:
@@ -2203,7 +2204,8 @@
     may_code_as: [sporting_goods]
     note: L.L.Bean sells outdoor clothing and gear. Check your statement before counting on a sporting goods bonus there.
 - id: patagonia
-  name: Patagonia
+  name: Patagonia Clothing
+  aliases: [patagonia store, patagonia outlet]
   domains: [patagonia.com]
   category: clothing
   ambiguity:
@@ -2311,7 +2313,8 @@
     category: online_retail
   note: 'A shoe store, with no bonus category in store. Its website counts as online retail.'
 - id: new-balance
-  name: New Balance
+  name: New Balance Shoes
+  aliases: [new balance store, new balance outlet]
   domains: [newbalance.com]
   category: other
   online:
@@ -2498,7 +2501,8 @@
     may_code_as: [other]
     note: 'Sells furniture and housewares, and a bank may not count it as a furniture store. Check your statement before counting on a furniture bonus.'
 - id: west-elm
-  name: West Elm
+  name: West Elm Furniture
+  aliases: [west elm store, west elm kids]
   domains: [westelm.com]
   category: furniture
   ambiguity:

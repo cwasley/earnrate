@@ -71,6 +71,76 @@ describe("a name that starts with another company's", () => {
   })
 })
 
+describe('a store a bank may count as another kind', () => {
+  test.each([
+    ['Purple Mattress', 'furniture', 'online_retail'],
+    ['Casper Mattress', 'furniture', 'online_retail'],
+    ['Revolve Clothing', 'clothing', 'online_retail'],
+    ['Bombas', 'clothing', 'online_retail'],
+    ['Toys R Us', 'toy_store', 'department_store'],
+    ['WeightWatchers', 'other', 'fitness'],
+    ['CenturyLink', 'tv_internet', 'phone'],
+  ])('%s is %s, and may code as %s', (typed, category, mayCodeAs) => {
+    expect(find(typed)).toMatchObject({
+      category,
+      ambiguity: { mayCodeAs: [mayCodeAs] },
+      confidence: 'medium',
+    })
+  })
+
+  test('Quince sells only online', () => {
+    expect(find('Quince Clothing')).toMatchObject({
+      category: 'online_retail',
+      channel: 'online',
+    })
+  })
+})
+
+describe('a name other businesses also start with counts only typed whole', () => {
+  test.each([
+    ['Puma', 'puma', 'Puma Tires'],
+    ['West Elm', 'west-elm', 'West Elm Street Deli'],
+    ['Cedar Point', 'cedar-point', 'Cedar Point Dental'],
+    ["Rubio's", 'rubios', "Rubio's Tires"],
+    ['ampm', 'ampm', 'AMPM Plumbing'],
+    ['Washington Gas', 'washington-gas', 'Washington Gas Station'],
+    ['Columbia Gas', 'columbia-gas', 'Columbia Gas Station'],
+    ['Alabama Power', 'alabama-power', 'Alabama Power Equipment'],
+    ['Patagonia', 'patagonia', 'Patagonia Grill'],
+    ['Crutchfield', 'crutchfield', 'Crutchfield Dental'],
+    ["Levi's", 'levis', "Levi's Barber Shop"],
+    ["Lands' End", 'lands-end', 'Lands End Marina'],
+    ['New Balance', 'new-balance', 'New Balance Yoga'],
+    ['Cicis', 'cicis-pizza', 'Cicis Nails'],
+    ['Sea World', 'seaworld', 'Sea World Nails'],
+    ['Hershey Park', 'hersheypark', 'Hershey Park Dental'],
+    ['Swiss Air', 'swiss-international-air-lines', 'Swiss Air Conditioning'],
+    ['Washington Post', 'the-washington-post', 'Washington Post Office'],
+  ])('%s is %s, but "%s" is not', (typed, id, other) => {
+    expect(find(typed).merchantId).toBe(id)
+    expect(find(other).source).toBe('none')
+  })
+
+  test.each([
+    ['puma.com', 'puma'],
+    ['Puma Outlet', 'puma'],
+    ['westelm.com', 'west-elm'],
+    ['Cedar Point Amusement Park', 'cedar-point'],
+    ['Columbia Gas of Ohio', 'columbia-gas'],
+    ['Washington Gas Light Company', 'washington-gas'],
+    ['West Elm in store', 'west-elm'],
+  ])('%s still finds %s', (typed, id) => {
+    expect(find(typed).merchantId).toBe(id)
+  })
+
+  test('Puma Energy is a gas station', () => {
+    expect(find('Puma Energy')).toMatchObject({
+      merchantId: 'puma-energy',
+      category: 'gas',
+    })
+  })
+})
+
 describe('a name too common, or too unclear, to take for a store', () => {
   test.each([
     'AAA Plumbing',
@@ -88,6 +158,14 @@ describe('a name too common, or too unclear, to take for a store', () => {
     'Zoom Tan',
     'Seafood City Restaurant',
     'Fresh Market Cafe',
+    '99 Restaurant Supply',
+    'Blue Bottle Liquor',
+    "Knott's Hardware",
+    'Boot Barn',
+    'Lids',
+    'Kate Spade',
+    'Michael Kors',
+    'W.B. Mason',
     'Progressive Field',
     'Nationwide Arena',
     'Shipt',
