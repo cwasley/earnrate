@@ -42,3 +42,10 @@
   Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'
   Cache-Control: no-transform
   X-Robots-Tag: noindex
+
+# Made-up deals for trying Deals in the iPhone app: no script and no request.
+# Nothing links here, and it stays out of the sitemap.
+/sample-deals
+  Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'
+  Cache-Control: no-transform
+  X-Robots-Tag: noindex

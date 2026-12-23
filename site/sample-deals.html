@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sample deals · earnrate</title>
+    <meta
+      name="description"
+      content="Made-up deals for trying Deals in the earnrate iPhone app. Nothing here is a real offer."
+    />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#9a5020" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
+    <meta name="apple-itunes-app" content="app-id=6837844691" />
+    <link rel="icon" href="/favicon.svg?v=2" />
+    <link rel="stylesheet" href="/pages.css" />
+    <style>
+      .sample {
+        list-style: none;
+        margin: 16px 0;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+      }
+      .sample li {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 2px 16px;
+        padding: 12px 14px;
+      }
+      .sample li + li {
+        border-top: 1px solid var(--line);
+      }
+      .sample h3,
+      .sample p {
+        margin: 0;
+        font-size: 17px;
+      }
+      .sample p {
+        font-weight: 600;
+        text-align: right;
+      }
+      .sample li > :nth-child(n + 3) {
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: 400;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- No script, and nothing loaded but this site's styles and icons
+         (MOVE_POLICY). The iPhone app reads the list below from exactly this
+         address: a deal needs its store, amount and Added or Not added, and
+         the heading their count. -->
+    <main>
+      <!--earnrate:header-->
+      <h1>Sample deals</h1>
+      <p class="answer">
+        For trying Deals in the earnrate iPhone app. The stores are made up, and
+        nothing here is a real offer.
+      </p>
+      <p>In Safari, tap Share, then earnrate. Nothing is saved.</p>
+      <h2>All deals (5)</h2>
+      <ul class="sample">
+        <li>
+          <h3>Copper Lantern Books</h3>
+          <p>10% back</p>
+          <span>9 days left</span>
+          <p>Added</p>
+        </li>
+        <li>
+          <h3>Fennel Street Bakery</h3>
+          <p>5% back</p>
+          <span>In store only</span>
+          <p>Not added</p>
+        </li>
+        <li>
+          <h3>Marigold Row Hardware</h3>
+          <p>$10 back</p>
+          <span>21 days left</span>
+          <p>Added</p>
+        </li>
+        <li>
+          <h3>Paper Heron Stationery</h3>
+          <p>15% back</p>
+          <span>Online only</span>
+          <p>Not added</p>
+        </li>
+        <li>
+          <h3>Tidewater Pet Pantry</h3>
+          <p>8% back</p>
+          <span>30 days left</span>
+          <p>Not added</p>
+        </li>
+      </ul>
+      <!--earnrate:footer-->
+    </main>
+  </body>
+</html>
