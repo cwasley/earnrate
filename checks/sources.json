@@ -83,7 +83,7 @@
       },
       "full": {
         "passed": "2026-12-23",
-        "hash": "51dd3e1d195e09e2",
+        "hash": "fec0de82e663b080",
         "by": "hand"
       }
     },
@@ -257,14 +257,14 @@
     },
     "amex-marriott-bonvoy-business": {
       "offers": {
-        "passed": "2026-12-21",
+        "passed": "2026-12-23",
         "hash": "318dd7c4be8edfb9",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
+        "passed": "2026-12-23",
         "hash": "73a34cc4a8faaa2f",
-        "by": "automatic"
+        "by": "hand"
       }
     },
     "amex-platinum": {
@@ -555,14 +555,14 @@
     },
     "capital-one-savor": {
       "offers": {
-        "passed": "2026-12-21",
+        "passed": "2026-12-23",
         "hash": "3f558d93977df84e",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
+        "passed": "2026-12-23",
         "hash": "0ce5d8e07d73b225",
-        "by": "automatic"
+        "by": "hand"
       }
     },
     "capital-one-spark-cash": {
