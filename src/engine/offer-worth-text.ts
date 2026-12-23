@@ -37,6 +37,10 @@ export const BONUS_NOT_COUNTED =
   "That's more than you spend, so it isn't counted."
 export const BONUS_UNLIKELY =
   "The bank likely won't give you its bonus, so it isn't counted."
+export const CREDITS_NOT_COUNTED =
+  "Statement credits and free nights aren't counted."
+export const CREDITS_TICKED =
+  'Counts only the statement credits and free nights you ticked.'
 
 // Beside the amount.
 export const againstText = (a: WorthAgainst): string | null =>
@@ -112,6 +116,10 @@ export function rangeEndText(monthly: number, twoYears: number): string {
     : `${lead} about even.`
 }
 
+// The same when only the years after the first don't hold there.
+export const yearEndText = (monthly: number, yearTwo: number) =>
+  `Closer to ${wholeDollars(monthly)} a month, each year after is ${short(yearTwo) ? `${wholeDollars(-yearTwo)} short` : 'about even'}.`
+
 // "None of $2,794/yr", "3 of 11 · $900/yr", or "1 of 3 · $130 over two years"
 // when the two years differ.
 export const creditsSummary = (
@@ -129,7 +137,7 @@ export const creditsSummary = (
           : `${wholeDollars(pickedTwoYears)} over two years`
       }`
 
-// "How this is worked out".
+// "How this is worked out", but for the line about credits.
 export function howWorthText(
   s: SpendingSummary,
   against: WorthAgainst,
@@ -152,7 +160,6 @@ export function howWorthText(
         ? ''
         : `, and covers its fee at ${wholeDollars(s.low.monthly)} and at ${month(s.top.monthly)}`
     }.`,
-    "Statement credits and free nights aren't counted.",
   ]
 }
 
@@ -172,6 +179,7 @@ export function worthSentence(p: {
   yearTwo: number
   needed: number | null // dollars of credits over two years
   ticked: boolean // some credits are counted already
+  detail: string | null // under "About even": where the amount doesn't hold
   bonusUnlikely: boolean
 }): string {
   const last = p.bonusUnlikely ? ` ${BONUS_UNLIKELY}` : ''
@@ -191,5 +199,5 @@ export function worthSentence(p: {
   const after = afterText(p.yearTwo)
   return `${lead}the ${p.name} comes out about ${wholeDollars(p.twoYears)} ahead${next} over two years: ${inYear(p.yearOne, 'in year one')}, then ${
     after === 'About even' ? 'about even' : after.replace('+', '')
-  } each year after.${last}`
+  } each year after.${p.detail === null ? '' : ` ${p.detail}`}${last}`
 }

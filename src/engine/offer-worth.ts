@@ -20,6 +20,8 @@ import {
   BONUS_NOT_COUNTED,
   BONUS_UNLIKELY,
   bonusTimeText,
+  CREDITS_NOT_COUNTED,
+  CREDITS_TICKED,
   creditsNeededText,
   creditsSummary,
   howWorthText,
@@ -30,6 +32,7 @@ import {
   thenText,
   VERDICT_TITLES,
   worthSentence,
+  yearEndText,
   type WorthAgainst,
   type WorthVerdict,
 } from './offer-worth-text.ts'
@@ -359,7 +362,7 @@ export function worthOffers(
     filters.noAnnualFee ||
     filters.only !== undefined ||
     (wallet.skipped_issuers ?? []).length > 0
-  const how = howWorthText(spending, against)
+  const how = [...howWorthText(spending, against), CREDITS_NOT_COUNTED]
   return {
     against,
     keep,
@@ -415,7 +418,7 @@ export type CardWorthBasis = {
   // member.
   membership: string | null
   eligibility: OfferEligibility
-  notes: string[]
+  notes: string[] // all but the one about credits: show CardWorthView's
 }
 
 // Null for a card the person holds, whose page asks about its yearly fee
@@ -569,6 +572,7 @@ export type CardWorthView = {
     }[]
   } | null
   sentence: string // the answer in words
+  notes: string[] // "How this is worked out"
 }
 
 const sum = (ns: number[]) => ns.reduce((t, n) => t + n, 0)
@@ -611,6 +615,15 @@ export function cardWorthView(
       : null
   // The end of the range, if any, where the amount shown doesn't hold.
   const end: RangeLevel = now.top.twoYears < now.low.twoYears ? 'top' : 'low'
+  const after: RangeLevel = now.top.yearTwo < now.low.yearTwo ? 'top' : 'low'
+  const evenDetail =
+    verdict !== 'even'
+      ? null
+      : !isAhead(now[end].twoYears)
+        ? rangeEndText(b.spending[end].monthly, now[end].twoYears)
+        : isAhead(yearTwo)
+          ? yearEndText(b.spending[after].monthly, now[after].yearTwo)
+          : null
   const total = Math.round(twoYears)
   const fees = Math.round(b.fees)
   const bonus = Math.round(counted)
@@ -635,9 +648,7 @@ export function cardWorthView(
         ? creditsNeededText(needed, chosen.length > 0)
         : verdict === 'not'
           ? notWorthText(twoYears)
-          : verdict === 'even' && !isAhead(now[end].twoYears)
-            ? rangeEndText(b.spending[end].monthly, now[end].twoYears)
-            : null,
+          : evenDetail,
     twoYears: total,
     yearOne: signedDollars(yearOne),
     yearAfter: afterText(yearTwo),
@@ -677,7 +688,14 @@ export function cardWorthView(
       yearTwo,
       needed,
       ticked: chosen.length > 0,
+      detail: evenDetail,
       bonusUnlikely: b.bonus?.unlikely === true,
     }),
+    notes: [
+      ...b.notes,
+      ...(b.credits.length === 0
+        ? []
+        : [chosen.length > 0 ? CREDITS_TICKED : CREDITS_NOT_COUNTED]),
+    ],
   }
 }

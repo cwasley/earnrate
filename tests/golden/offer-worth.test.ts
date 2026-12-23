@@ -518,4 +518,37 @@ describe('#67 is this card worth it for me', () => {
       )
     },
   )
+
+  goldenTest(
+    "#67p a card that only covers its fee at higher spending isn't worth keeping, and says where it stops",
+    () => {
+      const fee = { base_rate: 3, annual_fee: 100 }
+      const from = withCards([
+        made('no-offer-yet', fee),
+        made('small-offer', {
+          ...fee,
+          annual_fee: 80,
+          welcome_offer: { dollars: 1, spend: 3000, months: 3 },
+        }),
+        made('offer', {
+          ...fee,
+          welcome_offer: { dollars: 200, spend: 500, months: 3 },
+        }),
+      ])
+      const r = next(quicksilver, '500-to-1000', FILTERS, from)
+      expect(r.keep).toEqual([])
+      expect(r.bonus).toMatchObject([
+        { cardId: 'offer', then: 'Then may not cover its fee' },
+      ])
+      expect(r.leftOut.map((o) => o.cardId)).toEqual(['small-offer'])
+      const where = "Closer to $500 a month, it's about even."
+      const view = pageOf(from, quicksilver, 'no-offer-yet')
+      expect(view).toMatchObject({
+        verdict: 'even',
+        amount: '+$70',
+        detail: where,
+      })
+      expect(view.sentence.endsWith(where)).toBe(true)
+    },
+  )
 })

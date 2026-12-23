@@ -317,12 +317,21 @@ describe('a card page', () => {
       amount: '+$36',
       detail: "Closer to $2,000 a month, it's about even.",
     })
-    const short = {
-      ...view,
-      years: { ...view.years, low: { ...view.years.low, twoYears: -34 } },
-    }
-    expect(cardWorthView(short).detail).toBe(
+    const low = (years: object) =>
+      cardWorthView({
+        ...view,
+        bonus: null,
+        years: {
+          low: { ...view.years.low, twoYears: 40, yearTwo: 10, ...years },
+          middle: { yearOne: 60, yearTwo: 60, twoYears: 120 },
+          top: { yearOne: 90, yearTwo: 90, twoYears: 180 },
+        },
+      })
+    expect(low({ twoYears: -34 }).detail).toBe(
       "Closer to $2,000 a month, it's $34 short.",
+    )
+    expect(low({ yearTwo: -40 }).sentence).toMatch(
+      /then \$60 each year after\. Closer to \$2,000 a month, each year after is \$40 short\.$/,
     )
   })
 
@@ -366,6 +375,18 @@ describe('a card page', () => {
         }
       }
     expect(short).toBeGreaterThan(0)
+  })
+
+  test("the note about credits follows what's ticked", () => {
+    const basis = basisOf('chase-ihg-one-rewards-premier')
+    if (basis === null) throw new Error('no answer')
+    const not = "Statement credits and free nights aren't counted."
+    expect(cardWorthView(basis).notes).toContain(not)
+    const ticked = cardWorthView(basis, ['anniversary-night']).notes
+    expect(ticked).not.toContain(not)
+    expect(ticked).toContain(
+      'Counts only the statement credits and free nights you ticked.',
+    )
   })
 })
 
@@ -431,6 +452,7 @@ describe('the words', () => {
               yearTwo: n,
               needed: 40,
               ticked: false,
+              detail: null,
               bonusUnlikely: true,
             }) + notWorthText(n),
           ).not.toMatch(/[-−–]\s?\$|undefined|NaN/)
