@@ -326,48 +326,46 @@ describe('a card page', () => {
     )
   })
 
-  test('the amount of credits it says is needed is where the answer changes', () => {
-    const basis = basisOf('chase-sapphire-reserve')
-    if (basis === null) throw new Error('no answer')
-    const with_ = (yearly: number) =>
-      cardWorthView(
-        {
-          ...basis,
-          credits: [
-            {
-              id: 'one',
-              name: 'One',
-              worth: null,
-              yearOne: yearly,
-              yearTwo: yearly,
-              yearly,
-              membership: null,
-            },
-            {
-              id: 'rest',
-              name: 'Rest',
-              worth: null,
-              yearOne: 5000,
-              yearTwo: 5000,
-              yearly: 5000,
-              membership: null,
-            },
-          ],
-          bonus: null,
-          years: {
-            low: { yearOne: -300, yearTwo: -300, twoYears: -600 },
-            middle: { yearOne: -300, yearTwo: -300, twoYears: -600 },
-            top: { yearOne: -300, yearTwo: -300, twoYears: -600 },
-          },
-        },
-        ['one'],
-      )
-    expect(with_(312)).toMatchObject({
-      verdict: 'credits',
-      detail: "You'd need about $313 of them a year.",
-    })
-    expect(with_(313).verdict).toBe('even')
-    expect(with_(325).verdict).toBe('keep')
+  test('ticking credits worth what it says is needed always changes the answer', () => {
+    let short = 0
+    for (const id of [
+      'chase-sapphire-reserve',
+      'chase-united-explorer',
+      'chase-ihg-one-rewards-premier',
+      'amex-marriott-bonvoy-brilliant',
+      'amex-platinum',
+    ])
+      for (const range of ['under-500', '1000-to-2000'] as const) {
+        const basis = cardWorthBasis(
+          catalog,
+          holding([]),
+          id,
+          DATE,
+          spendingAmounts(catalog, { range }),
+        )
+        if (basis === null) throw new Error(`no answer for ${id}`)
+        const tiles = cardWorthView(basis).credits?.tiles ?? []
+        const needed = (picked: string[]) => {
+          const { detail, verdict } = cardWorthView(basis, picked)
+          return verdict === 'credits'
+            ? Number(/\$([\d,]+)/.exec(detail ?? '')?.[1]?.replace(',', ''))
+            : null
+        }
+        for (const first of [null, ...tiles]) {
+          const ticked = first === null ? [] : [first]
+          const need = needed(ticked.map((t) => t.id))
+          if (need === null) continue
+          short++
+          const rest = tiles.filter((t) => t !== first)
+          for (let set = 1; set < 1 << rest.length; set++) {
+            const more = rest.filter((_, i) => (set >> i) & 1)
+            const worth = more.reduce((t, c) => t + c.twoYears, 0)
+            const all = [...ticked, ...more].map((t) => t.id)
+            if (worth >= need) expect(needed(all)).toBeNull()
+          }
+        }
+      }
+    expect(short).toBeGreaterThan(0)
   })
 })
 
@@ -432,6 +430,7 @@ describe('the words', () => {
               yearOne: n,
               yearTwo: n,
               needed: 40,
+              ticked: false,
               bonusUnlikely: true,
             }) + notWorthText(n),
           ).not.toMatch(/[-−–]\s?\$|undefined|NaN/)

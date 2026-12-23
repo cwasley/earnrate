@@ -62,6 +62,7 @@ import {
   paidMembershipNeeds,
   roundCents,
   shortCardName,
+  wholeDollars,
 } from './text.ts'
 import { cardValuation } from './valuation.ts'
 
@@ -404,7 +405,7 @@ export type CardWorthBasis = {
   credits: {
     id: string
     name: string
-    worth: string | null
+    worth: string | null // "$120/yr", "$130 over two years" for one that ends
     yearOne: number
     yearTwo: number
     yearly: number // the tile's figure
@@ -511,21 +512,25 @@ export function cardWorthBasis(
     fees:
       (card.first_year_fee ?? card.annual_fee ?? 0) + (card.annual_fee ?? 0),
     bonus,
-    credits: choices(today).flatMap((c) =>
-      c.yearly === null || c.yearly <= 0
-        ? []
-        : [
-            {
-              id: c.id,
-              name: c.name,
-              worth: creditWorth(c),
-              yearOne: c.night ? 0 : c.yearly,
-              yearTwo: next.get(c.id) ?? 0,
-              yearly: c.yearly,
-              membership: paidMembershipFor(catalog, card.id, c.id),
-            },
-          ],
-    ),
+    credits: choices(today).flatMap((c) => {
+      if (c.yearly === null || c.yearly <= 0) return []
+      const yearOne = c.night ? 0 : c.yearly
+      const yearTwo = next.get(c.id) ?? 0
+      const ends = !c.night && Math.round(yearTwo) !== Math.round(yearOne)
+      return [
+        {
+          id: c.id,
+          name: c.name,
+          worth: ends
+            ? `${wholeDollars(yearOne + yearTwo)} over two years`
+            : creditWorth(c),
+          yearOne,
+          yearTwo,
+          yearly: c.yearly,
+          membership: paidMembershipFor(catalog, card.id, c.id),
+        },
+      ]
+    }),
     membership: missingMembership(card, paid),
     eligibility,
     notes: [
@@ -539,7 +544,8 @@ export type CardWorthView = {
   verdict: WorthVerdict
   title: string // "Just for the bonus"
   amount: string | null // "+$409", null for `credits` and `not`
-  // Under the title or amount: "You'd need about $898 of them a year."
+  // Under the title or amount: "You'd need about $1,796 of them over two
+  // years.", less what the ticked ones are worth.
   detail: string | null
   twoYears: number // whole dollars, as the amount says
   yearOne: string // "+$402"
@@ -557,6 +563,7 @@ export type CardWorthView = {
       id: string
       name: string
       worth: string | null
+      twoYears: number // whole dollars, what ticking it counts
       picked: boolean
       needs: string | null // "Needs paid Instacart+"
     }[]
@@ -596,9 +603,11 @@ export function cardWorthView(
       : isAhead(withCredits(b.credits).middle.twoYears)
         ? 'credits'
         : 'not')
+  // Two years' worth, since a night or a credit that ends isn't the same both
+  // years. Half a dollar under the line still rounds up to it (isAhead).
   const needed =
     verdict === 'credits'
-      ? Math.ceil((ABOUT_EVEN_DOLLARS - b.years.middle.twoYears) / 2)
+      ? Math.ceil(ABOUT_EVEN_DOLLARS - 0.5 - twoYears)
       : null
   // The end of the range, if any, where the amount shown doesn't hold.
   const end: RangeLevel = now.top.twoYears < now.low.twoYears ? 'top' : 'low'
@@ -623,7 +632,7 @@ export function cardWorthView(
         : signedDollars(twoYears),
     detail:
       needed !== null
-        ? creditsNeededText(needed)
+        ? creditsNeededText(needed, chosen.length > 0)
         : verdict === 'not'
           ? notWorthText(twoYears)
           : verdict === 'even' && !isAhead(now[end].twoYears)
@@ -642,6 +651,7 @@ export function cardWorthView(
             summary: creditsSummary(
               chosen.length,
               sum(chosen.map((c) => c.yearly)),
+              now.credits,
               b.credits.length,
               sum(b.credits.map((c) => c.yearly)),
             ),
@@ -649,6 +659,7 @@ export function cardWorthView(
               id: c.id,
               name: c.name,
               worth: c.worth,
+              twoYears: Math.round(c.yearOne + c.yearTwo),
               picked: picked.includes(c.id),
               needs:
                 c.membership === null
@@ -665,6 +676,7 @@ export function cardWorthView(
       yearOne,
       yearTwo,
       needed,
+      ticked: chosen.length > 0,
       bonusUnlikely: b.bonus?.unlikely === true,
     }),
   }

@@ -91,8 +91,9 @@ export function bestYearText(
     : `The best one ${sure ? 'would' : 'might'} add about ${wholeDollars(yearTwo)} a year${to}.`
 }
 
-export const creditsNeededText = (yearly: number) =>
-  `You'd need about ${wholeDollars(yearly)} of them a year.`
+// `more`: some are ticked already.
+export const creditsNeededText = (dollars: number, more: boolean) =>
+  `You'd need about ${wholeDollars(dollars)} ${more ? 'more' : 'of them'} over two years.`
 
 // Under "Not worth it for you".
 export const notWorthText = (twoYears: number) =>
@@ -111,16 +112,22 @@ export function rangeEndText(monthly: number, twoYears: number): string {
     : `${lead} about even.`
 }
 
-// "None of $2,794/yr", "3 of 11 · $900/yr".
+// "None of $2,794/yr", "3 of 11 · $900/yr", or "1 of 3 · $130 over two years"
+// when the two years differ.
 export const creditsSummary = (
   picked: number,
   pickedYearly: number,
+  pickedTwoYears: number,
   count: number,
   yearly: number,
 ) =>
   picked === 0
     ? `None of ${wholeDollars(yearly)}/yr`
-    : `${String(picked)} of ${String(count)} · ${wholeDollars(pickedYearly)}/yr`
+    : `${String(picked)} of ${String(count)} · ${
+        Math.round(pickedTwoYears) === Math.round(pickedYearly * 2)
+          ? `${wholeDollars(pickedYearly)}/yr`
+          : `${wholeDollars(pickedTwoYears)} over two years`
+      }`
 
 // "How this is worked out".
 export function howWorthText(
@@ -163,7 +170,8 @@ export function worthSentence(p: {
   twoYears: number
   yearOne: number
   yearTwo: number
-  needed: number | null // dollars of credits a year
+  needed: number | null // dollars of credits over two years
+  ticked: boolean // some credits are counted already
   bonusUnlikely: boolean
 }): string {
   const last = p.bonusUnlikely ? ` ${BONUS_UNLIKELY}` : ''
@@ -171,7 +179,7 @@ export function worthSentence(p: {
   const beside = againstText(p.against)
   const next = beside === null ? '' : ` ${beside}`
   if (p.verdict === 'credits')
-    return `${lead}the ${p.name} pays off${next} only if you'd use about ${wholeDollars(p.needed ?? 0)} of its credits a year.${last}`
+    return `${lead}the ${p.name} pays off${next} only if you'd use about ${wholeDollars(p.needed ?? 0)} ${p.ticked ? 'more ' : ''}of its credits over two years.${last}`
   if (p.verdict === 'not')
     return `${lead}the ${p.name} ${
       Math.round(p.twoYears) < 0

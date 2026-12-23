@@ -155,7 +155,7 @@ describe('#67 is this card worth it for me', () => {
         verdict: 'credits',
         title: 'Only if you use its credits',
         amount: null,
-        detail: "You'd need about $898 of them a year.",
+        detail: "You'd need about $1,796 of them over two years.",
         bonusLine: "That's more than you spend, so it isn't counted.",
         fees: 1790,
       })
@@ -342,6 +342,56 @@ describe('#67 is this card worth it for me', () => {
     for (const o of today.offers) expect(plans.get(o.cardId)).toEqual(o.plan)
     expect(r.keep[0]?.cardId).toBe('capital-one-venture')
   })
+
+  goldenTest(
+    "#67k the credits needed are two years' worth, and ticking that much changes the answer",
+    () => {
+      const credit = (id: string, extra: object) => ({
+        id,
+        match: { merchants: ['instacart'] },
+        amount: 10,
+        period: 'month',
+        ...extra,
+      })
+      const from = withCards([
+        made('credits', {
+          annual_fee: 150,
+          first_year_fee: 0,
+          credits: [
+            credit('ends', { valid_to: '2027-12-31' }),
+            credit('stays', { amount: 5 }),
+          ],
+        }),
+      ])
+      const none = pageOf(from, quicksilver, 'credits')
+      expect(none).toMatchObject({
+        verdict: 'credits',
+        detail: "You'd need about $175 of them over two years.",
+        credits: {
+          summary: 'None of $180/yr',
+          tiles: [
+            { id: 'ends', worth: '$130 over two years', twoYears: 130 },
+            { id: 'stays', worth: '$60/yr', twoYears: 120 },
+          ],
+        },
+      })
+      expect(none.sentence).toContain(
+        "only if you'd use about $175 of its credits over two years.",
+      )
+      const one = pageOf(from, quicksilver, 'credits', ['ends'])
+      expect(one).toMatchObject({
+        verdict: 'credits',
+        detail: "You'd need about $45 more over two years.",
+        credits: { summary: '1 of 2 · $130 over two years' },
+      })
+      expect(one.sentence).toContain(
+        "only if you'd use about $45 more of its credits over two years.",
+      )
+      expect(
+        pageOf(from, quicksilver, 'credits', ['ends', 'stays']).verdict,
+      ).toBe('even')
+    },
+  )
 
   goldenTest(
     "#67l a card worth keeping without its bonus ranks by that, so you're not told you don't need one",
