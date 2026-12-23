@@ -528,7 +528,7 @@
     - cause: correction
       card: capital-one-savor
       field: rules.entertainment
-      summary: Tickets from AXS, viagogo, TickPick, Gametime, TodayTix, Tickets.com and Broadway.com earn 1%, not 3%. Capital One's terms pay 1% on entertainment bought through a third-party site.
+      summary: Tickets from AXS, viagogo, TickPick, Gametime, TodayTix, Tickets.com, Broadway.com, Fandango and Atom Tickets earn 1%, not 3%. Capital One's terms pay 1% on entertainment bought through a third-party site.
       source: https://disclosures.capitalone.com/disclosure.43007.en-US.html
 
 - version: '2026.12.22.2'

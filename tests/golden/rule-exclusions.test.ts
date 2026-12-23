@@ -41,6 +41,8 @@ describe("rules that leave out what the issuer's terms exclude", () => {
     'TodayTix',
     'Tickets.com',
     'Broadway.com',
+    'Fandango',
+    'Atom Tickets',
   ])(
     'Savor earns 1%% on tickets from %s, a third-party ticket site',
     (merchant) => {
@@ -51,12 +53,15 @@ describe("rules that leave out what the issuer's terms exclude", () => {
     },
   )
 
-  goldenTest('Savor keeps 3% on entertainment bought from the promoter', () => {
-    expect(earns('capital-one-savor', 'Live Nation')).toEqual({
-      rate: 3,
-      rule: 'entertainment',
-    })
-  })
+  goldenTest.each(['Live Nation', 'AMC', 'Regal'])(
+    'Savor keeps 3%% on entertainment bought from %s itself',
+    (merchant) => {
+      expect(earns('capital-one-savor', merchant)).toEqual({
+        rate: 3,
+        rule: 'entertainment',
+      })
+    },
+  )
 
   goldenTest.each(['pub', 'nightclub'])(
     "Marriott Bevy keeps 4x at a %s, with Amex's nightclub exclusion as a condition",

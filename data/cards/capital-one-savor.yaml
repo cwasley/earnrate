@@ -73,6 +73,8 @@ rules:
             todaytix,
             tickets-com,
             broadway-com,
+            fandango,
+            atom-tickets,
           ],
       }
     rate: 3
