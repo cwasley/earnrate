@@ -71,7 +71,8 @@ const CARD_OPTIONS = `Options:
                              --milestone-spent spend-15k=9000. Repeat for each.
   --bonus-opened <date>      Track a welcome bonus: the day the account opened
                              (YYYY-MM-DD). Spending needed and the deadline
-                             default to the card's published offer.
+                             stay as you set them, or default to the card's
+                             published offer.
   --bonus-spent <dollars>    Spending toward it so far. Default 0.
   --bonus-spend <dollars>    The spending needed, if your offer differs.
   --bonus-by <date>          The deadline, if your offer differs.

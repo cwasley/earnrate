@@ -230,7 +230,7 @@ const cardFields = {
     .nullable()
     .optional()
     .describe(
-      "A welcome bonus the user is working toward, so purchases recorded on this card count toward it and answers can favor it. It needs the day the user opened the account; spending needed and the deadline default to the card's published offer. null stops tracking it.",
+      "A welcome bonus the user is working toward, so purchases recorded on this card count toward it and answers can favor it. It needs the day the user opened the account; spending needed and the deadline stay as the user set them, or default to the card's published offer. null stops tracking it.",
     ),
   bonusReceived: z
     .union([MonthInput, z.literal('none')])
