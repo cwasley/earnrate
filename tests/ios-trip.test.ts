@@ -72,7 +72,7 @@ describe('the trip page', () => {
         'Primary',
         'Chase Sapphire Preferred · up to $60,000',
       ],
-      ['phone', 'Phone', null, 'None of your cards has it'],
+      ['phone', 'Phone', null, 'earnrate has none on file'],
     ])
     expect(
       a.credits.map((c) => [c.cardId, c.figure, c.name, c.detail]),
@@ -189,7 +189,7 @@ describe('the trip page', () => {
     expect(a.fee?.title).toBe('Highest rates, with an annual fee')
     expect(a.fee?.text).toBe('Flights 8% · Hotels 12% · Cruises 8%')
     expect(a.coverage.map((c) => [c.tag, c.line])).toEqual([
-      [null, '9 cards with primary coverage'],
+      [null, '8 cards with primary coverage'],
       [null, '12 cards cover it'],
     ])
     expect(a.credits).toEqual([])

@@ -9,6 +9,7 @@ verified_by: claude
 source_urls:
   - https://creditcards.wellsfargo.com/active-cash-credit-card/
   - https://www.wellsfargo.com/credit-cards/active-cash/terms/
+  - https://www.wellsfargo.com/credit-cards/active-cash/guide-to-benefits/
 base_rate: 2
 annual_fee: 0
 foreign_transaction_fee: 3
