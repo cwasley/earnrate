@@ -1916,6 +1916,14 @@
   ambiguity:
     may_code_as: [tv_internet]
     note: C Spire sells cell service and home internet. A wireless bill is cell phone service; a home internet bill is TV and internet service.
+- id: centurylink
+  name: CenturyLink
+  aliases: [century link]
+  domains: [centurylink.com]
+  category: tv_internet
+  ambiguity:
+    may_code_as: [phone]
+    note: CenturyLink sells home internet and home phone. U.S. Bank lists it under cell phone service, so check your statement before counting on an internet bonus.
 
 # Drugstores and mail-order pharmacies
 - id: express-scripts
@@ -2216,6 +2224,20 @@
   ambiguity:
     may_code_as: [sporting_goods]
     note: Columbia Sportswear sells outdoor clothing and gear. Check your statement before counting on a sporting goods bonus there.
+- id: bombas
+  name: Bombas
+  domains: [bombas.com]
+  category: clothing
+  ambiguity:
+    may_code_as: [online_retail]
+    note: Bombas has a few stores of its own and sells mostly online, so a bank may code it as an online store instead of a clothing store.
+- id: revolve
+  name: Revolve Clothing
+  domains: [revolve.com]
+  category: clothing
+  ambiguity:
+    may_code_as: [online_retail]
+    note: Revolve has a few stores of its own and sells mostly online, so a bank may code it as an online store instead of a clothing store.
 
 # Specialty stores
 - id: skechers
@@ -2389,7 +2411,9 @@
   category: toy_store
   online:
     category: online_retail
-  note: A toy store. Its website counts as online retail.
+  ambiguity:
+    may_code_as: [department_store]
+    note: Many Toys"R"Us shops are inside a Macy's, where a purchase may code as a department store. Its website counts as online retail.
 - id: american-girl
   name: American Girl
   domains: [americangirl.com]
@@ -2420,21 +2444,6 @@
   note: A pet store. Its website counts as online retail.
 
 # Online stores
-- id: purple-mattress
-  name: Purple Mattress
-  domains: [purple.com]
-  category: online_retail
-  ambiguity:
-    may_code_as: [furniture]
-    note: 'Purple sells mostly online, but a bank may code it as a furniture store (category code 5712). A statement shows which.'
-- id: casper-mattress
-  name: Casper Mattress
-  aliases: [casper sleep]
-  domains: [casper.com]
-  category: online_retail
-  ambiguity:
-    may_code_as: [furniture]
-    note: 'Casper sells mostly online, but a bank may code it as a furniture store (category code 5712). A statement shows which.'
 - id: saatva
   name: Saatva
   domains: [saatva.com]
@@ -2444,6 +2453,21 @@
     note: 'Saatva sells mostly online, but a bank may code it as a furniture store (category code 5712). A statement shows which.'
 
 # Furniture and home improvement
+- id: purple-mattress
+  name: Purple Mattress
+  domains: [purple.com]
+  category: furniture
+  ambiguity:
+    may_code_as: [online_retail]
+    note: 'Purple has its own showrooms and sells online, so a bank may code it as an online store instead of a furniture store (category code 5712). A statement shows which.'
+- id: casper-mattress
+  name: Casper Mattress
+  aliases: [casper sleep]
+  domains: [casper.com]
+  category: furniture
+  ambiguity:
+    may_code_as: [online_retail]
+    note: 'Casper has its own showrooms and sells online, so a bank may code it as an online store instead of a furniture store (category code 5712). A statement shows which.'
 - id: crate-and-barrel
   name: Crate & Barrel
   aliases: [crate and barrel]
@@ -2868,3 +2892,13 @@
   ambiguity:
     may_code_as: [dining]
     note: 'Concession stands and stadium restaurants usually code as the venue (entertainment), not as restaurants.'
+
+# Subscriptions and digital goods
+- id: weightwatchers
+  name: WeightWatchers
+  aliases: [weight watchers]
+  domains: [weightwatchers.com]
+  category: other
+  ambiguity:
+    may_code_as: [fitness]
+    note: Most cards give a WeightWatchers membership no bonus. U.S. Bank lists it under gyms and fitness centers.

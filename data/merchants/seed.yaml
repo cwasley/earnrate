@@ -4329,11 +4329,6 @@
   name: Breezeline
   domains: [breezeline.com]
   category: tv_internet
-- id: centurylink
-  name: CenturyLink
-  aliases: [century link]
-  domains: [centurylink.com]
-  category: tv_internet
 - id: quantum-fiber
   name: Quantum Fiber
   domains: [quantumfiber.com]
@@ -4685,17 +4680,9 @@
   aliases: [polo ralph lauren]
   domains: [ralphlauren.com]
   category: clothing
-- id: michael-kors
-  name: Michael Kors
-  domains: [michaelkors.com]
-  category: clothing
 - id: tory-burch
   name: Tory Burch
   domains: [toryburch.com]
-  category: clothing
-- id: kate-spade
-  name: Kate Spade
-  domains: [katespade.com]
   category: clothing
 - id: vineyard-vines
   name: Vineyard Vines
@@ -4758,14 +4745,6 @@
   name: Fabletics
   domains: [fabletics.com]
   category: clothing
-- id: boot-barn
-  name: Boot Barn
-  domains: [bootbarn.com]
-  category: clothing
-- id: lids
-  name: Lids
-  domains: [lids.com]
-  category: clothing
 - id: puma
   name: Puma
   domains: [us.puma.com]
@@ -4798,10 +4777,6 @@
   name: MeUndies
   domains: [meundies.com]
   category: online_retail
-- id: bombas
-  name: Bombas
-  domains: [bombas.com]
-  category: online_retail
 - id: quince
   name: Quince Clothing
   aliases: [quince online store]
@@ -4815,10 +4790,6 @@
 - id: thredup
   name: ThredUp
   domains: [thredup.com]
-  category: online_retail
-- id: revolve
-  name: Revolve Clothing
-  domains: [revolve.com]
   category: online_retail
 - id: fashion-nova
   name: Fashion Nova
@@ -5168,7 +5139,7 @@
   domains: [universalorlando.com, universalstudioshollywood.com]
   category: entertainment.amusement_parks
 
-# Software and office supplies
+# Software
 - id: adobe
   name: Adobe Creative Cloud
   aliases: [adobe acrobat, adobe photoshop, adobe inc]
@@ -5267,11 +5238,6 @@
   aliases: [bing ads, microsoft ads]
   domains: [ads.microsoft.com]
   category: online_advertising
-- id: wb-mason
-  name: W.B. Mason
-  aliases: [wb mason]
-  domains: [wbmason.com]
-  category: office_supply
 
 # Subscriptions and digital goods
 - id: google-play
@@ -5298,11 +5264,6 @@
 - id: myfitnesspal
   name: MyFitnessPal
   domains: [myfitnesspal.com]
-  category: other
-- id: weightwatchers
-  name: WeightWatchers
-  aliases: [weight watchers]
-  domains: [weightwatchers.com]
   category: other
 - id: ancestry
   name: Ancestry
