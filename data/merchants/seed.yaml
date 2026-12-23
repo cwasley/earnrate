@@ -2979,7 +2979,8 @@
 - {
     id: usps,
     name: USPS,
-    aliases: [post office, united states postal service],
+    aliases:
+      [post office, united states postal service, washington post office],
     domains: [usps.com],
     category: shipping,
   }
@@ -4367,8 +4368,7 @@
   domains: [reliant.com]
   category: utilities
 - id: alabama-power
-  name: Alabama Power Company
-  aliases: [alabama power bill]
+  name: Alabama Power
   domains: [alabamapower.com]
   category: utilities
 - id: firstenergy
@@ -4386,13 +4386,11 @@
   domains: [bge.com]
   category: utilities
 - id: washington-gas
-  name: Washington Gas Light
-  aliases: [washington gas bill]
+  name: Washington Gas
   domains: [washingtongas.com]
   category: utilities
 - id: columbia-gas
-  name: Columbia Gas (NiSource)
-  aliases: [columbia gas of, columbia gas bill]
+  name: Columbia Gas
   domains: [columbiagas.com]
   category: utilities
 
@@ -4613,6 +4611,7 @@
 # Restaurants
 - id: cicis-pizza
   name: Cicis Pizza
+  aliases: [cicis]
   domains: [cicis.com]
   category: dining
 - id: romanos-macaroni-grill
@@ -4668,8 +4667,8 @@
 
 # Clothing
 - id: levis
-  name: Levi's Store
-  aliases: [levis outlet, levi strauss]
+  name: Levi's
+  aliases: [levi strauss]
   domains: [levi.com]
   category: clothing
 - id: calvin-klein
@@ -4698,8 +4697,7 @@
   domains: [brooksbrothers.com]
   category: clothing
 - id: lands-end
-  name: Lands' End Clothing
-  aliases: [lands end store, lands end outlet]
+  name: Lands' End
   domains: [landsend.com]
   category: clothing
 - id: under-armour
@@ -4752,8 +4750,7 @@
   domains: [fabletics.com]
   category: clothing
 - id: puma
-  name: Puma Store
-  aliases: [puma outlet]
+  name: Puma
   domains: [puma.com, us.puma.com]
   category: clothing
 - id: ashley-stewart
@@ -4902,8 +4899,7 @@
   domains: [pcrichard.com]
   category: electronics
 - id: crutchfield
-  name: Crutchfield Electronics
-  aliases: [crutchfield corporation]
+  name: Crutchfield
   domains: [crutchfield.com]
   category: electronics
 
@@ -4963,7 +4959,7 @@
   category: travel.flights
 - id: swiss-international-air-lines
   name: SWISS International Air Lines
-  aliases: [swiss airlines]
+  aliases: [swiss air, swiss airlines]
   domains: [swiss.com]
   category: travel.flights
 - id: tap-air-portugal
@@ -5107,13 +5103,12 @@
   domains: [sixflags.com]
   category: entertainment.amusement_parks
 - id: cedar-point
-  name: Cedar Point Amusement Park
-  aliases: [cedar point sandusky, cedar point tickets]
+  name: Cedar Point
   domains: [cedarpoint.com]
   category: entertainment.amusement_parks
 - id: seaworld
   name: SeaWorld
-  aliases: [sea world orlando, sea world san diego, sea world san antonio]
+  aliases: [sea world]
   domains: [seaworld.com]
   category: entertainment.amusement_parks
 - id: busch-gardens
@@ -5130,7 +5125,7 @@
   category: entertainment.amusement_parks
 - id: hersheypark
   name: Hersheypark
-  aliases: [hershey park tickets]
+  aliases: [hershey park]
   domains: [hersheypark.com]
   category: entertainment.amusement_parks
 - id: knotts-berry-farm
@@ -5293,7 +5288,7 @@
   category: other
 - id: the-washington-post
   name: The Washington Post
-  aliases: [washington post subscription]
+  aliases: [washington post]
   domains: [washingtonpost.com]
   category: other
 - id: los-angeles-times

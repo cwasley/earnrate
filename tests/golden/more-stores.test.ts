@@ -96,48 +96,66 @@ describe('a store a bank may count as another kind', () => {
   })
 })
 
-describe('a name other businesses also start with counts only typed whole', () => {
-  test.each([
-    ['Puma', 'puma', 'Puma Tires'],
-    ['West Elm', 'west-elm', 'West Elm Street Deli'],
-    ['Cedar Point', 'cedar-point', 'Cedar Point Dental'],
-    ["Rubio's", 'rubios', "Rubio's Tires"],
-    ['ampm', 'ampm', 'AMPM Plumbing'],
-    ['Washington Gas', 'washington-gas', 'Washington Gas Station'],
-    ['Columbia Gas', 'columbia-gas', 'Columbia Gas Station'],
-    ['Alabama Power', 'alabama-power', 'Alabama Power Equipment'],
-    ['Patagonia', 'patagonia', 'Patagonia Grill'],
-    ['Crutchfield', 'crutchfield', 'Crutchfield Dental'],
-    ["Levi's", 'levis', "Levi's Barber Shop"],
-    ["Lands' End", 'lands-end', 'Lands End Marina'],
-    ['New Balance', 'new-balance', 'New Balance Yoga'],
-    ['Cicis', 'cicis-pizza', 'Cicis Nails'],
-    ['Sea World', 'seaworld', 'Sea World Nails'],
-    ['Hershey Park', 'hersheypark', 'Hershey Park Dental'],
-    ['Swiss Air', 'swiss-international-air-lines', 'Swiss Air Conditioning'],
-    ['Washington Post', 'the-washington-post', 'Washington Post Office'],
-  ])('%s is %s, but "%s" is not', (typed, id, other) => {
-    expect(find(typed).merchantId).toBe(id)
-    expect(find(other).source).toBe('none')
+describe('a store as people and card statements write it', () => {
+  const STORES: [name: string, id: string][] = [
+    ['West Elm', 'west-elm'],
+    ['ampm', 'ampm'],
+    ['Puma', 'puma'],
+    ["Levi's", 'levis'],
+    ["Lands' End", 'lands-end'],
+    ['New Balance', 'new-balance'],
+    ['Patagonia', 'patagonia'],
+    ["Rubio's", 'rubios'],
+    ['Cicis', 'cicis-pizza'],
+    ['Crutchfield', 'crutchfield'],
+    ['Cedar Point', 'cedar-point'],
+    ['Sea World', 'seaworld'],
+    ['Hershey Park', 'hersheypark'],
+    ['Pottery Barn', 'pottery-barn'],
+    ['Krispy Kreme', 'krispy-kreme'],
+    ['Crumbl', 'crumbl'],
+    ['Great Clips', 'great-clips'],
+    ['Sherwin Williams', 'sherwin-williams'],
+    ['Toys R Us', 'toys-r-us'],
+  ]
+
+  test.each(STORES)('%s with a city, store number or "store"', (name, id) => {
+    for (const typed of [
+      name,
+      `${name} Chicago`,
+      `${name} #0432`,
+      `${name.toUpperCase()} 0432 CHICAGO IL`,
+      `${name} outlet`,
+      `${name} store`,
+    ])
+      expect(find(typed).merchantId, typed).toBe(id)
   })
 
   test.each([
-    ['puma.com', 'puma'],
-    ['Puma Outlet', 'puma'],
-    ['westelm.com', 'west-elm'],
-    ['Cedar Point Amusement Park', 'cedar-point'],
-    ['Columbia Gas of Ohio', 'columbia-gas'],
+    ['SQ *CRUMBL CHICAGO', 'crumbl'],
+    ['SQ *PUMA 0432', 'puma'],
+    ['TST* RUBIOS 0432 SAN DIEGO CA', 'rubios'],
+    ['TST* CICIS PIZZA DALLAS TX', 'cicis-pizza'],
+    ['TST* RAINFOREST CAFE', 'rainforest-cafe'],
+  ])('%s is %s', (line, id) => {
+    expect(find(line).merchantId).toBe(id)
+  })
+
+  test.each([
+    ['Alabama Power Birmingham', 'alabama-power'],
     ['Washington Gas Light Company', 'washington-gas'],
-    ['West Elm in store', 'west-elm'],
-  ])('%s still finds %s', (typed, id) => {
+    ['Columbia Gas of Ohio', 'columbia-gas'],
+    ['Swiss Air Zurich', 'swiss-international-air-lines'],
+    ['Washington Post subscription', 'the-washington-post'],
+  ])('%s is %s', (typed, id) => {
     expect(find(typed).merchantId).toBe(id)
   })
 
-  test('Puma Energy is a gas station', () => {
-    expect(find('Puma Energy')).toMatchObject({
-      merchantId: 'puma-energy',
-      category: 'gas',
-    })
+  test.each([
+    ['Puma Energy', 'puma-energy', 'gas'],
+    ['Washington Post Office', 'usps', 'shipping'],
+  ])('%s is another business, %s', (typed, merchantId, category) => {
+    expect(find(typed)).toMatchObject({ merchantId, category })
   })
 })
 

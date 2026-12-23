@@ -512,6 +512,10 @@
       merchants: [marriott, wyndham, choice-hotels, best-western]
       field: aliases
       summary: "More of each hotel group's brands find the group, such as Autograph Collection, Gaylord Hotels, Hawthorn Suites, WoodSpring Suites and SureStay."
+    - cause: addition
+      merchants: [usps]
+      field: aliases
+      summary: '"Washington Post Office" finds USPS, not the newspaper.'
     - cause: correction
       cards: [amex-business-gold, amex-marriott-bonvoy-business]
       summary: Google Fi earns these cards' everyday rate, not their 4x on wireless phone service, as American Express's terms say.
