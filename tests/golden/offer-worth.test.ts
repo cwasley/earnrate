@@ -424,7 +424,7 @@ describe('#67 is this card worth it for me', () => {
   goldenTest(
     "#67m a card the bank won't open beside one you hold is apart, but not one that only loses its bonus",
     () => {
-      const card = (id: string, repeat: object) =>
+      const card = (id: string, note: string, repeat?: object) =>
         made(id, {
           base_rate: 2,
           welcome_offer: {
@@ -433,18 +433,31 @@ describe('#67 is this card worth it for me', () => {
             months: 3,
             not_with: ['capital-one-quicksilver'],
             repeat,
+            note,
           },
         })
       const from = withCards([
-        card('not-available', { after_months: 24, from: 'bonus' }),
-        card('no-bonus', { may: true }),
+        card('not-available', 'This credit card is not available to you if', {
+          after_months: 24,
+          from: 'bonus',
+        }),
+        card('no-bonus', 'You may not be eligible for a welcome offer if', {
+          may: true,
+        }),
+        card('no-offer', 'Cardmembers are not eligible for this offer.'),
       ])
       const r = next(quicksilver, '500-to-1000', FILTERS, from)
       expect(r.keep).toMatchObject([
         { cardId: 'no-bonus', bonusLine: UNLIKELY, plan: { twoYears: 90 } },
+        { cardId: 'no-offer', bonusLine: UNLIKELY, refused: null },
       ])
       expect(r.unlikely).toMatchObject([
-        { cardId: 'not-available', group: 'keep', plan: { twoYears: 90 } },
+        {
+          cardId: 'not-available',
+          group: 'keep',
+          plan: { twoYears: 90 },
+          refused: { cardIds: ['capital-one-quicksilver'], from: null },
+        },
       ])
     },
   )
@@ -549,6 +562,56 @@ describe('#67 is this card worth it for me', () => {
         detail: where,
       })
       expect(view.sentence.endsWith(where)).toBe(true)
+    },
+  )
+
+  goldenTest(
+    "#67q a card closed after a recent bonus is apart when the bank won't open it again yet, with the month it could",
+    () => {
+      const card = (id: string, note: string) =>
+        made(id, {
+          base_rate: 2,
+          welcome_offer: {
+            dollars: 900,
+            spend: 500,
+            months: 3,
+            repeat: { after_months: 24, from: 'bonus' },
+            note,
+          },
+        })
+      const from = withCards([
+        card(
+          'whole-card',
+          'Test: "available to you if you do not have this card and have not received a new cardmember bonus for this card in the past 24 months."',
+        ),
+        card(
+          'only-bonus',
+          'Not eligible for this bonus if you received one in the past 24 months.',
+        ),
+      ])
+      const wallet = (bonus_received: string): Wallet => ({
+        ...quicksilver,
+        past_cards: ['whole-card', 'only-bonus'].map((id) => ({
+          id,
+          closed: '2026-11',
+          bonus_received,
+        })),
+      })
+      const recent = next(wallet('2026-03'), '500-to-1000', FILTERS, from)
+      expect(recent.keep.map((o) => o.cardId)).toEqual(['only-bonus'])
+      expect(recent.unlikely).toMatchObject([
+        {
+          cardId: 'whole-card',
+          group: 'keep',
+          refused: { cardIds: ['whole-card'], from: '2028-03' },
+        },
+      ])
+      const over = next(wallet('2024-03'), '500-to-1000', FILTERS, from)
+      expect(over.unlikely).toEqual([])
+      expect(over.keep.map((o) => o.cardId)).toEqual([
+        'only-bonus',
+        'whole-card',
+      ])
     },
   )
 })

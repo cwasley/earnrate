@@ -7,6 +7,7 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { WalletCardSchema, type Wallet } from '../schema/wallet.ts'
 import { addMonths, bonusDollars, offerDays } from './bonus.ts'
+import { cardRefusal, type CardRefusal } from './card-refusal.ts'
 import { paidMembershipFor } from './checkout.ts'
 import { ABOUT_EVEN_DOLLARS } from './compare.ts'
 import { creditChoices } from './credits.ts'
@@ -233,6 +234,8 @@ export type WorthOffer = Omit<OfferSummary, 'plan'> & {
   bonusMonths: { from: number; to: number } | null
   // Why its bonus isn't counted, or how long the bonus takes.
   bonusLine: string | null
+  // Set when the bank likely won't open the card for this person.
+  refused: CardRefusal | null
   then: string // "Then about even"
 }
 
@@ -242,8 +245,8 @@ export type WorthComparison = {
   // the bank likely won't give this person isn't counted in any of them.
   keep: WorthOffer[]
   bonus: WorthOffer[]
-  // Worth a group, but the bank likely won't open the card while the person
-  // holds another of its cards: shown last, never as the first pick.
+  // Worth a group, but the bank likely won't open the card for this person
+  // (`refused` says why): shown last, never as the first pick.
   unlikely: WorthOffer[]
   leftOut: WorthOffer[]
   // Cards that need a membership the person hasn't given, valued for a member.
@@ -254,17 +257,6 @@ export type WorthComparison = {
   how: string[] // "How this is worked out"
   notes: string[] // `how`, then what compareOffers says besides
   withoutOffer: string[] // card ids that match the filters but publish no offer
-}
-
-// Whether a card held rules out the new card itself, not only its bonus.
-// Amex's terms say a cardholder "may not" get the offer and still open the
-// card; the banks that say it flatly say the card isn't available.
-function heldRulesOut(card: Card | undefined, wallet: Wallet): boolean {
-  const offer = card?.welcome_offer
-  return (
-    offer?.repeat?.may !== true &&
-    (offer?.not_with ?? []).some((id) => wallet.cards.some((c) => c.id === id))
-  )
 }
 
 // First-year value, less a bonus the bank likely won't give.
@@ -304,6 +296,7 @@ export function worthOffers(
     runs.middle,
   )
   const cards = new Map(catalog.cards.map((c) => [c.id, c]))
+  const who = options.history ?? wallet
   const plansFor = (o: OfferSummary) => {
     const card = cards.get(o.cardId)
     if (card === undefined || o.plan === null) return null
@@ -335,15 +328,14 @@ export function worthOffers(
         bonusCounted: bonus.counted,
         bonusMonths: bonus.months,
         bonusLine: bonusLineOf(bonus),
+        refused: cardRefusal(catalog, who, o.cardId, today),
         then: thenText(group === 'keep', plan.yearTwo),
       },
     ]
   }
   const all: WorthOffer[] = comparison.offers.flatMap((o) => worthOf(o))
   all.sort(worthOrder)
-  const who = options.history ?? wallet
-  const ruledOut = (o: WorthOffer) => heldRulesOut(cards.get(o.cardId), who)
-  const likely = all.filter((o) => !ruledOut(o))
+  const likely = all.filter((o) => o.refused === null)
   const pick = (group: WorthOffer['group']) =>
     likely.filter((o) => o.group === group)
   const keep = pick('keep')
@@ -367,7 +359,7 @@ export function worthOffers(
     against,
     keep,
     bonus: pick('bonus'),
-    unlikely: all.filter((o) => ruledOut(o) && o.group !== null),
+    unlikely: all.filter((o) => o.refused !== null && o.group !== null),
     leftOut: all.filter((o) => o.group === null),
     membersOnly: comparison.membersOnly
       .flatMap((o) => worthOf(o))
