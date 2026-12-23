@@ -29,7 +29,7 @@ Installed iPhone apps, old versions included, read these from earnrate.dev, and 
 - `src/format/score-picture.ts` is also what the app's score picture is drawn to. Change both together.
 - To turn off an iPhone 1.8 feature, add its key to `site/app-off.json` and run `yarn deploy site` after the change lands on main. Remove the key and redeploy to restore it. The keys are `lockScreen`, `watchHere`, `watchPurchases` and `nudgeUsed`. From 1.9 there are also `deals` (all of Deals), `dealsChase` and `dealsUSBank` (one bank each). Use the list only for features shipped in the app. The list can only turn features off. The app normally checks when opened, at most once every 24 hours, and the version file is cached for 5 minutes.
 
-- `/sample-deals` (`site/sample-deals.html`) is a list of made-up deals for trying Deals without a bank's page. The app takes it only from exactly `https://earnrate.dev/sample-deals`, marks it Sample and saves nothing. Keep each deal's store, amount and Added or Not added, and the heading's count. It has `/move`'s policy, is `noindex`, out of the sitemap, and nothing links to it (`tests/sample-deals.test.ts`).
+- `/sample-deals` (`site/sample-deals.html`) is a list of made-up deals for trying Deals without a bank's page. The app takes it only from exactly `https://earnrate.dev/sample-deals` and saves nothing. Keep each deal's store, amount and Added or Not added, and the heading's count. It has `/move`'s policy, is `noindex`, out of the sitemap, and nothing links to it (`tests/sample-deals.test.ts`).
 
 ## Nothing the visitor types leaves the browser
 
