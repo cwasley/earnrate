@@ -110,7 +110,7 @@ describe('the spending', () => {
     const range = spendingAmounts(catalog, { range: '500-to-1000' })
     expect(spendingLine(range)).toBe('$500 to $1,000 a month')
     expect(spendingLead(spendingAmounts(catalog, { range: 'under-500' }))).toBe(
-      'On under $500 a month',
+      'If you spend under $500 a month',
     )
     expect(spendingLine(spendingAmounts(catalog))).toBe(
       'If about $2,000 a month goes on your cards',

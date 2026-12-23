@@ -143,6 +143,10 @@ export const spendingLine = (s: SpendingSummary): string =>
       ? `Your ${wholeDollars(s.middle.monthly)} a month`
       : `If about ${about(s.middle.monthly)} a month goes on your cards`
 
-// The same, starting a sentence: "On $500 to $1,000 a month".
+// The same, starting a sentence: "If you spend under $500 a month".
 export const spendingLead = (s: SpendingSummary): string =>
-  s.kind === 'typical' ? spendingLine(s) : `On ${lowerFirst(spendingLine(s))}`
+  s.range !== null
+    ? `If you spend ${lowerFirst(spendingLine(s))}`
+    : s.kind === 'yours'
+      ? `On ${lowerFirst(spendingLine(s))}`
+      : spendingLine(s)
