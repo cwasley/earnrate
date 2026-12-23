@@ -11,8 +11,14 @@ import {
   type Wallet,
   type WalletCard,
 } from '../schema/wallet.ts'
-import { bonusTerms, offerDeadline } from './bonus.ts'
+import { bonusTerms } from './bonus.ts'
 import { capByKey } from './evaluate.ts'
+import {
+  openingDeadline,
+  openingOffer,
+  savedAtOffer,
+  savedOffer,
+} from './opening-offer.ts'
 import { choicePeriod, isAnniversary, periodKey } from './periods.ts'
 import { periodAmount, tracksUse } from './credits.ts'
 import {
@@ -74,9 +80,10 @@ export type CardInput = {
     dollars?: number
     statementCredit?: boolean
     met?: string // YYYY-MM the spend was reached
-    // A corrected opening date: keep the reward, spending and deadline the
-    // wallet holds when the change is written, never a caller's copy. Only a
-    // deadline that followed the offer's window moves with the date.
+    // A corrected opening date: keep the spending and any terms of the
+    // person's own the wallet holds when the change is written, never a
+    // caller's copy. Terms that are all the old date's offer become the new
+    // date's; otherwise only a deadline that followed an offer's window moves.
     keepTerms?: boolean
   } | null
   // YYYY-MM the welcome bonus posted, or 'none' when the card never paid
@@ -163,7 +170,7 @@ function pickKey(card: Card, today: string): string | null {
 }
 
 export function cardFields(
-  catalog: Pick<Catalog, 'perks' | 'cards'>,
+  catalog: Catalog,
   card: Card,
   held: WalletCard | null,
   input: CardInput,
@@ -444,8 +451,18 @@ export function cardFields(
   else if (b !== undefined) {
     // The terms are saved with the bonus, so a later change to the published
     // offer, or a wallet exported and imported again, keeps the user's own.
-    const offer = card.welcome_offer
-    const kept = input.bonus?.keepTerms === true ? held?.bonus : undefined
+    const offer = openingOffer(catalog, card, b.opened)
+    const saved = input.bonus?.keepTerms === true ? held?.bonus : undefined
+    const savedAt =
+      saved &&
+      (savedOffer(catalog, card, saved, today) ??
+        openingOffer(catalog, card, saved.opened))
+    const refilled =
+      offer !== undefined &&
+      saved !== undefined &&
+      savedAt !== undefined &&
+      savedAtOffer(catalog, card, savedAt, saved)
+    const kept = refilled ? undefined : saved
     if (
       input.bonus?.keepTerms === true &&
       (b.spend !== undefined ||
@@ -457,16 +474,25 @@ export function cardFields(
       problems.push('Keeping the saved terms takes no new ones.')
     const before =
       kept ?? (held?.bonus?.opened === b.opened ? held.bonus : undefined)
-    const offerBy =
-      kept !== undefined &&
-      kept.opened !== b.opened &&
-      kept.by === offerDeadline(catalog, card, kept.opened)
+    // The offer whose window the kept deadline follows: the one public on the
+    // saved date, or the card's own, which older versions saved for any date.
+    const keptOffer =
+      kept === undefined || kept.opened === b.opened
+        ? undefined
+        : [savedAt, card.welcome_offer].find(
+            (o) =>
+              o !== undefined &&
+              openingDeadline(catalog, card, o, kept.opened) === kept.by,
+          )
+    const windowOf = keptOffer ?? offer
     const spent = b.spent ?? held?.bonus?.spent ?? 0
     const spend = b.spend ?? before?.spend ?? offer?.spend
     const by =
       b.by ??
-      (offerBy ? undefined : before?.by) ??
-      (validOpening ? offerDeadline(catalog, card, b.opened) : undefined)
+      (keptOffer ? undefined : before?.by) ??
+      (validOpening && windowOf
+        ? openingDeadline(catalog, card, windowOf, b.opened)
+        : undefined)
     const override = b.points !== undefined || b.dollars !== undefined
     const savedReward =
       before?.points !== undefined || before?.dollars !== undefined
