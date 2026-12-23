@@ -2,6 +2,20 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.22.3
+
+396 stores earnrate took for unknown are now known by name and, for all but a few, by web address. An unknown store gets each card's everyday rate and a note that it's a guess, so a card's bonus there never showed. Each address was opened once on December 22: it was the store's own site, or the store's own name refusing an automated visit.
+
+- Meal kits (`meal_kit`): Blue Apron, HelloFresh, EveryPlate, Green Chef and Purple Carrot. Chase leaves meal kits out of dining, and counts them as online groceries on Sapphire Preferred.
+- Membership organizations and charities (`membership_orgs`), such as AARP and AAA, and insurance (`insurance`), such as State Farm and Progressive. Bank of America's online shopping pick leaves both out.
+- Phone, internet, utilities, streaming, supermarkets, liquor stores, gas stations, fast food, bakeries, restaurants, clothing, shoes, jewelry, toys, pets, cosmetics, furniture, home improvement, electronics, auto service, tires, hair salons, storage, hotels, airlines, travel agencies, car sharing, parking, tolls, transit, gyms, movie theaters, tickets, amusement parks, arenas, software, news and other subscriptions.
+- Names that matched the wrong store: Delta Dental, United Healthcare, United Way, Express Scripts, Express Oil Change, Southwest Gas, Apple Vacations, United Dairy Farmers, United Rentals, Ashley Stewart, Tidal Wave Auto Spa and Hotwire Communications no longer count as the airline, clothing store or other company whose name they start with. Neither do arenas named for a company, such as Target Field, United Center and T-Mobile Park.
+- Marriott, Wyndham, Choice Hotels and Best Western each find more of their brands, such as Autograph Collection, Gaylord Hotels, Hawthorn Suites, WoodSpring Suites and SureStay.
+- Where banks may code a store differently (a mail-order pharmacy, a mattress sold online, an electronics brand's own site), its answer says so.
+- Left out: Thrive Market, Misfits Market, GNC, Tractor Supply and GameStop, whose category isn't clear, and names that are also everyday words or other businesses' names, such as Coach, Guess, Vince and Quest. They stay unknown.
+
+No rate, credit or offer changed.
+
 ## 2026.12.22.1
 
 - 226 stores get their web addresses (264 in all), so netflix.com, walgreens.com and starbucks.com find them. Each was tried on December 22: it opened as the store's own site, sent on to it, or was the store's own name refusing an automated visit. Left out are addresses that belong to someone else (amc.com is the TV channel, sonic.com an internet provider, bart.com not the train) or didn't open.
