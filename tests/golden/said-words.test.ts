@@ -249,6 +249,17 @@ describe('gift cards', () => {
     })
   })
 
+  goldenTest.each(['amex-platinum', 'amex-business-gold'])(
+    '%s earns nothing on gift cards, an airline one or any other',
+    (id) => {
+      for (const typed of ['delta gift card', 'visa gift card at kroger'])
+        expect(answer(typed, [id]).ranked[0]).toMatchObject({
+          effectiveReturnPct: 0,
+          nothingOn: 'gift cards',
+        })
+    },
+  )
+
   goldenTest(
     'a row at 0% says nothing is earned, not the everyday rate',
     () => {

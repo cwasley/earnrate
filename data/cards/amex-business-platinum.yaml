@@ -10,6 +10,8 @@ verified_by: claude
 source_urls:
   - https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/
   - https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0#offer-terms
+  # Membership Rewards terms: what earns no points on any card in the program.
+  - https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
 base_rate: 1
 business: true
 annual_fee: 895
