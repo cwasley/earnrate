@@ -101,6 +101,7 @@ import {
   travelSiteOf,
   type OtherBooking,
 } from './travel-sites.ts'
+import { termQuote } from './gift-cards.ts'
 import { supportingQuote } from './quotes.ts'
 import { taxFeeLines, taxPaidAtHome, type TaxNet } from './tax-payments.ts'
 
@@ -495,15 +496,18 @@ export function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
 export function exploreCards(
   catalog: Catalog,
   query: ExploreQuery,
-  options: ExploreOptions,
+  asOptions: ExploreOptions,
   resolved?: MerchantResolution,
 ): Exploration {
-  const activationDate = activationAsOf(query.date, options.today)
   const given =
     resolved ??
     (query.merchant !== null
       ? resolvePlace(catalog, query.merchant, query.channel)
       : categoryResolution(catalog, query.category ?? 'other', query.channel))
+  const options = given.giftCard
+    ? { ...asOptions, travelSites: false }
+    : asOptions
+  const activationDate = activationAsOf(query.date, options.today)
   const checkout = checkoutChannel(catalog, query, given)
   const assumed = options.travelSites
     ? assumedBooking(catalog, checkout.merchant)
@@ -639,10 +643,12 @@ export function exploreCards(
         )
       : null
     const evidenceRule = top.matchedRule ?? 'base_rate'
-    const evidence = supportingQuote(catalog, card, evidenceRule, {
-      merchantId: at.merchantId,
-      category: at.category,
-    })
+    const evidence =
+      termQuote(catalog, at, card.id, top.matchedRule) ??
+      supportingQuote(catalog, card, evidenceRule, {
+        merchantId: at.merchantId,
+        category: at.category,
+      })
     ranked.push({
       ...top,
       issuer: card.issuer,
@@ -1004,6 +1010,7 @@ function creditPicks(
         // A credit for a whole category (every restaurant) isn't a store's.
         .filter(
           (c) =>
+            entry.nothingOn === undefined &&
             c.match?.merchants !== undefined &&
             card !== undefined &&
             creditCovers(catalog, card, c, merchant, country),
@@ -1209,5 +1216,7 @@ function exploreWarnings(
       `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead: ${merchant.ambiguity.note}`,
     )
   }
+  const giftNote = catalog.perks?.purchase_words?.gift_cards.note
+  if (merchant.giftCard && giftNote) warnings.push(giftNote)
   return warnings
 }

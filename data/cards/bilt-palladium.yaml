@@ -2,8 +2,6 @@ id: bilt-palladium
 name: Bilt Palladium Card
 color: '#8a8d91'
 # Issued by Column N.A. and serviced by Cardless; Bilt runs the rewards.
-# Full earning terms are in the Bilt Card Offer Terms PDF, which the source
-# checker can't read, so they're not in source_urls.
 issuer: column
 network: mastercard # World Legend Mastercard, per the card page's FAQ
 currency: BILT
@@ -12,6 +10,7 @@ verified_by: claude
 source_urls:
   - https://www.bilt.com/card/palladium
   - https://www.bilt.com/card
+  - https://www.bilt.com/terms/bilt-card-offer-terms
   # What Bilt Travel books (data/travel-sites.yaml), not a card rate.
   - https://support.biltrewards.com/hc/en-us/articles/51040634049165-Renting-a-car-through-Bilt
 base_rate: 2
@@ -36,6 +35,10 @@ rules:
     rate: 4
     requires: { activation: true }
     note: 2X card earn plus 2X Bilt bonus on eligible rides after linking Bilt and Lyft accounts in the Bilt app. Uncapped.
+  - id: taxes
+    match: { categories: [government.taxes] }
+    rate: 0
+    note: Property tax billed with rent or a mortgage, paid through Bilt, earns as a housing payment.
 # Not counted on purpose: $200 annual Bilt Cash and Priority Pass, each named as a perk in data/perks.yaml.
 todo:
   - Rent and mortgage paid through Bilt earn 0.5X-1.25X depending on the cycle's everyday spend as a share of the housing payment (25%/50%/75%/100% give 0.5X/0.75X/1X/1.25X; below 25% a flat 250 points). earnrate has no spend-ratio rule, so answers for rent and mortgage give only the category's note, which states it.
@@ -69,6 +72,15 @@ evidence:
   - rule: lyft
     url: https://www.bilt.com/card/palladium
     quote: 'On Lyft, link your Bilt and Lyft accounts to earn an additional 2X per dollar'
+  - rule: taxes
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'tax payments (except property taxes included as Bilt Housing Payments)'
+  - rule: taxes
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'do not qualify as “Eligible Purchases” and do not earn Bilt Points or Bilt Cash'
+  - rule: taxes
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'other housing-related fees billed directly by your property manager or mortgage servicer, such as HOA dues, utilities, property taxes'
   - rule: annual_fee
     url: https://www.bilt.com/card/palladium
     quote: '$495 annual fee'

@@ -41,6 +41,15 @@ export const MerchantResolutionSchema = z.object({
     .nullable(),
   place: z.object({ words: z.string(), abroad: z.boolean() }).optional(),
   channelWords: z.string().optional(),
+  giftCard: z
+    .object({
+      words: z.string(),
+      of: z.string(),
+      own: z.boolean(),
+      how: z.enum(['app', 'web']).optional(),
+    })
+    .optional(),
+  inside: z.object({ at: z.string(), cards: z.array(z.string()) }).optional(),
   bookedThrough: z
     .object({
       brand: z.string().nullable(),
@@ -148,6 +157,8 @@ const RankedCardSchema = z.object({
   brandOnly: z
     .object({ where: z.string(), place: z.string(), short: z.string() })
     .optional(),
+  // What was bought, when the card earns nothing on it ("gift cards").
+  nothingOn: z.string().optional(),
 })
 
 const IfPayingSchema = z.array(

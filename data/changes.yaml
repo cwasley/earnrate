@@ -517,6 +517,93 @@
       field: aliases
       summary: "More of each hotel group's brands find the group, such as Autograph Collection, Gaylord Hotels, Hawthorn Suites, WoodSpring Suites and SureStay."
 
+- version: '2026.12.22.2'
+  date: 2026-12-22
+  changes:
+    - cause: correction
+      cards:
+        [
+          amex-blue-business-cash,
+          amex-blue-business-plus,
+          amex-blue-cash-everyday,
+          amex-blue-cash-preferred,
+          amex-delta-skymiles-blue,
+          amex-delta-skymiles-gold-business,
+          amex-delta-skymiles-gold,
+          amex-delta-skymiles-platinum-business,
+          amex-delta-skymiles-platinum,
+          amex-delta-skymiles-reserve-business,
+          amex-delta-skymiles-reserve,
+          amex-gold,
+          amex-hilton-honors-aspire,
+          amex-hilton-honors-business,
+          amex-hilton-honors-surpass,
+          amex-hilton-honors,
+        ]
+      summary: These cards earn nothing on gift cards, as American Express's terms say. A store's gift card counted as any other purchase there.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+    - cause: correction
+      cards: [amex-business-gold, amex-business-platinum, amex-platinum]
+      summary: These cards earn nothing on gift cards, as the Membership Rewards terms say. A store's gift card counted as any other purchase there, and an airline's as a flight.
+      source: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
+    - cause: correction
+      cards: [bilt-blue, bilt-obsidian, bilt-palladium]
+      summary: These cards earn nothing on gift cards, as Bilt's offer terms say. A store's gift card counted as any other purchase there.
+      source: https://www.bilt.com/terms/bilt-card-offer-terms
+    - cause: correction
+      cards:
+        [
+          capital-one-kohls-card,
+          capital-one-kohls-rewards-visa,
+          mylowes-rewards-credit-card,
+          td-bank-nordstrom-credit-card,
+          td-bank-nordstrom-visa,
+          td-bank-target-circle-card,
+          apple-card,
+          chase-aeroplan,
+          chase-freedom-flex,
+          chase-freedom-unlimited,
+          chase-ink-business-cash,
+          chase-ink-business-preferred,
+          chase-ink-business-unlimited,
+          chase-prime-visa,
+          chase-sapphire-preferred,
+          chase-sapphire-reserve,
+          chase-southwest-performance-business,
+          chase-southwest-plus,
+          chase-southwest-premier-business,
+          chase-southwest-premier,
+          chase-southwest-priority,
+        ]
+      summary: A bonus rate whose terms leave out gift cards no longer counts when the purchase is a gift card. Where the page leaves out only ones bought online, only those.
+    - cause: correction
+      card: chase-sapphire-reserve
+      summary: The $10 Lyft credit no longer counts on a Lyft gift card, which its terms leave out.
+      source: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+    - cause: correction
+      cards: [barclays-jetblue-plus, citi-aadvantage-executive]
+      summary: Credits for a JetBlue Vacations package, an American Airlines Vacations package or a prepaid Avis or Budget rental no longer count on those companies' gift cards.
+    - cause: correction
+      card: sams-club-mastercard
+      summary: Gift cards bought at Sam's Club earn nothing, as the card's terms say.
+      source: https://www.synchrony.com/partner/sams-club
+    - cause: addition
+      card: td-bank-target-circle-card
+      summary: The 5% also counts at a Starbucks inside a Target store.
+      source: https://www.target.com/circlecard
+    - cause: wording
+      cards: [amex-business-gold, amex-business-platinum]
+      field: credits.chatgpt-business.note
+      was: 'ChatGPT Business bought directly from OpenAI in the U.S.'
+      now: '2 or more ChatGPT Business seats in one purchase, bought directly from OpenAI in the U.S.'
+      summary: The ChatGPT Business credit now needs 2 or more seats in one purchase, as Amex's terms say since this week. The amount, $300 a calendar year, and the need to enroll are unchanged.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
+    - cause: correction
+      cards: [bilt-blue, bilt-obsidian, bilt-palladium]
+      field: rules.taxes
+      summary: Bilt's three cards earn nothing on tax payments, as its offer terms say. The IRS and property tax had counted at each card's everyday rate. Property tax billed with rent or a mortgage and paid through Bilt still earns as a housing payment.
+      source: https://www.bilt.com/terms/bilt-card-offer-terms
+
 - version: '2026.12.22.1'
   date: 2026-12-22
   changes:

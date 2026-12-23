@@ -2,6 +2,7 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { findMerchant } from '../merchants/resolve.ts'
+import { earnsNothingOn, type Sold } from './gift-cards.ts'
 import { addDays, daysBetween } from './periods.ts'
 import { roundCents } from './text.ts'
 import { cardValuation } from './valuation.ts'
@@ -229,8 +230,10 @@ export function countsTowardBonus(
 export function bonusMerchantQualifies(
   catalog: Catalog,
   cardId: string,
-  merchantId: string | null,
+  merchant: Sold,
 ): boolean {
+  if (earnsNothingOn(catalog, merchant, cardId)) return false
+  const { merchantId } = merchant
   if (merchantId === null) return true
   const offer = catalog.cards.find((card) => card.id === cardId)?.welcome_offer
   return (

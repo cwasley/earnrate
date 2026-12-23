@@ -11,9 +11,10 @@ import { wherePhrase } from './wallet-summary.ts'
 export function shortReason(
   catalog: Catalog,
   card: Card,
-  r: Pick<RankedCard, 'matchedRule' | 'currency' | 'through'>,
+  r: Pick<RankedCard, 'matchedRule' | 'currency' | 'through' | 'nothingOn'>,
   today: string,
 ): string {
+  if (r.nothingOn !== undefined) return `Nothing on ${r.nothingOn}`
   const rule = card.rules.find((x) => x.id === r.matchedRule)
   // Through a travel site the rule names every booking the site pays on;
   // the one asked about is enough, and the reminder under it names the site.
