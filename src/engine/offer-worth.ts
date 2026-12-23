@@ -1,0 +1,603 @@
+// "Is this card worth it for me?": new cards grouped into worth keeping and
+// just for the bonus (worthOffers), and one card's answer on its page
+// (cardWorthBasis, cardWorthView). Rewards count at the spending's middle
+// amount, a bonus only when the low amount reaches it. Node-free.
+import type { Card } from '../schema/card.ts'
+import type { Catalog } from '../schema/catalog.ts'
+import { WalletCardSchema, type Wallet } from '../schema/wallet.ts'
+import { addMonths, bonusDollars } from './bonus.ts'
+import { paidMembershipFor } from './checkout.ts'
+import { ABOUT_EVEN_DOLLARS } from './compare.ts'
+import { creditChoices } from './credits.ts'
+import { idealHolding } from './explore.ts'
+import { creditWorth } from './held-text.ts'
+import { missingMembership, paidMemberships } from './memberships.ts'
+import { signedDollars } from './next-card-text.ts'
+import {
+  afterText,
+  bestYearText,
+  BONUS_NOT_COUNTED,
+  bonusTimeText,
+  creditsNeededText,
+  creditsSummary,
+  howWorthText,
+  NO_NEW_CARD,
+  NONE_KEEP,
+  notWorthText,
+  rangeEndText,
+  thenText,
+  VERDICT_TITLES,
+  worthSentence,
+  type WorthAgainst,
+  type WorthVerdict,
+} from './offer-worth-text.ts'
+import {
+  compareOffers,
+  minimumSpend,
+  offerEligibility,
+  offerOrder,
+  offerPlan,
+  RANKED_LEAD,
+  WEEKS_A_MONTH,
+  type OfferEligibility,
+  type OfferFilters,
+  type OfferPlan,
+  type OfferSummary,
+} from './offers.ts'
+import { inEffect } from './periods.ts'
+import {
+  additionsRun,
+  directBookingText,
+  type AdditionsRun,
+  type MembersOnly,
+} from './simulate.ts'
+import type {
+  RangeLevel,
+  SpendingAmounts,
+  SpendingSummary,
+} from './spending-range.ts'
+import {
+  CREDITS_APART,
+  paidMembershipNeeds,
+  roundCents,
+  shortCardName,
+} from './text.ts'
+import { cardValuation } from './valuation.ts'
+
+const LEVELS: readonly RangeLevel[] = ['low', 'middle', 'top']
+
+// Every card beside one wallet at a spending's three amounts (one run when
+// they're the same). Pass it again to ask with other filters or about one
+// card; a different wallet, spending, date or `startingOut` needs a new one.
+export type WorthRuns = { against: WorthAgainst } & Record<
+  RangeLevel,
+  AdditionsRun
+>
+
+const BASELINE_ID = 'no-fee-baseline'
+
+// With no cards saved, the no-fee card at `fee_baseline`'s rate stands in for
+// what the person pays with. It gets an id of its own, so the card on file it
+// copies is still compared.
+function besideWallet(
+  catalog: Catalog,
+  wallet: Wallet,
+  today: string,
+  startingOut: boolean,
+): { catalog: Catalog; wallet: Wallet; against: WorthAgainst } {
+  if (wallet.cards.some((h) => catalog.cards.some((c) => c.id === h.id)))
+    return { catalog, wallet, against: { kind: 'cards' } }
+  const baseline = catalog.perks?.fee_baseline
+  const listed = catalog.cards.find((c) => baseline?.cards.includes(c.id))
+  if (startingOut || baseline === undefined || listed === undefined)
+    return { catalog, wallet, against: { kind: 'nothing' } }
+  const card: Card = { ...listed, id: BASELINE_ID }
+  return {
+    catalog: { ...catalog, cards: [...catalog.cards, card] },
+    wallet: { ...wallet, cards: [idealHolding(card, today)] },
+    against: { kind: 'baseline', rate: baseline.rate },
+  }
+}
+
+export function worthRuns(
+  catalog: Catalog,
+  wallet: Wallet,
+  spending: SpendingAmounts,
+  today: string,
+  startingOut = false,
+): WorthRuns {
+  const beside = besideWallet(catalog, wallet, today, startingOut)
+  const run = (level: RangeLevel) =>
+    additionsRun(beside.catalog, beside.wallet, spending[level].lines, {
+      start: today,
+    })
+  const middle = run('middle')
+  const other = (level: RangeLevel) =>
+    spending[level] === spending.middle ? middle : run(level)
+  return {
+    against: beside.against,
+    low: other('low'),
+    middle,
+    top: other('top'),
+  }
+}
+
+type Bonus = {
+  value: number // dollars
+  counted: boolean // the low amount reaches it
+  // How long the minimum takes, from the top amount to the low one; null
+  // with no minimum or when it isn't counted.
+  months: { from: number; to: number } | null
+}
+
+function bonusOf(
+  offer: { value: number; spend: number; months: number } | null,
+  spending: SpendingAmounts,
+): Bonus {
+  if (offer === null) return { value: 0, counted: false, months: null }
+  const at = (level: RangeLevel) =>
+    minimumSpend(offer.spend, offer.months, spending[level].monthly)
+  const low = at('low')
+  const counted = low === null || low.reachable
+  const months = (minimum: OfferPlan['minimumSpend']) =>
+    Math.max(1, Math.round((minimum?.weeks ?? 0) / WEEKS_A_MONTH))
+  return {
+    value: offer.value,
+    counted,
+    months:
+      low === null || !counted
+        ? null
+        : { from: months(at('top')), to: months(low) },
+  }
+}
+
+// A card's plan at each amount, its bonus counted by the low one's rule.
+const plansOf =
+  (
+    runs: WorthRuns,
+    spending: SpendingAmounts,
+    card: Card,
+    offer: { spend: number; months: number } | null,
+    bonus: Bonus,
+  ) =>
+  (level: RangeLevel): OfferPlan => {
+    const minimum =
+      offer === null
+        ? null
+        : minimumSpend(offer.spend, offer.months, spending[level].monthly)
+    return offerPlan(
+      card,
+      bonus.value,
+      minimum === null ? null : { ...minimum, reachable: bonus.counted },
+      runs[level].tried(card),
+    )
+  }
+
+const isAhead = (n: number) => Math.round(n) >= ABOUT_EVEN_DOLLARS
+
+type Years = Pick<OfferPlan, 'yearOne' | 'yearTwo' | 'twoYears'>
+
+// Null for a card left out of the list. One with no bonus counted is never
+// "just for the bonus". `ends`: the low and top amounts, asked for only when
+// the middle passes.
+function groupOf(
+  middle: Years,
+  ends: () => Years[],
+  bonus: number, // dollars counted
+): 'keep' | 'bonus' | null {
+  if (!isAhead(middle.twoYears)) return null
+  const outer = ends()
+  if (!outer.every((y) => isAhead(y.twoYears))) return null
+  if (isAhead(middle.yearTwo) && outer.every((y) => y.yearTwo >= 0))
+    return 'keep'
+  return bonus > 0 ? 'bonus' : null
+}
+
+export type WorthOffer = Omit<OfferSummary, 'plan'> & {
+  // At the middle amount, with the bonus only if the low one reaches it.
+  plan: OfferPlan
+  group: 'keep' | 'bonus' | null // null: left out of the list
+  bonusCounted: boolean
+  bonusMonths: { from: number; to: number } | null
+  then: string // "Then about even"
+}
+
+export type WorthComparison = {
+  against: WorthAgainst
+  // Each in Next card's order: two years, first-year value, card id.
+  keep: WorthOffer[]
+  bonus: WorthOffer[]
+  // In a group, but the bank likely won't give this person the bonus: shown
+  // last, never as the first pick.
+  unlikely: WorthOffer[]
+  leftOut: WorthOffer[]
+  // Cards that need a membership the person hasn't given, valued for a member.
+  membersOnly: MembersOnly<WorthOffer>[]
+  held: OfferSummary[] // only when the filters include cards held
+  // In place of "Worth keeping" when nothing is; null when no offer matches.
+  none: { title: string; line: string } | null
+  how: string[] // "How this is worked out"
+  notes: string[] // `how`, then what compareOffers says besides
+  withoutOffer: string[] // card ids that match the filters but publish no offer
+}
+
+export function worthOffers(
+  catalog: Catalog,
+  wallet: Wallet,
+  filters: OfferFilters,
+  today: string,
+  spending: SpendingAmounts,
+  options: {
+    history?: Wallet | null // as compareOffers takes it
+    startingOut?: boolean // with no cards saved: no card at all to compare with
+    runs?: WorthRuns
+  } = {},
+): WorthComparison {
+  const runs =
+    options.runs ??
+    worthRuns(catalog, wallet, spending, today, options.startingOut)
+  const { against } = runs
+  const comparison = compareOffers(
+    catalog,
+    wallet,
+    filters,
+    today,
+    { lines: spending.middle.lines, typical: spending.kind !== 'yours' },
+    options.history ?? null,
+    runs.middle,
+  )
+  const cards = new Map(catalog.cards.map((c) => [c.id, c]))
+  const plansFor = (o: OfferSummary) => {
+    const card = cards.get(o.cardId)
+    if (card === undefined || o.plan === null) return null
+    const value =
+      bonusDollars(
+        card,
+        o.centsPerUnit,
+        o.points ?? undefined,
+        o.dollars ?? undefined,
+      ) ?? 0
+    const bonus = bonusOf({ ...o, value }, spending)
+    return { bonus, at: plansOf(runs, spending, card, o, bonus) }
+  }
+  const worthOf = <T extends OfferSummary>(o: T) => {
+    const found = plansFor(o)
+    if (found === null) return []
+    const { bonus, at } = found
+    const plan = at('middle')
+    const group = groupOf(
+      plan,
+      () => [at('low'), at('top')],
+      bonus.counted ? bonus.value : 0,
+    )
+    return [
+      {
+        ...o,
+        plan,
+        group,
+        bonusCounted: bonus.counted,
+        bonusMonths: bonus.months,
+        then: thenText(group === 'keep', plan.yearTwo),
+      },
+    ]
+  }
+  const all: WorthOffer[] = comparison.offers.flatMap((o) => worthOf(o))
+  all.sort(offerOrder)
+  const likely = all.filter((o) => o.ineligible === null)
+  const pick = (group: WorthOffer['group']) =>
+    likely.filter((o) => o.group === group)
+  const keep = pick('keep')
+  const best = likely.reduce<WorthOffer | null>(
+    (a, b) => (a === null || b.plan.yearTwo > a.plan.yearTwo ? b : a),
+    null,
+  )
+  // Whether its yearly amount stays at zero or above across the range.
+  const holds = (o: WorthOffer) => {
+    const at = plansFor(o)?.at
+    return at === undefined || LEVELS.every((l) => at(l).yearTwo >= 0)
+  }
+  const narrowed =
+    filters.kind !== 'any' ||
+    filters.business ||
+    filters.noAnnualFee ||
+    filters.only !== undefined ||
+    (wallet.skipped_issuers ?? []).length > 0
+  const how = howWorthText(spending, against)
+  return {
+    against,
+    keep,
+    bonus: pick('bonus'),
+    unlikely: all.filter((o) => o.ineligible !== null && o.group !== null),
+    leftOut: all.filter((o) => o.group === null),
+    membersOnly: comparison.membersOnly
+      .flatMap((o) => worthOf(o))
+      .sort(offerOrder),
+    held: comparison.offers.filter((o) => o.plan === null),
+    none:
+      keep.length > 0 || best === null
+        ? null
+        : {
+            title:
+              narrowed || against.kind === 'nothing' ? NONE_KEEP : NO_NEW_CARD,
+            line: bestYearText(best.plan.yearTwo, holds(best), against),
+          },
+    how,
+    notes: [
+      ...how,
+      ...comparison.notes.filter(
+        (n) => !n.startsWith(RANKED_LEAD) && n !== CREDITS_APART,
+      ),
+    ],
+    withoutOffer: comparison.withoutOffer,
+  }
+}
+
+type LevelYears = Record<RangeLevel, Years>
+
+export type CardWorthBasis = {
+  cardId: string
+  name: string // "Amex Gold"
+  against: WorthAgainst
+  spending: SpendingSummary
+  years: LevelYears // with no credits counted
+  fees: number // both years', dollars
+  bonus: Bonus | null // null with no public offer
+  // The card's credits and free nights with a dollar value, none counted
+  // until ticked. A night comes after each anniversary, so not in year one,
+  // and a credit that ends counts in year two only until it does.
+  credits: {
+    id: string
+    name: string
+    worth: string | null
+    yearOne: number
+    yearTwo: number
+    yearly: number // the tile's figure
+    membership: string | null // free for a trial, then paid for
+  }[]
+  // The membership the card needs that the person hasn't given: valued for a
+  // member.
+  membership: string | null
+  eligibility: OfferEligibility
+  notes: string[]
+}
+
+// Null for a card the person holds, whose page asks about its yearly fee
+// (fee-check.ts), and for one closed to applicants. Plain JSON, so a tick
+// only needs cardWorthView.
+export function cardWorthBasis(
+  catalog: Catalog,
+  wallet: Wallet,
+  cardId: string,
+  today: string,
+  spending: SpendingAmounts,
+  options: { startingOut?: boolean; runs?: WorthRuns } = {},
+): CardWorthBasis | null {
+  const card = catalog.cards.find((c) => c.id === cardId)
+  if (
+    card === undefined ||
+    card.applications_closed !== undefined ||
+    wallet.cards.some((c) => c.id === cardId)
+  )
+    return null
+  const runs =
+    options.runs ??
+    worthRuns(catalog, wallet, spending, today, options.startingOut)
+  const { against } = runs
+  const open = card.welcome_offer
+  const offer = open !== undefined && inEffect(open, today) ? open : null
+  const bonus = bonusOf(
+    offer === null
+      ? null
+      : {
+          ...offer,
+          value:
+            bonusDollars(
+              card,
+              cardValuation(catalog, wallet, card).centsPerUnit,
+              offer.points,
+              offer.dollars,
+            ) ?? 0,
+        },
+    spending,
+  )
+  const at = plansOf(runs, spending, card, offer, bonus)
+  const years = (level: RangeLevel): Years => {
+    const { yearOne, yearTwo, twoYears } = at(level)
+    return { yearOne, yearTwo, twoYears }
+  }
+  const choices = (date: string) =>
+    creditChoices(
+      catalog,
+      card,
+      WalletCardSchema.parse({ id: card.id }),
+      date,
+      wallet.valuations,
+    )
+  const next = new Map(
+    choices(addMonths(today, 12)).map((c) => [c.id, c.yearly ?? 0]),
+  )
+  const paid = paidMemberships(catalog, {
+    memberships: wallet.memberships,
+    heldCards: wallet.cards.map((c) => c.id),
+    merchantIds: spending.middle.lines.map((l) => l.merchant.merchantId),
+  })
+  const direct = runs.middle.tried(card).direct
+  return {
+    cardId,
+    name: shortCardName(card.name),
+    against,
+    spending: {
+      kind: spending.kind,
+      range: spending.range,
+      low: { monthly: spending.low.monthly },
+      middle: { monthly: spending.middle.monthly },
+      top: { monthly: spending.top.monthly },
+    },
+    years: { low: years('low'), middle: years('middle'), top: years('top') },
+    fees:
+      (card.first_year_fee ?? card.annual_fee ?? 0) + (card.annual_fee ?? 0),
+    bonus: offer === null ? null : bonus,
+    credits: choices(today).flatMap((c) =>
+      c.yearly === null || c.yearly <= 0
+        ? []
+        : [
+            {
+              id: c.id,
+              name: c.name,
+              worth: creditWorth(c),
+              yearOne: c.night ? 0 : c.yearly,
+              yearTwo: next.get(c.id) ?? 0,
+              yearly: c.yearly,
+              membership: paidMembershipFor(catalog, card.id, c.id),
+            },
+          ],
+    ),
+    membership: missingMembership(card, paid),
+    eligibility: offerEligibility(catalog, wallet, cardId, today),
+    notes: [
+      ...howWorthText(spending, against),
+      ...(direct === null ? [] : [directBookingText(direct)]),
+    ],
+  }
+}
+
+export type CardWorthView = {
+  verdict: WorthVerdict
+  title: string // "Just for the bonus"
+  amount: string | null // "+$409", null for `credits` and `not`
+  // Under the title or amount: "You'd need about $898 of them a year."
+  detail: string | null
+  twoYears: number // whole dollars, as the amount says
+  yearOne: string // "+$402"
+  yearAfter: string // "About even"
+  earns: {
+    kind: 'bonus' | 'earning' | 'credits'
+    label: string
+    value: number
+  }[]
+  fees: number // both years', whole dollars
+  bonusLine: string | null // "That's 3 to 6 months of your spending."
+  credits: {
+    summary: string // "3 of 11 · $900/yr"
+    tiles: {
+      id: string
+      name: string
+      worth: string | null
+      picked: boolean
+      needs: string | null // "Needs paid Instacart+"
+    }[]
+  } | null
+  sentence: string // the answer in words
+}
+
+const sum = (ns: number[]) => ns.reduce((t, n) => t + n, 0)
+
+export function cardWorthView(
+  b: CardWorthBasis,
+  picked: readonly string[] = [],
+): CardWorthView {
+  const withCredits = (chosen: CardWorthBasis['credits']) => {
+    const one = sum(chosen.map((c) => c.yearOne))
+    const two = sum(chosen.map((c) => c.yearTwo))
+    const add = (y: Years): Years => ({
+      yearOne: roundCents(y.yearOne + one),
+      yearTwo: roundCents(y.yearTwo + two),
+      twoYears: roundCents(y.twoYears + one + two),
+    })
+    return {
+      credits: Math.round(one + two),
+      low: add(b.years.low),
+      middle: add(b.years.middle),
+      top: add(b.years.top),
+    }
+  }
+  const chosen = b.credits.filter((c) => picked.includes(c.id))
+  const now = withCredits(chosen)
+  const { yearOne, yearTwo, twoYears } = now.middle
+  const counted = b.bonus?.counted === true ? b.bonus.value : 0
+  const verdict: WorthVerdict =
+    groupOf(now.middle, () => [now.low, now.top], counted) ??
+    (isAhead(twoYears)
+      ? 'even'
+      : isAhead(withCredits(b.credits).middle.twoYears)
+        ? 'credits'
+        : 'not')
+  const needed =
+    verdict === 'credits'
+      ? Math.ceil((ABOUT_EVEN_DOLLARS - b.years.middle.twoYears) / 2)
+      : null
+  // The end of the range, if any, where the amount shown doesn't hold.
+  const end: RangeLevel = now.top.twoYears < now.low.twoYears ? 'top' : 'low'
+  const total = Math.round(twoYears)
+  const fees = Math.round(b.fees)
+  const bonus = Math.round(counted)
+  const every: CardWorthView['earns'] = [
+    { kind: 'bonus', label: 'Bonus', value: bonus },
+    {
+      kind: 'earning',
+      label: 'Extra earning',
+      value: total + fees - bonus - now.credits,
+    },
+    { kind: 'credits', label: 'Credits', value: now.credits },
+  ]
+  return {
+    verdict,
+    title: VERDICT_TITLES[verdict],
+    amount:
+      verdict === 'credits' || verdict === 'not'
+        ? null
+        : signedDollars(twoYears),
+    detail:
+      needed !== null
+        ? creditsNeededText(needed)
+        : verdict === 'not'
+          ? notWorthText(twoYears)
+          : verdict === 'even' && !isAhead(now[end].twoYears)
+            ? rangeEndText(b.spending[end].monthly, now[end].twoYears)
+            : null,
+    twoYears: total,
+    yearOne: signedDollars(yearOne),
+    yearAfter: afterText(yearTwo),
+    earns: every.filter((p) => p.value > 0),
+    fees,
+    bonusLine:
+      b.bonus === null
+        ? null
+        : !b.bonus.counted
+          ? BONUS_NOT_COUNTED
+          : b.bonus.months === null
+            ? null
+            : bonusTimeText(b.bonus.months),
+    credits:
+      b.credits.length === 0
+        ? null
+        : {
+            summary: creditsSummary(
+              chosen.length,
+              sum(chosen.map((c) => c.yearly)),
+              b.credits.length,
+              sum(b.credits.map((c) => c.yearly)),
+            ),
+            tiles: b.credits.map((c) => ({
+              id: c.id,
+              name: c.name,
+              worth: c.worth,
+              picked: picked.includes(c.id),
+              needs:
+                c.membership === null
+                  ? null
+                  : paidMembershipNeeds(c.membership),
+            })),
+          },
+    sentence: worthSentence({
+      verdict,
+      name: b.name,
+      spending: b.spending,
+      against: b.against,
+      twoYears,
+      yearOne,
+      yearTwo,
+      needed,
+    }),
+  }
+}

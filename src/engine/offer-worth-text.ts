@@ -1,0 +1,183 @@
+// "Is this card worth it for me?" in words, for Next card and card pages on
+// every surface. No headline is a minus. Node-free.
+import { ABOUT_EVEN_DOLLARS } from './compare.ts'
+import { signedDollars } from './next-card-text.ts'
+import { spendingLead, type SpendingSummary } from './spending-range.ts'
+import { pct, wholeDollars } from './text.ts'
+
+export type WorthVerdict = 'keep' | 'bonus' | 'even' | 'credits' | 'not'
+
+// What a card is counted next to: the person's cards, a no-fee card at
+// `fee_baseline`'s rate, or no card at all.
+export type WorthAgainst =
+  | { kind: 'cards' }
+  | { kind: 'baseline'; rate: number } // percent
+  | { kind: 'nothing' }
+
+export const VERDICT_TITLES: Record<WorthVerdict, string> = {
+  keep: 'Worth keeping',
+  bonus: 'Just for the bonus',
+  even: 'About even',
+  credits: 'Only if you use its credits',
+  not: 'Not worth it for you',
+}
+
+export const WORTH_TITLE = 'Is it worth it for you?'
+export const NO_CARD_YET = "I don't have a card yet"
+export const ASK_FOR_LINK = 'Know someone who has it? Ask for their link.'
+export const WORTH_EARNS = 'Earns'
+export const WORTH_FEES = 'Fees'
+export const WORTH_NO_FEE = 'No fee'
+export const YEAR_ONE = 'Year one'
+export const EACH_YEAR_AFTER = 'Each year after'
+export const WORTH_CREDITS = "Credits you'd use"
+export const NO_NEW_CARD = "You don't need a new card"
+export const NONE_KEEP = 'None of these is worth keeping'
+export const BONUS_NOT_COUNTED =
+  "That's more than you spend, so it isn't counted."
+
+// Beside the amount.
+export const againstText = (a: WorthAgainst): string | null =>
+  a.kind === 'cards'
+    ? 'next to your cards'
+    : a.kind === 'baseline'
+      ? `next to a no-fee ${pct(a.rate)} card`
+      : null
+
+const short = (n: number) => Math.round(n) <= -ABOUT_EVEN_DOLLARS
+const ahead = (n: number) => Math.round(n) >= ABOUT_EVEN_DOLLARS
+
+// Under an offer: "Then +$93 a year", "Then $136 short a year".
+export const thenText = (keep: boolean, yearTwo: number): string =>
+  short(yearTwo)
+    ? `Then ${wholeDollars(-yearTwo)} short a year`
+    : !ahead(yearTwo)
+      ? 'Then about even'
+      : keep
+        ? `Then ${signedDollars(yearTwo)} a year`
+        : 'Then may not cover its fee'
+
+// The same beside "Each year after": "+$93", "$136 short", "About even".
+export const afterText = (yearTwo: number): string =>
+  short(yearTwo)
+    ? `${wholeDollars(-yearTwo)} short`
+    : ahead(yearTwo)
+      ? signedDollars(yearTwo)
+      : 'About even'
+
+// "That's 3 to 6 months of your spending."
+export const bonusTimeText = (months: { from: number; to: number }) =>
+  months.from === months.to
+    ? `About ${String(months.to)} month${months.to === 1 ? '' : 's'} of your spending.`
+    : `That's ${String(months.from)} to ${String(months.to)} months of your spending.`
+
+// Under "You don't need a new card". `sure`: false when the amount doesn't
+// hold across the person's range.
+export function bestYearText(
+  yearTwo: number,
+  sure: boolean,
+  against: WorthAgainst,
+): string {
+  const to =
+    against.kind === 'cards'
+      ? ' to yours'
+      : against.kind === 'baseline'
+        ? ` to a no-fee ${pct(against.rate)} card`
+        : ''
+  return Math.round(yearTwo) < 1
+    ? `None would add anything${to} after its fee.`
+    : `The best one ${sure ? 'would' : 'might'} add about ${wholeDollars(yearTwo)} a year${to}.`
+}
+
+export const creditsNeededText = (yearly: number) =>
+  `You'd need about ${wholeDollars(yearly)} of them a year.`
+
+// Under "Not worth it for you".
+export const notWorthText = (twoYears: number) =>
+  Math.round(twoYears) < 0
+    ? `About ${wholeDollars(-twoYears)} short over two years.`
+    : Math.round(twoYears) === 0
+      ? 'Adds nothing over two years.'
+      : `Adds about ${wholeDollars(twoYears)} over two years.`
+
+// Under "About even" when the amount above it doesn't hold at one end of the
+// person's range: "Closer to $2,000 a month, it's about even."
+export function rangeEndText(monthly: number, twoYears: number): string {
+  const lead = `Closer to ${wholeDollars(monthly)} a month, it's`
+  return short(twoYears)
+    ? `${lead} ${wholeDollars(-twoYears)} short.`
+    : `${lead} about even.`
+}
+
+// "None of $2,794/yr", "3 of 11 · $900/yr".
+export const creditsSummary = (
+  picked: number,
+  pickedYearly: number,
+  count: number,
+  yearly: number,
+) =>
+  picked === 0
+    ? `None of ${wholeDollars(yearly)}/yr`
+    : `${String(picked)} of ${String(count)} · ${wholeDollars(pickedYearly)}/yr`
+
+// "How this is worked out".
+export function howWorthText(
+  s: SpendingSummary,
+  against: WorthAgainst,
+): string[] {
+  const month = (n: number) => `${wholeDollars(n)} a month`
+  return [
+    s.kind === 'yours'
+      ? `Counts your ${month(s.middle.monthly)}.`
+      : `Counts about ${month(s.middle.monthly)}, split like a typical U.S. household's.`,
+    `The amount is two years: what a card ${
+      against.kind === 'cards'
+        ? 'adds to yours'
+        : against.kind === 'baseline'
+          ? `adds to a no-fee ${pct(against.rate)} card`
+          : 'earns'
+    }, plus its bonus, minus its fees.`,
+    `A bonus counts only if ${month(s.low.monthly)} reaches it, with everything on the new card. Better rates you'd give up on other cards to do that aren't counted.`,
+    `Worth keeping means it adds ${wholeDollars(ABOUT_EVEN_DOLLARS)} or more a year after the first${
+      s.range === null
+        ? ''
+        : `, and covers its fee at ${wholeDollars(s.low.monthly)} and at ${month(s.top.monthly)}`
+    }.`,
+    "Statement credits and free nights aren't counted.",
+  ]
+}
+
+const inYear = (n: number, when: string) =>
+  Math.round(n) < 0
+    ? `costs ${wholeDollars(-n)} ${when}`
+    : `${wholeDollars(n)} ${when}`
+
+// The answer in words, for chats and the command line.
+export function worthSentence(p: {
+  verdict: WorthVerdict
+  name: string // "Amex Blue Cash Preferred"
+  spending: SpendingSummary
+  against: WorthAgainst
+  twoYears: number
+  yearOne: number
+  yearTwo: number
+  needed: number | null // dollars of credits a year
+}): string {
+  const lead = `${VERDICT_TITLES[p.verdict]}. ${spendingLead(p.spending)}, `
+  const beside = againstText(p.against)
+  const next = beside === null ? '' : ` ${beside}`
+  if (p.verdict === 'credits')
+    return `${lead}the ${p.name} pays off${next} only if you'd use about ${wholeDollars(p.needed ?? 0)} of its credits a year.`
+  if (p.verdict === 'not')
+    return `${lead}the ${p.name} ${
+      Math.round(p.twoYears) < 0
+        ? `comes out about ${wholeDollars(-p.twoYears)} short${next} over two years`
+        : Math.round(p.twoYears) === 0
+          ? `adds nothing${next} over two years`
+          : `adds only about ${wholeDollars(p.twoYears)}${next} over two years`
+    }.`
+  const after = afterText(p.yearTwo)
+  return `${lead}the ${p.name} comes out about ${wholeDollars(p.twoYears)} ahead${next} over two years: ${inYear(p.yearOne, 'in year one')}, then ${
+    after === 'About even' ? 'about even' : after.replace('+', '')
+  } each year after.`
+}

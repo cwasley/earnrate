@@ -1,0 +1,404 @@
+import { describe, expect, test } from 'vitest'
+import { loadCatalog } from '../src/data/load.ts'
+import { idealHolding } from '../src/engine/explore.ts'
+import {
+  afterText,
+  bestYearText,
+  bonusTimeText,
+  notWorthText,
+  thenText,
+  worthSentence,
+  type WorthVerdict,
+} from '../src/engine/offer-worth-text.ts'
+import {
+  cardWorthBasis,
+  cardWorthView,
+  worthOffers,
+  worthRuns,
+} from '../src/engine/offer-worth.ts'
+import { compareOffers } from '../src/engine/offers.ts'
+import {
+  resolveSpendLines,
+  spendLineFor,
+  TYPICAL_MONTHLY_SPEND,
+  typicalSpendLines,
+} from '../src/engine/simulate.ts'
+import {
+  rangeForMonthly,
+  rangeSpend,
+  SPENDING_RANGES,
+  spendingAmounts,
+  spendingLead,
+  spendingLine,
+} from '../src/engine/spending-range.ts'
+import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
+
+const DATE = '2026-12-22'
+const catalog = await loadCatalog()
+const FILTERS = {
+  kind: 'any',
+  business: false,
+  noAnnualFee: false,
+  includeHeld: false,
+} as const
+
+const holding = (ids: string[]): Wallet =>
+  WalletSchema.parse({
+    cards: catalog.cards
+      .filter((c) => ids.includes(c.id))
+      .map((c) => idealHolding(c, DATE)),
+  })
+const WALLETS = [
+  ['capital-one-quicksilver', 'discover-it-cash-back'],
+  ['chase-freedom-flex', 'chase-sapphire-preferred', 'amex-gold'],
+  ['citi-double-cash'],
+].map(holding)
+const ownLines = (of: (typical: number, i: number) => number) =>
+  resolveSpendLines(
+    catalog,
+    TYPICAL_MONTHLY_SPEND.map((t, i) =>
+      spendLineFor(catalog, t.what, of(t.monthly, i)),
+    ),
+  )
+
+describe('the spending', () => {
+  test('a range is the typical month scaled to its low, middle and top', () => {
+    for (const range of SPENDING_RANGES) {
+      const s = spendingAmounts(catalog, { range: range.id })
+      for (const level of ['low', 'middle', 'top'] as const) {
+        expect(s[level].monthly).toBe(range[level])
+        const total = s[level].lines.reduce((t, l) => t + l.monthly, 0)
+        expect(total).toBeCloseTo(range[level], 6)
+        const [groceries] = rangeSpend(range, level)
+        expect(groceries?.monthly).toBeCloseTo((500 / 1990) * range[level], 6)
+      }
+    }
+  })
+
+  test('exact amounts win over a range, and are the low, middle and top', () => {
+    const lines = ownLines((n) => n / 2)
+    const s = spendingAmounts(catalog, { range: 'over-4000', lines })
+    expect(s).toMatchObject({ kind: 'yours', range: null })
+    expect(s.low).toBe(s.middle)
+    expect(s.top).toBe(s.middle)
+    expect(s.middle.monthly).toBe(995)
+  })
+
+  test('with neither, the typical month', () => {
+    const s = spendingAmounts(catalog, { range: null, lines: [] })
+    expect(s.kind).toBe('typical')
+    expect(s.middle.lines).toEqual(typicalSpendLines(catalog))
+  })
+
+  test('a monthly total falls in the range whose low amount it reaches', () => {
+    expect(
+      [0, 499, 500, 999, 1000, 2000, 4000, 4001, 20000].map(rangeForMonthly),
+    ).toEqual([
+      'under-500',
+      'under-500',
+      '500-to-1000',
+      '500-to-1000',
+      '1000-to-2000',
+      '2000-to-4000',
+      '2000-to-4000',
+      'over-4000',
+      'over-4000',
+    ])
+  })
+
+  test('says which amounts are counted', () => {
+    const range = spendingAmounts(catalog, { range: '500-to-1000' })
+    expect(spendingLine(range)).toBe('$500 to $1,000 a month')
+    expect(spendingLead(spendingAmounts(catalog, { range: 'under-500' }))).toBe(
+      'On under $500 a month',
+    )
+    expect(spendingLine(spendingAmounts(catalog))).toBe(
+      'If about $2,000 a month goes on your cards',
+    )
+    const yours = spendingAmounts(catalog, { lines: ownLines((n) => n * 2) })
+    expect(spendingLine(yours)).toBe('Your $3,980 a month')
+    expect(spendingLead(yours)).toBe('On your $3,980 a month')
+  })
+})
+
+describe('Next card', () => {
+  test("someone with their own amounts, or none, sees today's amounts", () => {
+    const own = ownLines((n, i) => (i % 4 === 0 ? n * 1.7 : n * 0.4))
+    for (const wallet of WALLETS)
+      for (const lines of [own, null]) {
+        const r = worthOffers(
+          catalog,
+          wallet,
+          FILTERS,
+          DATE,
+          spendingAmounts(catalog, { lines }),
+        )
+        const today = compareOffers(
+          catalog,
+          wallet,
+          FILTERS,
+          DATE,
+          lines === null ? undefined : { lines, typical: false },
+        )
+        const now = new Map(
+          [
+            ...r.keep,
+            ...r.bonus,
+            ...r.unlikely,
+            ...r.leftOut,
+            ...r.membersOnly,
+          ].map((o) => [o.cardId, o]),
+        )
+        const before = [...today.offers, ...today.membersOnly]
+        expect(now.size).toBe(before.length)
+        for (const o of before) expect(now.get(o.cardId)).toMatchObject(o)
+      }
+  })
+
+  test("a card's page has the same amount and group as Next card at every range", () => {
+    for (const wallet of [WALLETS[0], WALLETS[1], holding([])]) {
+      if (wallet === undefined) continue
+      for (const { id: range } of SPENDING_RANGES) {
+        const spending = spendingAmounts(catalog, { range })
+        const runs = worthRuns(catalog, wallet, spending, DATE)
+        const r = worthOffers(catalog, wallet, FILTERS, DATE, spending, {
+          runs,
+        })
+        for (const o of [
+          ...r.keep,
+          ...r.bonus,
+          ...r.unlikely,
+          ...r.leftOut,
+          ...r.membersOnly,
+        ]) {
+          const basis = cardWorthBasis(
+            catalog,
+            wallet,
+            o.cardId,
+            DATE,
+            spending,
+            { runs },
+          )
+          if (basis === null) throw new Error(`no answer for ${o.cardId}`)
+          const view = cardWorthView(basis)
+          expect(basis.years.middle.twoYears).toBe(o.plan.twoYears)
+          expect(view.verdict === 'keep' ? 'keep' : null).toBe(
+            o.group === 'keep' ? 'keep' : null,
+          )
+          expect(view.verdict === 'bonus').toBe(o.group === 'bonus')
+          const earned = view.earns.reduce((t, p) => t + p.value, 0)
+          expect(Math.abs(earned - view.fees - view.twoYears)).toBeLessThan(2)
+        }
+      }
+    }
+  })
+
+  test('a filter narrows the list without changing an amount', () => {
+    const wallet = holding(['citi-double-cash'])
+    const spending = spendingAmounts(catalog, { range: '1000-to-2000' })
+    const runs = worthRuns(catalog, wallet, spending, DATE)
+    const all = worthOffers(catalog, wallet, FILTERS, DATE, spending, { runs })
+    const cash = worthOffers(
+      catalog,
+      wallet,
+      { ...FILTERS, kind: 'cash' },
+      DATE,
+      spending,
+      { runs },
+    )
+    expect(cash.keep.length).toBeGreaterThan(0)
+    expect(cash.keep).toEqual(
+      all.keep.filter((o) => cash.keep.some((c) => c.cardId === o.cardId)),
+    )
+  })
+
+  test('"Worth keeping" covers its fee at the low and top amounts too', () => {
+    for (const { id: range } of SPENDING_RANGES) {
+      const spending = spendingAmounts(catalog, { range })
+      const [wallet] = WALLETS
+      if (wallet === undefined) continue
+      const runs = worthRuns(catalog, wallet, spending, DATE)
+      const { keep } = worthOffers(catalog, wallet, FILTERS, DATE, spending, {
+        runs,
+      })
+      for (const o of keep) {
+        const years = cardWorthBasis(
+          catalog,
+          wallet,
+          o.cardId,
+          DATE,
+          spending,
+          { runs },
+        )?.years
+        expect(years?.low.yearTwo).toBeGreaterThanOrEqual(0)
+        expect(years?.top.yearTwo).toBeGreaterThanOrEqual(0)
+        expect(o.then).toMatch(/^Then \+\$[\d,]+ a year$/)
+      }
+    }
+  })
+})
+
+describe('a card page', () => {
+  const spending = spendingAmounts(catalog, { range: '2000-to-4000' })
+  const basisOf = (id: string, wallet = WALLETS[0] ?? holding([])) =>
+    cardWorthBasis(catalog, wallet, id, DATE, spending)
+
+  test('a card held, or closed to applicants, has no such answer', () => {
+    expect(basisOf('discover-it-cash-back')).toBeNull()
+    const closed = catalog.cards.find(
+      (c) => c.applications_closed !== undefined,
+    )
+    expect(basisOf(closed?.id ?? '')).toBeNull()
+  })
+
+  test('a card with no public offer is answered without a bonus', () => {
+    const card = catalog.cards.find(
+      (c) =>
+        c.welcome_offer === undefined &&
+        c.applications_closed === undefined &&
+        c.requires_membership === undefined,
+    )
+    const basis = basisOf(card?.id ?? '')
+    if (basis === null) throw new Error('no answer')
+    const view = cardWorthView(basis)
+    expect(basis.bonus).toBeNull()
+    expect(view.bonusLine).toBeNull()
+    expect(view.verdict).not.toBe('bonus')
+  })
+
+  test('a free night counts from year two, and a credit that ends counts only until it does', () => {
+    const ihg = basisOf('chase-ihg-one-rewards-premier')
+    const night = ihg?.credits.find((c) => c.id === 'anniversary-night')
+    expect(night?.yearOne).toBe(0)
+    expect(night?.yearTwo).toBeGreaterThan(0)
+    const instacart = ihg?.credits.find((c) => c.id === 'instacart')
+    expect(instacart?.yearTwo).toBeLessThan(instacart?.yearOne ?? 0)
+  })
+
+  test('an amount that only holds at higher spending is about even, and says so', () => {
+    const view = basisOf('amex-platinum')
+    if (view === null) throw new Error('no answer')
+    expect(cardWorthView(view)).toMatchObject({
+      verdict: 'even',
+      amount: '+$36',
+      detail: "Closer to $2,000 a month, it's about even.",
+    })
+    const short = {
+      ...view,
+      years: { ...view.years, low: { ...view.years.low, twoYears: -34 } },
+    }
+    expect(cardWorthView(short).detail).toBe(
+      "Closer to $2,000 a month, it's $34 short.",
+    )
+  })
+
+  test('the amount of credits it says is needed is where the answer changes', () => {
+    const basis = basisOf('chase-sapphire-reserve')
+    if (basis === null) throw new Error('no answer')
+    const with_ = (yearly: number) =>
+      cardWorthView(
+        {
+          ...basis,
+          credits: [
+            {
+              id: 'one',
+              name: 'One',
+              worth: null,
+              yearOne: yearly,
+              yearTwo: yearly,
+              yearly,
+              membership: null,
+            },
+            {
+              id: 'rest',
+              name: 'Rest',
+              worth: null,
+              yearOne: 5000,
+              yearTwo: 5000,
+              yearly: 5000,
+              membership: null,
+            },
+          ],
+          bonus: null,
+          years: {
+            low: { yearOne: -300, yearTwo: -300, twoYears: -600 },
+            middle: { yearOne: -300, yearTwo: -300, twoYears: -600 },
+            top: { yearOne: -300, yearTwo: -300, twoYears: -600 },
+          },
+        },
+        ['one'],
+      )
+    expect(with_(312)).toMatchObject({
+      verdict: 'credits',
+      detail: "You'd need about $313 of them a year.",
+    })
+    expect(with_(313).verdict).toBe('even')
+    expect(with_(325).verdict).toBe('keep')
+  })
+})
+
+describe('the words', () => {
+  test('after the first year', () => {
+    expect([93, 24, 0, -24, -136].map((n) => thenText(true, n))).toEqual([
+      'Then +$93 a year',
+      'Then about even',
+      'Then about even',
+      'Then about even',
+      'Then $136 short a year',
+    ])
+    expect(thenText(false, 82)).toBe('Then may not cover its fee')
+    expect([93, 3, -136].map(afterText)).toEqual([
+      '+$93',
+      'About even',
+      '$136 short',
+    ])
+  })
+
+  test('how long a bonus takes', () => {
+    expect(bonusTimeText({ from: 3, to: 6 })).toBe(
+      "That's 3 to 6 months of your spending.",
+    )
+    expect(bonusTimeText({ from: 1, to: 1 })).toBe(
+      'About 1 month of your spending.',
+    )
+  })
+
+  test('the best yearly amount when nothing is worth keeping', () => {
+    const cards = { kind: 'cards' } as const
+    const flat = { kind: 'baseline', rate: 2 } as const
+    expect(bestYearText(22, true, cards)).toBe(
+      'The best one would add about $22 a year to yours.',
+    )
+    expect(bestYearText(41, false, flat)).toBe(
+      'The best one might add about $41 a year to a no-fee 2% card.',
+    )
+    expect(bestYearText(-5, true, cards)).toBe(
+      'None would add anything to yours after its fee.',
+    )
+  })
+
+  test('no answer has a minus', () => {
+    const spending = spendingAmounts(catalog)
+    const verdicts: WorthVerdict[] = ['keep', 'bonus', 'even', 'credits', 'not']
+    for (const verdict of verdicts)
+      for (const n of [-900, -30, 0, 30])
+        for (const against of [
+          { kind: 'cards' },
+          { kind: 'baseline', rate: 2 },
+          { kind: 'nothing' },
+        ] as const)
+          expect(
+            worthSentence({
+              verdict,
+              name: 'Test Card',
+              spending,
+              against,
+              // Only these two titles come without an amount ahead.
+              twoYears: verdict === 'credits' || verdict === 'not' ? n : 30,
+              yearOne: n,
+              yearTwo: n,
+              needed: 40,
+            }) + notWorthText(n),
+          ).not.toMatch(/[-−–]\s?\$|undefined|NaN/)
+  })
+})
