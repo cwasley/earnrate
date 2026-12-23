@@ -3,7 +3,8 @@
 // Changes site/app-off.json on main, pushes it, waits for CI, deploys the site
 // and checks the live file. Safe to run again after any failure. --now skips
 // the wait for CI, for something doing harm.
-import { writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AppOffSchema, CATALOG_VERSION_FILE } from '../src/data/catalog-file.ts'
@@ -21,7 +22,6 @@ import {
 } from './deploy-preflight.ts'
 import { realRun, type DeployDeps } from './deploy.ts'
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const FILE = 'site/app-off.json'
 const LIVE_URL = `https://earnrate.dev/${CATALOG_VERSION_FILE}`
 const POLL_MS = 15_000
@@ -72,11 +72,16 @@ export function switched(off: readonly Key[], to: 'off' | 'on', key: Key) {
   return KEYS.filter((k) => (k === key ? to === 'off' : off.includes(k)))
 }
 
+// As Prettier formats it: CI checks this file too.
+export function fileText(off: readonly Key[]): string {
+  const line = `[${off.map((k) => JSON.stringify(k)).join(', ')}]`
+  return `${line.length <= 80 ? line : JSON.stringify(off, null, 2)}\n`
+}
+
 export type SwitchDeps = {
   run: DeployDeps['run']
   env: DeployDeps['env']
   say: (line: string) => void
-  write: (text: string) => Promise<void>
   fetch: (url: string, init: RequestInit) => Promise<Response>
   now: () => number
   sleep: (ms: number) => Promise<void>
@@ -85,14 +90,27 @@ export type SwitchDeps = {
 const same = (a: readonly Key[], b: readonly Key[]) =>
   KEYS.every((k) => a.includes(k) === b.includes(k))
 
+// git and gh put a heading, hints or warnings above the line with the error.
+const errorLine = (text: string) => {
+  const lines = text.split('\n').map((l) => l.trim())
+  return (
+    lines.find((l) => /^(! \[|X )/.test(l)) ??
+    lines.find(
+      (l) => l && !/^(To |remote:|hint:|warning:|\*\* |\S+\.com$)/i.test(l),
+    ) ??
+    firstLine(text)
+  )
+}
+
 const why = (ran: Ran) =>
   ran.code === null
     ? "it isn't installed"
     : ran.code === 0
       ? 'an answer that makes no sense'
-      : firstLine(ran.stderr) || `exit ${String(ran.code)}`
+      : errorLine(ran.stderr) || `exit ${String(ran.code)}`
 
 const NOT_PUSHED = 'Nothing was pushed or deployed.'
+const MAYBE_PUSHED = 'The change may be on main. Nothing was deployed.'
 const NOT_DEPLOYED = 'The change is on main but not deployed.'
 const MAYBE_LIVE = 'The change is on main but may not be live.'
 const AGAIN = 'then run the same command again.'
@@ -109,12 +127,15 @@ export async function appSwitch(
   }
   let state = NOT_PUSHED
 
-  const git = async (...args: string[]) => {
-    const done = await run('git', args)
-    if (done.code !== 0)
-      throw new Error(`git ${args[0] ?? ''} failed: ${why(done)}`)
-    return done.stdout.trim()
+  const gitWith = async (env: Record<string, string>, args: string[]) => {
+    const done = await run('git', args, 'capture', env)
+    if (done.code === 0) return done.stdout.trim()
+    const lock = /'([^']+\.lock)': File exists/.exec(done.stderr)?.[1]
+    throw new Error(
+      `git ${args[0] ?? ''} failed: ${why(done)}${lock ? `\nA git command that was cut off can leave that file. If no other git command is running, clear it with: rm '${lock}'` : ''}`,
+    )
   }
+  const git = (...args: string[]) => gitWith({}, args)
   const fileAt = async (ref: string) =>
     AppOffSchema.parse(JSON.parse(await git('show', `${ref}:${FILE}`)))
   const mustPass = (check: Check, hint = '') => {
@@ -169,13 +190,18 @@ export async function appSwitch(
     return 0
   }
 
+  const follow = async (ref: string) => {
+    mustPass(branchCheck(await git('branch', '--show-current')))
+    await git('merge', '--ff-only', ref)
+  }
+
   const catchUp = async () => {
     const ahead = await git('rev-list', '--count', 'origin/main..HEAD')
     if (ahead !== '0')
       throw new Error(
         `main here has commits that aren't on GitHub (${ahead}). Push or undo them, ${AGAIN}`,
       )
-    await git('merge', '--ff-only', 'origin/main')
+    await follow('origin/main')
     return git('rev-parse', 'HEAD')
   }
 
@@ -198,36 +224,62 @@ export async function appSwitch(
     )
   }
 
+  // null: GitHub couldn't be asked.
   const onGitHub = async (sha: string) => {
-    await run('git', FETCH_MAIN)
+    if ((await retried('git', FETCH_MAIN)).code !== 0) return null
     const args = ['merge-base', '--is-ancestor', sha, 'origin/main']
     return (await run('git', args)).code === 0
   }
 
-  const commitAndPush = async (off: Key[], message: string) => {
-    const before = await git('rev-parse', 'HEAD')
-    let mine = ''
+  // Made in a temporary index, so nothing in this checkout changes until the
+  // push has landed: a run cut off before then leaves nothing to undo.
+  const commitOn = async (head: string, off: Key[], message: string) => {
+    const temp = await mkdtemp(path.join(tmpdir(), 'app-switch-'))
     try {
-      await deps.write(`${JSON.stringify(off)}\n`)
-      const tidied = await run('yarn', ['-s', 'prettier', '--write', FILE])
-      if (tidied.code !== 0) throw new Error(`prettier failed: ${why(tidied)}`)
-      await git('commit', '-m', message, '--', FILE)
-      mine = await git('rev-parse', 'HEAD')
-      const pushed = await run('git', ['push', 'origin', 'main'])
-      // A push can land and still lose its answer.
-      if (pushed.code !== 0 && !(await onGitHub(mine)))
-        throw new Error(`The push failed: ${why(pushed)}`)
-      return mine
-    } catch (e) {
-      // With the old value given, this moves main only if the switch's own
-      // commit is still the newest one.
-      if (mine !== '') await git('update-ref', 'refs/heads/main', before, mine)
-      await git('restore', '--staged', '--worktree', '--', FILE)
+      const file = path.join(temp, 'app-off.json')
+      await writeFile(file, fileText(off))
+      const blob = await git('hash-object', '-w', '--no-filters', file)
+      const index = { GIT_INDEX_FILE: path.join(temp, 'index') }
+      await gitWith(index, ['read-tree', head])
+      const entry = `100644,${blob},${FILE}`
+      await gitWith(index, ['update-index', '--cacheinfo', entry])
+      const tree = await gitWith(index, ['write-tree'])
+      return await git('commit-tree', tree, '-p', head, '-m', message)
+    } finally {
+      await rm(temp, { recursive: true, force: true })
+    }
+  }
+
+  const commitAndPush = async (head: string, off: Key[], message: string) => {
+    const mine = await commitOn(head, off, message)
+    if ((await git('rev-parse', 'HEAD')) !== head)
       throw new Error(
-        `${(e as Error).message}\nThe change was undone on this Mac. Run the same command again.`,
+        `main on this Mac changed while this ran. Push or undo that, ${AGAIN}`,
+      )
+    const pushed = await run('git', [
+      'push',
+      'origin',
+      `${mine}:refs/heads/main`,
+    ])
+    if (pushed.code !== 0) {
+      // A push can land and still lose its answer.
+      const landed = await onGitHub(mine)
+      if (landed === null) state = MAYBE_PUSHED
+      if (!landed)
+        throw new Error(
+          `The push failed: ${why(pushed)}\nRun the same command again.`,
+        )
+    }
+    state = NOT_DEPLOYED
+    try {
+      await follow(mine)
+    } catch (e) {
+      throw new Error(
+        `The change was pushed, but main on this Mac couldn't be updated: ${(e as Error).message}\nFix that, ${AGAIN}`,
         { cause: e },
       )
     }
+    return mine
   }
 
   const movedFrom = async (head: string) => {
@@ -332,7 +384,13 @@ export async function appSwitch(
     if (asked === 'list') return await list()
     const { to, key } = asked
     const { what } = FEATURES[key]
-    mustPass(treeCheck(await run('git', ['status', '--porcelain'])))
+    const status = await run('git', ['status', '--porcelain'])
+    mustPass(
+      treeCheck(status),
+      status.stdout.includes(FILE)
+        ? `\nIf ${FILE} was left by a switch that was cut off, clear it with: git restore --staged --worktree -- ${FILE}`
+        : '',
+    )
     mustPass(branchCheck(await git('branch', '--show-current')))
     const signedIn = await retried('gh', ['auth', 'status', '--active'])
     if (signedIn.code !== 0)
@@ -361,12 +419,10 @@ export async function appSwitch(
       `\nIf this can't wait, run it again with EARNRATE_STALE_DATES=warn in front.`,
     )
     if (asked.now) await checkCode()
-    say(
-      "Everything on main goes live with this. The site doesn't say which commits it already has.",
-    )
+    say('Everything on main goes live with this.')
     if (!already) {
-      head = await commitAndPush(after, `Turn ${to} ${what} in the iPhone app`)
-      state = NOT_DEPLOYED
+      const message = `Turn ${to} ${what} in the iPhone app`
+      head = await commitAndPush(head, after, message)
       say(`Pushed ${head.slice(0, 7)}: ${what} ${to}.`)
     }
     say(asked.now ? 'Deploying without waiting for CI.' : 'Waiting for CI.')
@@ -385,7 +441,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url))
     say: (line) => {
       console.log(line)
     },
-    write: (text) => writeFile(path.join(ROOT, FILE), text),
     fetch,
     now: Date.now,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
