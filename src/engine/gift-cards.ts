@@ -1,0 +1,80 @@
+import type { Catalog } from '../schema/catalog.ts'
+import type { GiftCardTerm } from '../schema/perks.ts'
+import type { MerchantResolution } from './types.ts'
+
+type Sold = Pick<MerchantResolution, 'merchantId' | 'channel' | 'giftCard'>
+
+export type GiftCardTerms = {
+  nothing: Set<string> // cards that earn nothing on it
+  unpaid: Set<string> // `termKey`s of the rates not paid on it
+  // `termKey`s of the rates the words typed leave open, to what to know.
+  open: Map<string, string>
+}
+
+export const termKey = (cardId: string, ruleId: string | null) =>
+  `${cardId}/${ruleId ?? ''}`
+
+const termsOf = (catalog: Pick<Catalog, 'perks'>): GiftCardTerm[] =>
+  catalog.perks?.purchase_words?.gift_cards.terms ?? []
+
+// Whether a card's term covers the gift card typed: null when the words
+// leave it open (whose it is, or how it's bought).
+function covers(
+  term: GiftCardTerm,
+  { giftCard, merchantId, channel }: Sold,
+): boolean | null {
+  if (!giftCard) return false
+  if (term.stores && (merchantId === null || !term.stores.includes(merchantId)))
+    return false
+  const { how, own, of } = giftCard
+  if (term.where) {
+    if (how === undefined && channel === 'in_store') return false
+    if (term.where === 'web' && how === 'app') return false
+    if (how === undefined && (term.where === 'web' || channel === null))
+      return null
+  }
+  return !term.of || own || term.of.some((w) => ` ${of} `.includes(` ${w} `))
+    ? true
+    : null
+}
+
+export function giftCardTerms(
+  catalog: Pick<Catalog, 'perks'>,
+  merchant: Sold,
+): GiftCardTerms | undefined {
+  if (!merchant.giftCard) return undefined
+  const found: GiftCardTerms = {
+    nothing: new Set(),
+    unpaid: new Set(),
+    open: new Map(),
+  }
+  for (const t of termsOf(catalog)) {
+    const covered = covers(t, merchant)
+    if (covered === false) continue
+    const key = termKey(t.card, t.rule ?? null)
+    if (covered === null) found.open.set(key, t.note ?? '')
+    else if (t.rule === undefined) found.nothing.add(t.card)
+    else found.unpaid.add(key)
+  }
+  return found
+}
+
+// The issuer's words behind what a card earns because of what was typed: a
+// gift card its terms leave out, or its rate at a store inside its own.
+export function termQuote(
+  catalog: Pick<Catalog, 'perks'>,
+  merchant: Sold & Pick<MerchantResolution, 'inside'>,
+  cardId: string,
+  matchedRule: string | null,
+): { quote: string; url: string } | null {
+  const own = termsOf(catalog).filter(
+    (t) => t.card === cardId && covers(t, merchant) === true,
+  )
+  const term = merchant.inside?.cards.includes(cardId)
+    ? catalog.perks?.purchase_words?.inside.find((i) => i.card === cardId)
+    : matchedRule === null
+      ? (own.find((t) => t.rule === undefined) ?? own[0])
+      : undefined
+  const quote = term?.evidence[0]
+  return quote ? { quote: quote.quote, url: quote.url } : null
+}

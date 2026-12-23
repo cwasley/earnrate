@@ -331,6 +331,55 @@ export const OfferDaysSchema = z.strictObject({
   evidence: z.array(Evidence).min(1),
 })
 
+// What a card's own terms say about gift cards: the `rule` that isn't paid on
+// them, or with none, that the card earns nothing. What narrows it: `stores`,
+// where it's bought; `where`, how (`online` in a browser or the store's app,
+// `web` in a browser only); and `of`, whose it is (the store's own, and those
+// named: "visa"). `note` says what to know when the words typed leave that
+// open.
+export const GiftCardTermSchema = z
+  .strictObject({
+    card: KebabId,
+    rule: KebabId.optional(),
+    stores: z.array(KebabId).min(1).optional(),
+    where: z.enum(['online', 'web']).optional(),
+    of: z.array(z.string().min(1)).min(1).optional(),
+    note: z.string().min(1).optional(),
+    evidence: z.array(PerkEvidence).min(1),
+  })
+  .refine(
+    (t) =>
+      t.note !== undefined || (t.where === undefined && t.of === undefined),
+    'a term the words may leave open needs a note',
+  )
+
+// Words typed with a store that change what's bought or where, read by
+// src/merchants/said.ts. `gift_cards.note` is what an answer says when a
+// card's terms changed it. `sold_in`: "groceries at Target" is Target, not a
+// grocery store. `inside`: a store where a card's terms pay its own store's
+// rate because it's inside that one ("starbucks in target").
+export const PurchaseWordsSchema = z.strictObject({
+  gift_cards: z.strictObject({
+    words: z.array(z.string().regex(/^[a-z0-9]+( [a-z0-9]+)*$/)).min(1),
+    note: z.string().min(1),
+    terms: z.array(GiftCardTermSchema),
+  }),
+  sold_in: z.array(
+    z.strictObject({
+      things: z.array(CategoryId).min(1),
+      stores: z.array(CategoryId).min(1),
+    }),
+  ),
+  inside: z.array(
+    z.strictObject({
+      card: KebabId,
+      store: KebabId,
+      at: KebabId,
+      evidence: z.array(PerkEvidence).min(1),
+    }),
+  ),
+})
+
 export const PerksFileSchema = z.strictObject({
   checkout: z.array(CheckoutCreditSchema).default([]),
   perks: z.array(StorePerkSchema).default([]),
@@ -352,6 +401,7 @@ export const PerksFileSchema = z.strictObject({
   plain_rule_notes: z.array(PlainRuleNoteSchema).optional(),
   payment_rule_notes: z.array(PaymentRuleNoteSchema).optional(),
   offer_days: z.array(OfferDaysSchema).optional(),
+  purchase_words: PurchaseWordsSchema.optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>
@@ -369,6 +419,8 @@ export type TripCredit = z.output<typeof TripCreditSchema>
 export type BrandOnly = z.output<typeof BrandOnlySchema>
 export type UsOnlyCredit = z.output<typeof UsOnlyCreditSchema>
 export type PlainRuleNote = z.output<typeof PlainRuleNoteSchema>
+export type GiftCardTerm = z.output<typeof GiftCardTermSchema>
+export type PurchaseWords = z.output<typeof PurchaseWordsSchema>
 export type OfferDays = z.output<typeof OfferDaysSchema>
 export type Perks = z.output<typeof PerksFileSchema>
 

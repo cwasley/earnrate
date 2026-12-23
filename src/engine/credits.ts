@@ -40,6 +40,9 @@ export const creditPaysIn = (
     (u) => u.card === cardId && u.credit === credit.id,
   )
 
+// A credit's note that leaves gift cards out: "Not outlets, gift cards, or …".
+const NOT_GIFT_CARDS = /\bnot\b[^.]*\bgift cards?\b/i
+
 // Only a store itself has a credit: a search for a kind of purchase
 // ("clothing") never does, and a listed credit covers no purchase at all.
 // A credit naming a merchant also covers its brands (Hilton's covers Hampton).
@@ -47,10 +50,14 @@ export function creditCovers(
   catalog: Catalog,
   card: Pick<Card, 'id'>,
   credit: Credit,
-  merchant: Pick<MerchantResolution, 'merchantId' | 'category' | 'source'>,
+  merchant: Pick<
+    MerchantResolution,
+    'merchantId' | 'category' | 'source' | 'giftCard'
+  >,
   country: string,
 ): boolean {
   if (merchant.source === 'category' || merchant.source === 'none') return false
+  if (merchant.giftCard && NOT_GIFT_CARDS.test(credit.note ?? '')) return false
   if (!creditPaysIn(catalog, card.id, credit, country)) return false
   const { match } = credit
   if (match === undefined) return false
