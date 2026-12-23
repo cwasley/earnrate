@@ -909,6 +909,34 @@ test("a rental coverage's U.S.-only terms and the countries it leaves out are ba
   ])
 })
 
+test('a rental coverage said to hold worldwide, or leaving out part of a country, is backed by its quotes', async () => {
+  const real = await loadCatalog()
+  const protections = real.protections ?? { cell_phone: [], car_rental: [] }
+  const broken: Catalog = {
+    ...real,
+    protections: {
+      ...protections,
+      car_rental: protections.car_rental.map((e) =>
+        e.card === 'amex-gold'
+          ? {
+              ...e,
+              geography: 'worldwide' as const,
+              not_in_part: ['GB', 'FR'],
+            }
+          : e,
+      ),
+    },
+  }
+  expect(
+    catalogProblems(broken).filter((p) => p.includes('amex-gold')),
+  ).toEqual([
+    "protections car_rental amex-gold: no quote says it's worldwide",
+    'protections car_rental amex-gold: worldwide, but it leaves places out',
+    'protections car_rental amex-gold: no quote names Northern Ireland',
+    'protections car_rental amex-gold: no part of FR is known',
+  ])
+})
+
 test("a rental coverage's U.S.-only note needs a note and a quote naming the U.S.", async () => {
   const real = await loadCatalog()
   const protections = real.protections ?? { cell_phone: [], car_rental: [] }

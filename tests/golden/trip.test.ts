@@ -242,9 +242,9 @@ describe('#59 the trip page', () => {
         'citi-strata-elite',
         'chase-sapphire-reserve',
       ])
-      expect(coverage(p, 'car_rental')?.count).toBe(9)
+      expect(coverage(p, 'car_rental')?.count).toBe(8)
       expect(coverage(p, 'car_rental')?.text).toBe(
-        '9 cards with primary coverage',
+        '8 cards with primary coverage',
       )
       expect(coverage(p, 'cell_phone')?.count).toBe(12)
       expect(coverage(p, 'cell_phone')?.text).toBe('12 cards cover it')
@@ -342,9 +342,52 @@ describe('#59 the trip page', () => {
       const italy = coverage(plan(w, 'IT'), 'car_rental')
       expect(italy?.where).toBe('in Italy')
       expect(italy?.cardId).toBeNull()
+      expect(italy?.text).toBe("Amex Gold doesn't cover rental cars there.")
+      expect(japan?.terms).toBeNull()
+      expect(coverage(plan(w, ABROAD), 'car_rental')).toMatchObject({
+        cardId: 'amex-gold',
+        terms: 'Not for rentals in Australia, Italy or New Zealand.',
+      })
       expect(coverage(plan(w, 'GB'), 'car_rental')?.where).toBe(
         'in the United Kingdom',
       )
+    },
+  )
+
+  goldenTest(
+    "#59v Active Cash's rental coverage doesn't book the car for a trip to Ireland, where its bank says it doesn't hold, and nothing says another card has none",
+    () => {
+      const w = wallet(['sofi-unlimited-2', 'wells-fargo-active-cash'])
+      const home = plan(w, 'US')
+      expect(booking(home, 'travel.car_rental')?.pick?.cardId).toBe(
+        'wells-fargo-active-cash',
+      )
+      expect(coverage(home, 'car_rental')?.cardId).toBe(
+        'wells-fargo-active-cash',
+      )
+      const ireland = plan(w, 'IE')
+      expect(booking(ireland, 'travel.car_rental')?.pick?.cardId).toBe(
+        'sofi-unlimited-2',
+      )
+      expect(coverage(ireland, 'car_rental')).toMatchObject({
+        cardId: null,
+        coverage: null,
+        text: "Wells Fargo Active Cash doesn't cover rental cars there.",
+      })
+      const uk = plan(w, 'GB')
+      expect(coverage(uk, 'car_rental')).toMatchObject({
+        cardId: null,
+        coverage: null,
+        terms: null,
+        text: "Check the bank's guide before relying on Wells Fargo Active Cash for rental car coverage there.",
+      })
+      const none = plan(wallet(['citi-double-cash']), 'US')
+      for (const row of none.coverage) {
+        expect(row.text).toBe('earnrate has none on file')
+        expect(row.text.length).toBeLessThanOrEqual(
+          'None of your cards has it'.length,
+        )
+      }
     },
   )
 

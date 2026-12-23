@@ -394,6 +394,7 @@ car_rental:
   - card: chase-ink-business-cash
     coverage: primary
     max: 60000
+    geography: worldwide
     note: "That's when you rent for business."
     evidence:
       - url: https://creditcards.chase.com/business-credit-cards/ink/cash
@@ -402,6 +403,10 @@ car_rental:
       - url: https://creditcards.chase.com/business-credit-cards/ink/cash
         quote: 'Coverage is primary when renting for business purposes and provides reimbursement up to $60,000'
         in_popup: true
+      - url: https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11375_v2.pdf
+        quote: 'Coverage is available worldwide.'
+  # No places on file: the guide its page links (BGC11375) names the other Ink
+  # cards but not this one.
   - card: chase-ink-business-preferred
     coverage: primary
     max: 60000
@@ -416,6 +421,7 @@ car_rental:
   - card: chase-ink-business-unlimited
     coverage: primary
     max: 60000
+    geography: worldwide
     note: "That's when you rent for business."
     evidence:
       - url: https://creditcards.chase.com/business-credit-cards/ink/unlimited
@@ -424,6 +430,8 @@ car_rental:
       - url: https://creditcards.chase.com/business-credit-cards/ink/unlimited
         quote: 'Coverage is primary when renting for business purposes and provides reimbursement up to $60,000'
         in_popup: true
+      - url: https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11375_v2.pdf
+        quote: 'Coverage is available worldwide.'
   - card: chase-prime-visa
     coverage: secondary
     geography: us_only
@@ -438,6 +446,7 @@ car_rental:
   - card: chase-sapphire-preferred
     coverage: primary
     max: 60000
+    geography: worldwide
     note: "For New York residents it's secondary inside the U.S."
     note_geography: us_only
     evidence:
@@ -453,9 +462,12 @@ car_rental:
       - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
         quote: 'Specific limitations apply to New York residents: Auto Rental Coverage'
         in_popup: true
+      - url: https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11599.pdf
+        quote: 'Coverage is available worldwide.'
   - card: chase-sapphire-reserve
     coverage: primary
     max: 75000
+    geography: worldwide
     note: "For New York residents it's secondary inside the U.S."
     note_geography: us_only
     evidence:
@@ -474,9 +486,12 @@ car_rental:
       - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
         quote: 'for most rental vehicles in the U.S. and abroad.'
         in_popup: true
+      - url: https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/508_BGC11559_SAPPHIRE_RESERVE-1.pdf
+        quote: 'Coverage is available worldwide.'
   - card: chase-united-business
     coverage: primary
     max: 60000
+    geography: worldwide
     note: "That's when you rent for business."
     evidence:
       - url: https://creditcards.chase.com/business-credit-cards/united/united-business-card
@@ -485,9 +500,12 @@ car_rental:
       - url: https://creditcards.chase.com/business-credit-cards/united/united-business-card
         quote: 'Coverage is primary when renting for business purposes and provides reimbursement up to $60,000'
         in_popup: true
+      - url: https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11378_v2.pdf
+        quote: 'Coverage is available worldwide.'
   - card: chase-united-club
     coverage: primary
     max: 60000
+    geography: worldwide
     note: "For New York residents it's secondary inside the U.S."
     note_geography: us_only
     evidence:
@@ -503,9 +521,12 @@ car_rental:
       - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
         quote: 'Specific limitations apply to New York residents: Auto Rental Coverage'
         in_popup: true
+      - url: https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11581.pdf
+        quote: 'Coverage is available worldwide.'
   - card: chase-united-club-business
     coverage: primary
     max: 60000
+    geography: worldwide
     note: "That's when you rent for business."
     evidence:
       - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
@@ -514,9 +535,12 @@ car_rental:
       - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
         quote: 'Coverage is primary when renting for business purposes and provides reimbursement up to $60,000'
         in_popup: true
+      - url: https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11584.pdf
+        quote: 'Coverage is available worldwide.'
   - card: chase-united-explorer
     coverage: primary
     max: 60000
+    geography: worldwide
     note: "For New York residents it's secondary inside the U.S."
     note_geography: us_only
     evidence:
@@ -532,6 +556,8 @@ car_rental:
       - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
         quote: 'Specific limitations apply to New York residents: Auto Rental Coverage'
         in_popup: true
+      - url: https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11386_v2.pdf
+        quote: 'Coverage is available worldwide.'
   - card: citi-costco-anywhere-visa
     evidence:
       - url: https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card
@@ -550,22 +576,37 @@ car_rental:
         quote: 'Worldwide Car Rental Insurance'
   - card: wells-fargo-active-cash
     coverage: secondary
+    not_in: [IE, IL, JM]
+    not_in_part: [GB]
+    note: 'Not for rentals in Ireland, Northern Ireland, Israel or Jamaica.'
     evidence:
       - url: https://creditcards.wellsfargo.com/active-cash-credit-card/
         quote: 'is secondary. In order for coverage to apply, you must pay for all of the cost to rent the car'
       - url: https://creditcards.wellsfargo.com/active-cash-credit-card/
         quote: 'Cardholder must decline coverage from the rental company to be eligible for this benefit.'
+      - url: https://www.wellsfargo.com/credit-cards/active-cash/guide-to-benefits/
+        quote: 'Coverage is available worldwide except in Israel, Jamaica, the Republic of Ireland or Northern Ireland.'
   - card: wells-fargo-autograph
     coverage: secondary
+    not_in: [IE, IL, JM]
+    not_in_part: [GB]
+    note: 'Not for rentals in Ireland, Northern Ireland, Israel or Jamaica.'
     evidence:
       - url: https://creditcards.wellsfargo.com/autograph-visa-credit-card/
         quote: 'is secondary. In order for coverage to apply, you must pay for all of the cost to rent the car'
       - url: https://creditcards.wellsfargo.com/autograph-visa-credit-card/
         quote: 'Cardholder must decline coverage from the rental company to be eligible for this benefit.'
+      - url: https://www.wellsfargo.com/credit-cards/autograph-visa/guide-to-benefits/
+        quote: 'Coverage is available worldwide except in Israel, Jamaica, the Republic of Ireland or Northern Ireland.'
   - card: wells-fargo-autograph-journey
     coverage: secondary
+    not_in: [IE, IL, JM]
+    not_in_part: [GB]
+    note: 'Not for rentals in Ireland, Northern Ireland, Israel or Jamaica.'
     evidence:
       - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
         quote: 'is secondary. In order for coverage to apply, you must pay for all of the cost to rent the car'
       - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
         quote: 'Cardholder must decline coverage from the rental company to be eligible for this benefit.'
+      - url: https://www.wellsfargo.com/credit-cards/autograph-journey-visa/guide-to-benefits/
+        quote: 'Coverage is available worldwide except in Israel, Jamaica, the Republic of Ireland or Northern Ireland.'
