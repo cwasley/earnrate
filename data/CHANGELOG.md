@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.22.1
+
+- 226 stores get their web addresses (264 in all), so netflix.com, walgreens.com and starbucks.com find them. Each was tried on December 22: it opened as the store's own site, sent on to it, or was the store's own name refusing an automated visit. Left out are addresses that belong to someone else (amc.com is the TV channel, sonic.com an internet provider, bart.com not the train) or didn't open.
+
 ## 2026.12.22
 
 - Wells Fargo's [Active Cash](https://www.wellsfargo.com/credit-cards/active-cash/guide-to-benefits/), [Autograph](https://www.wellsfargo.com/credit-cards/autograph-visa/guide-to-benefits/) and [Autograph Journey](https://www.wellsfargo.com/credit-cards/autograph-journey-visa/guide-to-benefits/) don't cover a rental car in Ireland, Northern Ireland, Israel or Jamaica: each card's guide says "Coverage is available worldwide except in Israel, Jamaica, the Republic of Ireland or Northern Ireland." Answers for a rental there said the card covered it and to decline the counter's collision waiver. They now say the card doesn't cover rental cars there. For the United Kingdom, and abroad with no country named, they say to check the bank's guide first. Every answer that names the coverage, and each card's page, now lists the four places.

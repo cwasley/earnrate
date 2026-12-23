@@ -14,8 +14,9 @@ export function normalizeMerchantName(input: string): string {
   const name = unaccented(stripProcessorPrefixes(input))
     .toLowerCase()
     .trim()
-    .replace(/^https?:\/\//, '')
+    .replace(/^https?:\/\/(?:[^/\s?#\\]*@)?/, '')
     .replace(/^www\./, '')
+    .replace(/^([^\s/?#:]+\.[a-z]{2,})[?#:]\S*/, '$1')
     .replace(/^apple\.com\/bill\b/, 'apple.com bill')
     .replace(/\/.*$/, '')
     .replace(/['’]/g, '')
@@ -90,6 +91,7 @@ const WHOLE_NAMES: Record<string, string> = {
   budget: 'budget',
   national: 'national-car-rental',
   youtube: 'youtube-premium',
+  'youtube.com': 'youtube-premium',
 }
 
 const CRUISE = 'travel.cruise'
@@ -428,6 +430,26 @@ function siteBooking(
     : undefined
 }
 
+// An accented or foreign letter in a web address makes it another site's,
+// though names are matched without their accents. A phone types the
+// apostrophe in "Macy’s.com" curly.
+const LOOKALIKE_ADDRESS =
+  /^\s*(?:https?:\/\/)?(?=[^\s/]*[^\x20-\x7e’])[^\s/]+\.[a-z]{2,}(?:[/?#:]\S*)?(?=\s|$)/i
+
+// "netflix.com@example.com" opens example.com.
+const HIDDEN_ADDRESS = /^\s*[^\s/@]+\.[a-z]{2,}(?::[^\s/@]*)?@\S/i
+
+// "netflix-billing.com" reads as Netflix and a word once its hyphen is
+// dropped, so an address with one, a "_" or a "%" has to be a store's own.
+const JOINED_ADDRESS =
+  /^\s*(?:https?:\/\/)?(?=[^\s/]*[-_%])[a-z0-9._%'’-]+\.[a-z]{2,}\.?(?:[/?#:]\S*)?\s*$/i
+
+const strangersAddress = (catalog: Catalog, input: string): boolean =>
+  JOINED_ADDRESS.test(input) &&
+  [catalog.merchants.overrides, catalog.merchants.seed].every(
+    (list) => !buildIndex(list).has(normalizeMerchantName(input)),
+  )
+
 const unknownPlace = (
   input: string,
   channel: Channel | null,
@@ -452,6 +474,12 @@ export function resolveMerchant(
   channel: Channel | null,
   placeKind: string | null = null,
 ): MerchantResolution {
+  if (
+    LOOKALIKE_ADDRESS.test(input) ||
+    HIDDEN_ADDRESS.test(input) ||
+    strangersAddress(catalog, input)
+  )
+    return unknownPlace(input, channel)
   const allowCruise =
     placeKind === null ? undefined : CRUISE_PLACE_KINDS.has(placeKind)
   const onboard = allowCruise === false ? null : ONBOARD_WORD.exec(input)
