@@ -650,7 +650,16 @@ describe('earnrate import', () => {
       wallet,
     )
     expect(code).toBe(1)
-    expect(stderr).toMatch(/Couldn't read .*nope\.csv: ENOENT/)
+    expect(stderr).toBe(
+      `Couldn't read ${path.join(dir, 'nope.csv')}: no such file or folder.\n`,
+    )
+  })
+
+  test('says so when the statement is a folder', async () => {
+    const { dir, wallet } = await setup()
+    const { code, stderr } = await cli([dir, '--card', 'amex-gold'], wallet)
+    expect(code).toBe(1)
+    expect(stderr).toBe(`Couldn't read ${dir}: it's a folder, not a file.\n`)
   })
 
   test('refuses to run on a ledger it cannot read', async () => {

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
 import { CLI_NAME } from '../brand.ts'
+import { fileProblem } from '../data/file-problem.ts'
 import { walletProblems } from '../data/integrity.ts'
 import { loadCatalog, walletPath } from '../data/load.ts'
 import { writeProgress } from '../data/wallet-edit.ts'
@@ -283,7 +284,7 @@ export async function runImport(argv: string[], io: Io): Promise<number> {
       statement = parseStatement(await readFile(file, 'utf8'))
     } catch (e) {
       io.stderr(
-        `Couldn't read ${displayPath(path.resolve(file))}: ${e instanceof Error ? e.message : String(e)}\n`,
+        `Couldn't read ${displayPath(path.resolve(file))}: ${problem === null ? (e instanceof Error ? e.message : String(e)) : `${problem}.`}\n`,
       )
       return RUNTIME_ERROR
     }
@@ -293,6 +294,7 @@ export async function runImport(argv: string[], io: Io): Promise<number> {
       )
       return USAGE_ERROR
     }
+      const problem = fileProblem(e)
     for (const line of statement.lines) entries.push({ cardId: card.id, line })
   }
 

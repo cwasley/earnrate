@@ -367,6 +367,28 @@ describe('wallet errors', () => {
   })
 
   test('an empty wallet file answers like no wallet, and add starts it', async () => {
+  test('a wallet that is a folder is said in one plain sentence', async () => {
+    const dir = path.dirname(await walletFile(''))
+    for (const argv of [['costco'], ['todo'], ['add', 'amex-gold']])
+      expect(await cli(argv, dir)).toEqual({
+        code: 1,
+        stdout: '',
+        stderr: `The wallet file at ${dir} can't be read: it's a folder, not a file.\n`,
+      })
+  })
+
+  test("todo --ics says when it can't write the calendar", async () => {
+    const dir = path.dirname(await walletFile(''))
+    for (const [file, problem] of [
+      [path.join(dir, 'none', 'x.ics'), 'no such file or folder'],
+      [dir, "it's a folder, not a file"],
+    ] as const) {
+      const { code, stderr } = await cli(['todo', '--ics', file])
+      expect(code).toBe(1)
+      expect(stderr).toBe(`Couldn't write ${file}: ${problem}.\n`)
+    }
+  })
+
     const file = await walletFile('')
     const { code, stdout } = await cli(['costco'], file)
     expect(code).toBe(0)
