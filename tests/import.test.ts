@@ -662,6 +662,38 @@ describe('earnrate import', () => {
     expect(stderr).toBe(`Couldn't read ${dir}: it's a folder, not a file.\n`)
   })
 
+  test.each([
+    ['only a header', ''],
+    ['rows it cannot read', 'someday,,lots,\n'],
+  ])('says no purchases were found in %s', async (_, rows) => {
+    const { dir, wallet, csv } = await setup()
+    const empty = path.join(dir, 'empty.csv')
+    await writeFile(empty, `Date,Description,Amount,Category\n${rows}`)
+    const found = `No purchases found in ${empty}.\n`
+    expect(
+      await cli([empty, '--card', 'amex-gold', '--apply'], wallet),
+    ).toEqual({
+      code: 0,
+      stdout: `${found}Nothing was written.\n`,
+      stderr: '',
+    })
+    const both = await cli([empty, csv, '--card', 'amex-gold'], wallet)
+    const alone = await cli([csv, '--card', 'amex-gold'], wallet)
+    expect(both.stdout).toBe(`${found}${alone.stdout}`)
+  })
+
+  test('says so when a statement has only refunds', async () => {
+    const { wallet, csv } = await setup(
+      `Date,Description,Amount,Category\n${TODAY.replace(/(\d+)-(\d+)-(\d+)/, '$2/$3/$1')},WHOLE FOODS,-20.00,Groceries\n`,
+    )
+    const { code, stdout } = await cli([csv, '--card', 'amex-gold'], wallet)
+    expect(code).toBe(0)
+    expect(stdout).toMatch(
+      /^No purchases found, only \$20\.00 in refunds and credits\.\n/,
+    )
+    expect(stdout).not.toMatch(/Earned on|earnrate's picks/)
+  })
+
   test('refuses to run on a ledger it cannot read', async () => {
     const { dir, wallet, csv } = await setup()
     await writeFile(path.join(dir, 'imported.json'), '{ not json')
