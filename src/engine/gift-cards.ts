@@ -70,11 +70,12 @@ export function termQuote(
   const own = termsOf(catalog).filter(
     (t) => t.card === cardId && covers(t, merchant) === true,
   )
-  const term = merchant.inside?.cards.includes(cardId)
-    ? catalog.perks?.purchase_words?.inside.find((i) => i.card === cardId)
-    : matchedRule === null
+  const term =
+    matchedRule === null && own.length > 0
       ? (own.find((t) => t.rule === undefined) ?? own[0])
-      : undefined
+      : merchant.inside?.cards.includes(cardId)
+        ? catalog.perks?.purchase_words?.inside.find((i) => i.card === cardId)
+        : undefined
   const quote = term?.evidence[0]
   return quote ? { quote: quote.quote, url: quote.url } : null
 }

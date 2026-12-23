@@ -4,7 +4,10 @@ import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
 import { recommend } from '../../src/engine/recommend.ts'
 import { shortReason } from '../../src/engine/short-reason.ts'
 import type { Channel } from '../../src/engine/types.ts'
-import { resolvePlace } from '../../src/merchants/resolve.ts'
+import {
+  resolvePlace,
+  withCallerCategory,
+} from '../../src/merchants/resolve.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
 import { purchase, TODAY } from './fixtures.ts'
 
@@ -167,10 +170,9 @@ describe('words that change nothing leave the answer as it was', () => {
     'groceries at target through instacart',
     'groceries from costco via instacart',
     'food at walmart on doordash',
-    'visa gift card at the grocery store',
-    'visa gift card at a gas station',
-    'gift card at a restaurant',
-    'amex gift card from a drugstore',
+    'dinner at shaws crab house',
+    'dinner at vons chicken',
+    'dinner at vallarta mexican restaurant',
   ])('%s', (typed) => {
     expect(resolvePlace(catalog, typed, null)).toEqual(
       resolvePlace(plain, typed, null),
@@ -356,6 +358,55 @@ describe('gift cards', () => {
     ])
   })
 
+  goldenTest.each([
+    'starbucks gift card at target starbucks',
+    'starbucks gift card at starbucks in target',
+    'starbucks gift card at the starbucks inside target',
+    'visa gift card at target starbucks',
+    'target gift card at target starbucks',
+  ])("%s gets none of the Target card's rate", (typed) => {
+    const { decision, ranked } = answer(typed, [CIRCLE, DOUBLE])
+    expect(decision?.cardId).toBe(DOUBLE)
+    expect(ranked[1]).toMatchObject({
+      cardId: CIRCLE,
+      effectiveReturnPct: 0,
+      nothingOn: 'gift cards',
+    })
+  })
+
+  goldenTest.each([
+    ['gift card at a grocery store', 'grocery.supermarket'],
+    ['visa gift card at the grocery store', 'grocery.supermarket'],
+    ['visa gift card at a gas station', 'gas'],
+    ['gift card at a restaurant', 'dining'],
+    ['amex gift card from a drugstore', 'drugstore'],
+  ])('%s is no store, and earns nothing where terms say so', (typed, kind) => {
+    const found = resolvePlace(catalog, typed, null)
+    const { giftCard, ...rest } = found
+    expect(giftCard?.words).toBe('gift card')
+    expect(rest).toEqual(resolvePlace(plain, typed, null))
+    for (const merchant of [found, withCallerCategory(found, kind, catalog)])
+      expect(
+        recommend(
+          catalog,
+          WalletSchema.parse({ cards: [{ id: GOLD }, { id: DOUBLE }] }),
+          purchase(typed, { amount: 100 }),
+          merchant,
+          { today: TODAY },
+        ).ranked.map((r) => [r.cardId, r.effectiveReturnPct]),
+      ).toEqual([
+        [DOUBLE, 2],
+        [GOLD, 0],
+      ])
+  })
+
+  goldenTest.each([
+    'visa gift card to use at costco',
+    'gift card chase travel',
+  ])("%s isn't bought there", (typed) => {
+    expect(resolvePlace(catalog, typed, null).merchantId).toBeNull()
+  })
+
   goldenTest('no term changes the pick: as sure as the store', () => {
     expect(pick('best buy gift card', [DOUBLE, GOLD])).toEqual([
       DOUBLE,
@@ -469,6 +520,9 @@ describe('Starbucks in Target', () => {
     'starbucks in target near me',
     'starbucks at target brooklyn',
     'starbucks target',
+    'coffee at target starbucks',
+    'coffee at the target starbucks near me',
+    'coffee at starbucks in target',
   ])("%s gets the Target card's rate, sure", (typed) => {
     expect(pick(typed, [GOLD, CIRCLE])).toEqual([CIRCLE, 5, 'high'])
   })
@@ -495,6 +549,8 @@ describe('a kind of thing bought at a store is bought there', () => {
     ['groceries from costco', 'costco'],
     ['lunch at costco', 'costco'],
     ['lunch in costco', 'costco'],
+    ['lunch at costco near me', 'costco'],
+    ['lunch at costco in san diego', 'costco'],
     ['coffee at target', 'target'],
     ['clothes in target', 'target'],
     ['electronics at best buy', 'best-buy'],

@@ -1,7 +1,7 @@
 import type { MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { PurchaseWords } from '../schema/perks.ts'
-import { knownStore, normalizeMerchantName } from './resolve.ts'
+import { knownStore, NEARBY, normalizeMerchantName } from './resolve.ts'
 
 type Resolve = (text: string) => MerchantResolution
 type GiftCard = NonNullable<MerchantResolution['giftCard']>
@@ -57,6 +57,28 @@ function storeFirst(catalog: Catalog, text: string) {
   return null
 }
 
+const INSIDE = /^(?:located )?(?:(?:in|inside|at|within) )?/
+
+// Two stores, one of which a card's terms place inside the other, in either
+// order: "starbucks in target", "target starbucks".
+function nested(catalog: Catalog, words: PurchaseWords, text: string) {
+  const one = storeFirst(catalog, text)
+  const two = one && storeFirst(catalog, one.rest.replace(INSIDE, ''))
+  if (!two) return null
+  for (const [store, host] of [
+    [one, two],
+    [two, one],
+  ] as const) {
+    const at = host.merchant.id
+    const cards = words.inside
+      .filter((i) => i.store === store.merchant.id && i.at === at)
+      .map((i) => i.card)
+    if (cards.length > 0)
+      return { ...store, rest: two.rest, host: host.key, inside: { at, cards } }
+  }
+  return null
+}
+
 // A store, with what the words after its name say of where and how it's paid.
 function storeWith(resolve: Resolve, name: string, rest: string) {
   const { place, channelWords, channel } = resolve(`${name} ${rest}`.trim())
@@ -105,6 +127,9 @@ function whose(
   }
 }
 
+// "To use at Costco" isn't bought there.
+const USED = /\buse$/
+
 const ON_THE_WEB = /\b(?:online|website|web|browser)\b/
 
 // "Delta gift card", "$50 target gift card", "visa gift card at kroger",
@@ -122,13 +147,16 @@ function soldGiftCard(
     names.map((n) => storeFirst(catalog, n)).find((s) => s !== null)
   const after = typed.slice(typed.indexOf(said) + said.length).trim()
   const soldAt = splits(typed, SOLD_AT)
-    .filter((s) => ` ${s.thing} `.includes(` ${said} `))
+    .filter((s) => ` ${s.thing} `.includes(` ${said} `) && !USED.test(s.thing))
     .map((s) => s.name)
     .reverse()
-  const seller = first(soldAt)
-  if (!seller && soldAt.some((n) => resolve(n).source === 'category'))
-    return found
-  const at =
+  const inner = soldAt
+    .map((n) => nested(catalog, words, n))
+    .find((s) => s !== null)
+  const seller = inner ?? first(soldAt)
+  const kindOfStore =
+    !seller && soldAt.some((n) => resolve(n).source === 'category')
+  const named =
     seller ??
     first([
       ...(/^(?:at|for|to|in|on)\b/.test(after) ? [] : [after]),
@@ -139,6 +167,11 @@ function soldGiftCard(
         .map((s) => s.name)
         .reverse(),
     ])
+  // A travel site's rate is for bookings, and a kind of store isn't one store.
+  const at =
+    kindOfStore || (found.source === 'none' && named?.merchant.kind)
+      ? undefined
+      : named
   const store = at ? storeWith(resolve, at.key, without(at.rest, said)) : found
   const how = /app/i.test(found.channelWords ?? '')
     ? 'app'
@@ -150,6 +183,7 @@ function soldGiftCard(
   return {
     ...store,
     input: found.input,
+    ...(inner && { inside: inner.inside }),
     ...(found.channelWords && {
       channelWords: found.channelWords,
       channel: found.channel,
@@ -161,14 +195,15 @@ function soldGiftCard(
         words,
         store.merchantId,
         said,
-        at ? without(typed, at.key) : typed,
+        [at?.key, inner?.host].reduce<string>(
+          (text, key) => (key ? without(text, key) : text),
+          typed,
+        ),
       ),
       ...(how && { how }),
     },
   }
 }
-
-const INSIDE = /^(?:located )?(?:(?:in|inside|at|within) )?/
 
 // "Starbucks in Target": a store a card's terms place inside its own.
 function insideAnother(
@@ -178,17 +213,12 @@ function insideAnother(
   typed: string,
 ): MerchantResolution {
   const store = [typed, typed.replace(LEAD, '')]
-    .map((t) => storeFirst(catalog, t))
+    .map((t) => nested(catalog, words, t))
     .find((s) => s?.merchant.id === found.merchantId)
   if (!store) return found
-  const host = storeFirst(catalog, store.rest.replace(INSIDE, ''))?.merchant.id
-  const cards = words.inside
-    .filter((i) => i.store === found.merchantId && i.at === host)
-    .map((i) => i.card)
-  if (host === undefined || cards.length === 0) return found
   const rest = { ...found }
   delete rest.place
-  return { ...rest, inside: { at: host, cards } }
+  return { ...rest, inside: store.inside }
 }
 
 const THING_AT = / (?:in|inside|at|within|from)(?= )/g
@@ -210,9 +240,11 @@ function thingAt(
     const bare = thing.replace(LEAD, '')
     const head = resolve(bare)
     if (head.source !== 'category' || head.place) continue
-    const at = storeFirst(catalog, name)
+    const inner = nested(catalog, words, name)
+    const at = inner ?? storeFirst(catalog, name)
     if (!at) continue
-    const { merchant, key, rest } = at
+    const { merchant, key } = at
+    const rest = ` ${at.rest}`.replace(NEARBY, '').trim()
     const later = rest.split(' ').map((_, i, all) => all.slice(i).join(' '))
     if (later.some((words) => storeFirst(catalog, words))) return found
     const sold = words.sold_in.some(
@@ -239,8 +271,19 @@ function thingAt(
     // club, which may not take the card a restaurant would.
     const apart =
       EATING_PLACE.test(thing) && !within(merchant.category, ['warehouse_club'])
-    return own || (sold && !apart)
-      ? { ...storeWith(resolve, key, rest), input: found.input }
+    const store = storeWith(resolve, key, rest)
+    // "Dinner at Shaws Crab House" isn't at Shaw's.
+    const unread =
+      within(head.category, ['dining']) &&
+      rest !== '' &&
+      !store.place &&
+      !store.channelWords
+    return !unread && (own || (sold && !apart))
+      ? {
+          ...store,
+          input: found.input,
+          ...(inner && { inside: inner.inside }),
+        }
       : found
   }
   return found
@@ -279,7 +322,7 @@ export function withSaid(
   const typed = normalizeMerchantName(text)
   if (knownStore(catalog, typed, true)) return found
   const said = giftWords(words, typed)
-  if (said !== undefined && (found.source !== 'category' || found.place))
+  if (said !== undefined)
     return soldGiftCard(catalog, words, typed, said, found, resolve)
   return found.merchantId === null
     ? thingAt(catalog, words, found, typed, resolve)

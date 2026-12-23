@@ -934,7 +934,7 @@ export function categoryResolution(
 // store", "a gas station near me", "pay my taxes".
 const LEADING =
   /^(?:(?:pay|paying|a|an|the|my|any|some|our|your|this|that|local|nearby|nearest)\s+)+/i
-const TRAILING = /\s+(?:near me|nearby|around here|close by)$/i
+export const NEARBY = /\s+(?:near me|nearby|around here|close by)$/i
 
 // Where it's paid, after what's bought: "restaurants in paris", "gas
 // abroad". Never a list of places: a place name isn't read as a country.
@@ -1107,7 +1107,7 @@ function resolveWords(
   const asGiven = attempt(text)
   if (asGiven.source !== 'none') return asGiven
   const bare = withoutLeadingWord(catalog, text, LEADING_WORD)
-    .replace(TRAILING, '')
+    .replace(NEARBY, '')
     .replace(LEADING, '')
   if (bare === '' || bare === text.trim()) return asGiven
   // "The National" is a restaurant, not National Car Rental: a name that
