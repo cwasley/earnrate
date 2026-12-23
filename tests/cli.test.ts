@@ -246,7 +246,8 @@ describe('arguments', () => {
 
   test('rejects bad input', () => {
     expect(argError(['whole foods', '0'])).toMatch(/more than \$0/)
-    expect(argError(['whole foods', '1,2'])).toMatch(/isn't an amount/)
+    for (const amount of ['1,2', '1e9', '$1.5E+3'])
+      expect(argError(['whole foods', amount])).toMatch(/isn't an amount/)
     expect(argError(['costco', '--online', '--in-store'])).toMatch(/not both/)
     expect(argError(['costco', '--valuation', 'max'])).toMatch(
       /flat or points-heavy/,
@@ -388,6 +389,7 @@ describe('wallet errors', () => {
     }
   })
 
+  test('an empty wallet file answers like no wallet, and add starts it', async () => {
     const file = await walletFile('')
     const { code, stdout } = await cli(['costco'], file)
     expect(code).toBe(0)
@@ -556,6 +558,30 @@ describe('wallet setup commands', () => {
     )
     expect(memberships.code).toBe(2)
     expect(memberships.stderr).toMatch(/doesn't take card options/)
+  })
+
+  test('update --bonus-opened keeps the terms typed, and says them', async () => {
+    const file = await newWalletPath()
+    const card = 'citi-double-cash'
+    const opened = (date: string) => ['--bonus-opened', date]
+    await cli(
+      [
+        ...['add', card, ...opened('2026-08-05')],
+        ...['--bonus-spend', '500', '--bonus-by', '2026-11-05'],
+      ],
+      file,
+    )
+    const { code, stdout } = await cli(
+      ['update', card, ...opened('2026-08-08')],
+      file,
+    )
+    expect(code).toBe(0)
+    expect(stdout).toContain(
+      'Welcome bonus tracked from Aug 8, 2026, $0 spent so far toward $500 by Nov 8, 2026.',
+    )
+    expect(await readFile(file, 'utf8')).toMatch(
+      /spend: 500\n\s+by: 2026-11-08/,
+    )
   })
 
   test('cards with no match exits 1', async () => {
