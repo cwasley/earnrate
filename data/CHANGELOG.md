@@ -4,7 +4,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.22.3
 
-396 stores earnrate took for unknown are now known by name and, for all but a few, by web address. An unknown store gets each card's everyday rate and a note that it's a guess, so a card's bonus there never showed. Each address was opened once on December 22: it was the store's own site, or the store's own name refusing an automated visit.
+396 stores earnrate took for unknown are now known by name and, for all but a few, by web address. An unknown store gets each card's everyday rate and a note that it's a guess, so a card's bonus there never showed. Each address was tried on December 22: most opened as the store's own site, about a hundred are the store's own name refusing an automated visit, and eight didn't answer (Revolve, Zenni Optical, QuickBooks, The Washington Post, Mandalay Bay, Luxor, New York-New York and The Cosmopolitan).
 
 - Meal kits (`meal_kit`): Blue Apron, HelloFresh, EveryPlate, Green Chef and Purple Carrot. Chase leaves meal kits out of dining, and counts them as online groceries on Sapphire Preferred.
 - Membership organizations and charities (`membership_orgs`), such as AARP and AAA, and insurance (`insurance`), such as State Farm and Progressive. Bank of America's online shopping pick leaves both out.
