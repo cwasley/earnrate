@@ -8,6 +8,7 @@ import { addMonths, bonusStatus } from '../src/engine/bonus.ts'
 import { purchaseUndo, undoPurchase } from '../src/engine/purchase-undo.ts'
 import { bookPurchase } from '../src/engine/record.ts'
 import { answerWording, recommend } from '../src/engine/recommend.ts'
+import { resolvePlace } from '../src/merchants/resolve.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
@@ -68,6 +69,22 @@ test.each([
 })
 
 describe('bonusStatus', () => {
+  test("gift cards don't count on a card that earns nothing on them", () => {
+    const after = (id: string, merchant: string) =>
+      bookPurchase(
+        catalog,
+        WalletSchema.parse({
+          cards: [{ id, bonus: { opened: '2026-10-01' } }],
+        }),
+        { cardId: id, merchant, amount: 50, date: '2026-10-20', channel: null },
+        resolvePlace(catalog, merchant, null),
+      ).bonus?.after
+    expect(after('amex-gold', 'target')).toBe(50)
+    expect(after('amex-gold', 'target gift card')).toBeUndefined()
+    expect(after('amex-gold', 'visa gift card at kroger')).toBeUndefined()
+    expect(after('chase-sapphire-preferred', 'target gift card')).toBe(50)
+  })
+
   test('REI progress needs a purchase outside REI within 60 days', () => {
     const id = 'capital-one-rei-co-op-mastercard'
     const w = WalletSchema.parse({

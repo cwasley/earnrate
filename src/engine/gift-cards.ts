@@ -59,6 +59,14 @@ export function giftCardTerms(
   return found
 }
 
+// Cards that earn nothing on a gift card don't count it toward their welcome
+// bonus either.
+export const earnsNothingOn = (
+  catalog: Pick<Catalog, 'perks'>,
+  merchant: Sold,
+  cardId: string,
+): boolean => giftCardTerms(catalog, merchant)?.nothing.has(cardId) === true
+
 // The issuer's words behind what a card earns because of what was typed: a
 // gift card its terms leave out, or its rate at a store inside its own.
 export function termQuote(

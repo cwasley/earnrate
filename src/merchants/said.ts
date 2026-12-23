@@ -27,6 +27,18 @@ const giftWords = (
     )
     .sort((a, b) => b.length - a.length)[0]
 
+// A statement line that says it's a gift card. Whose it is isn't read.
+export function giftCardLine(
+  catalog: Catalog,
+  description: string,
+): Pick<MerchantResolution, 'giftCard'> {
+  const words = catalog.perks?.purchase_words
+  const said = words && giftWords(words, normalizeMerchantName(description))
+  return said === undefined
+    ? {}
+    : { giftCard: { words: said, of: '', own: false } }
+}
+
 // Words that say how, how much or how many, never whose gift card it is.
 const SAYS_NOTHING = new Set(
   'a an the my our some any new and of buy buying get getting purchase purchasing pay paying store online app order e at from in inside for to through via on near me digital electronic physical plastic dollar dollars'.split(

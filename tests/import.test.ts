@@ -331,6 +331,33 @@ describe('analyzeStatement', () => {
     ])
   })
 
+  test.each([
+    ['amex-gold', 40],
+    ['chase-sapphire-preferred', 115],
+  ])(
+    "a line that says it's a gift card counts toward %s's bonus as its terms say",
+    async (cardId, after) => {
+      const wallet = WalletSchema.parse({
+        cards: [{ id: cardId, bonus: { opened: '2026-09-01' } }],
+      })
+      const { lines } = parseStatement(
+        [
+          HEADER,
+          row('10/02/2026', 'TARGET GIFT CARD 800-544-2943', '50.00', ''),
+          row('10/03/2026', 'STARBUCKS EGIFT', '25.00', ''),
+          row('10/04/2026', 'TARGET #1234', '40.00', ''),
+        ].join('\r\n'),
+      )
+      const result = analyzeStatement(
+        await loadCatalog(),
+        wallet,
+        lines.map((line) => ({ cardId, line })),
+        TODAY,
+      )
+      expect(result.bonuses[0]?.after).toBe(after)
+    },
+  )
+
   async function analyze() {
     const { wallet } = await setup()
     return analyzeStatement(

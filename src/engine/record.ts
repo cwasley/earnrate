@@ -144,7 +144,7 @@ function bonusBooking(
     status.spend === null ||
     status.state !== 'open' ||
     !countsTowardBonus(status, purchase.date) ||
-    !bonusMerchantQualifies(catalog, status.cardId, merchant.merchantId)
+    !bonusMerchantQualifies(catalog, status.cardId, merchant)
   )
     return null
   return {
