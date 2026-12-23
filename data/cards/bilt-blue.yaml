@@ -2,8 +2,6 @@ id: bilt-blue
 name: Bilt Blue Card
 color: '#2f5fa0'
 # Issued by Column N.A. and serviced by Cardless; Bilt runs the rewards.
-# Full earning terms are in the Bilt Card Offer Terms PDF, which the source
-# checker can't read, so they're not in source_urls.
 issuer: column
 network: mastercard # World Elite Mastercard, per the card page's FAQ
 currency: BILT
@@ -12,6 +10,7 @@ verified_by: claude
 source_urls:
   - https://www.bilt.com/card/blue
   - https://www.bilt.com/card
+  - https://www.bilt.com/terms/bilt-card-offer-terms
 base_rate: 1
 annual_fee: 0
 foreign_transaction_fee: 0

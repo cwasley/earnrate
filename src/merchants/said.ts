@@ -57,6 +57,16 @@ function storeFirst(catalog: Catalog, text: string) {
   return null
 }
 
+// A store, with what the words after its name say of where and how it's paid.
+function storeWith(resolve: Resolve, name: string, rest: string) {
+  const { place, channelWords, channel } = resolve(`${name} ${rest}`.trim())
+  return {
+    ...resolve(name),
+    ...(place && { place }),
+    ...(channelWords && { channelWords, channel }),
+  }
+}
+
 // Every way to split text at one of some words.
 const splits = (text: string, at: RegExp): { thing: string; name: string }[] =>
   [...text.matchAll(at)]
@@ -111,20 +121,25 @@ function soldGiftCard(
   const first = (names: string[]) =>
     names.map((n) => storeFirst(catalog, n)).find((s) => s !== null)
   const after = typed.slice(typed.indexOf(said) + said.length).trim()
-  const at = first([
-    ...splits(typed, SOLD_AT)
-      .filter((s) => ` ${s.thing} `.includes(` ${said} `))
-      .map((s) => s.name)
-      .reverse(),
-    ...(/^(?:at|for|to|in|on)\b/.test(after) ? [] : [after]),
-    typed,
-    typed.replace(LEAD, ''),
-    brands.reduce(without, telling(without(typed, said))),
-    ...splits(typed, BOUGHT_FOR)
-      .map((s) => s.name)
-      .reverse(),
-  ])
-  const store = at ? resolve(at.key) : found
+  const soldAt = splits(typed, SOLD_AT)
+    .filter((s) => ` ${s.thing} `.includes(` ${said} `))
+    .map((s) => s.name)
+    .reverse()
+  const seller = first(soldAt)
+  if (!seller && soldAt.some((n) => resolve(n).source === 'category'))
+    return found
+  const at =
+    seller ??
+    first([
+      ...(/^(?:at|for|to|in|on)\b/.test(after) ? [] : [after]),
+      typed,
+      typed.replace(LEAD, ''),
+      brands.reduce(without, telling(without(typed, said))),
+      ...splits(typed, BOUGHT_FOR)
+        .map((s) => s.name)
+        .reverse(),
+    ])
+  const store = at ? storeWith(resolve, at.key, without(at.rest, said)) : found
   const how = /app/i.test(found.channelWords ?? '')
     ? 'app'
     : ON_THE_WEB.test(typed) || at?.key.endsWith('.com')
@@ -198,6 +213,8 @@ function thingAt(
     const at = storeFirst(catalog, name)
     if (!at) continue
     const { merchant, key, rest } = at
+    const later = rest.split(' ').map((_, i, all) => all.slice(i).join(' '))
+    if (later.some((words) => storeFirst(catalog, words))) return found
     const sold = words.sold_in.some(
       (s) =>
         within(head.category, s.things) && within(merchant.category, s.stores),
@@ -210,7 +227,7 @@ function thingAt(
       !(within(merchant.category, ['travel']) && rest !== '')
     if (merchant.kind !== undefined) return found
     if (sold || within(head.category, ['gas'])) {
-      const counter = resolve(`${key} ${bare}`)
+      const counter = storeWith(resolve, `${key} ${bare}`, rest)
       if (
         counter.source !== 'none' &&
         counter.merchantId !== merchant.id &&
@@ -223,7 +240,7 @@ function thingAt(
     const apart =
       EATING_PLACE.test(thing) && !within(merchant.category, ['warehouse_club'])
     return own || (sold && !apart)
-      ? { ...resolve(key), input: found.input }
+      ? { ...storeWith(resolve, key, rest), input: found.input }
       : found
   }
   return found

@@ -163,6 +163,14 @@ describe('words that change nothing leave the answer as it was', () => {
     'gift card holder at target',
     'pay with gift card at target',
     'target with a gift card',
+    'groceries at target on instacart',
+    'groceries at target through instacart',
+    'groceries from costco via instacart',
+    'food at walmart on doordash',
+    'visa gift card at the grocery store',
+    'visa gift card at a gas station',
+    'gift card at a restaurant',
+    'amex gift card from a drugstore',
   ])('%s', (typed) => {
     expect(resolvePlace(catalog, typed, null)).toEqual(
       resolvePlace(plain, typed, null),
@@ -282,6 +290,17 @@ describe('gift cards', () => {
     expect(rule('lyft gift card')).not.toBe('lyft')
   })
 
+  goldenTest.each(['bilt-blue', 'bilt-obsidian', 'bilt-palladium'])(
+    '%s earns nothing on a gift card',
+    (card) => {
+      const rate = (typed: string) =>
+        answer(typed, [card]).ranked[0]?.effectiveReturnPct
+      expect(rate('best buy')).toBeGreaterThan(0)
+      expect(rate('best buy gift card')).toBe(0)
+      expect(rate('visa gift card at kroger')).toBe(0)
+    },
+  )
+
   goldenTest("Smartly's rate stays at a store's own gift card", () => {
     const rate = (typed: string) =>
       answer(typed, ['usbank-smartly']).ranked[0]?.effectiveReturnPct
@@ -318,6 +337,7 @@ describe('gift cards', () => {
     ['netflix gift card at cvs', 'cvs'],
     ['target gift card costco', 'costco'],
     ['25 dollar starbucks gift card', 'starbucks'],
+    ['visa gift card at the gas station in walmart', 'walmart'],
   ])('%s is bought at %s', (typed, id) => {
     expect(resolvePlace(catalog, typed, null).merchantId).toBe(id)
   })
@@ -503,6 +523,42 @@ describe('a kind of thing bought at a store is bought there', () => {
         'gift cards from costco',
       ])
         expect(pick(typed, [GOLD, DOUBLE, COSTCO])?.[0]).toBe(COSTCO)
+    },
+  )
+})
+
+describe('words after the store keep their meaning', () => {
+  goldenTest.each([
+    ['groceries at walmart in mexico', 'walmart', 'in mexico'],
+    ['groceries at walmart abroad', 'walmart', 'abroad'],
+    ['gas at costco in mexico', 'costco-gas', 'in mexico'],
+    ['visa gift card at walmart in mexico', 'walmart', 'in mexico'],
+    ['visa gift card at walmart abroad', 'walmart', 'abroad'],
+    ['$50 starbucks gift card in mexico', 'starbucks', 'in mexico'],
+  ])('%s is %s, %s', (typed, id, words) => {
+    expect(resolvePlace(catalog, typed, null)).toMatchObject({
+      merchantId: id,
+      place: { words, abroad: words === 'abroad' },
+    })
+  })
+
+  goldenTest('the note for a place survives', () => {
+    const note = answer('walmart in mexico', [DOUBLE]).assumptions.find((a) =>
+      a.includes('"in mexico"'),
+    )
+    expect(note).toBeDefined()
+    expect(
+      answer('groceries at walmart in mexico', [DOUBLE]).assumptions,
+    ).toContain(note)
+  })
+
+  goldenTest.each(['groceries at target', 'visa gift card at target'])(
+    '%s in store is bought in store',
+    (typed) => {
+      expect(resolvePlace(catalog, `${typed} in store`, null)).toMatchObject({
+        merchantId: 'target',
+        channel: 'in_store',
+      })
     },
   )
 })

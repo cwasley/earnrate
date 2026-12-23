@@ -2925,6 +2925,24 @@ purchase_words:
             quote: 'cash advances, purchases of travelers checks, purchases or reloading of prepaid cards, purchases of gift cards'
           - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-credit-card/25330-10-0#offer-terms
             quote: 'Eligible purchases do NOT include fees or interest charges'
+      - card: bilt-blue
+        evidence:
+          - url: https://www.bilt.com/terms/bilt-card-offer-terms
+            quote: 'prepaid cards, gift cards, person-to-person payments'
+          - url: https://www.bilt.com/terms/bilt-card-offer-terms
+            quote: 'do not earn Bilt Points or Bilt Cash: Balance transfers'
+      - card: bilt-obsidian
+        evidence:
+          - url: https://www.bilt.com/terms/bilt-card-offer-terms
+            quote: 'prepaid cards, gift cards, person-to-person payments'
+          - url: https://www.bilt.com/terms/bilt-card-offer-terms
+            quote: 'do not earn Bilt Points or Bilt Cash: Balance transfers'
+      - card: bilt-palladium
+        evidence:
+          - url: https://www.bilt.com/terms/bilt-card-offer-terms
+            quote: 'prepaid cards, gift cards, person-to-person payments'
+          - url: https://www.bilt.com/terms/bilt-card-offer-terms
+            quote: 'do not earn Bilt Points or Bilt Cash: Balance transfers'
       - card: capital-one-kohls-rewards-visa
         rule: kohls
         evidence:

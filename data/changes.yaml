@@ -29,6 +29,10 @@
       summary: These cards earn nothing on gift cards, as American Express's terms say. A store's gift card counted as any other purchase there.
       source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
     - cause: correction
+      cards: [bilt-blue, bilt-obsidian, bilt-palladium]
+      summary: These cards earn nothing on gift cards, as Bilt's offer terms say. A store's gift card counted as any other purchase there.
+      source: https://www.bilt.com/terms/bilt-card-offer-terms
+    - cause: correction
       cards:
         [
           capital-one-kohls-card,
