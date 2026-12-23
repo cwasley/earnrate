@@ -6,7 +6,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { WalletCardSchema, type Wallet } from '../schema/wallet.ts'
-import { addMonths, bonusDollars } from './bonus.ts'
+import { addMonths, bonusDollars, offerDays } from './bonus.ts'
 import { paidMembershipFor } from './checkout.ts'
 import { ABOUT_EVEN_DOLLARS } from './compare.ts'
 import { creditChoices } from './credits.ts'
@@ -133,11 +133,16 @@ type Bonus = {
   months: { from: number; to: number } | null
 }
 
-type Terms = { spend: number; months: number }
+type Terms = { spend: number; months: number; days: number | null }
 
-// An offer's minimum spend at a monthly amount.
+// An offer's minimum spend at a monthly amount, by the days where the bank
+// gives days: 90 of them is less than three months of spending.
 const minimumAt = (offer: Terms, monthly: number) =>
-  minimumSpend(offer.spend, offer.months, monthly)
+  minimumSpend(
+    offer.spend,
+    offer.days === null ? offer.months : (offer.days * 12) / 365,
+    monthly,
+  )
 
 function bonusOf(
   offer: Terms & { value: number },
@@ -448,24 +453,28 @@ export function cardWorthBasis(
     today,
     history !== null,
   )
-  const bonus =
+  const terms =
     offer === null
+      ? null
+      : { ...offer, days: offerDays(catalog, card.id, offer) ?? null }
+  const bonus =
+    terms === null
       ? null
       : bonusOf(
           {
-            ...offer,
+            ...terms,
             value:
               bonusDollars(
                 card,
                 cardValuation(catalog, wallet, card).centsPerUnit,
-                offer.points,
-                offer.dollars,
+                terms.points,
+                terms.dollars,
               ) ?? 0,
           },
           spending,
           eligibility.ineligible !== null,
         )
-  const at = plansOf(runs, spending, card, offer, bonus)
+  const at = plansOf(runs, spending, card, terms, bonus)
   const years = (level: RangeLevel): Years => {
     const { yearOne, yearTwo, twoYears } = at(level)
     return { yearOne, yearTwo, twoYears }

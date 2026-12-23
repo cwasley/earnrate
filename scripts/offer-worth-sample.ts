@@ -144,11 +144,13 @@ const holding = (catalog: Catalog, ids: string[], today: string): Wallet =>
   })
 
 // Two years as compareOffers has them, less a bonus it counts that the bank
-// likely won't give.
-function realYears(o: OfferSummary): number {
+// likely won't give, or that the window's days don't leave time for.
+function realYears(o: OfferSummary, monthly: number): number {
   if (o.plan === null) throw new Error(`no plan for ${o.cardId}`)
   const counted = o.plan.minimumSpend?.reachable ?? true
-  return counted && o.ineligible !== null
+  const inDays =
+    o.days === null || o.spend <= (monthly * 12 * o.days) / 365 + 1e-6
+  return counted && (o.ineligible !== null || !inDays)
     ? o.plan.twoYears - o.bonusValue
     : o.plan.twoYears
 }
@@ -215,7 +217,7 @@ export function sampleOffers(
               group,
               first: n === 0,
               shown: o.plan.twoYears,
-              real: realYears(found),
+              real: realYears(found, monthly),
               realYearTwo: found.plan?.yearTwo ?? 0,
             })
           }

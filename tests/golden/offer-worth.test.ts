@@ -427,4 +427,45 @@ describe('#67 is this card worth it for me', () => {
       expect(view.twoYears).toBe(Math.round(offer?.plan.twoYears ?? 0))
     },
   )
+
+  goldenTest(
+    '#67o a window in days counts by the day: 90 days at $500 a month is $1,479, not $1,500',
+    () => {
+      const url = 'https://example.com/terms'
+      const quote = 'in the first 90 days'
+      const offers = [1479, 1480].map((spend) => ({
+        id: `spend-${String(spend)}`,
+        offer: { dollars: 200, spend, months: 3 },
+      }))
+      const from = withCards(
+        offers.map(({ id, offer }) =>
+          made(id, {
+            welcome_offer: offer,
+            evidence: [{ rule: 'welcome_offer', url, quote }],
+          }),
+        ),
+      )
+      const { perks } = from
+      if (perks === undefined) throw new Error('no perks')
+      const inDays: Catalog = {
+        ...from,
+        perks: {
+          ...perks,
+          offer_days: offers.map(({ id, offer }) => ({
+            card: id,
+            days: 90,
+            offer,
+            evidence: [{ url, quote }],
+          })),
+        },
+      }
+      const listed = (c: Catalog) =>
+        next(quicksilver, '500-to-1000', FILTERS, c).bonus.map((o) => o.cardId)
+      expect(listed(from)).toEqual(['spend-1479', 'spend-1480'])
+      expect(listed(inDays)).toEqual(['spend-1479'])
+      expect(pageOf(inDays, quicksilver, 'spend-1480').bonusLine).toBe(
+        "That's more than you spend, so it isn't counted.",
+      )
+    },
+  )
 })
