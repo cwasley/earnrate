@@ -46,7 +46,7 @@ import {
   formatWalletSummary,
   pointValuesLine,
   recordedText,
-  savedReward,
+  trackedBonus,
   subscriptionCredit,
   subscriptionText,
 } from '../../format/wallet.ts'
@@ -90,16 +90,6 @@ function startedText(started: string, now: number): string {
           ? `${String(Math.floor(minutes / 60))} hour${minutes < 120 ? '' : 's'} ago`
           : `on ${shortDate(started.slice(0, 10))}`
   return `It was started ${ago}.`
-}
-
-function trackedBonus(
-  bonus: NonNullable<WalletCard['bonus']>,
-  currency: string,
-) {
-  const target =
-    bonus.spend === undefined ? '' : ` toward ${money(bonus.spend)}`
-  const deadline = bonus.by === undefined ? '' : ` by ${shortDate(bonus.by)}`
-  return `welcome bonus tracked from ${shortDate(bonus.opened)}, ${money(bonus.spent)} spent so far${target}${deadline}. ${savedReward(bonus, currency)}`
 }
 
 // What update_card changed, so the reply confirms the values it saved, in

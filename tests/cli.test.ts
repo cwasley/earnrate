@@ -366,7 +366,6 @@ describe('wallet errors', () => {
     expect(add.stderr).toMatch(/can't be read: card 1's "id" is missing/)
   })
 
-  test('an empty wallet file answers like no wallet, and add starts it', async () => {
   test('a wallet that is a folder is said in one plain sentence', async () => {
     const dir = path.dirname(await walletFile(''))
     for (const argv of [['costco'], ['todo'], ['add', 'amex-gold']])

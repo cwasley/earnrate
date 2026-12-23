@@ -24,7 +24,8 @@ import {
   type PastCardInput,
 } from '../engine/wallet-change.ts'
 import { walletSummary } from '../engine/wallet-summary.ts'
-import { formatPastCards } from '../format/wallet.ts'
+import { capitalize, currencyLabel } from '../engine/text.ts'
+import { formatPastCards, trackedBonus } from '../format/wallet.ts'
 import { formatCardInfo, formatNotes } from '../format/cards.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import { optionErrorText } from './args.ts'
@@ -649,10 +650,15 @@ export async function runWalletCommand(
       io,
     )
   }
-  return report(
-    await store.updateCard(input, io.today),
-    `Updated ${name} in ${where}.`,
-    id,
-    io,
-  )
+  const updated = await store.updateCard(input, io.today)
+  const bonus =
+    updated.ok && input.bonus
+      ? updated.wallet.cards.find((c) => c.id === id)?.bonus
+      : undefined
+  const currency = catalog.cards.find((c) => c.id === id)?.currency
+  const tracked =
+    bonus && currency !== undefined
+      ? `\n${capitalize(trackedBonus(bonus, currencyLabel(catalog, currency)))}.`
+      : ''
+  return report(updated, `Updated ${name} in ${where}.${tracked}`, id, io)
 }
