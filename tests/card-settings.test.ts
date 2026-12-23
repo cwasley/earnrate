@@ -181,11 +181,10 @@ describe("a card's welcome bonus settings", () => {
     expect(sent).toMatchObject({ ok: false, error: /no new ones/ })
   })
 
-  test('a new date alone still takes the published offer', () => {
+  test("a new date alone keeps the person's own terms", () => {
     const id = 'barclays-jetblue-plus'
     const card = catalog.cards.find((c) => c.id === id)
-    const offer = card?.welcome_offer
-    if (!card || !offer) throw new Error(id)
+    if (!card) throw new Error(id)
     const added = addToWallet(catalog, null, { id }, TODAY)
     if (!added.ok) throw new Error(added.error)
     const date = daysAgo(19)
@@ -208,10 +207,9 @@ describe("a card's welcome bonus settings", () => {
     expect(held(moved.wallet).bonus).toEqual({
       opened: date,
       spent: 400,
-      spend: offer.spend,
+      points: 90_000,
+      spend: 3000,
       by: offerDeadline(catalog, card, date),
-      ...(offer.points === undefined ? {} : { points: offer.points }),
-      ...(offer.dollars === undefined ? {} : { dollars: offer.dollars }),
     })
   })
 
