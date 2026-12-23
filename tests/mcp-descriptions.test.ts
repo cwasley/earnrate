@@ -453,6 +453,23 @@ describe('answers say what their descriptions used to ask for', () => {
     expect(none.text).not.toContain(PROTECTIONS_ON_FILE_NOTE)
   })
 
+  test("a rental abroad with a card whose places aren't on file says to check the bank's guide", async () => {
+    const client = await hosted()
+    const result = await client.callTool({
+      name: 'best_card_for_purchase',
+      arguments: {
+        merchant: 'Hertz',
+        country: 'FR',
+        cards: [{ cardId: 'citi-costco-anywhere-visa' }],
+      },
+    })
+    expect(result.structuredContent).toMatchObject({
+      protections: [{ check: 'citi-costco-anywhere-visa', cards: [] }],
+    })
+    expect(text(result)).toContain("Check the bank's guide before relying on")
+    expect(text(result)).not.toMatch(/collision waiver/)
+  })
+
   test('setting memberships says what the new list removed', async () => {
     const client = await hosted()
     const set = async (args: Record<string, unknown>) =>

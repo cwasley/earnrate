@@ -32,6 +32,7 @@ import {
 import {
   catalogProtections,
   heldProtections,
+  placesLeftOut,
   type ProtectionNote,
 } from './protections.ts'
 import { ABROAD, recommend } from './recommend.ts'
@@ -159,7 +160,8 @@ export type TripCoverage = {
   cardId: string | null
   cardName: string | null
   coverage: 'primary' | 'secondary' | null
-  terms: string | null // "up to $60,000"
+  // "up to $60,000"; with no country named, the places left out too.
+  terms: string | null
   // Every card: how many have it there.
   count: number | null
   text: string
@@ -216,7 +218,7 @@ export const TRIP_TEXT = {
   backup: (network: string) => `Backup ${network}`,
   rental: 'Rental car',
   phone: 'Phone',
-  noneOnFile: 'None of your cards has it',
+  noneOnFile: 'earnrate has none on file',
   primaryCount: (n: number) =>
     `${String(n)} ${n === 1 ? 'card' : 'cards'} with primary coverage`,
   coverCount: (n: number) =>
@@ -353,6 +355,7 @@ export function heldRanking(
   date: string,
   today: string,
   travelSites = false,
+  coverCountry = country,
 ): Ranking {
   const merchant =
     typeof place === 'string' ? categoryResolution(catalog, place, null) : place
@@ -361,7 +364,7 @@ export function heldRanking(
     wallet,
     { merchant: merchant.input, amount: null, channel: null, date, country },
     merchant,
-    { credits: false, today, travelSites },
+    { credits: false, today, travelSites, coverCountry },
   )
   return {
     ranked: rec.ranked,
@@ -603,6 +606,7 @@ function heldBooking(
     today,
     today,
     true,
+    country,
   )
   const tied = tiedWith(ranking.ranked)
   const credited = tied.flatMap((r) => {
@@ -780,7 +784,15 @@ function heldCoverage(
       cardId: first?.cardId ?? null,
       cardName: first ? name(first.cardId) : null,
       coverage: first?.coverage ?? null,
-      terms: termsOf(note),
+      terms:
+        [
+          termsOf(note),
+          first && kind === 'car_rental'
+            ? placesLeftOut(catalog, first.cardId, country)
+            : null,
+        ]
+          .filter((x) => x !== null)
+          .join(' · ') || null,
       count: null,
       text: note?.lead ?? TRIP_TEXT.noneOnFile,
       note,

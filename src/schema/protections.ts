@@ -37,11 +37,15 @@ export const CarRentalCoverageSchema = z.strictObject({
   coverage: z.enum(['primary', 'secondary']).optional(),
   ...Terms,
   // Where the coverage as recorded holds: `us_only` when the issuer states
-  // its terms only for rentals in the U.S. (worldwide when left out), and
-  // `not_in` for the countries it leaves out (two-letter codes). Answers for
-  // a rental elsewhere don't name it. Each is in a quote (integrity check).
-  geography: z.enum(['us_only']).optional(),
+  // its terms only for rentals in the U.S., `worldwide` when it says so and
+  // leaves nowhere out, else `not_in` for the countries it leaves out
+  // (two-letter codes) and `not_in_part` for a country it leaves out only a
+  // part of that has no code (GB for Northern Ireland). Each is in a quote
+  // (integrity check). With none of them, where it holds isn't on file, and
+  // answers outside the U.S. say to check the bank's guide.
+  geography: z.enum(['us_only', 'worldwide']).optional(),
   not_in: z.array(z.string().regex(/^[A-Z]{2}$/)).optional(),
+  not_in_part: z.array(z.string().regex(/^[A-Z]{2}$/)).optional(),
   // A condition the issuer adds in its own words ("Primary when renting for
   // business purposes"), said after the coverage.
   note: z.string().min(1).optional(),

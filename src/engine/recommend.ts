@@ -370,6 +370,9 @@ export type RecommendOptions = {
   // statements and Card for here never do, so they stay on the rate the
   // purchase itself earns. Never abroad.
   travelSites?: boolean
+  // Where a rental is driven when that isn't where it's paid for: a trip's
+  // car is booked from the U.S., but its coverage has to hold there.
+  coverCountry?: string
 }
 
 // How an answer counts travel sites: as the ranking (a kind of travel) or
@@ -524,7 +527,7 @@ function rankEntries(
   const covers = coverRanks(
     catalog,
     protectionCategory(catalog, { ...merchant, category }),
-    purchase.country,
+    options.coverCountry ?? purchase.country,
   )
 
   for (const held of wallet.cards) {
@@ -2321,7 +2324,7 @@ export function recommend(
                 protectionCategory(catalog, merchant),
                 winner.card.id,
                 tiedIds,
-                purchase.country,
+                options.coverCountry ?? purchase.country,
               )
             : null,
         )

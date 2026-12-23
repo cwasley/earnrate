@@ -3,7 +3,7 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
-- version: '2026.12.22'
+- version: '2026.12.22.1'
   date: 2026-12-22
   changes:
     - cause: addition
@@ -238,6 +238,39 @@
         ]
       field: domains
       summary: 226 stores can now be found by their web address, such as netflix.com and walgreens.com.
+
+- version: '2026.12.22'
+  date: 2026-12-22
+  changes:
+    - cause: correction
+      cards:
+        [
+          wells-fargo-active-cash,
+          wells-fargo-autograph,
+          wells-fargo-autograph-journey,
+        ]
+      summary: Wells Fargo's rental car coverage doesn't hold in Ireland, Northern Ireland, Israel or Jamaica, as each card's guide says. Answers for a rental there named it and said to decline the counter's collision waiver. Answers that name the coverage now list those places.
+      source: https://www.wellsfargo.com/credit-cards/active-cash/guide-to-benefits/
+    - cause: quote
+      cards:
+        [
+          chase-ink-business-cash,
+          chase-ink-business-unlimited,
+          chase-sapphire-preferred,
+          chase-sapphire-reserve,
+          chase-united-business,
+          chase-united-club,
+          chase-united-club-business,
+          chase-united-explorer,
+        ]
+      summary: The rental car coverage is quoted from each card's guide as available worldwide. No answer changes.
+      source: https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11599.pdf
+    - cause: correction
+      cards: [citi-costco-anywhere-visa, citi-costco-anywhere-visa-business]
+      summary: Where the Costco Anywhere cards' rental car coverage holds outside the U.S. isn't on file, so answers for a rental abroad say to check the bank's guide first.
+    - cause: correction
+      cards: [chase-ink-business-preferred]
+      summary: The guide this card's page links doesn't name it, so where its rental car coverage holds outside the U.S. isn't on file. Answers for a rental abroad say to check the bank's guide first.
 
 - version: '2026.12.21.6'
   date: 2026-12-21

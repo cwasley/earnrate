@@ -5,6 +5,7 @@ import { BILL_CATEGORIES } from './bills.ts'
 import { addMonths, bonusStatus, type BonusStatus } from './bonus.ts'
 import { offerChecked } from './checked.ts'
 import { categoryMatches, usableAt } from './evaluate.ts'
+import { openingOffer } from './opening-offer.ts'
 import { addDays, daysBetween } from './periods.ts'
 import type { Spending } from './renewal.ts'
 import { bonusEligibility, repeatRuleSentence } from './repeat-bonus.ts'
@@ -144,7 +145,7 @@ function personalBonus(
   const saved = held?.bonus?.opened === terms.opened ? held.bonus : undefined
   // cardFields snapshots a published reward. A variable maximum needs explicit confirmation.
   if (
-    card.welcome_offer?.varies &&
+    openingOffer(catalog, card, terms.opened)?.varies &&
     terms.points === undefined &&
     terms.dollars === undefined &&
     saved?.points === undefined &&

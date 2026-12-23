@@ -1,6 +1,7 @@
 import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
 import { membershipName } from './memberships.ts'
+import { checkGuideText } from './protections.ts'
 import { supportingQuote } from './quotes.ts'
 import { pickName, ruleWhat } from './rule-text.ts'
 import type { SettlementCondition } from './settled.ts'
@@ -391,8 +392,20 @@ export function whoPaysView(
     }
     for (const line of assumptions(catalog, rec)) lines.add(owned(line))
     for (const protection of rec.protections) {
-      const text = protectionText(catalog, protection)
       const whose = row.owner === 'local' ? 'Your' : `${other}’s`
+      if (protection.check !== undefined) {
+        protections.push(
+          checkGuideText(
+            `${row.owner === 'local' ? 'your' : whose} ${product(catalog, protection.check)}`,
+          ),
+        )
+        continue
+      }
+      if (protection.cards.length === 0) {
+        protections.push(`${whose} ${protection.text}`)
+        continue
+      }
+      const text = protectionText(catalog, protection)
       if (text) protections.push(`${whose} ${text}`)
     }
     const capFirst = result.conditions.find(

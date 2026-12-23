@@ -182,6 +182,9 @@ const ProtectionsSchema = z.array(
       .object({ cardId: z.string(), less: z.number().nullable() })
       .nullable()
       .optional(),
+    // The card whose places earnrate can't settle for this rental abroad:
+    // `text` says to check the bank's guide. Never say it's covered.
+    check: z.string().optional(),
     text: z.string(),
     // An answer's `text` in parts a page places apart: the sentence naming
     // the covered card, any trade and its cap; what the coverage means and
