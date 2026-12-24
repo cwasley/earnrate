@@ -15,6 +15,7 @@ function activeSpending(
   basis: FeeCheckBasis,
   requested: FeeCheckLevelId | undefined,
   fixed: boolean,
+  range: string | null,
 ) {
   const level =
     basis.levels.find((l) => l.id === requested) ??
@@ -37,10 +38,11 @@ function activeSpending(
   const label = multiplier ? `${multiplier} ${source.toLowerCase()}` : source
   return {
     level: level.id,
-    note: monthly ? `${label} spending · ${monthly}/month` : null,
+    note: range ?? (monthly ? `${label} spending · ${monthly}/month` : null),
     counted: (lines: string[]) =>
       lines.flatMap((line) => {
-        if (multiplier && line.startsWith('Less and More ')) return []
+        if ((multiplier || range !== null) && line.startsWith('Less and More '))
+          return []
         if (!monthly || !line.startsWith('The spending is ')) return line
         if (multiplier)
           return `${label} spending is about ${monthly} a month, the same every month.`
@@ -57,10 +59,14 @@ function activeSpending(
 export function FeeCheck({
   basis,
   fixed = false,
+  range = null,
   opensOn,
 }: {
   basis: FeeCheckBasis
   fixed?: boolean
+  // The monthly amount tapped ("$500 to $1,000 a month"), in place of Less,
+  // Yours and More.
+  range?: string | null
   opensOn?: FeeCheckAgainst
 }) {
   const name = useId()
@@ -70,8 +76,13 @@ export function FeeCheck({
   )
   const [picked, setPicked] = useState<string[] | undefined>(undefined)
   const { v, note } = useMemo(() => {
-    const spending = activeSpending(basis, level, fixed)
+    const spending = activeSpending(basis, level, fixed, range)
     const view = feeCheckView(basis, { level: spending.level, against, picked })
+    if (range !== null && view.tap?.kind === 'spending')
+      return {
+        v: { ...view, tap: null, counted: spending.counted(view.counted) },
+        note: spending.note,
+      }
     return {
       v: {
         ...(fixed ? sharedView(view) : view),
@@ -79,7 +90,7 @@ export function FeeCheck({
       },
       note: view.tap?.kind === 'spending' ? null : spending.note,
     }
-  }, [basis, level, against, picked, fixed])
+  }, [basis, level, against, picked, fixed, range])
   const chosen = v.credits?.tiles.filter((t) => t.picked).map((t) => t.id)
   const memberships = basis.credits.flatMap(({ id, name, membership }) =>
     membership === null

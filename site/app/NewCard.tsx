@@ -15,6 +15,7 @@ import {
 } from '../../src/engine/offer-worth-text.ts'
 import {
   APPLYING_AFFECTS_CREDIT,
+  historyOf,
   offerOrder,
   OFFERS_MAY_DIFFER,
   offerShortTerms,
@@ -304,7 +305,10 @@ function FocusCard({
       cardId,
       localToday(),
       spending,
-      { history: wallet, startingOut },
+      {
+        history: wallet.cards.length > 0 ? null : historyOf(wallet),
+        startingOut,
+      },
     )
     return basis === null ? null : cardWorthView(basis)
   }, [cardId, wallet, spending, startingOut])
