@@ -156,7 +156,7 @@ describe('#67 is this card worth it for me', () => {
         title: 'Only if you use its credits',
         amount: null,
         detail: "You'd need about $1,796 of them over two years.",
-        bonusLine: "That's more than you spend, so it isn't counted.",
+        bonusLine: "That may be more than you spend, so it isn't counted.",
         fees: 1790,
       })
       const three = (view.credits?.tiles ?? [])
@@ -527,7 +527,7 @@ describe('#67 is this card worth it for me', () => {
       expect(listed(from)).toEqual(['spend-1479', 'spend-1480'])
       expect(listed(inDays)).toEqual(['spend-1479'])
       expect(pageOf(inDays, quicksilver, 'spend-1480').bonusLine).toBe(
-        "That's more than you spend, so it isn't counted.",
+        "That may be more than you spend, so it isn't counted.",
       )
     },
   )

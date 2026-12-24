@@ -38,7 +38,7 @@ export const WORTH_CREDITS = "Credits you'd use"
 export const NO_NEW_CARD = "You don't need a new card"
 export const NONE_KEEP = 'None of these is worth keeping'
 export const BONUS_NOT_COUNTED =
-  "That's more than you spend, so it isn't counted."
+  "That may be more than you spend, so it isn't counted."
 export const BONUS_UNLIKELY =
   "The bank likely won't give you its bonus, so it isn't counted."
 export const CREDITS_NOT_COUNTED =
