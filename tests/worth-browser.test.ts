@@ -147,6 +147,102 @@ describe('Next card', () => {
     expect(await focused()).toBe('$500 to $1,000')
     expect(await page.evaluate(`localStorage.getItem('${SPENDING}')`)).toBe(OWN)
   })
+
+  test.each([320, 390])(
+    "a row's amount sits beside the card's name, over its pills, at %i px",
+    async (width) => {
+      await open('/#spending', { [RANGE]: '"1000-to-2000"' }, width)
+      const row = page.locator('.new-card .result-top.result-toggle').first()
+      await row.waitFor()
+      const box = async (part: string) => {
+        const found = await row.locator(part).boundingBox()
+        if (!found) throw new Error(`no ${part}`)
+        return { ...found, bottom: found.y + found.height }
+      }
+      const [name, amount, pills] = [
+        await box('.result-name'),
+        await box('.rate'),
+        await box('.card-pills'),
+      ]
+      expect(amount.y).toBeLessThan(name.bottom)
+      expect(amount.x).toBeGreaterThanOrEqual(name.x + name.width)
+      expect(pills.y).toBeGreaterThanOrEqual(
+        Math.max(name.bottom, amount.bottom),
+      )
+    },
+  )
+
+  test.each([
+    ['sams-club-mastercard', "With a Sam's Club membership ($60 a year)", null],
+    [
+      'citi-costco-anywhere-visa',
+      'With a Costco membership ($65 a year)',
+      null,
+    ],
+    ['amazon-store-card', '', 'Annual fee not on file'],
+  ])(
+    'Every year, asked about %s, says what it needs and an unknown fee without a tap',
+    async (id, needs, fee) => {
+      await open(`/#wallet&whatif=${id}`, {
+        [WALLET]: wallet('chase-freedom-unlimited'),
+      })
+      await page
+        .locator('.whatif-view label', { hasText: 'Every year' })
+        .click()
+      const row = page.locator(`[data-whatif="${id}"]`)
+      const toggle = row.locator('.result-toggle')
+      await toggle.waitFor()
+      if ((await toggle.getAttribute('aria-expanded')) === 'true')
+        await toggle.click()
+      expect(await page.locator('.new-card').innerText()).toContain(needs)
+      const line = row.locator('.result-facts > .muted')
+      expect(await line.allInnerTexts()).toEqual(fee === null ? [] : [fee])
+      if (fee !== null)
+        expect(await page.locator('.new-card').innerText()).toContain(
+          "wouldn't add anything:",
+        )
+    },
+  )
+})
+
+describe('adding cards', () => {
+  test('Bank of America reads BofA, and in full to a screen reader', async () => {
+    await open('/#wallet', { [WALLET]: wallet('amex-gold') })
+    await page.getByRole('button', { name: 'Add a card' }).first().click()
+    const full = 'Bank of America Customized Cash Rewards'
+    const tile = page.getByRole('button', { name: full, exact: true })
+    expect(await tile.locator('.quick-name > [aria-hidden]').innerText()).toBe(
+      'BofA Customized Cash Rewards',
+    )
+    for (const typed of ['bank of america', 'boa', 'bofa']) {
+      await page.locator('#card-search').fill(typed)
+      await page
+        .locator('.found')
+        .getByRole('link', { name: full, exact: true })
+        .waitFor()
+    }
+  })
+
+  test("the search gives a card's bank or brand only where its name doesn't", async () => {
+    await open('/#wallet', { [WALLET]: wallet('amex-gold') })
+    await page.getByRole('button', { name: 'Add a card' }).first().click()
+    for (const [typed, id, label] of [
+      ['sapphire preferred', 'chase-sapphire-preferred', null],
+      ['costco', 'citi-costco-anywhere-visa', null],
+      ['prime visa', 'chase-prime-visa', '· Amazon'],
+    ] as const) {
+      await page.locator('#card-search').fill(typed)
+      const row = page
+        .locator('.found li')
+        .filter({ has: page.locator(`a[href="/cards/${id}"]`) })
+      await row.waitFor()
+      const shown = await row.locator('.found-name .muted').allInnerTexts()
+      expect(
+        shown.map((t) => t.trim()),
+        id,
+      ).toEqual(label === null ? [] : [label])
+    }
+  })
 })
 
 describe('/rate#fee= for a card not held', () => {

@@ -155,6 +155,8 @@ import {
   howStoresCodePage,
 } from './pages/coding.ts'
 import { TRANSFER_VALUES } from '../src/engine/fee-worth.ts'
+import { cardPills } from '../src/engine/card-pills.ts'
+import { PILLS_CSS, pillsHtml } from './pages/card-pills.ts'
 import { cardWorthSection } from './pages/worth.ts'
 import { hasFeeCheck } from '../src/engine/fee-check.ts'
 import { offerHistorySection } from './pages/offer-history.ts'
@@ -1586,6 +1588,9 @@ function introRatesText(card: Card): string {
   return `<h2>For new accounts</h2><p>Rates that apply only for a stretch after the account opens. Give earnrate the card's opening date and it ranks the card at them; without one, answers mention them instead.</p><ul>${items.join('')}</ul>`
 }
 
+const earnsNothing = (card: Card) =>
+  cardPills(catalog, card)[0]?.kind === 'none'
+
 function foreignFeeSection(card: Card): string {
   const fee = card.foreign_transaction_fee
   const usOnly = [
@@ -1595,8 +1600,9 @@ function foreignFeeSection(card: Card): string {
         .map((r) => ruleWhatRaw(card, r)),
     ),
   ]
-  const rates =
-    usOnly.length === 0
+  const rates = earnsNothing(card)
+    ? 'Purchases outside the U.S. earn nothing either.'
+    : usOnly.length === 0
       ? 'Purchases outside the U.S. earn its usual rates.'
       : `Its ${usOnly.length === 1 ? 'rate' : 'rates'} on ${listed(usOnly)} ${usOnly.length === 1 ? 'counts' : 'count'} only in the U.S.; elsewhere those purchases earn its other rates.`
   const using =
@@ -2050,7 +2056,9 @@ function rankSection(
       ? `<p>${
           flatText !== ''
             ? flatText
-            : `At earnrate's default of ${num(defaultCents)}¢ a point, other ${kind}s earn as much or more at every store and kind of purchase earnrate ranks.${gains ? ' Counted at the transfer value, it moves up.' : ' Its bonus rates are below.'}`
+            : earnsNothing(card)
+              ? `Other ${kind}s earn more at every store and kind of purchase earnrate ranks.`
+              : `At earnrate's default of ${num(defaultCents)}¢ a point, other ${kind}s earn as much or more at every store and kind of purchase earnrate ranks.${gains ? ' Counted at the transfer value, it moves up.' : ' Its bonus rates are below.'}`
         }</p>`
       : `${placementGroups(where, all)}${flatText !== '' ? `<p>${flatText}</p>` : ''}`
   if (!gains || cents === undefined)
@@ -2109,8 +2117,9 @@ function renderCard(
   const issuer = issuerName(card.issuer)
   const currency = catalog.currencies.find((c) => c.id === card.currency)
   const clauses = headlineFor(card)
-  const headline = inOrder(clauses.map((c) => c.text))
-  const firstClause = clauses[0]?.text ?? headline
+  const nothing = earnsNothing(card)
+  const headline = nothing ? 'no rewards' : inOrder(clauses.map((c) => c.text))
+  const firstClause = nothing ? headline : (clauses[0]?.text ?? headline)
   const closed = card.applications_closed !== undefined && !card.only_at
   // The figure Where it ranks switches to, where there is one.
   const transferCents = TRANSFER_VALUES[card.currency]
@@ -2262,15 +2271,21 @@ function renderCard(
       'Foreign transaction fee',
       fx === null ? 'Not on file' : fx === 0 ? 'None' : pct(fx),
     ],
-    ['Rewards', cash ? 'Cash back' : (currency?.name ?? card.currency)],
+    [
+      'Rewards',
+      nothing ? 'None' : cash ? 'Cash back' : (currency?.name ?? card.currency),
+    ],
     ...(pointValue === null
       ? []
       : [['Point value', capitalize(pointValue)] as [string, string]]),
     ['Network', capitalize(NETWORK_NAMES[card.network] ?? card.network)],
   ]
+  const pills = cardPills(catalog, card, card.name)
+  const saysBusiness = pills.some((p) => p.text === 'Business')
   const body = `
       <div class="card-head">${art(card.id, 112)}<h1>${esc(card.name)}</h1></div>
-      ${checkedHead(card, `${issuer} · ${card.business ? 'Business card' : 'Personal card'}`)}
+      ${pillsHtml(pills)}
+      ${checkedHead(card, saysBusiness ? issuer : `${issuer} · ${card.business ? 'Business card' : 'Personal card'}`)}
       <p class="answer">${esc(theName(name))} earns <strong>${esc(headline)}</strong>. ${esc(feeSentence)}${closed ? ` ${esc(closedText(catalog, card) ?? '')}; cardholders keep earning.` : ''}${card.only_at ? ` It works only at ${esc(listed(card.only_at.map((id) => merchantName(id) ?? words(id))))}.` : ''}</p>
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       ${cardActions(card)}
@@ -2316,6 +2331,7 @@ function renderCard(
     title,
     description,
     path: `/cards/${card.id}`,
+    styles: PILLS_CSS,
     body,
     jsonLd,
     crumbs: [

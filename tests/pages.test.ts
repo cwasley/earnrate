@@ -22,6 +22,8 @@ import {
 import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
 import { quarters } from '../scripts/pages/quarterly.ts'
 import { yearEnd } from '../scripts/pages/year-end.ts'
+import { PILLS_CSS, pillsHtml } from '../scripts/pages/card-pills.ts'
+import { cardPills } from '../src/engine/card-pills.ts'
 import { offerCheckedOn } from '../src/engine/offers.ts'
 import { offerChecked } from '../src/engine/checked.ts'
 import { FEE_CHECK_TITLE } from '../src/engine/fee-check.ts'
@@ -573,6 +575,32 @@ describe('the built static pages', () => {
         /<td>−\$|class="(?:rate|tile-num)">−|a year to the [^.<]*−\$/,
       )
     }
+  })
+
+  test("a card's page has its pills under its name, and says once that it's a business card", () => {
+    const page = (file: string) => readFileSync(path.join(out, file), 'utf8')
+    for (const card of catalog.cards) {
+      const html = page(`cards/${card.id}.html`)
+      expect(html, card.id).toContain(
+        `<h1>${esc(card.name)}</h1></div>\n      ${pillsHtml(cardPills(catalog, card, card.name))}`,
+      )
+      expect(html, card.id).toContain(`<style>${PILLS_CSS}</style>`)
+    }
+    const spark = page('cards/capital-one-spark-cash.html')
+    expect(spark).toContain('>Business</span>')
+    expect(spark).not.toContain('· Business card ·')
+  })
+
+  test('the page of a card that earns nothing says no rewards throughout', () => {
+    const id = 'caltech-efcu-platinum-mastercard'
+    const html = readFileSync(path.join(out, `cards/${id}.html`), 'utf8')
+    expect(html).toContain('earns <strong>no rewards</strong>.')
+    expect(html).toContain('<dt>Rewards</dt><dd>None</dd>')
+    expect(html).toContain(
+      '<title>Caltech EFCU Platinum Mastercard: no rewards, no annual fee',
+    )
+    expect(html).toContain('"description":"No rewards."')
+    expect(html).not.toMatch(/0% cash back|bonus rates|usual rates/)
   })
 
   test('every "Costs …" figure is marked data-cost, so pages.css shows it muted', () => {

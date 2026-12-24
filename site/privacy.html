@@ -143,9 +143,9 @@
           parts get used, by name only (also below). Your wallet, your spending
           amounts or the rough monthly total you tap, and your settings are
           saved in your browser's storage on that device, so they're there next
-          time. Deleting the wallet on the page, or clearing the site's data in
-          your browser, removes them. An exported wallet file goes only where
-          you save it.
+          time. Deleting the wallet on the page removes the wallet; clearing the
+          site's data in your browser removes everything. An exported wallet
+          file goes only where you save it.
         </p>
         <p>
           The same goes for the calendar file from Add the dates to your
@@ -522,7 +522,9 @@
           paying in, your monthly spending, the cards you named or your bonus
           picks and memberships. The server works out the answer and sends it
           back. It doesn't keep the question or the answer, and request logging
-          is turned off.
+          is turned off. ChatGPT can also send your rough location, your
+          language, browser details and anonymous IDs with a question; earnrate
+          doesn't use or keep them.
         </p>
         <p>
           It counts how often each kind of request is made, like "best card for
@@ -580,20 +582,21 @@
           of your connected apps or changing your recovery code. Its code is
           open source, on
           <a href="https://github.com/cwasley/earnrate">GitHub</a>. Cloudflare
-          stores the encrypted wallet. The record that an app is connected,
-          which app and when, is kept in Cloudflare's storage until that
-          connection is unused for 90 days; its access tokens are stored only in
-          a form that can't be turned back into the token. When you sign an app
-          out, the wallet keeps a one-way hash of that connection's id, so the
-          app is refused at once, until the connection would have expired
-          anyway.
+          stores the encrypted wallet and, unencrypted beside it, when it was
+          started and last used. The record that an app is connected, which app
+          and when, is kept in Cloudflare's storage until that connection is
+          unused for 90 days; its access tokens are stored only in a form that
+          can't be turned back into the token. When you sign an app out, the
+          wallet keeps a one-way hash of that connection's id, so the app is
+          refused at once, until the connection would have expired anyway.
         </p>
         <p>
           You can export the wallet as a file that works with earnrate.dev and
-          the command line, or delete it. Deleting it is immediate and signs out
-          every app connected to it. A wallet that goes unused for 13 months is
-          deleted automatically (any question counts as use), and a new one
-          that's never used is deleted after a week. You can change your
+          the command line, or delete it. Deleting it takes effect at once and
+          signs out every app connected to it; Cloudflare may keep encrypted
+          recovery data for up to 30 days. A wallet that goes unused for 13
+          months is deleted automatically (any question counts as use), and a
+          new one that's never used is deleted after a week. You can change your
           recovery code at
           <a href="https://mcp.earnrate.dev/change-code"
             >mcp.earnrate.dev/change-code</a
@@ -614,19 +617,19 @@
         </p>
         <p>
           When you import a statement, earnrate reads the file on your computer
-          and keeps only running totals toward caps, welcome bonuses and yearly
-          spend bonuses, plus one-way fingerprints of the transactions so a
-          second import doesn't count them twice. It doesn't keep a copy of the
-          statement.
+          and keeps only running totals toward caps, welcome bonuses, yearly
+          spend bonuses and statement credits, plus one-way fingerprints of the
+          transactions so a second import doesn't count them twice. It doesn't
+          keep a copy of the statement.
         </p>
         <p>
           When you ask about a store earnrate doesn't recognize, the command
           line and the local MCP server add its name to
           <code>~/.earnrate/missed-merchants.json</code>, with how often you
-          asked and any category given, so you can see which stores earnrate is
-          missing (<code>earnrate missed</code>). It stays on your computer; set
-          <code>EARNRATE_MISSED_MERCHANTS=off</code> to keep no list. The hosted
-          server and earnrate.dev keep no such list.
+          asked, when you last did and any category given, so you can see which
+          stores earnrate is missing (<code>earnrate missed</code>). It stays on
+          your computer; set <code>EARNRATE_MISSED_MERCHANTS=off</code> to keep
+          no list. The hosted server and earnrate.dev keep no such list.
         </p>
         <p>
           <code>earnrate todo --ics &lt;file&gt;</code> writes your dated to-dos
@@ -644,8 +647,8 @@
         <p>
           The iPhone app works out every answer on your phone. Your wallet,
           searches, the bills you pick on Bills and settings are saved there, in
-          the app's own storage. Up to version 1.5.2, that's the only place, and
-          deleting the app deletes them.
+          the app's own storage. iPhone backups can include them. Up to version
+          1.5.2, that's the only place, and deleting the app deletes them.
         </p>
         <p id="icloud">
           From version 1.5.3, the app also keeps a copy of your wallet, what you
@@ -685,10 +688,11 @@
           them. Apart from Add to Apple Wallet, searches of Apple Maps for Card
           for here, store alerts and shopping trips, and what it sends your own
           Apple Watch (below), the app sends nothing else. Its links to banks'
-          pages open in Safari, and earnrate.dev pages it has no screen for open
-          inside the app, as an ordinary visit to earnrate.dev. Share at the
-          bottom of such a page shares its address, including any part after the
-          #, such as a search, and it goes only where you send it.
+          pages open in Safari or the bank's app, and earnrate.dev pages it has
+          no screen for open inside the app, as an ordinary visit to
+          earnrate.dev. Share at the bottom of such a page shares its address,
+          including any part after the #, such as a search, and it goes only
+          where you send it.
         </p>
         <p>
           With the app installed, earnrate.dev links to a store, a card, a sent
@@ -738,7 +742,8 @@
           same small file as the card data's version: the app picks the ones for
           you on the phone, from the cards you've saved, and shows them as
           notifications at 9 in the morning, sending nothing back. You can turn
-          these off in the app's settings.
+          these off in the app's settings. That file can also turn off a feature
+          of the app, such as Deals, for everyone.
         </p>
         <p id="bills-abroad">
           Your Bills choices, including amounts, and the monthly amounts you
@@ -751,16 +756,19 @@
           spent enough, the month you did) from storage the app shares only with
           its own widgets, readable while the phone is locked so a Lock Screen
           widget can show it. The Card for here control in Control Center and on
-          the Action button only opens the app. Abroad mode (see Card for here
-          below) can also be turned on by hand; then it lasts 24 hours. To keep
-          notifications few, the app counts the ones it shows each day, on the
-          phone. Once a day has had 4, a card change or a watched offer waits
-          for a later day, and a store alert or a note that another card would
-          have earned more isn't shown at all. A question about an Apple Pay
-          purchase (which card it was, or what kind of place) always comes, and
-          counts; so does each morning's reminder. An announcement counts too,
-          takes a morning without a reminder, and comes at most once a morning.
-          These notification counts stay on the phone.
+          the Action button opens Card for here. Abroad mode (see Card for here
+          below) can also be turned on by hand; then it lasts 24 hours. Trip
+          dates you save, with the place and any cruise line and ports, stay on
+          your phone until the trip is over; they turn on abroad mode and can
+          set a reminder. iPhone backups can include them; the iCloud copy
+          doesn't. To keep notifications few, the app counts the ones it shows
+          each day, on the phone. Once a day has had 4, a card change or a
+          watched offer waits for a later day, and a store alert or a note that
+          another card would have earned more isn't shown at all. A question
+          about an Apple Pay purchase (which card it was, or what kind of place)
+          always comes, and counts; so does each morning's reminder. An
+          announcement counts too, takes a morning without a reminder, and comes
+          at most once a morning. These notification counts stay on the phone.
         </p>
         <p id="easy-mode">
           Easy mode, from version 1.8, is worked out on the phone from your
@@ -869,24 +877,24 @@
         </p>
         <p id="card-for-here">
           Card for here, on the At a store tab, lists the stores near you. Only
-          when you tap it, the app asks the phone where it is (with your
-          permission, only while you're using the app) and sends that location
-          to Apple Maps to find the places around it. Your location is never
-          sent to earnrate. The app matches the places Apple Maps returns to
-          stores and kinds of places on the phone, guessing from a store's name
-          when it has nothing else to go on, and keeps neither the location nor
-          the list. When you tell it what kind of place a store is, it keeps
-          that on the phone, in the app's own storage: the store's name, Apple
-          Maps' identifier for it and where it is (to about 10 meters), so Card
-          for here and store alerts know it next time. That's never sent
-          anywhere, and choosing Not sure there forgets it. When the places
-          Apple Maps returns (here, for store alerts or on a shopping trip) are
-          outside the U.S., the app keeps their country on the phone and ranks
-          cards for paying abroad until it finds you back in the U.S.; earnrate
-          never gets the country either. Apart from store alerts and shopping
-          trips (below), it doesn't check where you are at any other time or in
-          the background. How Apple handles the search is up to Apple and its
-          privacy policy.
+          when you open it, by a tap, Siri, a shortcut or the control, the app
+          asks the phone where it is (with your permission, only while you're
+          using the app) and sends that location to Apple Maps to find the
+          places around it. Your location is never sent to earnrate. The app
+          matches the places Apple Maps returns to stores and kinds of places on
+          the phone, guessing from a store's name when it has nothing else to go
+          on, and keeps neither the location nor the list. When you tell it what
+          kind of place a store is, it keeps that on the phone, in the app's own
+          storage: the store's name, Apple Maps' identifier for it and where it
+          is (to about 10 meters), so Card for here and store alerts know it
+          next time. That's never sent anywhere, and choosing Not sure there
+          forgets it. When the places Apple Maps returns (here, for store alerts
+          or on a shopping trip) are outside the U.S., the app keeps their
+          country on the phone and ranks cards for paying abroad until it finds
+          you back in the U.S.; earnrate never gets the country either. Apart
+          from store alerts and shopping trips (below), it doesn't check where
+          you are at any other time or in the background. How Apple handles the
+          search is up to Apple and its privacy policy.
         </p>
         <p id="store-nudges">
           Store alerts are off until you turn them on in the app's settings.
@@ -934,13 +942,14 @@
         <p id="lock-trip">
           From version 1.8.1, the app can show which card to use on your Lock
           Screen while you shop, with store alerts on or off. A trip starts only
-          when you tap Start shopping for 1 hour, in the app's settings or Card
-          for here. It needs Live Activities, saved cards and the same location
-          access as store alerts. During it, the app watches stores as store
-          alerts do (above). In automatic mode it also looks for restaurants and
-          other kinds of store, sending your location and search terms to Apple
-          Maps when you start and as you move or stop; with "Only stores I pick"
-          it makes no searches in the background. Your location is never sent to
+          when you tap Start shopping or, from version 1.9, ask Siri or a
+          shortcut to. It lasts an hour, or 30 minutes to 4 hours if you choose.
+          It needs Live Activities, saved cards and the same location access as
+          store alerts. During it, the app watches stores as store alerts do
+          (above). In automatic mode it also looks for restaurants and other
+          kinds of store, sending your location and search terms to Apple Maps
+          when you start and as you move or stop; with "Only stores I pick" it
+          makes no searches in the background. Your location is never sent to
           earnrate. If a trip has no card to show at a store, a store alert can
           still come when those are on. In automatic mode, for store alerts as
           well as trips, the app keeps where and when you last left a place, for
@@ -965,9 +974,10 @@
           location, amounts spent or wallet. These stops don't count toward
           store alerts' 3 a day, and the app keeps no log of them. The trip's
           picks are made from your wallet and kept only in the app's memory. The
-          trip ends after an hour, when you tap End shopping or swipe it away,
-          if iOS closes the app, or if you turn off the access it needs. The app
-          forgets its picks and the extra stores then, or when it next runs.
+          trip ends when its time is up, when you tap End shopping or swipe it
+          away, if iOS closes the app, or if you turn off the access it needs.
+          The app forgets its picks and the extra stores then, or when it next
+          runs.
         </p>
         <h3 id="deals">Deals from your banks</h3>
         <p id="deals-read">
@@ -976,8 +986,11 @@
           earnrate in the Share menu, it reads the page once, on your iPhone. It
           never reads what you type there, such as a password, only whether a
           text box is empty, and takes nothing from other sites but earnrate's
-          sample page, which it never saves. The app never sends your deals
-          anywhere.
+          sample page, which it never saves. It also notes whether a box is
+          checked or a menu has a choice, not which one. The app never sends
+          your deals anywhere. It never signs in to your bank or adds a deal to
+          your card. Your bank's own terms still apply:
+          <a href="/terms#deals">what to know before you use Deals</a>.
         </p>
         <p id="deals-kept">
           For each deal, the app keeps the store, amount, terms, end date,
@@ -1000,14 +1013,22 @@
           it can ask which card a page is for. It also gets the day you started
           an update, the cards you skipped and when, and a code made from the
           last page shared for each card, with its day. The code holds no store
-          or deal, only shows whether a page is the same as another.
+          or deal, only shows whether a page is the same as another. The app's
+          settings, which are in backups, hold the day you last shared a page,
+          your reminder choice, when reminders came and how many you ignored,
+          and the banks you said Not now to, never a deal.
         </p>
         <p>
           Delete all deals, in the app's settings, deletes every deal, waiting
           ones too, and the codes and skips, as does emptying or replacing your
           wallet or deleting the app. Removing a card deletes its deals. A deal
           stops showing once it ends, or after 60 days if the page gave no end
-          date, and is deleted the next time a page is saved.
+          date, and is deleted the next time a page is saved. The 60 days run
+          from the last page you shared that had the deal, and also apply when
+          the app can't read an end date. If I turn Deals or one bank off for
+          everyone, those deals stay on your iPhone, unused, and that button may
+          be hidden; emptying your wallet or deleting the app still deletes
+          them.
         </p>
         <p id="deals-asked">
           Ask Siri or a shortcut for a store's deals, and the app answers on the
@@ -1141,10 +1162,11 @@
           earnrate.dev is a static site. Its only server code adds up the counts
           described above, keeps the short report links you make, and, if you
           turn on syncing with Claude or ChatGPT, passes your wallet to
-          earnrate's server; that sign-in cookie is its only cookie. It counts
-          visits with Cloudflare Web Analytics, a small script that records
-          which page you opened, the site that linked you here, how fast the
-          page loaded, and your country, browser and device type. Its speed
+          earnrate's server; its only cookies are for that sign-in. The sign-in
+          page on mcp.earnrate.dev sets a 10-minute cookie too. earnrate.dev
+          counts visits with Cloudflare Web Analytics, a small script that
+          records which page you opened, the site that linked you here, how fast
+          the page loaded, and your country, browser and device type. Its speed
           figures also name the part of the page that was slowest to respond or
           moved while loading, by that element's labels in the page's code;
           those labels never include your cards or anything you typed. It
@@ -1177,8 +1199,17 @@
           <a href="mailto:support@earnrate.dev">support@earnrate.dev</a>,
           <a href="mailto:hello@earnrate.dev">hello@earnrate.dev</a> or
           <a href="mailto:licensing@earnrate.dev">licensing@earnrate.dev</a> is
-          forwarded to my personal inbox. I use it only to reply to you, and I
-          don't add anyone to a mailing list.
+          forwarded by Cloudflare to my personal inbox. I use it only to reply
+          to you, and I don't add anyone to a mailing list. Issues on GitHub are
+          public, so leave out anything private.
+        </p>
+      </section>
+
+      <section>
+        <h2>Age</h2>
+        <p>
+          earnrate is meant for adults, and I don't knowingly keep information
+          from children under 13.
         </p>
       </section>
 
@@ -1299,7 +1330,12 @@
           2026: the app also reads earnrate's own page of sample deals, and
           saves nothing from it. December 24, 2026: on Android, your browser
           notes that you added earnrate to your Home Screen; the note never
-          leaves your phone.
+          leaves your phone. Deals links to its part of the terms, and says more
+          about what its reader notes, how long deals last, what backups hold
+          and that I can turn a feature off. The page is also more exact about
+          what deleting a wallet removes, what ChatGPT can send, cookies and
+          statement credits, and about the iPhone app's shopping trips, saved
+          trip dates and backups. It also says who earnrate is meant for.
         </p>
       </section>
 

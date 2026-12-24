@@ -474,6 +474,17 @@ export const CardNamesSchema = z.strictObject({
     .default([]),
 })
 
+// Words for the pills under a card's name (`src/engine/card-pills.ts`) where
+// the data's own names don't give them: `rewards`, a brand's rewards that are
+// neither one kind of store's nor plain points; `members`,
+// who can have a card with that `requires_membership`, when "<its name>
+// members" doesn't say it.
+const PillText = z.string().min(1).max(28)
+export const CardPillsSchema = z.strictObject({
+  rewards: z.array(z.strictObject({ currency: CurrencyId, text: PillText })),
+  members: z.array(z.strictObject({ membership: KebabId, text: PillText })),
+})
+
 export const PerksFileSchema = z.strictObject({
   checkout: z.array(CheckoutCreditSchema).default([]),
   perks: z.array(StorePerkSchema).default([]),
@@ -497,6 +508,7 @@ export const PerksFileSchema = z.strictObject({
   offer_days: z.array(OfferDaysSchema).optional(),
   purchase_words: PurchaseWordsSchema.optional(),
   card_names: CardNamesSchema.optional(),
+  card_pills: CardPillsSchema.optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>

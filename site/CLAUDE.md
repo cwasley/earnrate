@@ -20,6 +20,10 @@ The root `CLAUDE.md`'s hard rules apply here too. The static pages built by `scr
 - A card shown anywhere on the site has a way to its page: its name is a `CardLink` (`site/app/CardLink.tsx`), a sentence that names cards goes through `CardText`, and `card-tap` stretches the link's tap area over the art and name, at least 44px high. A row that opens in place, or a card's Settings, has "See card details" inside instead. Never a link in a button or the reverse, and the link carries only the card's id. Buttons that pick a card are the exception. `tests/card-links-browser.test.ts` walks the pages and fails on a card with no way.
 - `/who-pays` and `/statement` open card pages in a new tab, since leaving them can clear the bill or the file. `/rate` keeps amounts typed there in its own history entry, so Back brings them back.
 
+## Pills under a card's name
+
+- Next card's rows, a card's page and the add-a-card search show `cardPills` (`src/engine/card-pills.ts`): what the card earns, in one of five colors (gray for nothing), then its fee and what its name leaves out, in gray. The colors and shape are `site/app/pills.css` alone, used by the app (`CardPills.tsx`) and written into each card page (`scripts/pages/card-pills.ts`). They're text: no hover, border, pointer or link, and filters never take their colors. Not in store answers, My wallet's stack or cheat sheets (Collin, 2026-12-24). In Next card they go under the name and the amount beside it; only a row whose name would take more than three lines there puts the amount under the name (`figure-stack.ts`).
+
 ## What the iPhone app reads
 
 Installed iPhone apps, old versions included, read these from earnrate.dev, and only an app update changes how they read them. Check a change here against every version still in use.

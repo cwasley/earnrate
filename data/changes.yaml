@@ -54,6 +54,17 @@
       field: rules.nordstrom-rack.note
       summary: The Nordstrom Rack note says the 5% is an instant discount instead of points. The rate is unchanged.
 
+- version: '2026.12.24.2'
+  date: 2026-12-24
+  changes:
+    - cause: wording
+      currencies: [wyndham-rewards, ncl-worldpoints, disney-rewards-dollars]
+      summary: 'Each card on earnrate.dev now says under its name what it earns, such as Hotel points or Disney rewards. No rate, fee or value changed.'
+    - cause: wording
+      memberships:
+        [alliant-credit-union, caltech-efcu, navy-federal, verizon-account]
+      summary: 'A card only members can have now says so under its name, such as Navy Federal members.'
+
 - version: '2026.12.24.1'
   date: 2026-12-24
   changes:

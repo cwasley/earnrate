@@ -15,11 +15,11 @@ function paragraph(id: string) {
   return page.split(`<p id="${id}">`)[1]?.split(/<p id=|<\/section>/)[0] ?? ''
 }
 
-test('a Lock Screen trip starts only from a tap and keeps Apple Maps rules', () => {
+test('a Lock Screen trip starts only when asked and keeps Apple Maps rules', () => {
   const trip = paragraph('lock-trip')
   for (const claim of [
     'From version 1.8.1, the app can show which card to use on your Lock Screen while you shop, with store alerts on or off',
-    "A trip starts only when you tap Start shopping for 1 hour, in the app's settings or Card for here",
+    'A trip starts only when you tap Start shopping or, from version 1.9, ask Siri or a shortcut to',
     'In automatic mode it also looks for restaurants and other kinds of store, sending your location and search terms to Apple Maps when you start and as you move or stop',
     'If a trip has no card to show at a store, a store alert can still come when those are on',
     'with "Only stores I pick" it makes no searches in the background',
