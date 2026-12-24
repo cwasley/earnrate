@@ -1,0 +1,340 @@
+# Quotes for pages the data cites from a file that can't hold them, so the
+# weekly source check (src/sources/) has something to look for on each. A page
+# a card already quotes needs none here. `rule` says what the quote backs:
+# `range.<currency>`, `value.<currency>`, `<country>` for the ISO list, or a
+# card or tax fact. Read only by the check: no answer or page shows it.
+
+# The top of each points range is The Points Guy's value for the month named.
+# A new month changes the first quote: read the table again, then update
+# data/currencies.yaml and these together.
+- rule: month
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: "TPG's December 2026 monthly valuations"
+- rule: range.MR
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'American Express Membership Rewards 2.0'
+- rule: range.UR
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'Chase Ultimate Rewards 2.1'
+- rule: range.C1
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'Capital One 1.85'
+- rule: range.TYP
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'Citi ThankYou Rewards 1.95'
+- rule: range.WFR
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'Wells Fargo Rewards 1.8'
+- rule: range.BILT
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'Bilt 2.2'
+- rule: range.united-miles
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'United MileagePlus 1.2'
+- rule: range.aadvantage-miles
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'American Airlines AAdvantage 1.45'
+- rule: range.southwest-rapid-rewards
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'Southwest Rapid Rewards 1.25'
+- rule: range.aeroplan
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'Air Canada Aeroplan 1.4'
+- rule: range.avios
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'Avios 1.35'
+- rule: range.atmos-points
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'Alaska Airlines Atmos Rewards 1.6'
+- rule: range.trueblue-points
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'JetBlue TrueBlue 1.35'
+- rule: range.ihg-points
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'IHG One Rewards 0.55'
+- rule: range.delta-skymiles
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'Delta SkyMiles 1.2'
+- rule: range.hilton-honors
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'Hilton Honors 0.4'
+- rule: range.marriott-bonvoy
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'Marriott Bonvoy 0.7'
+- rule: range.wyndham-rewards
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'Wyndham Rewards 0.55'
+- rule: range.world-of-hyatt
+  url: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+  quote: 'World of Hyatt 1.65'
+
+# Default values and how points redeem (data/currencies.yaml).
+# Citi's tool opens on 5,000 points and the Strata card; its other cards'
+# values show only after a tap.
+- rule: value.TYP
+  url: https://www.thankyou.com/pointsTransparency.htm
+  quote: '5,000 ThankYou Points'
+- rule: value.TYP
+  url: https://www.thankyou.com/pointsTransparency.htm
+  quote: 'Cash Back $25.00'
+- rule: value.TYP
+  url: https://www.thankyou.com/pointsTransparency.htm
+  quote: 'Gift Cards $50.00'
+- rule: value.TYP
+  url: https://www.thankyou.com/pointsTransparency.htm
+  quote: 'Travel $50.00'
+- rule: value.sofi-rewards
+  url: https://www.sofi.com/card/rewards?cardtype=c
+  quote: 'or toward SoFi Travel purchases, your Rewards Points will redeem at a rate of 1 cent per every point'
+- rule: value.best-buy-rewards
+  url: https://www.bestbuy.com/site/misc/financing-rewards/pcmcat102500050032.c
+  quote: 'Get 2.5 points per $1 spent (5% back in rewards) on qualifying Best Buy purchases'
+- rule: value.aadvantage-miles
+  url: https://www.citi.com/credit-cards/citi-aadvantage-credit-cards
+  quote: 'Miles can also be redeemed for seat upgrades, car rentals, hotel stays, vacation packages and more'
+- rule: value.southwest-rapid-rewards
+  url: https://www.southwest.com/rapid-rewards/points/how-to-redeem/
+  quote: 'The number of points needed for a reward flight depends on the fare'
+- rule: value.delta-skymiles
+  url: https://www.delta.com/paywithmiles
+  quote: 'reduce the cost of a ticket by $50 for 5,000 miles, $100 for 10,000 miles'
+- rule: value.hilton-honors
+  url: https://www.hilton.com/en/hilton-honors/terms/
+  quote: 'Rewards cannot be redeemed for cash, prizes or credit'
+- rule: value.hilton-honors
+  url: https://www.hilton.com/en/hilton-honors/terms/
+  quote: '25,000 Points = $50 U.S. dollars'
+
+# Taxes paid inside tax software (data/tax-payments.yaml, e_file_url).
+- rule: e-file
+  url: https://www.irs.gov/payments/pay-by-debit-or-credit-card-when-you-e-file
+  quote: 'the list of integrated IRS e-file and e-pay service providers'
+- rule: e-file
+  url: https://www.irs.gov/payments/pay-by-debit-or-credit-card-when-you-e-file
+  quote: 'the website link, name (in parenthesis), and the fees charged'
+
+# Pages a card lists that no quote of its own names.
+- rule: caltech-efcu-platinum-mastercard
+  url: https://www.caltechefcu.org/home/products/lending/mastercard/mastercard_faqs
+  quote: 'PIN is for ATM cash transactions only'
+- rule: caltech-efcu-platinum-mastercard
+  url: https://www.caltechefcu.org/home/products/lending/mastercard/student_mastercard
+  quote: 'No annual fee No foreign transaction fee No harsh penalties'
+- rule: caltech-efcu-platinum-mastercard
+  url: https://www.caltechefcu.org/home/resources/fees
+  quote: 'Mastercard® Gift Card $5.00 each'
+- rule: chase-marriott-bonvoy-bountiful
+  url: https://www.chase.com/marriottbountifulcard/rewardsagreement
+  quote: '4 points total for each $1 of the first $15,000 spent annually on combined purchases'
+- rule: credit-one-premier-amex
+  url: https://www.creditonebank.com/terms/7gs?pc=WXR2
+  quote: 'The Annual Fee of $39 will be billed to your Account when opened'
+- rule: credit-one-premier-amex
+  url: https://www.creditonebank.com/terms/7gs?pc=WXR2
+  quote: 'Foreign Transaction None'
+- rule: tjx-rewards
+  url: https://apply.syf.com/tjx
+  quote: 'a $10 Rewards Certificate will be issued for every 1,000 points earned'
+- rule: tjx-rewards
+  url: https://apply.syf.com/tjx
+  quote: '5% back is equal to 5 points for every $1 spent'
+- rule: usbank-amazon-business
+  url: https://onboarding.usbank.com/access/terms-NGVSG0TK3HOH3D8
+  quote: 'Annual Membership Fee None'
+
+# Cruise lines and ports.
+- rule: viking-cruises
+  url: https://www.vikingcruises.com/oceans/my-trip/frequently-asked-questions/index.html
+  quote: 'along with all prices and currency on board the ship, are in US dollars'
+- rule: torshavn
+  url: https://www.portoftorshavn.com/cruise-ships
+  quote: 'The Port of Tórshavn is one of the North Atlantic’s most popular summer calls for cruise ships'
+- rule: chase-disney-inspire-visa
+  url: https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/disney-cruise-line/
+  quote: 'earn 3% in Disney Rewards Dollars for purchases onboard your next Disney Cruise'
+- rule: chase-disney-premier-visa
+  url: https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/disney-cruise-line/
+  quote: 'Cardmembers earn 2% for purchases onboard your next Disney Cruise'
+
+# Countries' currencies (data/country-currencies.yaml): tourism and U.S.
+# government pages, then the ISO list, a line for every country on file.
+- rule: PA
+  url: https://www.trade.gov/country-commercial-guides/panama-business-travel
+  quote: 'The U.S. Dollar is the legal currency in Panama'
+- rule: SV
+  url: https://www.trade.gov/country-commercial-guides/el-salvador-business-travel
+  quote: 'The legal currency in El Salvador is the U.S. Dollar'
+- rule: AU
+  url: https://www.australia.com/en-gb/facts-and-planning/about-australia/useful-tips.html
+  quote: 'national currency is Australian dollars (AUD)'
+- rule: FO
+  url: https://visitfaroeislands.com/en/plan-your-stay/get-ready-for-your-trip/general-facts/money
+  quote: 'two currencies of equal value in the Faroe Islands: the Faroese króna and the Danish krone'
+- rule: AG
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'ANTIGUA AND BARBUDA East Caribbean Dollar XCD'
+- rule: AS
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'AMERICAN SAMOA US Dollar USD'
+- rule: AU
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'AUSTRALIA Australian Dollar AUD'
+- rule: AW
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'ARUBA Aruban Florin AWG'
+- rule: BB
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'BARBADOS Barbados Dollar BBD'
+- rule: BM
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'BERMUDA Bermudian Dollar BMD'
+- rule: BQ
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'BONAIRE, SINT EUSTATIUS AND SABA US Dollar USD'
+- rule: BS
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'BAHAMAS (THE) Bahamian Dollar BSD'
+- rule: BZ
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'BELIZE Belize Dollar BZD'
+- rule: CA
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'CANADA Canadian Dollar CAD'
+- rule: CO
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'COLOMBIA Colombian Peso COP'
+- rule: CW
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'CURAÇAO Caribbean Guilder XCG'
+- rule: DE
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'GERMANY Euro EUR'
+- rule: DK
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'DENMARK Danish Krone DKK'
+- rule: DO
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'DOMINICAN REPUBLIC (THE) Dominican Peso DOP'
+- rule: EC
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'ECUADOR US Dollar USD'
+- rule: EE
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'ESTONIA Euro EUR'
+- rule: ES
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'SPAIN Euro EUR'
+- rule: FI
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'FINLAND Euro EUR'
+- rule: FM
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'MICRONESIA (FEDERATED STATES OF) US Dollar USD'
+- rule: FO
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'FAROE ISLANDS (THE) Danish Krone DKK'
+- rule: FR
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'FRANCE Euro EUR'
+- rule: GB
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'UNITED KINGDOM OF GREAT BRITAIN AND NORTHERN IRELAND (THE) Pound Sterling GBP'
+- rule: GD
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'GRENADA East Caribbean Dollar XCD'
+- rule: GR
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'GREECE Euro EUR'
+- rule: GU
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'GUAM US Dollar USD'
+- rule: HN
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'HONDURAS Lempira HNL'
+- rule: HR
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'CROATIA Euro EUR'
+- rule: IS
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'ICELAND Iceland Krona ISK'
+- rule: IT
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'ITALY Euro EUR'
+- rule: JM
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'JAMAICA Jamaican Dollar JMD'
+- rule: JP
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'JAPAN Yen JPY'
+- rule: KN
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'SAINT KITTS AND NEVIS East Caribbean Dollar XCD'
+- rule: KY
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'CAYMAN ISLANDS (THE) Cayman Islands Dollar KYD'
+- rule: LC
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'SAINT LUCIA East Caribbean Dollar XCD'
+- rule: ME
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'MONTENEGRO Euro EUR'
+- rule: MH
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'MARSHALL ISLANDS (THE) US Dollar USD'
+- rule: MP
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'NORTHERN MARIANA ISLANDS (THE) US Dollar USD'
+- rule: MT
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'MALTA Euro EUR'
+- rule: MX
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'MEXICO Mexican Peso MXN'
+- rule: NL
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'NETHERLANDS (THE) Euro EUR'
+- rule: 'NO'
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'NORWAY Norwegian Krone NOK'
+- rule: PA
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'PANAMA US Dollar USD'
+- rule: PR
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'PUERTO RICO US Dollar USD'
+- rule: PT
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'PORTUGAL Euro EUR'
+- rule: PW
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'PALAU US Dollar USD'
+- rule: SE
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'SWEDEN Swedish Krona SEK'
+- rule: SV
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'EL SALVADOR US Dollar USD'
+- rule: SX
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'SINT MAARTEN (DUTCH PART) Caribbean Guilder XCG'
+- rule: TC
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'TURKS AND CAICOS ISLANDS (THE) US Dollar USD'
+- rule: TL
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'TIMOR-LESTE US Dollar USD'
+- rule: TR
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'TÜRKİYE Turkish Lira TRY'
+- rule: UM
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'UNITED STATES MINOR OUTLYING ISLANDS (THE) US Dollar USD'
+- rule: US
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'UNITED STATES OF AMERICA (THE) US Dollar USD'
+- rule: VG
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'VIRGIN ISLANDS (BRITISH) US Dollar USD'
+- rule: VI
+  url: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+  quote: 'VIRGIN ISLANDS (U.S.) US Dollar USD'

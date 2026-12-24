@@ -29,8 +29,10 @@ import {
 } from '../src/sources/text.ts'
 import {
   isPdf,
+  isXml,
   PDF_NOT_READ,
   readPdf,
+  readXml,
   refusedAtEdge,
 } from '../src/sources/fetch.ts'
 
@@ -1143,6 +1145,19 @@ describe('fetching', () => {
       'Earn 4% cash back on gas (up to $8,000 a year).',
       'Earn 1% cash back on all other eligible purchases.',
     ])
+  })
+
+  test("an XML list's values are read in order, a quote to an entry", () => {
+    const bytes = new TextEncoder().encode(
+      '\uFEFF<?xml version="1.0" encoding="UTF-8"?><ISO_4217><CcyTbl><CcyNtry><CtryNm>PANAMA</CtryNm><CcyNm>US Dollar</CcyNm><Ccy>USD</Ccy><CcyNbr>840</CcyNbr></CcyNtry></CcyTbl></ISO_4217>',
+    )
+    expect(isXml(bytes)).toBe(true)
+    expect(isXml(new TextEncoder().encode('%PDF-1.7'))).toBe(false)
+    const result = readXml(bytes)
+    if (!result.ok) throw new Error(result.reason)
+    expect(containsQuote([result.load.innerText], 'PANAMA US Dollar USD')).toBe(
+      true,
+    )
   })
 
   test("a PDF that doesn't parse, or has no text, is named as unread", async () => {
