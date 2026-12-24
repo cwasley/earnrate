@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
-import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
+import {
+  ALL_PERSONAL_CARDS,
+  exploreCards,
+  membersOnlyLines,
+} from '../../src/engine/explore.ts'
 import { recommend } from '../../src/engine/recommend.ts'
 import { bookPurchase } from '../../src/engine/record.ts'
 import { analyzeStatement } from '../../src/import/analyze.ts'
@@ -104,7 +108,74 @@ describe('taxes and a welcome bonus that leaves them out', () => {
   })
 })
 
+const USAA = [
+  'usaa-cashback-rewards-plus',
+  'usaa-eagle-adapt',
+  'usaa-eagle-ascend',
+  'usaa-eagle-ascend-secured',
+  'usaa-eagle-navigator',
+  'usaa-preferred-cash-rewards',
+]
+
 describe('taxes where the bank leaves them out', () => {
+  test.each(USAA)("%s's bonus doesn't take the pick", (id) => {
+    const cards = [
+      {
+        id,
+        bonus: {
+          opened: '2026-11-20',
+          spent: 0,
+          spend: 3000,
+          by: '2027-02-20',
+          points: 25000,
+        },
+      },
+      DOUBLE,
+    ]
+    for (const typed of ['irs', 'property tax']) {
+      const taxes = answer(typed, cards, 1000, '2026-12-24')
+      expect(taxes.bonus).toBeNull()
+      expect(taxes.decision?.cardId).toBe(DOUBLE)
+    }
+    const store = answer('best buy', cards, 1000, '2026-12-24')
+    expect(store.bonus?.cardId).toBe(id)
+  })
+
+  test.each(['dmv', 'court fees', 'government services'])(
+    'Robinhood earns nothing on %s',
+    (typed) => {
+      const a = answer(typed, ['robinhood-gold-card', DOUBLE], 100)
+      expect(a.decision?.cardId).toBe(DOUBLE)
+      expect(a.ranked.at(-1)).toMatchObject({
+        cardId: 'robinhood-gold-card',
+        earned: 0,
+      })
+    },
+  )
+
+  test('nor is joining suggested for a card that earns nothing', () => {
+    const place = resolvePlace(catalog, 'irs', null)
+    const all = exploreCards(
+      catalog,
+      { ...purchase('irs', { amount: 1000 }), category: null, payment: null },
+      { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+      place,
+    )
+    const lines = membersOnlyLines(catalog, all.membersOnly).join(' ')
+    expect(all.membersOnly.map((e) => e.cardId)).toContain(
+      'robinhood-gold-card',
+    )
+    expect(lines).not.toMatch(/Robinhood|USAA| 0%/)
+  })
+
+  test.each(['estimated taxes', 'state taxes', 'real estate taxes'])(
+    '%s are taxes',
+    (typed) => {
+      const a = answer(typed, ['robinhood-gold-card', DOUBLE], 1000)
+      expect(a.decision?.cardId).toBe(DOUBLE)
+    },
+  )
+
   test('Double Cash takes the IRS from Robinhood', () => {
     const a = answer('irs', ['robinhood-gold-card', DOUBLE], 1000)
     expect(a.decision?.cardId).toBe(DOUBLE)

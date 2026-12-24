@@ -17,6 +17,15 @@
       summary: Tax payments don't count toward Bilt Palladium's welcome bonus, so a tax answer no longer suggests it.
       source: https://www.bilt.com/terms/bilt-card-offer-terms
     - cause: correction
+      categories: [government.taxes]
+      summary: Tax payments don't count toward a welcome bonus on USAA's six cards, so a tax answer no longer suggests one.
+      source: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+    - cause: correction
+      card: robinhood-gold-card
+      field: rules.government
+      summary: Robinhood Gold Card earns nothing on government services, as Robinhood's rewards page says. DMV and court fees had counted at 3%.
+      source: https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/
+    - cause: correction
       cards:
         [
           chase-united-explorer,

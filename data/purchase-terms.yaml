@@ -945,6 +945,66 @@ bonus_leaves_out:
         quote: 'Everyday Spend" means Eligible Purchases made with your Bilt Card'
       - url: https://www.bilt.com/terms/bilt-card-offer-terms
         quote: 'person-to-person payments (such as Venmo, PayPal, Cash App, or Zelle), tax payments'
+  - card: usaa-cashback-rewards-plus
+    categories:
+      - government.taxes
+    evidence:
+      - url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+        quote: 'These Terms and Conditions apply to any such offer'
+      - url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+        quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
+      - url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+        quote: 'betting transactions), tax payments, finance charges, Fees of any kind'
+  - card: usaa-eagle-adapt
+    categories:
+      - government.taxes
+    evidence:
+      - url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+        quote: 'These Terms and Conditions apply to any such offer'
+      - url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+        quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
+      - url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+        quote: 'betting transactions), tax payments, finance charges, Fees of any kind'
+  - card: usaa-eagle-ascend
+    categories:
+      - government.taxes
+    evidence:
+      - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+        quote: 'These Terms and Conditions apply to any such offer'
+      - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+        quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
+      - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+        quote: 'betting transactions), tax payments, finance charges, Fees of any kind'
+  - card: usaa-eagle-ascend-secured
+    categories:
+      - government.taxes
+    evidence:
+      - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+        quote: 'These Terms and Conditions apply to any such offer'
+      - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+        quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
+      - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+        quote: 'betting transactions), tax payments, finance charges, Fees of any kind'
+  - card: usaa-eagle-navigator
+    categories:
+      - government.taxes
+    evidence:
+      - url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+        quote: 'These Terms and Conditions apply to any such offer'
+      - url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+        quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
+      - url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+        quote: 'betting transactions), tax payments, finance charges, Fees of any kind'
+  - card: usaa-preferred-cash-rewards
+    categories:
+      - government.taxes
+    evidence:
+      - url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+        quote: 'These Terms and Conditions apply to any such offer'
+      - url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+        quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
+      - url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+        quote: 'betting transactions), tax payments, finance charges, Fees of any kind'
 
 # Matched credits a gift card can't use, beside data/perks.yaml's gift_cards
 # terms. A credit whose words say only "purchases" stays out.

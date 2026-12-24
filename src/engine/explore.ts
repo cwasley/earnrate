@@ -961,7 +961,8 @@ export function shownCategoryNote(
     : categoryNote(catalog, result.merchant.category, shown)
 }
 
-// "With a Verizon wireless or Fios account, Verizon Visa Card earns 4%."
+// "With a Verizon wireless or Fios account, Verizon Visa Card earns 4%." A
+// card that earns nothing here, or less, isn't worth joining for.
 export function membersOnlyLines(
   catalog: Catalog,
   entries: ExploreEntry[],
@@ -969,10 +970,12 @@ export function membersOnlyLines(
 ): string[] {
   return ifMemberLines(
     catalog,
-    entries.map((e) => ({
-      membership: e.needsMembership ?? '',
-      text: `${name(e)} earns ${pct(e.effectiveReturnPct)}`,
-    })),
+    entries
+      .filter((e) => e.effectiveReturnPct > 0)
+      .map((e) => ({
+        membership: e.needsMembership ?? '',
+        text: `${name(e)} earns ${pct(e.effectiveReturnPct)}`,
+      })),
   )
 }
 

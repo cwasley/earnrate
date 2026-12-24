@@ -56,9 +56,8 @@ export function purchaseTermsProblems(
   }
 
   for (const b of terms.bonus_leaves_out) {
-    const found = card('bonus_leaves_out', b.card)
-    if (found && !found.welcome_offer)
-      problems.push(`bonus_leaves_out ${b.card}: it has no welcome offer`)
+    // A card with no offer on file counts: a person can enter their own.
+    card('bonus_leaves_out', b.card)
     quotes(`bonus_leaves_out ${b.card}`, b.evidence)
   }
   for (const c of terms.credits_without_gift_cards) {
