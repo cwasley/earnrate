@@ -577,6 +577,18 @@ describe('the built static pages', () => {
     }
   })
 
+  test('only points that move to partners are said to transfer', () => {
+    const page = (file: string) => readFileSync(path.join(out, file), 'utf8')
+    const transfers = /transferr(?:ed|ing) (?:them )?to airlines or hotels/
+    const united = page('cards/chase-united-explorer.html')
+    expect(united).not.toMatch(transfers)
+    expect(united).toContain('; a published estimate is about ')
+    expect(page('cards/capital-one-venture-x.html')).toMatch(transfers)
+    expect(
+      page('compare/chase-united-explorer-vs-chase-united-gateway.html'),
+    ).not.toMatch(transfers)
+  })
+
   test("a card's page has its pills under its name, and says once that it's a business card", () => {
     const page = (file: string) => readFileSync(path.join(out, file), 'utf8')
     for (const card of catalog.cards) {

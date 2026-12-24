@@ -82,6 +82,11 @@ function programsOf(catalog: Catalog): Map<string, Program> {
   return found
 }
 
+// What a currency is, as its pill's color says: only `travel` points move to
+// airlines and hotels.
+export const currencyKind = (catalog: Catalog, currency: string): EarnKind =>
+  programsOf(catalog).get(currency)?.kind ?? 'cash'
+
 function earns(catalog: Catalog, card: Card): CardPill {
   if (
     card.base_rate === 0 &&
