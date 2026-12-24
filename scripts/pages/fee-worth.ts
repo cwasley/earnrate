@@ -203,11 +203,15 @@ export function feeCheckViews(
 }
 
 // In place of the figures when only /rate can work them out: amounts set by
-// category, or a point value of the person's own.
+// category, a point value of the person's own, or this page's script not
+// loading.
 export const FEE_ELSEWHERE = {
   amounts: 'See it with your amounts',
   values: 'See it with your point values',
+  error: 'See it with your cards',
 }
+const SCRIPT_FAILED =
+  "const s=this.previousElementSibling;s.querySelector('[data-fee-figures]').hidden=true;s.querySelector('[data-fee-elsewhere=error]').hidden=false"
 
 // Where links to a card page's fee section land, saved home pages' included.
 export const FEE_ANCHOR = 'annual-fee'
@@ -259,5 +263,5 @@ export function feeWorthSection(
       ${each(feeRestHtml, 'div', ' data-fee-rest')}
       </div>
       <details class="fine"><summary>${esc(FEE_CHECK_COUNTED)}</summary><div data-fee-counted>${first === undefined ? '' : feeCountedHtml(first)}</div></details>
-      </div>${elsewhere}<script type="application/json" data-fee-data>${JSON.stringify(data).replace(/</g, '\\u003c')}</script></div><script type="module" src="/card-credits.js"></script>`
+      </div>${elsewhere}<script type="application/json" data-fee-data>${JSON.stringify(data).replace(/</g, '\\u003c')}</script></div><script type="module" src="/card-credits.js" onerror="${SCRIPT_FAILED}"></script>`
 }

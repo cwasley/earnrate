@@ -402,8 +402,10 @@ describe('a card page', () => {
     },
   )
 
-  test("a holder's figures wait for their own credits", async () => {
-    const context = await browser.newContext()
+  test("a holder gets a link to /rate, not figures or a gap, when the page's script doesn't load", async () => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 900 },
+    })
     page = await context.newPage()
     await page.route('**/card-credits.js', (route) => route.abort())
     await page.goto(base)
@@ -411,7 +413,12 @@ describe('a card page', () => {
       `localStorage.setItem('${WALLET}', ${JSON.stringify(wallet('amex-gold'))})`,
     )
     await page.goto(`${base}/cards/amex-gold`)
-    await page.getByRole('heading', { name: FEE_CHECK_TITLE }).waitFor()
+    const section = page.locator('[data-held-fee]')
+    const link = section.getByRole('link').filter({ visible: true })
+    await link.waitFor()
+    expect(await link.allInnerTexts()).toEqual(['See it with your cards'])
+    expect(await link.getAttribute('href')).toBe('/rate#fee=amex-gold')
+    expect((await section.boundingBox())?.height).toBeLessThan(80)
     expect(
       await page.locator('.fee-result').filter({ visible: true }).count(),
     ).toBe(0)
