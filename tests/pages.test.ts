@@ -591,6 +591,18 @@ describe('the built static pages', () => {
     expect(spark).not.toContain('· Business card ·')
   })
 
+  test('the page of a card that earns nothing says no rewards throughout', () => {
+    const id = 'caltech-efcu-platinum-mastercard'
+    const html = readFileSync(path.join(out, `cards/${id}.html`), 'utf8')
+    expect(html).toContain('earns <strong>no rewards</strong>.')
+    expect(html).toContain('<dt>Rewards</dt><dd>None</dd>')
+    expect(html).toContain(
+      '<title>Caltech EFCU Platinum Mastercard: no rewards, no annual fee',
+    )
+    expect(html).toContain('"description":"No rewards."')
+    expect(html).not.toMatch(/0% cash back|bonus rates|usual rates/)
+  })
+
   test('every "Costs …" figure is marked data-cost, so pages.css shows it muted', () => {
     let costs = 0
     for (const { file, html } of pages) {
