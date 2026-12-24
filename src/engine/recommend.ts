@@ -8,7 +8,7 @@ import {
   PAYPAL_ONLINE_ASSUMPTION,
 } from './checkout-channel.ts'
 import type { Exploration, ExploreEntry } from './explore.ts'
-import { milestoneCounts, termKey, termQuote } from './gift-cards.ts'
+import { milestoneCounts, saidTerms, termKey, termQuote } from './gift-cards.ts'
 import { supportingQuote } from './quotes.ts'
 import {
   byAmount,
@@ -185,12 +185,7 @@ import {
   unpooledNotes,
   type PurchaseValuation,
 } from './valuation.ts'
-import {
-  isTaxPayment,
-  taxFeeLines,
-  taxFeeOnly,
-  taxPaidAtHome,
-} from './tax-payments.ts'
+import { isTaxPayment, taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
 import {
   assumedBooking,
   bookedThroughAssumptions,
@@ -391,17 +386,16 @@ export type RecommendOptions = {
   // Where a rental is driven when that isn't where it's paid for: a trip's
   // car is booked from the U.S., but its coverage has to hold there.
   coverCountry?: string
-  // Keeps the top card as the pick when no card earns anything, for callers
-  // that compare figures and say it their own way.
+  // Keeps the top card as `decision` beside `noneSpendable` when no card
+  // earns anything, for callers that compare figures or name a card anyway.
   zeroPick?: boolean
 }
 
-// Nothing back from the card itself, before any foreign fee: no rate, credit
-// or spend bonus.
+// Neither earns nor costs anything. A card that loses money to a foreign fee
+// isn't one: which card costs least still matters.
 const earnsNothing = (e: Entry) =>
-  e.effectiveReturnPct + e.fee <= EPSILON &&
-  e.creditPct === 0 &&
-  e.milestones.length === 0
+  Math.abs(e.rateReturnPct) <= EPSILON &&
+  Math.abs(e.effectiveReturnPct) <= EPSILON
 
 // How an answer counts travel sites: as the ranking (a kind of travel) or
 // as an option beside it (a named hotel, airline or rental company).
@@ -2076,7 +2070,12 @@ export function recommend(
       )
     }
     // A card worth nothing here isn't a pick to call the same.
-    const picked = winner && !earnsNothing(winner)
+    const picked =
+      winner &&
+      !entries.every(earnsNothing) &&
+      !(
+        winner.valuation.onlyAt !== null && winner.effectiveReturnPct <= EPSILON
+      )
     warnings.push(
       picked && ifCounts.length === 0
         ? `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead, and the pick is the same either way.`
@@ -2363,18 +2362,34 @@ export function recommend(
     entries.every(
       (e) => e.valuation.onlyAt !== null && e.effectiveReturnPct <= EPSILON,
     )
-  // No card earns anything here, and none has a welcome bonus this counts
-  // toward: none is the pick.
+  // Terms leave this kind of payment out, and any other card's rewards can't
+  // be spent here.
+  const cashLikeOut =
+    merchant.cashLike !== undefined &&
+    entries.every(
+      (e) =>
+        !counted.includes(e) ||
+        (e.valuation.onlyAt !== null && e.effectiveReturnPct <= EPSILON),
+    )
+  const termsOut = saidTerms(catalog, merchant)
+  // No card earns anything: none is the pick. A tax payment's answer is its
+  // fee, an unknown store's kind may yet earn (unless the cards' terms leave
+  // the gift card itself out), and a purchase that counts toward an open
+  // welcome bonus is worth making on that card.
   const noneEarn =
-    !leader &&
-    !open &&
-    !creditEntry &&
+    !bonus &&
     !noneSpendable &&
     entries.length > 0 &&
-    entries.every(earnsNothing)
+    (cashLikeOut ||
+      (!leader &&
+        !open &&
+        !creditEntry &&
+        !isTaxPayment(merchant.category) &&
+        (merchant.source !== 'none' ||
+          entries.every((e) => termsOut?.nothing.has(e.card.id))) &&
+        entries.every(earnsNothing)))
   const noPick =
-    noneSpendable ||
-    (noneEarn && (options.zeroPick !== true || merchant.cashLike !== undefined))
+    noneSpendable || (noneEarn && (cashLikeOut || options.zeroPick !== true))
   const chosen = noPick
     ? undefined
     : (leader ?? bonus?.entry ?? creditEntry ?? winner)
@@ -2559,7 +2574,7 @@ export function recommend(
     entries.map((entry) => entry.card),
   )
   const taxFee =
-    chosen && top && !noneEarn
+    chosen && top
       ? taxFeeLines(
           catalog,
           merchant.category,
@@ -2576,15 +2591,6 @@ export function recommend(
                 (top.milestoneBonus?.dollars ?? 0) +
                 (top.credit?.dollars ?? 0),
           bonusResult !== null,
-        )
-      : null
-  const feeOnly =
-    noneEarn && winner
-      ? taxFeeOnly(
-          catalog,
-          merchant.category,
-          winner.card.business,
-          purchase.amount,
         )
       : null
   const leadCredit = leader?.credit
@@ -2762,7 +2768,7 @@ export function recommend(
           }
         : null,
     merchant,
-    categoryNote: taxFee?.net.note ?? feeOnly?.note ?? note,
+    categoryNote: taxFee?.net.note ?? note,
     taxNet: taxFee?.net ?? null,
     ranked,
     ...(noneSpendable || noneEarn
@@ -2781,7 +2787,6 @@ export function recommend(
       ...(checkout.assumption ? [checkout.assumption] : []),
       ...(siteCredit ? [siteCredit.assumption] : []),
       ...(taxFee ? [taxFee.assumption] : []),
-      ...(feeOnly ? [feeOnly.assumption] : []),
     ],
     warnings,
     notes,

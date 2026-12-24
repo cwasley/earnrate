@@ -85,7 +85,7 @@ describe('taxes and a welcome bonus that leaves them out', () => {
   const behind = { opened: '2026-11-20', spent: 0 }
 
   test('no bonus is promised on Bilt Palladium', () => {
-    expect(said('irs', [PALLADIUM])).toContain('lowest IRS card fee')
+    expect(said('irs', [PALLADIUM])).toContain('costs more than it earns.')
     expect(said('irs', [PALLADIUM])).not.toContain('welcome bonus')
     expect(said('irs', [UNLIMITED])).toContain(HELPS)
   })
@@ -492,46 +492,75 @@ describe('no pick where none of the cards earns anything', () => {
   const NONE = 'None of your cards earn on this.'
   const ROBINHOOD = 'robinhood-gold-card'
   const EAGLE = 'usaa-eagle-ascend'
+  const CALTECH = 'caltech-efcu-platinum-mastercard'
+  const SECURED = 'credit-one-secured'
+  const text = (typed: string, cards: Held[], amount: number | null = 100) =>
+    formatRecommendation(
+      answer(typed, cards, amount),
+      purchase(typed, { amount }),
+      catalog,
+    )
 
   test.each([
-    ['taxes', [ROBINHOOD, EAGLE]],
-    ['california dmv', [ROBINHOOD]],
+    ['gift cards', [GOLD]],
     ['target gift card', [GOLD, EAGLE]],
-    ['starbucks', ['caltech-efcu-platinum-mastercard', 'credit-one-secured']],
-  ])('%s', (typed, cards) => {
+    ['draftkings', [UNLIMITED, DOUBLE]],
+    ['venmo', [UNLIMITED, GOLD]],
+    ['california dmv', [ROBINHOOD]],
+    ['starbucks', [CALTECH, SECURED]],
+  ])('%s: one plain sentence, then every card', (typed, cards) => {
     for (const amount of [100, null]) {
       const a = answer(typed, cards, amount)
       expect(a.decision).toBeNull()
       expect(a.noneSpendable).toBe(NONE)
-      const text = formatRecommendation(a, purchase(typed, { amount }), catalog)
-      expect(text).toContain(NONE)
-      expect(text).not.toMatch(/Use |nothing back|also earns 0%|the pick/)
+      expect(a.ranked).toHaveLength(cards.length)
+      const said = text(typed, cards, amount)
+      expect(said).toContain(NONE)
+      expect(said).not.toMatch(/Use |nothing back|also earns 0%|the pick/)
+      for (const w of a.warnings) expect(said).toContain(w)
     }
   })
 
-  test('taxes still say the fee, with no card to net it against', () => {
-    const fee = (amount: number | null) =>
-      answer('taxes', [EAGLE], amount).categoryNote
-    expect(fee(100)).toBe(
-      'The lowest IRS card fee is $2.50 on a payment this size.',
+  test('a card that earns 1% beside one that earns nothing is the pick', () => {
+    const a = answer('draftkings', [UNLIMITED, GOLD])
+    expect(a.decision).toMatchObject({ cardId: GOLD, effectiveReturnPct: 1 })
+    expect(a.noneSpendable).toBeUndefined()
+  })
+
+  test('where a foreign fee makes one card cost less, that card is still named', () => {
+    const abroad = (typed: string, cards: string[]) =>
+      recommend(
+        catalog,
+        wallet(cards),
+        { ...purchase(typed, { amount: 100 }), country: 'FR' },
+        resolvePlace(catalog, typed, null),
+        { today: TODAY },
+      )
+    expect(abroad('restaurants', [ACTIVE]).decision?.effectiveReturnPct).toBe(
+      -1,
     )
-    expect(fee(1000)).toBe('The lowest IRS card fee is 1.75% ($17.50).')
-    expect(fee(null)).toBe('The lowest IRS card fee is 1.75%.')
+    const two = abroad('government services', [ROBINHOOD, SECURED])
+    expect(two.ranked.map((r) => [r.cardId, r.effectiveReturnPct])).toEqual([
+      [SECURED, 0],
+      [ROBINHOOD, -3],
+    ])
+    expect(two.decision?.cardId).toBe(SECURED)
+  })
+
+  test('a tax payment still says what the card costs after the fee', () => {
+    expect(text('taxes', [EAGLE])).toContain('costs about $2.50 after the IRS')
+  })
+
+  test("a store earnrate doesn't know keeps its answer", () => {
+    const a = answer('Zorbly Quux', [CALTECH])
+    expect(a.merchant.source).toBe('none')
+    expect(a.decision?.cardId).toBe(CALTECH)
+    expect(a.noneSpendable).toBeUndefined()
   })
 
   test('a card whose open welcome bonus counts the purchase stays the pick', () => {
     const bonus = { opened: TODAY, spend: 500, by: '2027-03-01', dollars: 100 }
-    const a = answer('starbucks', [
-      'caltech-efcu-platinum-mastercard',
-      { id: 'credit-one-secured', bonus },
-    ])
-    expect(a.decision?.cardId).toBe('credit-one-secured')
-  })
-
-  test('one card that earns is still the pick', () => {
-    expect(answer('taxes', [ROBINHOOD, DOUBLE]).decision).toMatchObject({
-      cardId: DOUBLE,
-      effectiveReturnPct: 2,
-    })
+    const a = answer('starbucks', [CALTECH, { id: SECURED, bonus }])
+    expect(a.decision?.cardId).toBe(SECURED)
   })
 })

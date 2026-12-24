@@ -78,8 +78,8 @@ describe('answers in plain words', () => {
       'Wells Fargo Active Cash Card costs 1%, about $1.00.',
     )
     expect(say('restaurants', [card])).toContain('Use Wells Fargo Active Cash')
-    expect(say('irs', ['chase-sapphire-preferred'])).toContain(
-      'Chase Sapphire Preferred Card costs about $1.50 after the IRS fee.',
+    expect(say('irs', ['bilt-palladium'])).toContain(
+      'Bilt Palladium Card costs about $2.50 after the IRS fee.',
     )
   })
 
