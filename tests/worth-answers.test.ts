@@ -255,6 +255,67 @@ describe('compare_welcome_offers', () => {
     expect(out.offers[0]?.plan?.yearText).toContain(spendingLead(spending))
   })
 
+  test('named cards are numbered by their answers, offer or not, the ones the bank likely refuses last', async () => {
+    const { offers } = await hosted({
+      ...EMPTY_WALLET,
+      cards: ['chase-freedom-unlimited', 'citi-double-cash'].map((id) => ({
+        id,
+        cap_usage: {},
+        activated: [],
+      })),
+      past_cards: [
+        { id: 'chase-freedom-flex', bonus_received: '2026-03' },
+        { id: 'capital-one-savor', bonus_received: '2025-01' },
+      ],
+    })
+    const { text: said, out } = await offers({
+      compare: [
+        'chase-freedom-flex',
+        'citi-double-cash',
+        'chase-sapphire-reserve',
+        'capital-one-savor',
+        'robinhood-gold-card',
+        'verizon-visa-card',
+      ],
+      monthlySpending: 1500,
+    })
+    const order = out.named.map((n) => n.cardId)
+    const place = (id: string) => order.indexOf(id)
+    // Its bonus is ruled out, but it's ahead and the Reserve is short.
+    expect(place('capital-one-savor')).toBeLessThan(
+      place('chase-sapphire-reserve'),
+    )
+    expect(order.slice(-2)).toEqual(['citi-double-cash', 'chase-freedom-flex'])
+    const answered = out.named.filter(
+      (n) => n.verdict !== null && n.verdict !== 'unlikely',
+    )
+    expect(answered).toHaveLength(4)
+    const firstRest = answered.findIndex((n) => n.verdict !== 'keep')
+    for (const group of [
+      answered.slice(0, firstRest),
+      answered.slice(firstRest),
+    ]) {
+      const years = group.map((n) => n.twoYears ?? 0)
+      expect(years.length).toBeGreaterThan(0)
+      expect(years).toEqual([...years].sort((a, b) => b - a))
+      expect(group.every((n) => n.verdict === 'keep')).toBe(
+        group[0]?.verdict === 'keep',
+      )
+    }
+    // The text's numbers and the offers in the data follow it.
+    const numbered = [...said.matchAll(/^ (\d)\. (.+?)(?: {2}.*)?$/gm)]
+    expect(numbered.map((m) => m[2])).toEqual(out.named.map((n) => n.cardName))
+    const offered = out.offers.map((o) => o.cardId)
+    expect(offered).toEqual(order.filter((id) => offered.includes(id)))
+    // A card that needs a membership has its own answer, with its offer.
+    expect(out.membersOnly).toEqual([])
+    expect(offered).toContain('verizon-visa-card')
+    const verizon = out.named.find((n) => n.cardId === 'verizon-visa-card')
+    expect(said).toContain(verizon?.text)
+    expect(verizon?.text).toContain('Needs a Verizon wireless or Fios account.')
+    expect(said).not.toContain('With a Verizon')
+  })
+
   test("saying none is worth keeping agrees with each named card's own answer", async () => {
     const { offers } = await hosted()
     const compare = async (...ids: string[]) =>

@@ -41,7 +41,9 @@ export type NamedCard = {
 export type OfferAnswer = {
   spending: SpendingSummary
   worth: WorthComparison
-  named: NamedCard[] | null // null when every card is ranked
+  // In the order an answer numbers them (namedOrder); null when every card
+  // is ranked.
+  named: NamedCard[] | null
 }
 
 type Answered = { basis: CardWorthBasis; view: CardWorthView }
@@ -67,6 +69,25 @@ function noneOfNamed(
     title: NONE_KEEP,
     line: bestYearText(best.years.middle.yearTwo, sure, against),
   }
+}
+
+// Worth keeping first, then the rest, then cards with no answer, and last
+// the ones the bank likely won't open: each by its two years.
+function namedOrder(a: Answered | null, b: Answered | null): number {
+  const place = (x: Answered | null) =>
+    x === null
+      ? 2
+      : x.view.verdict === 'unlikely'
+        ? 3
+        : x.view.verdict === 'keep'
+          ? 0
+          : 1
+  const years = (x: Answered | null) => x?.basis.years.middle
+  return (
+    place(a) - place(b) ||
+    (years(b)?.twoYears ?? 0) - (years(a)?.twoYears ?? 0) ||
+    (years(b)?.yearOne ?? 0) - (years(a)?.yearOne ?? 0)
+  )
 }
 
 export function offerAnswer(
@@ -100,6 +121,7 @@ export function offerAnswer(
       answer: basis === null ? null : { basis, view: cardWorthView(basis) },
     }
   })
+  answered?.sort((a, b) => namedOrder(a.answer, b.answer))
   return {
     spending: {
       kind,
@@ -128,9 +150,10 @@ export function offerAnswer(
 }
 
 export type ShownOffers = {
+  // Every offer shown, in the answer's order. Cards named are in no group.
+  offers: (WorthOffer | OfferSummary)[]
   keep: WorthOffer[]
   bonus: WorthOffer[]
-  leftOut: WorthOffer[] // only for cards named
   // The bank would open the card but likely won't give its bonus, and it
   // isn't worth it without, or its group is cut short before it.
   noBonus: WorthOffer[]
@@ -145,7 +168,29 @@ export function shownOffers(
   { worth: w, named }: OfferAnswer,
   each: number,
 ): ShownOffers {
-  const cut = named === null ? w.keep.slice(each) : []
+  if (named !== null) {
+    const every = [
+      ...w.keep,
+      ...w.bonus,
+      ...w.unlikely,
+      ...w.leftOut,
+      ...w.held,
+      ...w.membersOnly.map(({ membership: _, ...o }) => o),
+    ]
+    return {
+      offers: named.flatMap(
+        (n) => every.find((o) => o.cardId === n.cardId) ?? [],
+      ),
+      keep: [],
+      bonus: [],
+      noBonus: [],
+      unlikely: [],
+      held: [],
+      membersOnly: [], // each card's own answer names its membership
+      more: { keep: 0, bonus: 0 },
+    }
+  }
+  const cut = w.keep.slice(each)
   const ruledOut = cut.filter((o) => o.ineligible !== null)
   const refused = w.leftOut.filter((o) => o.refused !== null)
   const noBonus = [
@@ -153,19 +198,6 @@ export function shownOffers(
     ...w.leftOut.filter((o) => o.refused === null && o.ineligible !== null),
   ]
   const unlikely = [...w.unlikely, ...refused]
-  if (named !== null)
-    return {
-      keep: w.keep,
-      bonus: w.bonus,
-      leftOut: w.leftOut.filter(
-        (o) => !unlikely.includes(o) && !noBonus.includes(o),
-      ),
-      noBonus,
-      unlikely,
-      held: w.held,
-      membersOnly: w.membersOnly,
-      more: { keep: 0, bonus: 0 },
-    }
   const members = (group: 'keep' | 'bonus') =>
     placedAmong(
       w.membersOnly.filter((o) => o.group === group && o.ineligible === null),
@@ -173,13 +205,16 @@ export function shownOffers(
       each,
       offerOrder,
     )
+  const keep = w.keep.slice(0, each)
+  const bonus = w.bonus.slice(0, each)
+  const held = w.held.slice(0, each)
   return {
-    keep: w.keep.slice(0, each),
-    bonus: w.bonus.slice(0, each),
-    leftOut: [],
+    offers: [...keep, ...bonus, ...noBonus, ...unlikely, ...held],
+    keep,
+    bonus,
     noBonus,
     unlikely,
-    held: w.held.slice(0, each),
+    held,
     membersOnly: [...members('keep'), ...members('bonus')],
     more: {
       keep: cut.length - ruledOut.length,
@@ -189,16 +224,7 @@ export function shownOffers(
 }
 
 export const shownIds = (s: ShownOffers): string[] =>
-  offersOf(s).map((o) => o.cardId)
-
-const offersOf = (s: ShownOffers): (WorthOffer | OfferSummary)[] => [
-  ...s.keep,
-  ...s.bonus,
-  ...s.leftOut,
-  ...s.noBonus,
-  ...s.unlikely,
-  ...s.held,
-]
+  s.offers.map((o) => o.cardId)
 
 export const viewOf = (named: OfferAnswer['named'], cardId: string) =>
   named?.find((n) => n.cardId === cardId)?.view ?? null
@@ -229,7 +255,8 @@ export type OfferData = {
     firstYearValue: number
   }[]
   withoutOffer: string[]
-  // Each card named, one with no public offer included.
+  // Each card named, one with no public offer included, in the order the
+  // answer numbers them.
   named: {
     cardId: string
     cardName: string
@@ -255,7 +282,7 @@ export type OfferData = {
 export function offerData(a: OfferAnswer, shown: ShownOffers): OfferData {
   const { spending: s, worth, named } = a
   return {
-    offers: offersOf(shown).map((o) => ({
+    offers: shown.offers.map((o) => ({
       ...o,
       plan:
         'group' in o ? { ...o.plan, yearText: offerYearText(o, named) } : null,

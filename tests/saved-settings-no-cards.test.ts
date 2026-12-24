@@ -58,9 +58,10 @@ describe('a saved wallet with no cards', () => {
       },
     })
     const offers = result.structuredContent as OfferComparison
+    // Closer to paying off without its bonus than the Reserve is with one.
     expect(order(offers)).toEqual([
-      'chase-sapphire-reserve',
       'chase-sapphire-preferred',
+      'chase-sapphire-reserve',
     ])
     expect(ruledOut(offers, 'chase-sapphire-preferred')).not.toBeNull()
     expect(text(result)).toMatch(
@@ -196,9 +197,8 @@ describe('a saved wallet with no cards', () => {
         },
       )
       expect(code).toBe(0)
-      expect(stdout).toMatch(/^ 1\. Chase Sapphire Reserve/m)
       expect(stdout).toMatch(
-        /^ 2\. Chase Sapphire Preferred Card\n[^]*Chase says you may not get this bonus again/m,
+        /^ 1\. Chase Sapphire Preferred Card\n[^]*Chase says you may not get this bonus again[^]*^ 2\. Chase Sapphire Reserve/m,
       )
     }
   })

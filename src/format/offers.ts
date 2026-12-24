@@ -3,6 +3,7 @@ import { offerAsOfText } from '../engine/next-card-text.ts'
 import {
   offerYearText,
   viewOf,
+  type NamedCard,
   type OfferAnswer,
   type ShownOffers,
 } from '../engine/offer-answer.ts'
@@ -83,23 +84,30 @@ export function formatOffers(
       ].filter((l) => l !== null),
     ].map((line, i) => (i === 0 ? line : `    ${line}`))
   }
-  const ranked = (offers: (WorthOffer | OfferSummary)[], from = 0) => {
+  const beside = (o: WorthOffer | OfferSummary) =>
+    'group' in o
+      ? offerYearText(o, null)
+      : o.ineligible !== null
+        ? 'likely not eligible'
+        : aheadText(o.firstYearValue, 'the first year', true)
+  const placeOf = (i: number) => `${String(i + 1).padStart(2)}. `
+  const ranked = (offers: (WorthOffer | OfferSummary)[]) => {
     const width = Math.max(...offers.map((o) => o.cardName.length))
-    return offers.flatMap((o, i) => {
-      const place = `${String(i + from + 1).padStart(2)}. `
-      if (viewOf(named, o.cardId) !== null) return block(o, place + o.cardName)
-      return block(
-        o,
-        `${place}${o.cardName.padEnd(width)}  ${
-          'group' in o
-            ? offerYearText(o, null)
-            : o.ineligible !== null
-              ? 'likely not eligible'
-              : aheadText(o.firstYearValue, 'the first year', true)
-        }`,
-      )
-    })
+    return offers.flatMap((o, i) =>
+      block(o, `${placeOf(i)}${o.cardName.padEnd(width)}  ${beside(o)}`),
+    )
   }
+  const inOrder = (cards: NamedCard[]) =>
+    cards.flatMap(({ cardId, cardName, view }, i) => {
+      const head = `${placeOf(i)}${cardName}`
+      const o = shown.offers.find((x) => x.cardId === cardId)
+      if (o !== undefined)
+        return block(o, view === null ? `${head}  ${beside(o)}` : head)
+      return [
+        head,
+        `    ${sentences([view?.sentence ?? null, 'No published offer on file.'])}`,
+      ]
+    })
   const members = ifMemberLines(
     catalog,
     shown.membersOnly.map((o) => ({
@@ -134,7 +142,7 @@ export function formatOffers(
             : []),
         ]
 
-  const noOffer = worth.withoutOffer.filter((id) => viewOf(named, id) === null)
+  const noOffer = named === null ? worth.withoutOffer : []
   const lines: string[] = []
   if (named === null) {
     if (
@@ -160,23 +168,7 @@ export function formatOffers(
       ...(shown.held.length === 0 ? [] : ['', ...ranked(shown.held)]),
     )
   } else {
-    lines.push(
-      ...ranked([
-        ...shown.keep,
-        ...shown.bonus,
-        ...shown.leftOut,
-        ...shown.noBonus,
-        ...shown.unlikely,
-        ...shown.held,
-      ]),
-      ...worth.withoutOffer.flatMap((id) => {
-        const view = viewOf(named, id)
-        const name = catalog.cards.find((c) => c.id === id)?.name ?? id
-        return view === null
-          ? []
-          : [` ·  ${name}`, `    ${view.sentence} No published offer on file.`]
-      }),
-    )
+    lines.push(...inOrder(named))
   }
   if (members.length > 0) lines.push('', ...members)
   if (noOffer.length > 0)
