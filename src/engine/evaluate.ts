@@ -256,7 +256,14 @@ function applicability(
   const inCategory = (cats: string[]) =>
     cats.some((c) => categoryMatches(c, ctx.category))
   const key = termKey(card.id, rule.id)
-  if (ctx.terms?.unpaid.has(key) || ctx.terms?.nothing.has(card.id)) return 'no'
+  if (ctx.terms?.unpaid.has(key)) return 'no'
+  // PayPal Cashback's terms pay on money sent to other PayPal users, and
+  // nothing on money sent any other way, such as Zelle.
+  if (
+    ctx.terms?.nothing.has(card.id) &&
+    !(ctx.terms.sent && rule.requires?.payment !== undefined)
+  )
+    return 'no'
   const host = ctx.inside?.cards.includes(card.id) ? ctx.inside.at : null
   const named = (ids: string[] | undefined) =>
     ids?.some((id) => ctx.merchantIds.includes(id) || id === host) ?? false
@@ -464,7 +471,7 @@ export function paymentUpgrade(
   ctx: PurchaseContext,
   rate: number,
 ): { payment: PaymentMethod; rate: number; nominalRate: number } | null {
-  if (ctx.payment !== null) return null
+  if (ctx.payment !== null || ctx.terms?.nothing.has(card.id)) return null
   let best: {
     payment: PaymentMethod
     rate: number
