@@ -807,6 +807,8 @@ describe('#67 is this card worth it for me', () => {
       // 1.5% more of $750 a month is $135 a year.
       expect(gold).toMatchObject({
         twoYears: 2 * (135 - 50),
+        yearOne: '+$85',
+        yearAfter: '+$85',
         fees: 100,
         membershipLine: line('Robinhood Gold', '$50'),
       })

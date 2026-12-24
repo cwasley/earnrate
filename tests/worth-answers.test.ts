@@ -456,6 +456,24 @@ describe('search_cards', () => {
         }
   }, 60_000)
 
+  test("with no cards saved, a card they've had still counts toward the bank's rules", async () => {
+    const { search } = await hosted({
+      ...EMPTY_WALLET,
+      past_cards: [
+        { id: 'chase-freedom-flex', bonus_received: '2026-03' },
+        { id: 'citi-double-cash', bonus_received: '2025-03' },
+      ],
+    })
+    const flex = await search({ query: 'chase-freedom-flex' })
+    expect(flex.card?.worth?.verdict).toBe('unlikely')
+    const citi = await search({ query: 'citi-double-cash' })
+    expect(citi.card?.worth?.text).toContain('Not before March 2029')
+    expect(citi.card?.worth?.yearOne).not.toBe(
+      (await (await hosted()).search({ query: 'citi-double-cash' })).card?.worth
+        ?.yearOne,
+    )
+  })
+
   test('a card they have keeps its yearly fee answer', async () => {
     const { search } = await hosted({
       ...EMPTY_WALLET,

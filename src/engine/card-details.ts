@@ -24,12 +24,7 @@ import {
   type CardWorthView,
 } from './offer-worth.ts'
 import { bonusSaid, CREDITS_NOT_COUNTED } from './offer-worth-text.ts'
-import {
-  historyOf,
-  offerShortTerms,
-  offerTerms,
-  withOfferDays,
-} from './offers.ts'
+import { offerShortTerms, offerTerms, withOfferDays } from './offers.ts'
 import { addDays, inEffect } from './periods.ts'
 import {
   currencyLabel,
@@ -280,12 +275,10 @@ function worthAnswers(
   }: { spending: SpendingAmounts; credits: readonly string[] },
 ) {
   const wallet = saved ?? EMPTY_WALLET
-  const history = wallet.cards.length > 0 ? null : historyOf(wallet)
   let runs: ReturnType<typeof worthRuns> | null = null
   return (card: Card): CardWorthAnswer | null => {
     runs ??= worthRuns(catalog, wallet, spending, today)
     const basis = cardWorthBasis(catalog, wallet, card.id, today, spending, {
-      history,
       runs,
     })
     return basis === null
