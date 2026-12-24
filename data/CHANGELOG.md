@@ -4,12 +4,10 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.23
 
-Words after a store's name no longer always count as that store. `purchase_words` in `data/perks.yaml` has two new sections: `other_business` (words for a kind of business) and `extra_words` (words that say nothing about whose name it is).
+An answer for a store's name with other words after it is no longer always called sure. The store, card and rate stay the same. `purchase_words` in `data/perks.yaml` has a new section, `extra_words`: the words that leave the answer sure.
 
-- Where the store could never have that business, the name is unknown: "Six Flags Dental" isn't Six Flags, and "Delta Pizza" isn't Delta Air Lines. Each had earned the store's rate, called sure.
-- A store that sells goods or runs counters keeps its name, card and rate whatever follows. When the words don't fit it ("Target Roofing", "Staples Notary"), the answer says it's likely, not sure.
-- So does any store's when earnrate can't place the words ("Delta Faucet", "Shell Trophy Shop").
-- Statement words, store numbers, cities, streets, airport codes, departments and common goods leave the answer sure.
+- When the words don't fit the store ("Six Flags Dental", "Target Roofing") or earnrate can't place them ("Delta Faucet", "Shell Trophy Shop"), the answer says it's likely, not sure.
+- Statement words, store numbers, cities, streets, airport codes, departments, common goods and a store's own charges ("Hertz fuel charge") leave it sure.
 
 No rate, credit, offer or store changed.
 

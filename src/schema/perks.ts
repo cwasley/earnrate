@@ -372,24 +372,6 @@ const listOf = <T extends z.ZodType>(item: T) =>
 const WordList = listOf(NameWords)
 const CategoryList = listOf(CategoryId)
 
-// Words after a store's name that name a kind of business. The comment in
-// data/perks.yaml says what each list does.
-export const OtherBusinessSchema = z.strictObject({
-  counters: CategoryList,
-  also_kept: CategoryList,
-  kinds: z.array(
-    z.strictObject({
-      words: WordList,
-      stores: CategoryList.optional(),
-      counter: z.literal(true).optional(),
-      unsure: z.literal(true).optional(),
-    }),
-  ),
-  streets: WordList,
-  towns: WordList,
-  sellers: listOf(KebabId),
-})
-
 // Words after a store's name that leave the answer sure; any other makes it
 // likely. The comment in data/perks.yaml says what each list does.
 export const ExtraWordsSchema = z.strictObject({
@@ -397,10 +379,20 @@ export const ExtraWordsSchema = z.strictObject({
   departments: WordList,
   goods: WordList,
   goods_stores: CategoryList,
+  kinds: z.array(
+    z.strictObject({
+      words: WordList,
+      stores: CategoryList.optional(),
+      counter: z.literal(true).optional(),
+    }),
+  ),
+  counters: CategoryList,
+  located: CategoryList,
+  sellers: listOf(KebabId),
   stops: WordList,
+  streets: WordList,
   place_starts: WordList,
   place_ends: WordList,
-  located: CategoryList,
   cities: WordList,
 })
 
@@ -409,8 +401,7 @@ export const ExtraWordsSchema = z.strictObject({
 // card's terms changed it. `sold_in`: "groceries at Target" is Target, not a
 // grocery store. `inside`: a store where a card's terms pay its own store's
 // rate because it's inside that one ("starbucks in target").
-// `other_business`: the words that make a longer name another business
-// ("Six Flags Dental"), and `extra_words`: those that leave it sure, both
+// `extra_words`: the words after a store's name that leave the answer sure,
 // read by src/merchants/longer-name.ts.
 export const PurchaseWordsSchema = z.strictObject({
   gift_cards: z.strictObject({
@@ -432,8 +423,7 @@ export const PurchaseWordsSchema = z.strictObject({
       evidence: z.array(PerkEvidence).min(1),
     }),
   ),
-  // Optional: a bundle stored before they existed has none.
-  other_business: OtherBusinessSchema.optional(),
+  // Optional: a bundle stored before it existed has none.
   extra_words: ExtraWordsSchema.optional(),
 })
 
@@ -479,7 +469,6 @@ export type PlainRuleNote = z.output<typeof PlainRuleNoteSchema>
 export type GiftCardTerm = z.output<typeof GiftCardTermSchema>
 export type PurchaseWords = z.output<typeof PurchaseWordsSchema>
 export type ExtraWords = z.output<typeof ExtraWordsSchema>
-export type OtherBusiness = z.output<typeof OtherBusinessSchema>
 export type OfferDays = z.output<typeof OfferDaysSchema>
 export type Perks = z.output<typeof PerksFileSchema>
 

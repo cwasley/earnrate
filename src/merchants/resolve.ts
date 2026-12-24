@@ -2,11 +2,10 @@ import type { Channel, MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
 import { stripProcessorPrefixes } from './descriptor.ts'
-import { longerName, type Fit } from './longer-name.ts'
+import { fitsStore } from './longer-name.ts'
 import { withSaid } from './said.ts'
 import { STATE_CODE, STATE_NAME } from './states.ts'
 import type { Merchant } from '../schema/merchant.ts'
-import type { PurchaseWords } from '../schema/perks.ts'
 
 // "Café" finds "cafe" and "Häagen-Dazs" "haagen dazs": accents are dropped.
 const unaccented = (s: string) =>
@@ -50,32 +49,16 @@ function buildIndex(merchants: Merchant[]): Map<string, Merchant> {
   return index
 }
 
-type Found = { key: string; merchant: Merchant; unsure?: true }
+export type Found = { key: string; merchant: Merchant }
 
 // Exact match first, then the longest known name the input starts with, so
-// "whole foods market santa monica" still finds Whole Foods, unless the
-// words after it make it another business ("six flags dental"): then it's no
-// store, not a shorter name's ("delta hotels dental" isn't Delta Air Lines).
+// "whole foods market santa monica" still finds Whole Foods.
 // When allowCruise is unset, only ambiguous cruise prefixes need a cue.
 function lookup(
-  catalog: Catalog,
-  query: string,
-  allowCruise?: boolean,
-): Found | null {
-  const { overrides, seed } = catalog.merchants
-  for (const list of [overrides, seed]) {
-    const found = lookupIn(catalog, buildIndex(list), query, allowCruise)
-    if (found) return found === 'other' ? null : found
-  }
-  return null
-}
-
-function lookupIn(
-  catalog: Catalog,
   index: Map<string, Merchant>,
   query: string,
   allowCruise?: boolean,
-): Found | 'other' | null {
+): Found | null {
   const exact = index.get(query)
   if (exact && (exact.category !== CRUISE || allowCruise !== false))
     return { key: query, merchant: exact }
@@ -95,83 +78,11 @@ function lookupIn(
             BARE_CRUISE_PURCHASE.test(remainder) ||
             CRUISE_BOOKING.test(remainder) ||
             BOOKING_A_CRUISE.test(remainder))))
-    ) {
-      const fit = fitOf(catalog, merchant, key, remainder)
-      return fit === 'other'
-        ? fit
-        : { key, merchant, ...(fit === 'unsure' && { unsure: true }) }
-    }
+    )
+      return { key, merchant }
     end = query.lastIndexOf(' ', end - 1)
   }
   return null
-}
-
-function fitOf(
-  catalog: Catalog,
-  store: Merchant,
-  key: string,
-  rest: string,
-): Fit {
-  const words = catalog.perks?.purchase_words
-  if (!words?.other_business || !words.extra_words) return 'store'
-  const { overrides, seed } = catalog.merchants
-  return longerName(
-    { other: words.other_business, extra: words.extra_words },
-    store,
-    key,
-    rest,
-    {
-      storeNamed: (text) =>
-        buildIndex(overrides).get(text) ?? buildIndex(seed).get(text),
-      namesOf,
-      ownWords: (m) => ownWords(catalog, m),
-      sells: (m, text) => {
-        const category = findCategory(catalog, text)
-        return category !== null && sells(words, m, category)
-      },
-    },
-  )
-}
-
-const namesOf = (m: Merchant) =>
-  [m.name, ...m.aliases].map(normalizeMerchantName)
-
-const inside = (category: string, parent: string) =>
-  category === parent || category.startsWith(`${parent}.`)
-
-const parentOf = (category: string) => category.split('.')[0]
-
-const sells = ({ sold_in }: PurchaseWords, store: Merchant, category: string) =>
-  [store.category, ...(store.ambiguity?.may_code_as ?? [])].some(
-    (c) =>
-      parentOf(c) === parentOf(category) ||
-      sold_in.some(
-        ({ things, stores }) =>
-          things.some((t) => inside(category, t)) &&
-          stores.some((s) => inside(c, s)),
-      ),
-  )
-
-const brandWords = new WeakMap<Catalog, Map<string, Set<string>>>()
-
-// Words of a store's other names, and of the cards, points, memberships and
-// credits named after it: "delta skymiles", "uber cash".
-function ownWords(catalog: Catalog, store: Merchant): Set<string> {
-  const known = brandWords.get(catalog) ?? new Map<string, Set<string>>()
-  brandWords.set(catalog, known)
-  const cached = known.get(store.id)
-  if (cached) return cached
-  const names = namesOf(store)
-  const branded = [
-    ...catalog.cards.flatMap((c) => [c.name, ...c.credits.map((k) => k.id)]),
-    ...catalog.currencies.map((c) => c.name),
-    ...catalog.memberships.map((m) => m.name),
-  ]
-    .map(normalizeMerchantName)
-    .filter((n) => names.some((own) => ` ${n} `.includes(` ${own} `)))
-  const words = new Set([...names, ...branded].flatMap((n) => n.split(' ')))
-  known.set(store.id, words)
-  return words
 }
 
 // Merchants known by an everyday word that, alone, means them: "Budget" is
@@ -442,7 +353,9 @@ function siteBooking(
   }
   const brandIn = (words: string) => {
     const thing = bookingThing(words)
-    const found = lookup(catalog, thing, allowCruise)?.merchant
+    const found = (
+      lookup(overrides, thing, allowCruise) ?? lookup(seeds, thing, allowCruise)
+    )?.merchant
     return found?.kind === undefined &&
       !siteIds.has(found?.id ?? '') &&
       (kindIn.has(found?.category ?? '') || found?.category === TRAVEL)
@@ -512,7 +425,8 @@ function siteBooking(
   }
   if (best) return best.found
   if (through !== undefined) return { through }
-  const named = lookup(catalog, bare, allowCruise)
+  const named =
+    lookup(overrides, bare, allowCruise) ?? lookup(seeds, bare, allowCruise)
   const agency = named && agencyNamed(withoutFinalPeriods(named.key))
   return agency && bare.length > named.key.length
     ? atAgency(agency, bare.slice(named.key.length + 1))
@@ -635,7 +549,8 @@ function onboardCruise(
           catalog.merchants.seed.find((m) => m.id === id))
     return merchant ? { key, merchant } : null
   }
-  const find = (words: string) => lookup(catalog, words, true)
+  const find = (words: string) =>
+    lookup(overrides, words, true) ?? lookup(seeds, words, true)
   const before = normalizeMerchantName(input.slice(0, onboard.index))
   const after = normalizeMerchantName(
     input.slice(onboard.index + onboard[0].length),
@@ -727,7 +642,8 @@ function resolveQuery(
       : 'seed'
     return fromMerchant(catalog, booking, source, input, channel, false)
   }
-  const match = lookup(catalog, query, allowCruise)
+  const override = lookup(overrides, query, allowCruise)
+  const match = override ?? lookup(seeds, query, allowCruise)
   const whole =
     match === null && Object.hasOwn(WHOLE_NAMES, query)
       ? findMerchant(catalog, WHOLE_NAMES[query] ?? '')
@@ -743,9 +659,7 @@ function resolveQuery(
     return { ...categoryResolution(catalog, 'government', channel), input }
   if (!found) return unknownPlace(input, channel)
 
-  const source = catalog.merchants.overrides.includes(found)
-    ? 'override'
-    : 'seed'
+  const source = override ? 'override' : 'seed'
   const storeGas = STORE_GAS_CATEGORY[found.category]
   const rest = query.slice(match.key.length).trim()
   if (storeGas && STORE_GAS_WORDS.test(rest)) {
@@ -779,7 +693,9 @@ function resolveQuery(
     channel,
     typedDomain,
   )
-  return match.unsure ? { ...store, confidence: 'medium' } : store
+  return fitsStore(catalog, match, query)
+    ? store
+    : { ...store, confidence: 'medium' }
 }
 
 function fromMerchant(
@@ -1037,6 +953,7 @@ export const NEARBY = /\s+(?:near me|nearby|around here|close by)$/i
 const ABROAD_AT_END =
   /^(.+?)\s+(abroad|overseas|internationally|outside (?:of )?the u\.?s\.?)$/i
 const PLACE_AT_END = /^(.+?)\s+((?:in|at)\s+\S.*)$/i
+
 function motorVehicleState(query: string): string | null {
   const state = /^(.+?) (?:dmv|department of motor vehicles)$/.exec(query)?.[1]
   return state !== undefined &&
@@ -1086,21 +1003,22 @@ export const knownStore = (
   words: string,
   whole = false,
 ): Found | null => {
-  if (!whole) return lookup(catalog, words)
   const overrides = buildIndex(catalog.merchants.overrides)
   const seeds = buildIndex(catalog.merchants.seed)
+  if (!whole) return lookup(overrides, words) ?? lookup(seeds, words)
   const merchant = overrides.get(words) ?? seeds.get(words)
   return merchant ? { key: words, merchant } : null
 }
 
 // Whether other words after the store's name leave it only likely to be that
 // store, whatever else makes the answer unsure.
-export const likelyName = (
+export function likelyName(
   catalog: Catalog,
   { input, merchantId }: MerchantResolution,
-): boolean => {
-  const found = knownStore(catalog, normalizeMerchantName(input))
-  return found?.unsure === true && found.merchant.id === merchantId
+): boolean {
+  const query = normalizeMerchantName(input)
+  const found = knownStore(catalog, query)
+  return found?.merchant.id === merchantId && !fitsStore(catalog, found, query)
 }
 
 // What someone typed: a store earnrate knows, else a category word
@@ -1252,10 +1170,14 @@ function withoutLeadingWord(
   const dropped = typed.slice(lead[0].length).trim()
   const query = normalizeMerchantName(typed)
   const first = normalizeMerchantName(lead[1] ?? '')
-  const named = lookup(catalog, query)
-  if (named?.key === query) return typed
-  return named !== null &&
-    named.key.length > first.length &&
+  const named = [
+    buildIndex(catalog.merchants.overrides),
+    buildIndex(catalog.merchants.seed),
+  ]
+    .map((index) => lookup(index, query))
+    .filter((found) => found !== null && found.key.length > first.length)
+  if (named.some((found) => found?.key === query)) return typed
+  return named.length > 0 &&
     resolveMerchant(catalog, dropped, null).source === 'none'
     ? typed
     : dropped

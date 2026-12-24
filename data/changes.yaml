@@ -7,11 +7,8 @@
   date: 2026-12-23
   changes:
     - cause: correction
-      categories: [travel, dining, entertainment]
-      summary: Another business whose name starts with a store's ("Six Flags Dental") no longer counts as that store.
-    - cause: correction
-      categories: [superstore, grocery, gas, electronics, home_improvement]
-      summary: A store's name with words that don't fit it ("Target Roofing") keeps the store's rate, and the answer says it's likely, not sure.
+      categories: [travel, dining, entertainment, superstore, grocery, gas]
+      summary: A store's name with words that don't fit it ("Six Flags Dental") keeps the store's card and rate, and the answer says it's likely, not sure.
 
 - version: '2026.12.22.3'
   date: 2026-12-22

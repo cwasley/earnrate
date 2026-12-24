@@ -5,14 +5,13 @@ import { answerWording, recommend } from '../../src/engine/recommend.ts'
 import { formatExploration } from '../../src/format/explore.ts'
 import { formatRecommendation } from '../../src/format/recommendation.ts'
 import { resolveLine } from '../../src/import/analyze.ts'
-import {
-  normalizeMerchantName,
-  resolvePlace,
-} from '../../src/merchants/resolve.ts'
+import { resolvePlace } from '../../src/merchants/resolve.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
 import { purchase, TODAY } from './fixtures.ts'
 
 const catalog = await loadCatalog()
+const off = await loadCatalog()
+delete off.perks?.purchase_words?.extra_words
 const find = (typed: string) => resolvePlace(catalog, typed, null)
 const line = (description: string) =>
   resolveLine(catalog, {
@@ -23,57 +22,7 @@ const line = (description: string) =>
     category: null,
   }).known
 
-describe('another business where the store could never have it', () => {
-  test.each([
-    'Six Flags Dental',
-    'SIX FLAGS DENTAL CT',
-    'Delta Pizza',
-    'Delta Community Credit Union',
-    'Delta Auto Body',
-    'Delta Insurance Agency',
-    'Delta Motel',
-    'United Heating and Cooling',
-    'United Funeral Home',
-    'Enterprise Law Group',
-    'Chipotle Family Dentistry',
-    'Hilton Chiropractic',
-    'Starbucks Tax Service',
-    'Marriott Plumbing Supply',
-    'Subway Tattoo',
-  ])('%s is unknown', (typed) => {
-    expect(find(typed)).toMatchObject({
-      merchantId: null,
-      category: 'other',
-      confidence: 'low',
-      source: 'none',
-    })
-    expect(line(typed).source).toBe('none')
-  })
-
-  test('a number in the name does not hide it', () => {
-    expect(find('Delta 360 Plumbing').merchantId).toBeNull()
-    expect(find('Starbucks 123 Main St').confidence).toBe('high')
-  })
-
-  test('an answer for one is a guess at everyday rates', () => {
-    const { decision, excluded } = recommend(
-      catalog,
-      WalletSchema.parse({
-        cards: [{ id: 'apple-card' }, { id: 'amex-gold' }],
-      }),
-      purchase('Six Flags Dental', { amount: 100 }),
-      find('Six Flags Dental'),
-      { today: TODAY },
-    )
-    expect(decision).toMatchObject({
-      effectiveReturnPct: 1,
-      confidence: 'low',
-    })
-    expect(excluded).toEqual([])
-  })
-})
-
-describe('a store that sells goods is never unknown for a kind of business', () => {
+describe('a kind of business after a store’s name leaves it that store', () => {
   test.each([
     ['Home Depot grill', 'home-depot'],
     ["Lowe's grill", 'lowes'],
@@ -137,24 +86,6 @@ describe('a store that sells goods is never unknown for a kind of business', () 
       confidence: 'medium',
     })
   })
-
-  // No kind of business may do it, whatever is added to the list.
-  test('every kind of business, at one of each kind of such store', () => {
-    const words = catalog.perks?.purchase_words
-    const kinds = words?.other_business?.kinds.flatMap((k) => k.words) ?? []
-    const stores = [
-      ...(words?.extra_words?.goods_stores ?? []),
-      ...(words?.other_business?.also_kept ?? []),
-    ].flatMap((c) => catalog.merchants.seed.find((m) => m.category === c) ?? [])
-    expect(kinds.length).toBeGreaterThan(200)
-    expect(stores.length).toBeGreaterThan(12)
-    const lost = stores.flatMap((s) =>
-      kinds
-        .map((k) => `${s.name} ${k}`)
-        .filter((typed) => find(typed).source === 'none'),
-    )
-    expect(lost).toEqual([])
-  })
 })
 
 describe('a store and something bought there is still that store', () => {
@@ -186,6 +117,25 @@ describe('a store and something bought there is still that store', () => {
 
 describe('a name that may be another business is likely, not sure', () => {
   test.each([
+    ['Six Flags Dental', 'six-flags'],
+    ['Six Flags Pawn', 'six-flags'],
+    ['Walt Disney World spa', 'walt-disney-world'],
+    ['Hilton Chiropractic', 'hilton'],
+    ['Marriott Plumbing Supply', 'marriott'],
+    ['Delta Pizza', 'delta'],
+    ['Delta Community Credit Union', 'delta'],
+    ['Delta Auto Body', 'delta'],
+    ['Delta Insurance Agency', 'delta'],
+    ['Delta Motel', 'delta'],
+    ['Delta 360 Plumbing', 'delta'],
+    ['DELTA PLUMBING ATLANTA GA', 'delta'],
+    ['United Heating and Cooling', 'united'],
+    ['United Funeral Home', 'united'],
+    ['Enterprise Law Group', 'enterprise'],
+    ['Hertz Dry Cleaners', 'hertz'],
+    ['Starbucks Tax Service', 'starbucks'],
+    ['Subway Tattoo', 'subway'],
+    ['Delta Hotels by Marriott Dental', 'delta-hotels'],
     ['Delta College', 'delta'],
     ['Shell University Hospital', 'shell'],
     ['Apple Market', 'apple-store'],
@@ -319,6 +269,15 @@ describe('words that only say where, how or what are still a sure answer', () =>
     ['NIKE COMPANY STORE', 'nike'],
     ['UNITED WIFI ONBOARD', 'united'],
     ['HERTZ TOLL CHARGE', 'hertz'],
+    ['Hertz fuel charge', 'hertz'],
+    ['Hertz car wash', 'hertz'],
+    ['Hertz cleaning', 'hertz'],
+    ['Delta fuel surcharge', 'delta'],
+    ['Uber cleaning fee', 'uber'],
+    ['Chipotle Floral Park', 'chipotle'],
+    ['Shell Church Hill', 'shell'],
+    ['Shell Theater Creek', 'shell'],
+    ['STARBUCKS GAS CITY IN', 'starbucks'],
     ['Delta SkyMiles', 'delta'],
     ['Delta Sky Club', 'delta'],
     ['Chipotle Mexican Grill', 'chipotle'],
@@ -333,49 +292,61 @@ describe('words that only say where, how or what are still a sure answer', () =>
   })
 })
 
-describe('a longer name refused for a store is no other store', () => {
-  test.each([
-    'Sonic Drive-In Dental',
-    'Residence Inn by Marriott Dental',
-    'Delta Hotels by Marriott Dental',
-    "BJ's Restaurant grocery",
-  ])('%s', (typed) => {
-    expect(find(typed)).toMatchObject({ merchantId: null, source: 'none' })
+// Whatever is added to the lists, only confidence can differ from a catalog
+// without them.
+describe('words after a store’s name never change the store, card or rate', () => {
+  const extra = catalog.perks?.purchase_words?.extra_words
+  const endings = [
+    ...(extra?.kinds.flatMap((k) => k.words) ?? []),
+    ...['plain', 'departments', 'goods', 'cities'].flatMap(
+      (list) => extra?.[list as 'plain'].filter((_, i) => i % 7 === 0) ?? [],
+    ),
+    'valley plumbing',
+    'dental tx',
+    'floral park ny',
+    '#0456 los angeles ca',
+    'trophy shop',
+    'zorvix',
+    'in paris',
+    'cvs pharmacy',
+  ]
+  const stores = [...catalog.merchants.overrides, ...catalog.merchants.seed]
+  const names = stores
+    .flatMap((m) => [m.name, ...m.aliases, ...m.domains])
+    .flatMap((name, i) =>
+      [0, 1, 2, 3, 4, 5].map(
+        (n) => `${name} ${endings[(i * 6 + n) % endings.length] ?? ''}`,
+      ),
+    )
+
+  test('the store', () => {
+    expect(endings.length).toBeGreaterThan(300)
+    const sure = { high: 0, medium: 0, low: 0 }
+    for (const typed of names) {
+      const { confidence, ...on } = find(typed)
+      const { confidence: was, ...without } = resolvePlace(off, typed, null)
+      expect(on, typed).toEqual(without)
+      if (confidence !== was) expect(confidence, typed).toBe('medium')
+      sure[confidence]++
+    }
+    expect(sure.high).toBeGreaterThan(1000)
+    expect(sure.medium).toBeGreaterThan(1000)
   })
 
-  test.each([
-    ['Alamo Drafthouse theater rental', 'alamo-drafthouse'],
-    ['Amazon Music yoga', 'amazon-music'],
-  ])('%s keeps its own store', (typed, merchantId) => {
-    expect(find(typed).merchantId).toBe(merchantId)
-  })
-
-  test('at every store whose name starts with another store’s', () => {
-    const named = (list: typeof catalog.merchants.seed) =>
-      list.flatMap((m) =>
-        [m.name, ...m.aliases].map(
-          (n) => [normalizeMerchantName(n), m] as const,
-        ),
-      )
-    const all = new Map([
-      ...named(catalog.merchants.seed),
-      ...named(catalog.merchants.overrides),
-    ])
-    const pairs = [...all].filter(([name, m]) =>
-      name.split(' ').some((_, i, words) => {
-        const shorter = all.get(words.slice(0, i).join(' '))
-        return shorter && shorter.id !== m.id
-      }),
-    )
-    expect(pairs.length).toBeGreaterThan(50)
-    const kinds = ['dental', 'grocery', 'rental', 'yoga', 'hotel', 'law firm']
-    const swapped = pairs.flatMap(([name, m]) =>
-      kinds
-        .map((k) => [`${name} ${k}`, find(`${name} ${k}`).merchantId] as const)
-        .filter(([, id]) => id !== null && id !== m.id)
-        .map(([typed, id]) => `${typed}: ${id ?? ''}`),
-    )
-    expect(swapped).toEqual([])
+  test('the card and rate, with every card held', () => {
+    const wallet = WalletSchema.parse({
+      cards: catalog.cards.map((c) => ({ id: c.id })),
+    })
+    const ranked = (from: typeof catalog, typed: string) =>
+      recommend(
+        from,
+        wallet,
+        purchase(typed, { amount: 100 }),
+        resolvePlace(from, typed, null),
+        { today: TODAY },
+      ).ranked.map((r) => [r.cardId, r.effectiveReturnPct])
+    for (const typed of names.filter((_, i) => i % 97 === 0))
+      expect(ranked(catalog, typed), typed).toEqual(ranked(off, typed))
   })
 })
 

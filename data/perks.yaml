@@ -3215,283 +3215,77 @@ purchase_words:
       evidence:
         - url: https://www.target.com/circlecard
           quote: 'Save at any in-store Starbucks location.'
-  # Words after a store's name that name a kind of business: "Six Flags
-  # Dental" isn't Six Flags. A store that sells goods (`goods_stores`, below)
-  # or `also_kept` can have nearly any counter or thing, so there such a word
-  # only makes the name likely; anywhere else it makes the name unknown, or
-  # with `unsure`, likely. It costs nothing at the `stores` that are that
-  # business or have it themselves, at a `counters` store for a kind marked
-  # `counter` ("Walmart Pharmacy"), or at a store with the word in its name.
-  # `streets` make the word before them an address, `towns` are such words
-  # that end a town's name before a state, and `sellers` put another
-  # business's name after their own. Add a kind of business here, never one
-  # company's name: a company goes in data/merchants.
-  other_business:
-    counters: >-
-      superstore, warehouse_club, grocery, drugstore, online_retail,
-      military_base
-    also_kept: gas, liquor_store, shipping, software
-    kinds:
-      # Never a store, a restaurant or a trip
-      - words: >-
-          funeral, funeral home, mortuary, cremation, cemetery, realty, realtor,
-          realtors, real estate, properties, property management, condominiums,
-          title company, law, law firm, law office, law offices, attorney,
-          attorneys, lawyers, legal services, bail bonds, notary, pawn, church,
-          churches, ministries, fellowship, synagogue, mosque,
-          chamber of commerce, historical society, fire department,
-          police department, water district, homeowners association, tattoo
-      # Health
-      - words: >-
-          dental, dental group, dentist, dentists, dentistry, orthodontics,
-          orthodontist, orthodontists, endodontics, periodontics, oral surgery,
-          chiropractic, chiropractor, dermatology, pediatrics, podiatry,
-          cardiology, physical therapy, acupuncture, psychiatry, psychology,
-          counseling, medical group, family medicine, surgery center, home care,
-          home health, hospice, assisted living, senior living
-        stores: medical, insurance
-      - words: >-
-          clinic, urgent care, medical supply, optometry, optical, eye care,
-          eyecare, vision center
-        stores: medical, department_store, pet_store
-        counter: true
-      - words: pharmacy, drug, drugs, drug store, apothecary
-        stores: insurance, pet_store
-        counter: true
-      - words: >-
-          veterinary, veterinarian, vet clinic, animal hospital, animal clinic,
-          pet hospital, pet clinic, kennel, kennels, grooming, pet grooming
-        stores: pet_store, salons
-      # Trades, homes and cars
-      - words: >-
-          plumbing, plumber, plumbers, hvac, heating and air,
-          heating and cooling, electrician, electricians, roofing, roofers,
-          landscaping, lawn care, tree service, pest control, exterminating,
-          painters, remodeling, construction, contractors, contracting,
-          builders, excavating, paving, masonry, drywall, locksmith, welding,
-          handyman, janitorial, cleaning service, cleaning services,
-          carpet cleaning, upholstery, septic, pool service, pool supply
-        stores: home_improvement
-      - words: electric, electrical, solar, heating, air conditioning
-        stores: home_improvement, utilities, gas, ev_charging
-        counter: true
-      - words: >-
-          cleaning, laundry, cleaners, dry cleaners, dry cleaning, laundromat
-        stores: >-
-          home_improvement, gas, other, travel.hotels, travel.cruise,
-          travel.campgrounds
-        counter: true
-      - words: cleaning fee
-        stores: travel
-      - words: >-
-          painting, concrete, fencing, garage doors, flooring, carpet, carpets,
-          cabinets, hardware, lumber
-        stores: home_improvement, furniture
-        counter: true
-      - words: moving, movers, self storage, mini storage
-        stores: home_improvement, shipping, other, travel.car_rental
-      - words: rental, rentals
-        stores: >-
-          home_improvement, sporting_goods, gas, other, travel, transit,
-          entertainment, movie_theaters
-        counter: true
-      - words: >-
-          auto repair, auto service, auto care, auto center, auto glass,
-          auto parts, tire, tires, car wash
-        stores: gas, convenience_store, home_improvement, other, membership_orgs
-        counter: true
-      - words: >-
-          auto body, collision, towing, auto sales, used cars, transmission,
-          transmissions, motors
-        stores: gas, insurance, membership_orgs, travel.car_rental
-      - words: limo, limousine
-        stores: travel, transit
-      # Money and work for other businesses
-      - words: >-
-          credit union, loans, lending, mortgage, wealth management, accounting,
-          bookkeeping, cpa, tax preparation, tax service, tax services, payroll,
-          consulting, consultants, staffing, logistics, trucking, engineering,
-          architects, manufacturing, machine shop, marketing, photography
-        stores: software, insurance, shipping, online_advertising
-      - words: insurance
-        stores: >-
-          insurance, membership_orgs, pet_store, phone, shipping, travel,
-          transit
-        counter: true
-      - words: insurance agency
-        stores: insurance, membership_orgs
-      - words: print shop, printing
-        stores: office_supply, shipping
-        counter: true
-      # Schools, looks and fitness
-      - words: >-
-          elementary, elementary school, preschool, daycare, day care,
-          child care, childcare, montessori, kindergarten, driving school,
-          tutoring, school district
-        stores: education, fitness
-      - words: >-
-          salon, hair salon, hair studio, nail salon, beauty salon, nails,
-          barber, barbers, barbershop, barber shop, tanning, waxing, massage,
-          spa
-        stores: >-
-          salons, cosmetics, fitness, department_store, pet_store,
-          travel.hotels, travel.cruise, travel.campgrounds
-        counter: true
-      - words: >-
-          gym, crossfit, yoga, pilates, karate, martial arts, gymnastics,
-          dance studio, dance academy
-        stores: fitness, clothing, sporting_goods, travel.hotels, travel.cruise
-      - words: golf club, golf course, country club, bowling
-        stores: golf, entertainment, sporting_goods, travel.hotels
-      # Places to stay and travel. A restaurant or a ride often names the hotel.
-      - words: hotel, hotels, resort, resorts, casino
-        stores: travel, entertainment, dining, transit, pet_store
-        counter: true
-      - words: >-
-          motel, inn, lodge, hostel, bed and breakfast, campground, rv park,
-          apartments, condo, condos
-        stores: entertainment, travel.hotels, travel.cruise, travel.campgrounds
-      - words: >-
-          vacations, vacation club, vacation rental, vacation rentals,
-          timeshare, travel, travel agency, tours
-        stores: travel, transit, entertainment, membership_orgs, sporting_goods
-        counter: true
-      # Food and shops
-      - words: >-
-          restaurant, grill, pizza, burgers, sushi, ramen, bbq, barbecue,
-          catering, cafe, coffee, donuts, bagels, deli, bakery, juice bar
-        stores: >-
-          dining, bakery, department_store, furniture, sporting_goods, gas,
-          convenience_store, toy_store, other, fitness, golf, transit,
-          entertainment, movie_theaters, travel.hotels, travel.cruise,
-          travel.campgrounds
-        counter: true
-      - words: >-
-          pizzeria, taqueria, noodle house, tea house, chinese food, bistro,
-          diner, steakhouse, tavern, pub, saloon, brewery, brewing, winery,
-          cantina
-        stores: >-
-          dining, bakery, entertainment, movie_theaters, golf, travel.hotels,
-          travel.cruise, travel.campgrounds
-      - words: >-
-          supermarket, supermarkets, supermercado, grocery, groceries, liquor,
-          liquors, wine and spirits, spirits, gas, gasoline, fuel, propane
-        stores: >-
-          convenience_store, gas, liquor_store, home_improvement, utilities
-        counter: true
-      - words: smoke shop, vape, tobacco, dispensary, cannabis
-        stores: convenience_store, gas, liquor_store
-      - words: feed store, florist, flowers, floral, nursery
-        stores: home_improvement, other
-        counter: true
-      - words: jewelers, jewelry, furniture, mattress, mattresses
-        stores: >-
-          department_store, clothing, furniture, home_improvement,
-          office_supply, other
-        counter: true
-      # Another business, or where the store is
-      - words: auto
-        stores: insurance, membership_orgs, gas, home_improvement, other
-        counter: true
-        unsure: true
-      - words: freight, storage, cloud storage, software, wireless
-        stores: shipping, software, phone, tv_internet, office_supply, other
-        counter: true
-        unsure: true
-      - words: market, food mart, food store, mini mart, gas station
-        stores: >-
-          gas, convenience_store, dining, bakery, department_store, furniture,
-          home_improvement, other, travel.hotels
-        counter: true
-        unsure: true
-      - words: >-
-          hospital, medical center, university, college, school, law school,
-          high school, middle school, academy, museum, theater, theatre, farm,
-          farms, orchard, bank
-        stores: >-
-          education, medical, insurance, membership_orgs, dining, entertainment,
-          movie_theaters, travel.hotels, travel.cruise,
-          travel.campgrounds
-        unsure: true
-    streets: >-
-      st, street, ave, avenue, rd, road, blvd, boulevard, ln, lane, dr, drive,
-      hwy, highway, pkwy, parkway, sq, ct, way, pike, circle, cir, pl, ter,
-      terrace, trl, trail, expy, tpke, turnpike, fwy
-    towns: church, spa, lodge, gas
-    sellers: >-
-      doordash, uber-eats, grubhub, postmates, caviar, delivery-com, instacart,
-      ticketmaster, eventbrite, axs, ebay, etsy
-  # Words after a store's name that leave the answer sure. Any other word
-  # makes it likely ("Shell Trophy"), never another store. `plain` are the
-  # words statements and signs add anywhere. `departments` and `goods` count
-  # at `goods_stores` only, and goods vouch for the words before them too
-  # ("church candles"). After `stops` only where or why is said. A word from
-  # `place_starts` before another, or `place_ends` after one, makes the two a
-  # place ("Pike Place"), but the store's own name isn't half of one ("Shell
-  # Beach"). `cities` are whole names, airport codes last; one that starts
-  # with the store's name ("Hilton Head") makes it likely. A `located` kind
-  # of store has a name of its own at each address ("Hilton Bayfront"), so
-  # its other words aren't judged.
+  # Words after a store's name that leave the answer sure. Any other makes it
+  # likely ("Shell Trophy Shop"); none changes the store, card or rate.
+  # `plain` are the words statements and signs add anywhere. `departments` and
+  # `goods` count at `goods_stores` only, and goods vouch for the words before
+  # them too ("church candles"). `kinds` are kinds of business: each fits its
+  # `stores`, with `counter` the `counters` stores too ("Walmart Pharmacy"),
+  # and a store with the word in its name. A `located` kind of store has a name
+  # of its own at each address ("Hilton Bayfront"), so only `kinds` are judged
+  # there ("Six Flags Dental"). `sellers` put another business's name after
+  # their own. After `stops` only where or why is said. `streets` make the
+  # words before them an address. A word from `place_starts` before another, or
+  # `place_ends` after one, makes the two a place ("Pike Place", "Floral
+  # Park"), but the store's own name isn't half of one ("Shell Beach").
+  # `cities` are the other whole names, airport codes last; one that starts
+  # with the store's name ("Hilton Head") makes it likely.
   extra_words:
     plain: >-
       store, stores, shop, shops, shopping, outlet, outlets, factory,
-      factory outlet, factory store, company store, online, on line, app, web,
-      website, com, www, inc, llc, corp, co, ltd, us, usa, na, the, of, and, a,
-      new, my, more, supercenter, super, wholesale, whse, warehouse, club,
-      retail, brand, brands, boutique, flagship, location, branch, office,
+      company store, online, app, web, website, com, www, inc, llc, corp, ltd,
+      usa, the, and, new, more, supercenter, super, wholesale, whse, warehouse,
+      club, retail, brand, brands, boutique, flagship, location, branch, office,
       counter, kiosk, center, centre, ctr, plaza, mall, downtown, uptown,
       midtown, airport, terminal, concourse, gate, express, local, main, north,
       south, east, west, central, international, intl, oil, service, services,
-      serv, stat, station, stations, stn, stop, truck, truck stop, travel plaza,
-      travel center, mart, food, foods, mini, drive, thru, drive thru, drive in,
-      dine in, carryout, takeout, take out, fresh, purchase, purchases, sale,
-      sales, pos, debit, credit, visa, mastercard, recurring, pending, auth,
-      payment, payments, pay, pmt, bill, billing, bills, invoice, autopay,
-      auto pay, myacct, account, acct, help, support, customer service,
-      membership, member, members, memberships, annual, monthly, yearly,
-      renewal, renew, dues, fee, fees, club fees, charge, charges, toll, tolls,
-      tax, tip, subscription, subscriptions, premium, plus, pro, basic, student,
-      family, family plan, plan, plans, bundle, trial, order, orders, delivery,
-      pickup, pick up, curbside, shipping, returns, return, refund, preorder,
-      reservation, reservations, booking, bookings, ticket, tickets, ticketing,
-      pass, passes, season pass, trip, trips, ride, rides, fare, fares, flight,
-      flights, airfare, seat, seats, seat upgrade, upgrade, upgrades, award,
-      awards, miles, points, rewards, baggage, bag fee, luggage, lounge, wifi,
-      wi fi, internet, onboard, inflight, in flight, cargo, companion,
-      companion fare, status, stay, stays, night, nights, room, rooms, suite,
-      suites, gift, gifts, gift card, gift cards, giftcard, giftcards, egift,
-      gift registry, registry, card, cards, card reload, reload, wallet, cash,
-      money, wrls, mobile, phone, prepaid, device, devices, installment,
-      installments, protection, protection plan, warranty, rent a car, car,
-      cars, fuel station, diesel, premium gas, ev, charging, supercharger, pump,
-      wash, air, food court, court, rack, marketplace, mktp, market place, mkt,
-      digital, cloud, ads, donation, donations, foundation, tour, event, events,
-      concert, show, near me, nearby, today, yesterday, sun, mon, tue, wed, thu,
-      fri, sat, am, pm, neighborhood, city center, town center, combo, meal,
-      meals, dinner, lunch, breakfast, brunch, snack, snacks, drink, drinks,
+      serv, stat, station, stations, stn, stop, truck, travel plaza,
+      travel center, mart, food, foods, mini, drive, thru, carryout, takeout,
+      take out, fresh, purchase, purchases, sale, sales, pos, debit, credit,
+      visa, mastercard, recurring, pending, auth, payment, payments, pay, pmt,
+      bill, billing, bills, invoice, autopay, auto pay, myacct, account, acct,
+      help, support, customer service, membership, member, members, memberships,
+      annual, monthly, yearly, renewal, renew, dues, fee, fees, charge, charges,
+      surcharge, toll, tolls, tax, tip, subscription, subscriptions, premium,
+      plus, pro, basic, student, family, plan, plans, bundle, trial, order,
+      orders, delivery, pickup, pick up, curbside, shipping, returns, return,
+      refund, preorder, reservation, reservations, booking, bookings, ticket,
+      tickets, ticketing, pass, passes, season pass, trip, trips, ride, rides,
+      fare, fares, flight, flights, airfare, seat, seats, upgrade, upgrades,
+      award, awards, miles, points, rewards, baggage, bag fee, luggage, lounge,
+      wifi, internet, onboard, inflight, cargo, companion, status, stay, stays,
+      night, nights, room, rooms, suite, suites, gift, gifts, giftcard,
+      giftcards, egift, registry, card, cards, reload, wallet, cash, money,
+      wrls, mobile, phone, prepaid, device, devices, installment, installments,
+      protection, warranty, rent a car, car, cars, fuel station, diesel,
+      premium gas, charging, pump, wash, air, court, rack, marketplace, mktp,
+      mkt, digital, cloud, ads, donation, donations, foundation, tour, event,
+      events, concert, show, nearby, today, yesterday, sun, mon, tue, wed, thu,
+      fri, sat, neighborhood, city center, town center, combo, meal, meals,
+      dinner, lunch, breakfast, brunch, snack, snacks, drink, drinks,
       coffee shop, dessert, business, busn, enterprise, corporate, personal,
-      individual, unlimited, one, go, max, select, direct, live, theme park,
-      water park, theatre tickets, dine, dining, imax, concessions, hypermarket,
-      vacation, cruise, airways, airlines, air lines, home internet, oil change,
-      ground, print, copy, mexican, italian, chinese, japanese, thai, indian,
-      seafood, balance, early bird, business class, first class, economy, cabin,
-      deposit, sailing, sailings, voyage, ocean cruise, river cruise, tomorrow,
-      reserve, same day, subscribe and save, located, package, packages, mail,
+      individual, unlimited, one, go, max, select, direct, live,
+      theatre tickets, dine, dining, imax, concessions, hypermarket, vacation,
+      cruise, airways, airlines, air lines, home internet, oil change, ground,
+      print, copy, mexican, italian, chinese, japanese, thai, indian, seafood,
+      balance, early bird, business class, first class, economy, cabin, deposit,
+      sailing, sailings, voyage, ocean cruise, river cruise, tomorrow, reserve,
+      same day, subscribe and save, located, package, packages, mail,
       authorized retailer, authorized dealer, centers, visitor center,
       corner store, coffee company, roastery, daily shop, ecomm, ecom, mktpl,
-      mktplace, web pmts, pmts, des, checkcard, purch, trans, txn, ach, ppd,
-      ccd, indn, ref, conf, sky club
+      mktplace, pmts, des, checkcard, purch, trans, txn, ach, ppd, ccd, indn,
+      ref, conf, sky club
     departments: >-
       tool, tools, equipment, parts, doors, windows, tile, tiles, gear, health,
       wellness, beauty, home, kids, kid, baby, men, mens, women, womens, girls,
       boys, pets, pet, repair, repairs, installation, install, setup, garden,
-      garden center, photo, photos, photo center, tire center,
-      hearing aid center, hearing center, money center, vision, music, video,
-      videos, movies, movie, tv, games, game, book, books, ebook, party,
-      clearance, equipment rental, tool rental, prescription, prescriptions,
-      wood, paint, plants, toys, clothing, appliances, produce, meat, fish,
-      wine, beer, water, golf, bar, hot bar, care, ski rental, bike rental,
-      gallery, marketing services, garage, brow bar, geek squad, minute clinic
+      photo, photos, tire center, hearing aid center, hearing center, vision,
+      music, video, videos, movies, movie, tv, games, game, book, books, ebook,
+      party, clearance, equipment rental, tool rental, prescription,
+      prescriptions, wood, paint, plants, toys, clothing, appliances, produce,
+      meat, fish, wine, beer, water, golf, bar, hot bar, care, ski rental,
+      bike rental, gallery, marketing services, garage, brow bar, geek squad,
+      minute clinic
     goods: >-
       maker, machine, grinder, appliance, uniform, uniforms, clothes, shoe,
       sneakers, boots, socks, jeans, shirt, shirts, tshirt, dress, dresses,
@@ -3509,32 +3303,195 @@ purchase_words:
       tablets, monitor, monitors, keyboard, mouse, printer, ink, paper, camera,
       cameras, headphones, earbuds, speaker, speakers, charger, chargers, cable,
       cables, battery, batteries, console, controller, tvs, television, phones,
-      phone case, case, cases, iphone, ipad, macbook, airpods, toy, puzzle,
-      puzzles, doll, dolls, bike, bikes, bicycle, tent, tents, kayak, skis,
-      grill cover, mat, mats, weights, treadmill, ball, balls, drill, saw,
-      hammer, screws, brush, brushes, plywood, faucet, faucets, toilet, sink,
-      door, window, blinds, plant, seeds, soil, mulch, mower, hose, pots,
-      christmas tree, ornaments, costume, costumes, wrapping paper, stroller,
-      car seat, crib, diapers, wipes, formula, dog food, cat food, cat litter,
-      treats, leash, milk, eggs, bread, chicken, steak, cheese, fruit,
-      vegetables, cereal, chips, candy, chocolate, cookies, cake, cakes,
-      ice cream, soda, juice, notebook, notebooks, pens, pencils, stamps, boxes,
-      tape, playlist, accessories, motor oil, wiper blades, car battery,
-      school supplies, cleaning supplies, office supplies, art supplies,
-      pet supplies, party supplies, craft supplies, baby supplies,
-      medical supplies, moving supplies, painting supplies, kitchen supplies,
-      camping supplies, plumbing supplies, electrical supplies,
-      laundry supplies, pool supplies, garden supplies, sewing supplies,
-      hair supplies, church supplies, collection, gas grill, charcoal grill,
-      electric grill, stand, polish, toothbrush, toothpaste, shoes
+      case, cases, iphone, ipad, macbook, airpods, toy, puzzle, puzzles, doll,
+      dolls, bike, bikes, bicycle, tent, tents, kayak, skis, grill cover, mat,
+      mats, weights, treadmill, ball, balls, drill, saw, hammer, screws, brush,
+      brushes, plywood, faucet, faucets, toilet, sink, door, window, blinds,
+      plant, seeds, soil, mulch, mower, hose, pots, christmas tree, ornaments,
+      costume, costumes, stroller, car seat, crib, diapers, wipes, formula,
+      dog food, cat food, cat litter, treats, leash, milk, eggs, bread, chicken,
+      steak, cheese, fruit, vegetables, cereal, chips, candy, chocolate,
+      cookies, cake, cakes, ice cream, soda, juice, notebook, notebooks, pens,
+      pencils, stamps, boxes, tape, playlist, accessories, motor oil,
+      wiper blades, supplies, office supplies, pet supplies, collection,
+      gas grill, charcoal grill, electric grill, stand, polish, toothbrush,
+      toothpaste, shoes
     goods_stores: >-
       superstore, warehouse_club, grocery, department_store, drugstore,
       online_retail, military_base, electronics, clothing, furniture,
       home_improvement, sporting_goods, office_supply, toy_store, pet_store,
       cosmetics, convenience_store, streaming, other
+    kinds:
+      # Never a store's own, listed for `located` stores: anywhere else an
+      # unlisted word makes the answer likely already.
+      - words: >-
+          funeral, mortuary, cemetery, realty, realtor, realtors, real estate,
+          properties, law, attorney, attorneys, lawyers, notary, pawn, church,
+          churches, ministries, tattoo, daycare, day care, child care,
+          preschool, elementary, montessori, martial arts, motors, welding,
+          credit union
+      # Health and pets
+      - words: >-
+          dental, dentist, dentists, dentistry, orthodontics, chiropractic,
+          chiropractor, dermatology, pediatrics, physical therapy, counseling,
+          hospice
+        stores: medical, insurance
+      - words: clinic, urgent care, optometry, optical, eye care, vision center
+        stores: medical, department_store, pet_store
+        counter: true
+      - words: pharmacy, drug, drugs, apothecary
+        stores: insurance, pet_store
+        counter: true
+      - words: >-
+          veterinary, vet clinic, animal hospital, pet hospital, kennel,
+          grooming
+        stores: pet_store, salons
+      # Trades, homes and cars
+      - words: >-
+          plumbing, plumbers, hvac, electrician, electricians, roofing,
+          landscaping, lawn care, pest control, remodeling, construction,
+          contractors, contracting, builders, locksmith
+        stores: home_improvement
+      - words: electric, electrical, solar, heating, air conditioning
+        stores: home_improvement, utilities, gas, ev_charging
+        counter: true
+      - words: laundry, cleaners, dry cleaning, laundromat
+        stores: >-
+          home_improvement, gas, other, travel.hotels, travel.cruise,
+          travel.campgrounds
+        counter: true
+      - words: cleaning, car wash
+        stores: >-
+          home_improvement, gas, convenience_store, other, membership_orgs,
+          travel.hotels, travel.cruise, travel.campgrounds, travel.car_rental
+        counter: true
+      - words: cleaning fee
+        stores: travel, transit
+      - words: >-
+          painting, concrete, fencing, garage doors, flooring, carpet, carpets,
+          cabinets, hardware, lumber
+        stores: home_improvement, furniture
+        counter: true
+      - words: moving, movers, self storage
+        stores: home_improvement, shipping, other, travel.car_rental
+      - words: rental, rentals
+        stores: >-
+          home_improvement, sporting_goods, gas, other, travel, transit,
+          entertainment, movie_theaters
+        counter: true
+      - words: >-
+          auto, auto repair, auto care, auto glass, auto parts, tire, tires
+        stores: >-
+          gas, convenience_store, home_improvement, other, membership_orgs,
+          insurance
+        counter: true
+      - words: auto body, collision, towing, auto sales, used cars
+        stores: gas, insurance, membership_orgs, travel.car_rental
+      - words: limo, limousine
+        stores: travel, transit
+      # Money and work for other businesses
+      - words: >-
+          loans, lending, mortgage, accounting, tax preparation, tax service,
+          tax services, payroll, consulting, staffing, logistics, trucking,
+          engineering, manufacturing, marketing, photography
+        stores: software, insurance, shipping, online_advertising
+      - words: insurance
+        stores: >-
+          insurance, membership_orgs, pet_store, phone, shipping, travel,
+          transit
+        counter: true
+      - words: insurance agency
+        stores: insurance, membership_orgs
+      - words: print shop, printing
+        stores: office_supply, shipping
+        counter: true
+      # Looks and fitness
+      - words: >-
+          salon, hair salon, nail salon, beauty salon, nails, barber,
+          barbershop, tanning, waxing, massage, spa
+        stores: >-
+          salons, cosmetics, fitness, department_store, pet_store,
+          travel.hotels, travel.cruise, travel.campgrounds
+        counter: true
+      - words: gym, crossfit, yoga, pilates
+        stores: fitness, clothing, sporting_goods, travel.hotels, travel.cruise
+      # Places to stay and travel. A restaurant or a ride often names the hotel.
+      - words: hotel, hotels, resort, resorts, casino
+        stores: travel, entertainment, dining, transit, pet_store
+        counter: true
+      - words: motel, inn, lodge, hostel, apartments, condo, condos
+        stores: entertainment, travel.hotels, travel.cruise, travel.campgrounds
+      - words: >-
+          vacations, vacation club, vacation rental, vacation rentals,
+          timeshare, travel, travel agency, tours
+        stores: travel, transit, entertainment, membership_orgs, sporting_goods
+        counter: true
+      # Food and shops
+      - words: >-
+          restaurant, grill, pizza, burgers, sushi, ramen, bbq, barbecue,
+          catering, cafe, coffee, donuts, bagels, deli, bakery
+        stores: >-
+          dining, department_store, furniture, sporting_goods, gas,
+          convenience_store, toy_store, other, fitness, transit, entertainment,
+          movie_theaters, travel.hotels, travel.cruise, travel.campgrounds
+        counter: true
+      - words: >-
+          pizzeria, taqueria, bistro, diner, steakhouse, tavern, pub, brewery,
+          brewing, winery, cantina
+        stores: >-
+          dining, entertainment, movie_theaters, travel.hotels, travel.cruise,
+          travel.campgrounds
+      - words: >-
+          supermarket, supermarkets, grocery, groceries, liquor, liquors,
+          spirits, propane
+        stores: convenience_store, gas, liquor_store, home_improvement
+        counter: true
+      - words: gas, gasoline, fuel, refueling
+        stores: convenience_store, gas, utilities, travel.car_rental
+        counter: true
+      - words: fuel surcharge
+        stores: gas, shipping, travel, transit
+      - words: smoke shop, vape, tobacco
+        stores: convenience_store, gas, liquor_store
+      - words: florist, flowers, floral, nursery
+        stores: home_improvement, other
+        counter: true
+      - words: jewelers, jewelry, furniture, mattress, mattresses
+        stores: >-
+          department_store, clothing, furniture, home_improvement,
+          office_supply, other
+        counter: true
+      # Another business, or where the store is
+      - words: freight, storage, software, wireless
+        stores: shipping, software, phone, tv_internet, office_supply, other
+        counter: true
+      - words: market, food mart, food store, mini mart, gas station
+        stores: >-
+          gas, convenience_store, dining, department_store, furniture,
+          home_improvement, other, travel.hotels
+        counter: true
+      - words: >-
+          hospital, medical center, university, college, school, academy,
+          museum, theater, theatre, farm, farms, orchard, bank
+        stores: >-
+          medical, insurance, membership_orgs, dining, entertainment,
+          movie_theaters, travel.hotels, travel.cruise, travel.campgrounds
+    counters: >-
+      superstore, warehouse_club, grocery, drugstore, online_retail,
+      military_base
+    located: >-
+      travel.hotels, travel.campgrounds, entertainment, movie_theaters,
+      membership_orgs, military_base, utilities, transit.parking
+    sellers: >-
+      doordash, uber-eats, grubhub, postmates, caviar, delivery-com, instacart,
+      ticketmaster, eventbrite, axs, ebay, etsy
     stops: >-
       in, at, inside, near, by, on, for, to, from, with, next to, through, via,
       abroad
+    streets: >-
+      st, street, ave, avenue, rd, road, blvd, boulevard, ln, lane, dr, drive,
+      hwy, highway, pkwy, parkway, sq, ct, way, pike, circle, cir, pl, ter,
+      terrace, trl, trail, expy, tpke, turnpike, fwy
     place_starts: >-
       san, santa, los, las, el, la, le, fort, ft, port, mount, mt, saint, st,
       north, south, east, west, upper, lower, lake, palm, cape, glen, new
@@ -3543,100 +3500,77 @@ purchase_words:
       village, park, square, falls, lake, lakes, island, isle, grove, ridge,
       creek, point, pointe, pt, bay, cove, river, bluff, bluffs, rock, woods,
       gardens, shore, shores, coast, knob, head, junction, crossing, crossings,
-      landing, township, place, commons, galleria, mills, promenade, pier,
-      wharf, boardwalk, district, marketplace
-    located: >-
-      travel.hotels, travel.campgrounds, entertainment, movie_theaters,
-      membership_orgs, military_base, utilities, transit.parking
+      landing, township, place, commons, galleria, mill, mills, promenade, pier,
+      wharf, boardwalk, marketplace
     # Larger U.S. cities, and districts with stores of their own: names only,
     # typed from general knowledge, not copied from a list.
     cities: >-
-      new york, new york city, nyc, brooklyn, manhattan, queens, bronx,
-      staten island, harlem, long island, buffalo, rochester, syracuse, albany,
-      yonkers, white plains, ithaca, niagara falls, los angeles, san diego,
-      san jose, san francisco, fresno, sacramento, long beach, oakland,
-      bakersfield, anaheim, santa ana, riverside, stockton, irvine, chula vista,
-      fremont, san bernardino, modesto, fontana, moreno valley, glendale,
-      huntington beach, santa clarita, oceanside, rancho cucamonga, ontario,
-      garden grove, elk grove, corona, palmdale, salinas, pomona, hayward,
-      escondido, sunnyvale, torrance, pasadena, orange, fullerton, roseville,
-      visalia, santa clara, concord, thousand oaks, simi valley, vallejo,
-      berkeley, fairfield, richmond, antioch, carlsbad, downey, costa mesa,
-      temecula, ventura, burbank, daly city, san mateo, redwood city, palo alto,
-      mountain view, cupertino, santa monica, santa barbara, santa cruz,
-      santa rosa, napa, monterey, palm springs, newport beach, culver city,
-      hollywood, west hollywood, beverly hills, malibu, vacaville, walnut creek,
-      pleasanton, livermore, davis, chico, redding, san luis obispo, truckee,
-      chicago, aurora, naperville, joliet, rockford, springfield, peoria, elgin,
-      waukegan, champaign, evanston, schaumburg, skokie, oak park, oak brook,
-      houston, san antonio, dallas, austin, fort worth, el paso, arlington,
-      corpus christi, plano, laredo, lubbock, irving, garland, frisco, mckinney,
-      amarillo, grand prairie, brownsville, killeen, mesquite, mcallen, denton,
-      waco, carrollton, round rock, abilene, beaumont, odessa, midland, tyler,
-      galveston, sugar land, the woodlands, katy, college station, phoenix,
-      tucson, mesa, chandler, scottsdale, gilbert, tempe, surprise, goodyear,
-      flagstaff, yuma, sedona, prescott, philadelphia, pittsburgh, allentown,
-      erie, reading, scranton, bethlehem, lancaster, harrisburg, york,
-      king of prussia, state college, jacksonville, miami, tampa, orlando,
-      st petersburg, hialeah, port st lucie, tallahassee, cape coral,
-      fort lauderdale, pembroke pines, gainesville, miramar, coral springs,
-      clearwater, palm bay, west palm beach, lakeland, pompano beach,
-      boca raton, miami beach, daytona beach, fort myers, naples, sarasota,
-      kissimmee, pensacola, ocala, key west, melbourne, columbus, cleveland,
-      cincinnati, toledo, akron, dayton, canton, youngstown, dublin,
-      indianapolis, fort wayne, evansville, south bend, carmel, fishers,
+      nyc, brooklyn, manhattan, queens, bronx, harlem, buffalo, rochester,
+      syracuse, albany, yonkers, white plains, ithaca, fresno, sacramento,
+      oakland, bakersfield, anaheim, riverside, stockton, irvine, chula vista,
+      fremont, modesto, fontana, glendale, oceanside, rancho cucamonga, ontario,
+      corona, palmdale, salinas, pomona, hayward, escondido, sunnyvale,
+      torrance, pasadena, orange, fullerton, roseville, visalia, concord,
+      thousand oaks, vallejo, berkeley, fairfield, richmond, antioch, carlsbad,
+      downey, costa mesa, temecula, ventura, burbank, palo alto, mountain view,
+      cupertino, napa, monterey, hollywood, malibu, vacaville, pleasanton,
+      livermore, davis, chico, redding, san luis obispo, truckee, chicago,
+      aurora, naperville, joliet, rockford, springfield, peoria, elgin,
+      waukegan, champaign, evanston, schaumburg, skokie, oak brook, houston,
+      dallas, austin, arlington, corpus christi, plano, laredo, lubbock, irving,
+      garland, frisco, mckinney, amarillo, grand prairie, brownsville, killeen,
+      mesquite, mcallen, denton, waco, carrollton, abilene, beaumont, odessa,
+      midland, tyler, galveston, sugar land, the woodlands, katy,
+      college station, phoenix, tucson, mesa, chandler, scottsdale, gilbert,
+      tempe, surprise, goodyear, flagstaff, yuma, sedona, prescott,
+      philadelphia, pittsburgh, allentown, erie, reading, scranton, bethlehem,
+      lancaster, harrisburg, york, king of prussia, state college, jacksonville,
+      miami, tampa, orlando, st petersburg, hialeah, port st lucie, tallahassee,
+      pembroke pines, gainesville, miramar, clearwater, lakeland, boca raton,
+      naples, sarasota, kissimmee, pensacola, ocala, key west, melbourne,
+      columbus, cleveland, cincinnati, toledo, akron, dayton, canton,
+      youngstown, dublin, indianapolis, evansville, carmel, fishers,
       bloomington, hammond, gary, lafayette, charlotte, raleigh, greensboro,
-      durham, winston salem, fayetteville, cary, wilmington, high point,
-      asheville, chapel hill, seattle, spokane, tacoma, vancouver, bellevue,
-      kent, everett, renton, federal way, yakima, kirkland, redmond, bellingham,
-      olympia, issaquah, denver, colorado springs, lakewood, thornton, arvada,
-      westminster, pueblo, boulder, fort collins, greeley, longmont, aspen,
-      vail, breckenridge, washington, washington dc, georgetown, nashville,
-      memphis, knoxville, chattanooga, clarksville, murfreesboro, franklin,
-      gatlinburg, pigeon forge, oklahoma city, tulsa, norman, broken arrow,
-      edmond, boston, worcester, cambridge, lowell, brockton, quincy, lynn,
-      new bedford, somerville, framingham, salem, plymouth, burlington,
-      portland, eugene, gresham, hillsboro, beaverton, bend, medford, corvallis,
-      las vegas, henderson, north las vegas, reno, sparks, carson city,
-      summerlin, detroit, grand rapids, warren, sterling heights, ann arbor,
-      lansing, flint, dearborn, livonia, troy, kalamazoo, louisville, lexington,
-      bowling green, owensboro, covington, baltimore, annapolis, bethesda,
-      rockville, silver spring, gaithersburg, towson, ocean city, hagerstown,
-      milwaukee, madison, green bay, kenosha, racine, appleton, albuquerque,
-      las cruces, rio rancho, santa fe, roswell, taos, kansas city, omaha,
-      lincoln, wichita, overland park, olathe, topeka, lawrence, st louis,
-      independence, columbia, st charles, branson, atlanta, augusta, savannah,
-      athens, macon, sandy springs, alpharetta, marietta, decatur, buckhead,
-      virginia beach, chesapeake, norfolk, newport news, alexandria, hampton,
-      roanoke, portsmouth, suffolk, lynchburg, charlottesville, williamsburg,
-      fairfax, reston, tysons, falls church, mclean, leesburg, fredericksburg,
-      new orleans, baton rouge, shreveport, metairie, lake charles, minneapolis,
-      st paul, duluth, edina, eden prairie, maple grove, mankato, honolulu,
-      waikiki, maui, kauai, hilo, kona, lahaina, newark, jersey city, paterson,
-      elizabeth, trenton, camden, hoboken, princeton, cherry hill,
-      atlantic city, paramus, red bank, morristown, edison, des moines,
-      cedar rapids, davenport, sioux city, iowa city, ames, council bluffs,
-      salt lake city, provo, west valley city, west jordan, orem, ogden,
-      st george, park city, sandy, lehi, moab, birmingham, montgomery,
-      huntsville, tuscaloosa, auburn, hoover, little rock, fort smith,
-      bentonville, rogers, hot springs, jonesboro, boise, meridian, nampa,
-      idaho falls, coeur dalene, sun valley, sioux falls, rapid city, fargo,
-      bismarck, grand forks, billings, missoula, bozeman, great falls, helena,
+      durham, winston salem, fayetteville, cary, wilmington, asheville, seattle,
+      spokane, tacoma, vancouver, bellevue, kent, everett, renton, yakima,
+      kirkland, redmond, bellingham, olympia, issaquah, denver, lakewood,
+      thornton, arvada, westminster, pueblo, boulder, greeley, longmont, aspen,
+      vail, breckenridge, washington, georgetown, nashville, memphis, knoxville,
+      chattanooga, clarksville, murfreesboro, franklin, gatlinburg,
+      pigeon forge, tulsa, norman, broken arrow, edmond, boston, worcester,
+      cambridge, lowell, brockton, quincy, lynn, somerville, framingham, salem,
+      plymouth, burlington, portland, eugene, gresham, hillsboro, beaverton,
+      bend, medford, corvallis, henderson, reno, sparks, summerlin, detroit,
+      grand rapids, warren, ann arbor, lansing, flint, dearborn, livonia, troy,
+      kalamazoo, louisville, lexington, bowling green, owensboro, covington,
+      baltimore, annapolis, bethesda, rockville, silver spring, gaithersburg,
+      towson, hagerstown, milwaukee, madison, kenosha, racine, appleton,
+      albuquerque, rio rancho, roswell, taos, omaha, lincoln, wichita, olathe,
+      topeka, lawrence, st louis, independence, columbia, st charles, branson,
+      atlanta, augusta, savannah, athens, macon, alpharetta, marietta, decatur,
+      buckhead, chesapeake, norfolk, newport news, alexandria, hampton, roanoke,
+      portsmouth, suffolk, lynchburg, charlottesville, williamsburg, fairfax,
+      reston, tysons, falls church, mclean, leesburg, fredericksburg,
+      baton rouge, shreveport, metairie, lake charles, minneapolis, st paul,
+      duluth, edina, eden prairie, mankato, honolulu, waikiki, maui, kauai,
+      hilo, kona, lahaina, newark, paterson, elizabeth, trenton, camden,
+      hoboken, princeton, paramus, red bank, morristown, edison, des moines,
+      cedar rapids, davenport, ames, provo, orem, ogden, st george, sandy, lehi,
+      moab, birmingham, montgomery, huntsville, tuscaloosa, auburn, hoover,
+      bentonville, rogers, jonesboro, boise, meridian, nampa, coeur dalene,
+      fargo, bismarck, grand forks, billings, missoula, bozeman, helena,
       kalispell, cheyenne, casper, laramie, jackson hole, charleston,
-      myrtle beach, greenville, spartanburg, hilton head island, huntington,
-      morgantown, parkersburg, bridgeport, new haven, stamford, hartford,
-      waterbury, norwalk, danbury, greenwich, providence, warwick, cranston,
-      newport, manchester, nashua, dover, bangor, bar harbor, montpelier, stowe,
-      freeport, jackson, gulfport, biloxi, hattiesburg, tupelo, oxford,
-      anchorage, fairbanks, juneau, times square, union square, herald square,
-      penn station, grand central, soho, tribeca, fishermans wharf,
-      french quarter, the strip, church hill, church point, college park,
-      college point, gas city, new market, red lodge, hilton head, broadway,
-      atl, dfw, ord, lax, jfk, lga, ewr, clt, mco, mia, sea, phx, sfo, iah, hou,
-      bos, fll, msp, dtw, phl, slc, bwi, dca, iad, tpa, aus, bna, mdw, hnl, dal,
-      pdx, stl, rdu, smf, msy, sjc, sna, oak, mci, cle, ind, pit, cvg, cmh, pbi,
-      rsw, jax, ont, bur, bdl, mke, abq, oma, ogg, anc, lgb, pvd, yyz, yvr, lhr,
-      cdg
+      greenville, spartanburg, hilton head island, huntington, morgantown,
+      parkersburg, bridgeport, stamford, hartford, waterbury, norwalk, danbury,
+      greenwich, providence, warwick, cranston, newport, manchester, nashua,
+      dover, bangor, montpelier, stowe, freeport, jackson, gulfport, biloxi,
+      hattiesburg, tupelo, oxford, anchorage, fairbanks, juneau, penn station,
+      grand central, soho, tribeca, french quarter, the strip, red lodge,
+      hilton head, broadway, atl, dfw, ord, lax, jfk, lga, ewr, clt, mco, mia,
+      sea, phx, sfo, iah, hou, bos, fll, msp, dtw, phl, slc, bwi, dca, iad, tpa,
+      aus, bna, mdw, hnl, dal, pdx, stl, rdu, smf, msy, sjc, sna, oak, mci, cle,
+      ind, pit, cvg, cmh, pbi, rsw, jax, ont, bur, bdl, mke, abq, oma, ogg, anc,
+      lgb, pvd, yyz, yvr, lhr, cdg
 
 local_currency:
   url: https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion
