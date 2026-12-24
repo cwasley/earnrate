@@ -318,30 +318,39 @@ describe('#67 is this card worth it for me', () => {
     },
   )
 
-  goldenTest("#67j with no card at all, the amounts are today's", () => {
-    const r = worthOffers(
-      catalog,
-      none,
-      FILTERS,
-      DATE,
-      spendingAmounts(catalog),
-      { startingOut: true },
-    )
-    expect(r.against).toEqual({ kind: 'nothing' })
-    const today = compareOffers(catalog, none, FILTERS, DATE, {
-      lines: typicalSpendLines(catalog),
-      typical: true,
-    })
-    const plans = new Map(
-      [...r.keep, ...r.bonus, ...r.unlikely, ...r.leftOut].map((o) => [
-        o.cardId,
-        o.plan,
-      ]),
-    )
-    expect(plans.size).toBe(today.offers.length)
-    for (const o of today.offers) expect(plans.get(o.cardId)).toEqual(o.plan)
-    expect(r.keep[0]?.cardId).toBe('capital-one-venture')
-  })
+  goldenTest(
+    "#67j with no card at all, the amounts are today's, but for a bonus that needs exactly $2,000 a month",
+    () => {
+      const r = worthOffers(
+        catalog,
+        none,
+        FILTERS,
+        DATE,
+        spendingAmounts(catalog),
+        { startingOut: true },
+      )
+      expect(r.against).toEqual({ kind: 'nothing' })
+      const today = compareOffers(catalog, none, FILTERS, DATE, {
+        lines: typicalSpendLines(catalog),
+        typical: true,
+      })
+      const plans = new Map(
+        [...r.keep, ...r.bonus, ...r.unlikely, ...r.leftOut].map((o) => [
+          o.cardId,
+          o.plan,
+        ]),
+      )
+      expect(plans.size).toBe(today.offers.length)
+      for (const { cardId, plan } of today.offers) {
+        const bonus = cardId === 'amex-platinum' ? 1750 : 0
+        expect(plans.get(cardId)).toMatchObject({
+          yearTwo: plan?.yearTwo,
+          twoYears: (plan?.twoYears ?? 0) + bonus,
+        })
+      }
+      expect(r.keep[0]?.cardId).toBe('capital-one-venture')
+    },
+  )
 
   goldenTest(
     "#67k the credits needed are two years' worth, and ticking that much changes the answer",
@@ -719,6 +728,52 @@ describe('#67 is this card worth it for me', () => {
       )
       if (exact === null) throw new Error('no answer')
       expect(cardWorthView(exact).feeLine).toBeNull()
+    },
+  )
+
+  goldenTest(
+    '#67t with nothing tapped, a bonus is tested at the $2,000 a month the answer names',
+    () => {
+      const offer = (spend: number) => ({
+        welcome_offer: { dollars: 200, spend, months: 3 },
+      })
+      const from = withCards([
+        made('exact', offer(6000)),
+        made('over', offer(6001)),
+      ])
+      const r = next(quicksilver, null, FILTERS, from)
+      expect(r.bonus).toMatchObject([
+        { cardId: 'exact', bonusCounted: true, plan: { twoYears: 200 } },
+      ])
+      expect(r.leftOut).toMatchObject([{ cardId: 'over', bonusCounted: false }])
+      expect(r.how[0]).toContain('$2,000 a month')
+      expect(r.how[2]).toContain('$2,000 a month')
+    },
+  )
+
+  goldenTest(
+    "#67u a card with no annual fee never says it's only worth it with its credits",
+    () => {
+      const credits = [
+        {
+          id: 'credit',
+          match: { merchants: ['instacart'] },
+          amount: 10,
+          period: 'month',
+        },
+      ]
+      const from = withCards([
+        made('free', { credits }),
+        made('waived', { credits, annual_fee: 30, first_year_fee: 0 }),
+      ])
+      expect(pageOf(from, quicksilver, 'free')).toMatchObject({
+        verdict: 'not',
+        detail: 'Adds nothing over two years.',
+      })
+      expect(pageOf(from, quicksilver, 'free', ['credit'])).toMatchObject({
+        amount: '+$240',
+      })
+      expect(pageOf(from, quicksilver, 'waived').verdict).toBe('credits')
     },
   )
 })

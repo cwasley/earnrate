@@ -17,7 +17,7 @@ import {
   worthOffers,
   worthRuns,
 } from '../src/engine/offer-worth.ts'
-import { compareOffers } from '../src/engine/offers.ts'
+import { compareOffers, type OfferPlan } from '../src/engine/offers.ts'
 import {
   resolveSpendLines,
   spendLineFor,
@@ -89,6 +89,7 @@ describe('the spending', () => {
     const s = spendingAmounts(catalog, { range: null, lines: [] })
     expect(s.kind).toBe('typical')
     expect(s.middle.lines).toEqual(typicalSpendLines(catalog))
+    expect(s.low.monthly).toBe(2000)
   })
 
   test('a monthly total falls in the range whose low amount it reaches', () => {
@@ -121,6 +122,14 @@ describe('the spending', () => {
     expect(spendingLead(yours)).toBe('On your $3,980 a month')
   })
 })
+
+const yearsOf = (plan: OfferPlan | null) =>
+  plan && {
+    extraRewards: plan.extraRewards,
+    yearOne: plan.yearOne,
+    yearTwo: plan.yearTwo,
+    twoYears: plan.twoYears,
+  }
 
 describe('Next card', () => {
   test("someone with their own amounts, or none, sees today's amounts", () => {
@@ -158,8 +167,15 @@ describe('Next card', () => {
         )
         const before = [...today.offers, ...today.membersOnly]
         expect(now.size).toBe(before.length)
+        // The typical month's bonuses are tested at $2,000, not $1,990.
+        const atTotal = (o: (typeof before)[number]) =>
+          lines !== null || o.spend !== 2000 * o.months
         for (const o of before)
-          if (o.ineligible === null) expect(now.get(o.cardId)).toMatchObject(o)
+          if (o.ineligible === null && atTotal(o))
+            expect(now.get(o.cardId)).toMatchObject({
+              ...o,
+              plan: lines === null ? yearsOf(o.plan) : o.plan,
+            })
       }
   })
 

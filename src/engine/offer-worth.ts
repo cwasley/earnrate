@@ -457,6 +457,7 @@ export type CardWorthBasis = {
   // Null where few groceries or restaurants never decide whether its fee is
   // covered.
   few: FewFood | null
+  annualFee: number
   fees: number // both years', dollars
   bonus: Bonus | null // null with no public offer
   // The card's credits and free nights with a dollar value, none counted
@@ -571,6 +572,7 @@ export function cardWorthBasis(
     },
     years: { low: years('low'), middle: years('middle'), top: years('top') },
     few: fewFood(runs, card, sum([...next.values()])),
+    annualFee: card.annual_fee ?? 0,
     fees:
       (card.first_year_fee ?? card.annual_fee ?? 0) + (card.annual_fee ?? 0),
     bonus,
@@ -668,7 +670,7 @@ export function cardWorthView(
     groupOf(now.middle, () => [now.low, now.top], counted) ??
     (isAhead(twoYears)
       ? 'even'
-      : isAhead(withCredits(b.credits).middle.twoYears)
+      : b.annualFee > 0 && isAhead(withCredits(b.credits).middle.twoYears)
         ? 'credits'
         : 'not')
   // Two years' worth, since a night or a credit that ends isn't the same both
