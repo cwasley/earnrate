@@ -5,6 +5,7 @@ on:
     types: [published]
 
 permissions:
+  actions: read # reads the commit's Mac bundle run
   contents: write # attaches earnrate.mcpb to the release
   id-token: write # npm trusted publishing and provenance
 
@@ -21,6 +22,11 @@ jobs:
           # No registry-url: its .npmrc needs NODE_AUTH_TOKEN, which yarn 1
           # refuses to run without. Trusted publishing gets its token via OIDC.
       - run: yarn install --frozen-lockfile
+      # Red here, with a Mac run still queued: wait for it to go green, then
+      # `gh run rerun` this one.
+      - run: yarn check:mac-bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: yarn validate
       - run: yarn smoke:pack
       - name: Check the tag matches package.json

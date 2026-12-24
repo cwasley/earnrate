@@ -119,16 +119,15 @@ export function checkedLine(c: Checked, issuer: string): string {
 // What's behind the tap on a card page's checked line.
 export function checkedDetail(c: Checked, issuer: string): string {
   const whose = possessive(issuer)
-  const review = `Full review: ${shortDate(c.reviewed)}.`
   switch (c.by) {
     case 'review':
-      return `Every rate, fee and offer was read on ${whose} pages then. ${review}`
+      return `Every rate, fee and offer was read on ${whose} pages then.`
     case 'hand':
-      return `Re-read by hand: every quoted term is still on ${whose} pages. ${review}`
+      return `Re-read by hand: every quoted term is still on ${whose} pages.`
     case 'browser':
-      return `Automatic check, in a full browser: every quoted term is still on ${whose} pages. ${review}`
+      return `Automatic check, in a full browser: every quoted term is still on ${whose} pages.`
     default:
-      return `Automatic check: every quoted term is still on ${whose} pages. ${review}`
+      return `Automatic check: every quoted term is still on ${whose} pages.`
   }
 }
 

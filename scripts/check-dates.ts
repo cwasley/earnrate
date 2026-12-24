@@ -6,12 +6,18 @@
 // issue comment, unless a person re-read it by hand on or after the run.
 import { readFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
-import { loadCatalog } from '../src/data/load.ts'
+import { checksFile, loadCatalog } from '../src/data/load.ts'
 import { shortDate } from '../src/engine/text.ts'
 import { quotesHash, type SourceStatus } from '../src/schema/checks.ts'
 import { withPerkEvidence } from '../src/sources/check.ts'
 import {
+  loadPageStatus,
+  pagesCommand,
+  pagesFileBeside,
+} from '../src/sources/pages.ts'
+import {
   failing,
+  failingPages,
   handCheck,
   handCheckCommand,
   problemLines,
@@ -92,5 +98,21 @@ if (import.meta.main) {
       `${String(red.length)} card(s) weren't checked this run or by hand since, so they'd show a date older than it; re-read their pages, then: ${handCheckCommand(red.map((c) => c.id))}\n`,
     )
     process.exitCode = 1
+  }
+  const checks = checksFile()
+  const redPages = failingPages(
+    results,
+    await loadPageStatus(checks === null ? null : pagesFileBeside(checks)),
+  )
+  if (redPages.length > 0) {
+    process.stdout.write(
+      `  pages not checked: ${String(redPages.length)}\n${redPages.map((u) => `    ${u}\n`).join('')}`,
+    )
+    if (values['fail-unchecked'] === true) {
+      process.stderr.write(
+        `Open them in Chrome; record a card's pages with its card (above), and any others with: ${pagesCommand(redPages)}\n`,
+      )
+      process.exitCode = 1
+    }
   }
 }

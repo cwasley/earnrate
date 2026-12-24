@@ -29,8 +29,10 @@ import {
 } from '../src/sources/text.ts'
 import {
   isPdf,
+  isXml,
   PDF_NOT_READ,
   readPdf,
+  readXml,
   refusedAtEdge,
 } from '../src/sources/fetch.ts'
 
@@ -72,6 +74,22 @@ describe('text', () => {
     expect(
       containsQuote(['Amex Travel App ™ . Earn more'], 'Amex Travel App.'),
     ).toBe(true)
+  })
+
+  test('a quote ending or starting in a number is not found inside another number', () => {
+    const on = (text: string, quote: string) => containsQuote([text], quote)
+    expect(on('Wells Fargo Rewards 1.85', 'Wells Fargo Rewards 1.8')).toBe(
+      false,
+    )
+    expect(on('Bilt 2.2', 'Bilt 2')).toBe(false)
+    expect(on('a $5,000 minimum', 'a $5')).toBe(false)
+    expect(on('Earn 1.5% cash back', '5% cash back')).toBe(false)
+    expect(on('Earn 15% cash back', '5% cash back')).toBe(false)
+    expect(on('Capital One 1.85 and 1.8. More', 'and 1.8')).toBe(true)
+    expect(on('Aeroplan 1.4 (down from 1.45)', 'Aeroplan 1.4')).toBe(true)
+    expect(on('It was 15% once. Now 5% back', '5% back')).toBe(true)
+    expect(on('on purchases.5% back at stores', '5% back')).toBe(true)
+    expect(on('ends December 31, 2026', 'December 31')).toBe(true)
   })
 
   test("an issuer's error page is recognized", () => {
@@ -1127,6 +1145,19 @@ describe('fetching', () => {
       'Earn 4% cash back on gas (up to $8,000 a year).',
       'Earn 1% cash back on all other eligible purchases.',
     ])
+  })
+
+  test("an XML list's values are read in order, a quote to an entry", () => {
+    const bytes = new TextEncoder().encode(
+      '\uFEFF<?xml version="1.0" encoding="UTF-8"?><ISO_4217><CcyTbl><CcyNtry><CtryNm>PANAMA</CtryNm><CcyNm>US Dollar</CcyNm><Ccy>USD</Ccy><CcyNbr>840</CcyNbr></CcyNtry></CcyTbl></ISO_4217>',
+    )
+    expect(isXml(bytes)).toBe(true)
+    expect(isXml(new TextEncoder().encode('%PDF-1.7'))).toBe(false)
+    const result = readXml(bytes)
+    if (!result.ok) throw new Error(result.reason)
+    expect(containsQuote([result.load.innerText], 'PANAMA US Dollar USD')).toBe(
+      true,
+    )
   })
 
   test("a PDF that doesn't parse, or has no text, is named as unread", async () => {
