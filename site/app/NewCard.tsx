@@ -456,7 +456,9 @@ function Yearly({
             {shortName(f.cardId)}{' '}
             {f.gain > 0
               ? 'would add this much, after its annual fee:'
-              : 'would add less than its annual fee costs:'}
+              : cards.get(f.cardId)?.annual_fee
+                ? 'would add less than its annual fee costs:'
+                : "wouldn't add anything:"}
           </p>
           <ol class="result-list">{row(f, rankOf(f))}</ol>
         </Fragment>

@@ -197,6 +197,10 @@ describe('Next card', () => {
       expect(await page.locator('.new-card').innerText()).toContain(needs)
       const line = row.locator('.result-facts > .muted')
       expect(await line.allInnerTexts()).toEqual(fee === null ? [] : [fee])
+      if (fee !== null)
+        expect(await page.locator('.new-card').innerText()).toContain(
+          "wouldn't add anything:",
+        )
     },
   )
 })
