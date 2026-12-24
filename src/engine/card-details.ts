@@ -288,7 +288,6 @@ function worthAnswers(
   const history = wallet.cards.length > 0 ? null : historyOf(wallet)
   let runs: ReturnType<typeof worthRuns> | null = null
   return (card: Card): CardWorthAnswer | null => {
-    if (card.annual_fee === undefined) return null
     runs ??= worthRuns(catalog, wallet, spending, today)
     const basis = cardWorthBasis(catalog, wallet, card.id, today, spending, {
       history,

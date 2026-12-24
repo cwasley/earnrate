@@ -85,7 +85,6 @@ function levelsFor({ catalog, today }: PageContext): Level[] {
 // years would count none.
 export function worthData(ctx: PageContext, card: Card): WorthData | null {
   const { catalog, today } = ctx
-  if (card.annual_fee === undefined) return null
   const levels: Record<string, CardWorthBasis> = {}
   for (const { id, spending, runs } of levelsFor(ctx)) {
     const basis = cardWorthBasis(

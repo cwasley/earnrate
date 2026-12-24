@@ -328,9 +328,29 @@ describe('a card page', () => {
     expect(basisOf(closed?.id ?? '')).toBeNull()
   })
 
+  test('a card whose fee is not on file gets no verdict, here or in Next card', () => {
+    const wallet = holding(['citi-double-cash'])
+    const id = 'capital-one-quicksilver'
+    const without = {
+      ...catalog,
+      cards: catalog.cards.map((c) =>
+        c.id === id ? { ...c, annual_fee: undefined } : c,
+      ),
+    }
+    expect(basisOf(id, wallet)).not.toBeNull()
+    expect(basisOf(id, wallet, without)).toBeNull()
+    const listed = (from: typeof catalog) => {
+      const r = worthOffers(from, wallet, FILTERS, DATE, spending)
+      return [...r.keep, ...r.bonus, ...r.leftOut].some((o) => o.cardId === id)
+    }
+    expect(listed(catalog)).toBe(true)
+    expect(listed(without)).toBe(false)
+  })
+
   test('a card with no public offer is answered without a bonus', () => {
     const card = catalog.cards.find(
       (c) =>
+        c.annual_fee !== undefined &&
         c.welcome_offer === undefined &&
         c.applications_closed === undefined &&
         c.requires_membership === undefined,

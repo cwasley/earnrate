@@ -393,7 +393,7 @@ export function worthOffers(
   const paid = paidBy(catalog, wallet, spending)
   const plansFor = (o: OfferSummary) => {
     const card = cards.get(o.cardId)
-    if (card === undefined || o.plan === null) return null
+    if (card?.annual_fee === undefined || o.plan === null) return null
     const value =
       bonusDollars(
         card,
@@ -530,8 +530,8 @@ export type CardWorthBasis = {
 }
 
 // Null for a card the person holds, whose page asks about its yearly fee
-// (fee-check.ts), and for one closed to applicants. Plain JSON, so a tick
-// only needs cardWorthView.
+// (fee-check.ts), and for one closed to applicants or with no fee on file.
+// Plain JSON, so a tick only needs cardWorthView.
 export function cardWorthBasis(
   catalog: Catalog,
   wallet: Wallet,
@@ -546,7 +546,7 @@ export function cardWorthBasis(
 ): CardWorthBasis | null {
   const card = catalog.cards.find((c) => c.id === cardId)
   if (
-    card === undefined ||
+    card?.annual_fee === undefined ||
     card.applications_closed !== undefined ||
     wallet.cards.some((c) => c.id === cardId)
   )
@@ -618,10 +618,10 @@ export function cardWorthBasis(
     },
     years: { low: years('low'), middle: years('middle'), top: years('top') },
     few: fewFood(runs, card, sum([...next.values()]), membershipFee),
-    annualFee: card.annual_fee ?? 0,
+    annualFee: card.annual_fee,
     fees:
-      (card.first_year_fee ?? card.annual_fee ?? 0) +
-      (card.annual_fee ?? 0) +
+      (card.first_year_fee ?? card.annual_fee) +
+      card.annual_fee +
       2 * membershipFee,
     bonus,
     credits: choices(today).flatMap((c) => {

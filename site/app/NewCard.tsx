@@ -316,7 +316,8 @@ function FocusCard({
     )
     return basis === null ? null : cardWorthView(basis)
   }, [cardId, wallet, spending, startingOut])
-  if (view === null) return null
+  // Null for a card with no fee on file too, whose label says so.
+  if (view === null && cards.get(cardId)?.annual_fee !== undefined) return null
   return (
     <ol class="result-list">
       <li class="result" data-whatif={cardId}>
@@ -328,21 +329,20 @@ function FocusCard({
           <span class="result-name">
             <strong>{shortName(cardId)}</strong>
             <span class="muted">
-              {view.title} · {feeLabel(cardId)}
+              {view === null ? '' : `${view.title} · `}
+              {feeLabel(cardId)}
             </span>
           </span>
-          {view.amount === null ? null : (
+          {view === null || view.amount === null ? null : (
             <span class="rate">
               {view.amount}
               <small>{TWO_YEARS_PER}</small>
             </span>
           )}
         </div>
-        {view.refusedLine === null ? null : (
-          <p class="warn">{view.refusedLine}</p>
-        )}
-        {view.detail === null ? null : <p>{view.detail}</p>}
-        {view.membershipLine === null ? null : <p>{view.membershipLine}</p>}
+        {view?.refusedLine ? <p class="warn">{view.refusedLine}</p> : null}
+        {view?.detail ? <p>{view.detail}</p> : null}
+        {view?.membershipLine ? <p>{view.membershipLine}</p> : null}
         <AddLinks cardId={cardId} />
       </li>
     </ol>
