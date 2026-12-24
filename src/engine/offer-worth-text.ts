@@ -60,6 +60,10 @@ const FOOD_WORDS: Record<FoodLine, string> = {
 export const fewFoodText = (few: readonly FoodLine[]) =>
   `With few ${listed(few.map((f) => FOOD_WORDS[f]))}, it may not cover its fee.`
 
+// `needs`: membershipText's "a Robinhood Gold membership ($50 a year)".
+export const membershipCounted = (needs: string) =>
+  `Needs ${needs}, counted as a fee.`
+
 // Beside the amount.
 export const againstText = (a: WorthAgainst): string | null =>
   a.kind === 'cards'
@@ -206,8 +210,12 @@ export function worthSentence(p: {
   bonusUnlikely: boolean
   // The bank likely won't open the card at all: said first, as the verdict.
   refused: string | null
+  membership: string | null // membershipCounted's line
 }): string {
-  const last = p.refused === null && p.bonusUnlikely ? ` ${BONUS_UNLIKELY}` : ''
+  const unlikely = p.refused === null && p.bonusUnlikely
+  const last =
+    (unlikely ? ` ${BONUS_UNLIKELY}` : '') +
+    (p.membership === null ? '' : ` ${p.membership}`)
   const lead = `${
     p.refused === null
       ? `${VERDICT_TITLES[p.merit]}.`

@@ -7,7 +7,11 @@ import {
   worthOffers,
 } from '../../src/engine/offer-worth.ts'
 import { compareOffers, type OfferFilters } from '../../src/engine/offers.ts'
-import { typicalSpendLines } from '../../src/engine/simulate.ts'
+import {
+  resolveSpendLines,
+  spendLineFor,
+  typicalSpendLines,
+} from '../../src/engine/simulate.ts'
 import {
   spendingAmounts,
   type SpendingRangeId,
@@ -294,12 +298,20 @@ describe('#67 is this card worth it for me', () => {
       const without = next(quicksilver, '500-to-1000', FILTERS, from)
       expect([...without.keep, ...without.bonus]).toEqual([])
       expect(without.membersOnly).toMatchObject([
-        { cardId: 'members', membership: 'costco', group: 'bonus' },
+        {
+          cardId: 'members',
+          membership: 'costco',
+          membershipFee: 65,
+          group: 'bonus',
+          plan: { twoYears: 70 },
+        },
       ])
       const member = { ...quicksilver, memberships: ['costco'] }
       const r = next(member, '500-to-1000', FILTERS, from)
       expect(r.membersOnly).toEqual([])
-      expect(r.bonus.map((o) => o.cardId)).toEqual(['members'])
+      expect(r.bonus).toMatchObject([
+        { cardId: 'members', membershipFee: 0, plan: { twoYears: 200 } },
+      ])
     },
   )
 
@@ -774,6 +786,57 @@ describe('#67 is this card worth it for me', () => {
         amount: '+$240',
       })
       expect(pageOf(from, quicksilver, 'waived').verdict).toBe('credits')
+    },
+  )
+
+  goldenTest(
+    '#67v a paid membership a card needs is counted as a fee and named, unless the person has it already',
+    () => {
+      const needs = (id: string, membership: string) =>
+        made(id, { base_rate: 3, requires_membership: membership })
+      const from = withCards([
+        needs('gold', 'robinhood-gold'),
+        needs('warehouse', 'costco'),
+        needs('warehouse-too', 'costco'),
+        needs('union', 'navy-federal'),
+      ])
+      const line = (name: string, fee: string) =>
+        `Needs a ${name} membership (${fee} a year), counted as a fee.`
+      const gold = pageOf(from, quicksilver, 'gold')
+      // 1.5% more of $750 a month is $135 a year.
+      expect(gold).toMatchObject({
+        twoYears: 2 * (135 - 50),
+        fees: 100,
+        membershipLine: line('Robinhood Gold', '$50'),
+      })
+      expect(gold.sentence.endsWith(line('Robinhood Gold', '$50'))).toBe(true)
+      expect(pageOf(from, quicksilver, 'warehouse')).toMatchObject({
+        twoYears: 2 * (135 - 65),
+        membershipLine: line('Costco', '$65'),
+      })
+      const counted = { twoYears: 270, fees: 0, membershipLine: null }
+      expect(pageOf(from, quicksilver, 'union')).toMatchObject(counted)
+
+      const saved = { ...quicksilver, memberships: ['robinhood-gold'] }
+      expect(pageOf(from, saved, 'gold')).toMatchObject(counted)
+      const holdsOne: Wallet = {
+        ...quicksilver,
+        cards: [
+          ...quicksilver.cards,
+          { id: 'warehouse-too', cap_usage: {}, activated: [] },
+        ],
+      }
+      expect(pageOf(from, holdsOne, 'warehouse').membershipLine).toBeNull()
+      const shopsThere = cardWorthBasis(
+        from,
+        quicksilver,
+        'warehouse',
+        DATE,
+        spendingAmounts(from, {
+          lines: resolveSpendLines(from, [spendLineFor(from, 'costco', 100)]),
+        }),
+      )
+      expect(shopsThere).toMatchObject({ membershipLine: null, fees: 0 })
     },
   )
 })

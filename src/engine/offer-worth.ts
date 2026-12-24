@@ -13,7 +13,12 @@ import { ABOUT_EVEN_DOLLARS } from './compare.ts'
 import { creditChoices } from './credits.ts'
 import { idealHolding } from './explore.ts'
 import { creditWorth } from './held-text.ts'
-import { missingMembership, paidMemberships } from './memberships.ts'
+import {
+  membershipCosts,
+  membershipText,
+  missingMembership,
+  paidMemberships,
+} from './memberships.ts'
 import { signedDollars } from './next-card-text.ts'
 import {
   afterText,
@@ -28,6 +33,7 @@ import {
   fewFoodText,
   howWorthText,
   keepMeansText,
+  membershipCounted,
   NO_NEW_CARD,
   NONE_KEEP,
   notWorthText,
@@ -198,7 +204,25 @@ const bonusLineOf = (bonus: Bonus | null): string | null =>
           ? null
           : bonusTimeText(bonus.months)
 
-// A card's plan at each amount, its bonus counted by the low one's rule.
+// As fee answers and simulations count them.
+const paidBy = (catalog: Catalog, wallet: Wallet, spending: SpendingAmounts) =>
+  paidMemberships(catalog, {
+    memberships: wallet.memberships,
+    heldCards: wallet.cards.map((c) => c.id),
+    merchantIds: spending.middle.lines.map((l) => l.merchant.merchantId),
+  })
+
+// Dollars a year for a membership the card needs that isn't paid for already.
+const membershipFeeOf = (catalog: Catalog, card: Card, paid: Set<string>) =>
+  sum(membershipCosts(catalog, [card], paid).map((m) => m.annualFee))
+
+const membershipLineOf = (catalog: Catalog, card: Card, fee: number) =>
+  fee > 0 && card.requires_membership !== undefined
+    ? membershipCounted(membershipText(catalog, card.requires_membership))
+    : null
+
+// A card's plan at each amount, its bonus counted by the low one's rule and
+// a membership it needs (`membershipFee`) like a fee, both years.
 const plansOf =
   (
     runs: WorthRuns,
@@ -206,11 +230,12 @@ const plansOf =
     card: Card,
     offer: Terms | null,
     bonus: Bonus | null,
+    membershipFee: number,
   ) =>
   (level: RangeLevel): OfferPlan => {
     const minimum =
       offer === null ? null : minimumAt(offer, spending[level].monthly)
-    return offerPlan(
+    const plan = offerPlan(
       card,
       bonus?.counted === true ? bonus.value : 0,
       minimum === null
@@ -218,6 +243,12 @@ const plansOf =
         : { ...minimum, reachable: bonus?.reached === true },
       runs[level].tried(card),
     )
+    return {
+      ...plan,
+      yearOne: roundCents(plan.yearOne - membershipFee),
+      yearTwo: roundCents(plan.yearTwo - membershipFee),
+      twoYears: roundCents(plan.twoYears - 2 * membershipFee),
+    }
   }
 
 const isAhead = (n: number) => Math.round(n) >= ABOUT_EVEN_DOLLARS
@@ -250,10 +281,16 @@ type FewFood = { kinds: FoodLine[]; yearTwo: number }
 // (`credits`, what all of them add to year two): no fee, or one never covered
 // or always covered. A kind that moves the year by less than counts as about
 // even isn't named, or left out of the total either.
-function fewFood(runs: WorthRuns, card: Card, credits = 0): FewFood | null {
+function fewFood(
+  runs: WorthRuns,
+  card: Card,
+  credits: number,
+  membershipFee: number,
+): FewFood | null {
   const { few } = runs
   if (few === null || (card.annual_fee ?? 0) <= 0) return null
-  const gain = (run: AdditionsRun) => run.tried(card).addition.gain
+  const gain = (run: AdditionsRun) =>
+    run.tried(card).addition.gain - membershipFee
   if (LEVELS.some((l) => gain(runs[l]) + credits < 0)) return null
   const kinds = FOOD.filter((k) => isAhead(gain(runs.middle) - gain(few([k]))))
   if (kinds.length === 0) return null
@@ -287,6 +324,9 @@ export type WorthOffer = Omit<OfferSummary, 'plan'> & {
   // Set when the bank likely won't open the card for this person. A bank
   // that would open it and only rules out the bonus is `ineligible` alone.
   refused: CardRefusal | null
+  // Dollars a year counted for a membership the card needs that the person
+  // doesn't already pay for; name it and this wherever the amount shows.
+  membershipFee: number
   then: string // "Then about even"
 }
 
@@ -301,7 +341,8 @@ export type WorthComparison = {
   // never as the first pick.
   unlikely: WorthOffer[]
   leftOut: WorthOffer[]
-  // Cards that need a membership the person hasn't given, valued for a member.
+  // Cards that need a membership the person hasn't given, valued for a
+  // member, less what it costs a year (`membershipFee`).
   membersOnly: MembersOnly<WorthOffer>[]
   held: OfferSummary[] // only when the filters include cards held
   // In place of "Worth keeping" when nothing is; null when no offer matches.
@@ -349,6 +390,7 @@ export function worthOffers(
   )
   const cards = new Map(catalog.cards.map((c) => [c.id, c]))
   const who = options.history ?? wallet
+  const paid = paidBy(catalog, wallet, spending)
   const plansFor = (o: OfferSummary) => {
     const card = cards.get(o.cardId)
     if (card === undefined || o.plan === null) return null
@@ -360,12 +402,14 @@ export function worthOffers(
         o.dollars ?? undefined,
       ) ?? 0
     const bonus = bonusOf({ ...o, value }, spending, o.ineligible !== null)
-    return { card, bonus, at: plansOf(runs, spending, card, o, bonus) }
+    const membershipFee = membershipFeeOf(catalog, card, paid)
+    const at = plansOf(runs, spending, card, o, bonus, membershipFee)
+    return { card, bonus, membershipFee, at }
   }
   const worthOf = <T extends OfferSummary>(o: T) => {
     const found = plansFor(o)
     if (found === null) return []
-    const { card, bonus, at } = found
+    const { card, bonus, membershipFee, at } = found
     const plan = at('middle')
     const worth = groupOf(
       plan,
@@ -386,8 +430,11 @@ export function worthOffers(
         feeLine:
           group === null || refused !== null
             ? null
-            : feeLineOf(LEVELS.map(at), () => fewFood(runs, card)),
+            : feeLineOf(LEVELS.map(at), () =>
+                fewFood(runs, card, 0, membershipFee),
+              ),
         refused,
+        membershipFee,
         then: thenText(worth === 'keep', plan.yearTwo),
       },
     ]
@@ -458,7 +505,7 @@ export type CardWorthBasis = {
   // covered.
   few: FewFood | null
   annualFee: number
-  fees: number // both years', dollars
+  fees: number // both years', dollars, a membership it needs included
   bonus: Bonus | null // null with no public offer
   // The card's credits and free nights with a dollar value, none counted
   // until ticked. A night comes after each anniversary, so not in year one,
@@ -473,8 +520,10 @@ export type CardWorthBasis = {
     membership: string | null // free for a trial, then paid for
   }[]
   // The membership the card needs that the person hasn't given: valued for a
-  // member.
+  // member, less its cost.
   membership: string | null
+  // Names it and its yearly cost; null when it's free or theirs already.
+  membershipLine: string | null
   eligibility: OfferEligibility
   refused: CardRefusal | null // the bank likely won't open it for this person
   notes: string[] // without the one about credits: show CardWorthView's
@@ -537,7 +586,9 @@ export function cardWorthBasis(
           spending,
           eligibility.ineligible !== null,
         )
-  const at = plansOf(runs, spending, card, terms, bonus)
+  const paid = paidBy(catalog, wallet, spending)
+  const membershipFee = membershipFeeOf(catalog, card, paid)
+  const at = plansOf(runs, spending, card, terms, bonus, membershipFee)
   const years = (level: RangeLevel): Years => {
     const { yearOne, yearTwo, twoYears } = at(level)
     return { yearOne, yearTwo, twoYears }
@@ -553,11 +604,6 @@ export function cardWorthBasis(
   const next = new Map(
     choices(addMonths(today, 12)).map((c) => [c.id, c.yearly ?? 0]),
   )
-  const paid = paidMemberships(catalog, {
-    memberships: wallet.memberships,
-    heldCards: wallet.cards.map((c) => c.id),
-    merchantIds: spending.middle.lines.map((l) => l.merchant.merchantId),
-  })
   const direct = runs.middle.tried(card).direct
   return {
     cardId,
@@ -571,10 +617,12 @@ export function cardWorthBasis(
       top: { monthly: spending.top.monthly },
     },
     years: { low: years('low'), middle: years('middle'), top: years('top') },
-    few: fewFood(runs, card, sum([...next.values()])),
+    few: fewFood(runs, card, sum([...next.values()]), membershipFee),
     annualFee: card.annual_fee ?? 0,
     fees:
-      (card.first_year_fee ?? card.annual_fee ?? 0) + (card.annual_fee ?? 0),
+      (card.first_year_fee ?? card.annual_fee ?? 0) +
+      (card.annual_fee ?? 0) +
+      2 * membershipFee,
     bonus,
     credits: choices(today).flatMap((c) => {
       if (c.yearly === null || c.yearly <= 0) return []
@@ -596,6 +644,7 @@ export function cardWorthBasis(
       ]
     }),
     membership: missingMembership(card, paid),
+    membershipLine: membershipLineOf(catalog, card, membershipFee),
     eligibility,
     refused: cardRefusal(catalog, history ?? wallet, cardId, today),
     notes: [
@@ -628,6 +677,9 @@ export type CardWorthView = {
   // "Chase likely won't open this card again before March 2028." Set with the
   // `unlikely` verdict and no other: show it first, right under the title.
   refusedLine: string | null
+  // "Needs a Robinhood Gold membership ($50 a year), counted as a fee."
+  // Already in `sentence`.
+  membershipLine: string | null
   credits: {
     summary: string // "3 of 11 · $900/yr"
     tiles: {
@@ -737,6 +789,7 @@ export function cardWorthView(
     bonusLine: bonusLineOf(b.bonus),
     feeLine,
     refusedLine: b.refused?.text ?? null,
+    membershipLine: b.membershipLine,
     credits:
       b.credits.length === 0
         ? null
@@ -773,6 +826,7 @@ export function cardWorthView(
       detail: evenDetail ?? feeLine,
       bonusUnlikely: b.bonus?.unlikely === true,
       refused: b.refused?.text ?? null,
+      membership: b.membershipLine,
     }),
     notes: [
       ...b.notes.filter(

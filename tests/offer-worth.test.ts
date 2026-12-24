@@ -519,6 +519,7 @@ describe('the words', () => {
               detail: null,
               bonusUnlikely: true,
               refused: null,
+              membership: null,
             }) + notWorthText(n),
           ).not.toMatch(/[-−–]\s?\$|undefined|NaN/)
   })
