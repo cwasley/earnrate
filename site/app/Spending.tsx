@@ -218,6 +218,9 @@ const SKEL_PAIRS: (SkelShape & { site?: Shape })[] = [
 ]
 // The best pair's split under it.
 const SKEL_SPLIT = { n: 4, mid: 3, wide: 2 }
+// A new card's answer is two titled groups: worth keeping, and just for the
+// bonus.
+const SKEL_GROUPS = ['keep', 'bonus']
 // A new card's top rows: each one's offer takes a line or two under it.
 const SKEL_ADDITIONS = [
   { name: { n: 2, mid: 1 }, fee: 1 },
@@ -905,8 +908,11 @@ export function Spending({
             locked={locked}
             onChange={(op) => void perform(op)}
             focus={focus}
-            skeleton={
-              <>
+            skeleton={SKEL_GROUPS.map((group) => (
+              <Fragment key={group}>
+                <h3>
+                  <Lines n={1} />
+                </h3>
                 <ol class="result-list">
                   {SKEL_ADDITIONS.map((shape, i) => (
                     <li class={i === 0 ? 'result hero' : 'result'} key={i + 1}>
@@ -918,8 +924,8 @@ export function Spending({
                   ))}
                 </ol>
                 {skelMore}
-              </>
-            }
+              </Fragment>
+            ))}
           />
         )
       ) : ranked ? (

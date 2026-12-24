@@ -1,0 +1,113 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { type Browser, chromium, type Page } from 'playwright'
+import { build } from 'vite'
+import { afterEach, beforeAll, describe, expect, test } from 'vitest'
+import { ROOT } from './helpers.ts'
+
+// "Is this card worth it for you?" in a real browser, on the built site.
+
+const WALLET = 'earnrate:wallet'
+const RANGE = 'earnrate:spending-range'
+const SPENDING = 'earnrate:spending'
+const OWN = JSON.stringify([
+  { what: 'Groceries', monthly: 640 },
+  { what: 'Everything else', monthly: 311 },
+])
+const wallet = (...ids: string[]) =>
+  JSON.stringify({
+    valuations: {},
+    memberships: [],
+    cards: ids.map((id) => ({ id, cap_usage: {}, activated: [] })),
+  })
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+}
+
+let browser: Browser
+let base: string
+let page: Page
+
+beforeAll(async () => {
+  const dist = await mkdtemp(path.join(tmpdir(), 'earnrate-worth-'))
+  await build({
+    root: path.join(ROOT, 'site'),
+    configFile: path.join(ROOT, 'site', 'vite.config.ts'),
+    logLevel: 'error',
+    build: { outDir: dist, emptyOutDir: true },
+  })
+  const server = createServer((req, res) => {
+    const { pathname } = new URL(req.url ?? '/', 'http://localhost')
+    const name =
+      pathname === '/'
+        ? 'index.html'
+        : pathname.slice(1).replace(/^rate$/, 'rate.html')
+    readFile(path.join(dist, name)).then(
+      (body) => {
+        res.writeHead(200, {
+          'content-type': TYPES[path.extname(name)] ?? 'text/plain',
+        })
+        res.end(body)
+      },
+      () => res.writeHead(404).end(),
+    )
+  })
+  await new Promise<void>((done) => server.listen(0, done))
+  base = `http://localhost:${String((server.address() as AddressInfo).port)}`
+  // CI's test job has no Playwright browser, so this starts the runner's
+  // Chrome.
+  browser = await chromium
+    .launch()
+    .catch(() => chromium.launch({ channel: 'chrome' }))
+  return async () => {
+    await browser.close()
+    server.close()
+    await rm(dist, { recursive: true, force: true })
+  }
+}, 120_000)
+
+afterEach(() => page.context().close())
+
+async function open(
+  at: string,
+  saved: Record<string, string>,
+  width = 390,
+): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width, height: 900 } })
+  await context.addInitScript((entries: Record<string, string>) => {
+    if (sessionStorage.getItem('seeded')) return
+    for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v)
+    sessionStorage.setItem('seeded', '1')
+  }, saved)
+  page = await context.newPage()
+  await page.goto(base + at)
+  return page
+}
+
+const focused = () => page.locator(':focus')
+
+describe('Next card', () => {
+  test.each([390, 768, 1100, 1440])(
+    'the answer takes the room its placeholder held, %i px wide',
+    async (width) => {
+      await open('/#spending', { [RANGE]: '"1000-to-2000"' }, width)
+      await page.locator('.new-card [data-whatif]').first().waitFor()
+      const shift = await page.evaluate(
+        `new Promise((done) => {
+          let total = 0
+          new PerformanceObserver((list) => {
+            for (const e of list.getEntries()) total += e.value
+          }).observe({ type: 'layout-shift', buffered: true })
+          setTimeout(() => done(total), 500)
+        })`,
+      )
+      expect(shift).toBeLessThan(0.02)
+    },
+  )
+})
