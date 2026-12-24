@@ -33,6 +33,9 @@ export const VERDICT_TITLES: Record<WorthVerdict, string> = {
   unlikely: 'Likely not eligible',
 }
 
+// In place of "About even" when the gain is all in year one.
+export const FIRST_YEAR_TITLE = 'Good for the first year'
+
 export const WORTH_TITLE = 'Is it worth it for you?'
 export const NO_CARD_YET = "I don't have a credit card"
 export const ASK_FOR_LINK = 'Know someone who has it? Ask for their link.'
@@ -233,6 +236,7 @@ const inYear = (n: number, when: string) =>
 // The answer in words, for chats and the command line.
 export function worthSentence(p: {
   merit: WorthMerit
+  title: string // the merit's: "Worth keeping"
   name: string // "Amex Blue Cash Preferred"
   spending: SpendingSummary
   against: WorthAgainst
@@ -254,7 +258,7 @@ export function worthSentence(p: {
     (p.membership === null ? '' : ` ${p.membership}`)
   const lead = `${
     p.refused === null
-      ? `${VERDICT_TITLES[p.merit]}.`
+      ? `${p.title}.`
       : `${VERDICT_TITLES.unlikely}. ${p.refused}`
   } ${spendingLead(p.spending)}, `
   const beside = againstText(p.against)
