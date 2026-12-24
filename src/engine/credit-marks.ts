@@ -7,8 +7,14 @@ import type { WalletCard } from '../schema/wallet.ts'
 
 export type Marks = { used: string[]; skipped: string[] }
 
+// What of a card says which of its credits are in use.
+export type MarkedCard = {
+  credits: Pick<Card['credits'][number], 'id' | 'enroll'>[]
+  free_nights: Pick<Card['free_nights'][number], 'id'>[]
+}
+
 // What the holder has said, by the rules the fee math uses.
-export function heldMarks(card: Card, held: WalletCard): Marks {
+export function heldMarks(card: MarkedCard, held: WalletCard): Marks {
   return {
     used: [
       ...card.credits.filter((c) => creditInUse(c, held)).map((c) => c.id),

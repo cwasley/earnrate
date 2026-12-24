@@ -1,0 +1,80 @@
+// "Is the fee worth it?" on the page of a card the visitor holds: /rate's
+// answer, counting the credits they've marked used.
+import { heldMarks } from '../../src/engine/credit-marks.ts'
+import type { FeeCheckBasis } from '../../src/engine/fee-check.ts'
+import type { SpendingRangeId } from '../../src/engine/spending-range.ts'
+import type { WalletCard } from '../../src/schema/wallet.ts'
+import type { HeldFeeData } from '../../scripts/pages/fee-worth.ts'
+import type { Row } from '../app/spending-rows.ts'
+
+// `wallet` as stored, not checked: the schemas would make up most of the
+// script.
+export type SavedHere = {
+  wallet: unknown
+  rows: Row[] | null // amounts by category
+  range: SpendingRangeId | null
+}
+
+export type HeldFee =
+  | { kind: 'year'; basis: FeeCheckBasis; note: string | null }
+  | { kind: 'amounts' | 'values' }
+
+const fields = (value: unknown): Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+    ? (value as Record<string, unknown>)
+    : {}
+const ids = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((x) => typeof x === 'string') : []
+
+// The card as saved, with only what says which credits are in use.
+function heldCard(wallet: unknown, id: string): WalletCard {
+  const { cards } = fields(wallet)
+  const saved = fields(
+    Array.isArray(cards) ? cards.find((c) => fields(c).id === id) : null,
+  )
+  return {
+    id,
+    cap_usage: {},
+    activated: [],
+    enrolled: ids(saved.enrolled),
+    skipped_credits: ids(saved.skipped_credits),
+    credit_usage: fields(saved.credit_usage) as NonNullable<
+      WalletCard['credit_usage']
+    >,
+    night_values: fields(saved.night_values) as NonNullable<
+      WalletCard['night_values']
+    >,
+  }
+}
+
+// Null for a value only the catalog can look up.
+function centsOf(data: HeldFeeData, wallet: unknown): number | null {
+  const own = fields(fields(wallet).valuations)[data.currency]
+  if (own === undefined) return data.cents
+  const { value, redemption } = fields(own)
+  const cents = typeof own === 'number' ? own : value
+  if (typeof cents === 'number') return cents
+  return redemption === undefined ? data.cents : null
+}
+
+export function heldFee(data: HeldFeeData, saved: SavedHere): HeldFee {
+  if (saved.rows !== null && saved.rows.length > 0) return { kind: 'amounts' }
+  const cents = centsOf(data, saved.wallet)
+  const year = data.years.find(
+    (y) => y.cents === cents && y.range === saved.range,
+  )
+  if (year === undefined) return { kind: 'values' }
+  const marks = heldMarks(data.marked, heldCard(saved.wallet, data.cardId))
+  return {
+    kind: 'year',
+    note: year.note,
+    basis: {
+      ...year.basis,
+      credits: year.basis.credits.map((c) => ({
+        ...c,
+        used: marks.used.includes(c.id),
+        skipped: marks.skipped.includes(c.id),
+      })),
+    },
+  }
+}

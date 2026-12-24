@@ -51,8 +51,11 @@ describe("/rate's fee section, for a held card's credits not yet marked", () => 
     expect(source).not.toMatch(/\.ifMarked\b(?!Line)/)
   })
 
-  test('static card pages, which know nothing held, never show it', () => {
-    const v = viewFor(example)
-    expect(feeTopHtml(v)).not.toContain('Counting its')
+  test("the card's own page says it too, in place of the same figure in the legend", () => {
+    const html = feeTopHtml(viewFor(example))
+    expect(html).toContain(
+      'Counting its $424 in credits, it would be $308 ahead.',
+    )
+    expect(html).not.toContain('Credits not yet marked')
   })
 })

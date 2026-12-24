@@ -20,7 +20,7 @@ import {
   spendLineFor,
   typicalSpendLines,
 } from '../src/engine/simulate.ts'
-import { WalletCardSchema } from '../src/schema/wallet.ts'
+import { WalletCardSchema, WalletSchema } from '../src/schema/wallet.ts'
 import { pageContext } from '../scripts/pages/context.ts'
 import { feeWorthSection } from '../scripts/pages/fee-worth.ts'
 import { TODAY } from './golden/fixtures.ts'
@@ -37,7 +37,8 @@ describe('is the annual fee worth it', () => {
   test('the card page and the answers say the same thing', () => {
     const ctx = pageContext(catalog, { today: TODAY, dataVersion: 'test' })
     for (const id of ['amex-gold', 'chase-sapphire-preferred']) {
-      const basis = feeCheckBasis(catalog, cardOf(id), TODAY)
+      const wallet = WalletSchema.parse({ cards: [{ id }] })
+      const basis = feeCheckBasis(catalog, cardOf(id), TODAY, { wallet })
       if (!basis) throw new Error(id)
       const v = feeCheckView(basis)
       const page = plain(feeWorthSection(ctx, cardOf(id))).replaceAll(
@@ -46,7 +47,7 @@ describe('is the annual fee worth it', () => {
       )
       for (const part of [v.headline, v.result, v.resultNote, ...v.counted])
         expect(page).toContain(part)
-      const details = cardDetails(catalog, [id], null, TODAY)?.[0]
+      const details = cardDetails(catalog, [id], wallet, TODAY)?.[0]
       expect(details?.feeWorth).toMatchObject({
         headline: v.headline,
         result: v.result,

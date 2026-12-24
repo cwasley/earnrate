@@ -93,19 +93,24 @@ const isEnrolled = (credit: Credit, held: WalletCard) =>
   credit.enroll !== true || (held.enrolled ?? []).includes(credit.id)
 
 // The cardholder said they don't use it: it counts nowhere, enrolled or not.
-export const isSkipped = (credit: Credit, held: WalletCard) =>
+export const isSkipped = (credit: Pick<Credit, 'id'>, held: WalletCard) =>
   (held.skipped_credits ?? []).includes(credit.id)
 
 // The cardholder said they use it: it's in `enrolled` (for one that needs
 // no enrolling, that means "using it"), or one that needs no enrolling has
 // already paid out. Until then a credit doesn't offset the annual fee.
-export const creditConfirmed = (credit: Credit, held: WalletCard) =>
+export const creditConfirmed = (
+  credit: Pick<Credit, 'id' | 'enroll'>,
+  held: WalletCard,
+) =>
   (held.enrolled ?? []).includes(credit.id) ||
   (credit.enroll !== true && held.credit_usage?.[credit.id] !== undefined)
 
 // A credit that counts against the fee: confirmed and not skipped.
-export const creditInUse = (credit: Credit, held: WalletCard) =>
-  creditConfirmed(credit, held) && !isSkipped(credit, held)
+export const creditInUse = (
+  credit: Pick<Credit, 'id' | 'enroll'>,
+  held: WalletCard,
+) => creditConfirmed(credit, held) && !isSkipped(credit, held)
 
 // What's used of it is kept: every credit but one that pays a subscription
 // billed to the card, which pays in full each period once marked used.
@@ -331,14 +336,17 @@ export const ownNightValue = (night: FreeNight, held: WalletCard | null) =>
 // Like a credit that needs no enrolling: in use once it's in `enrolled`,
 // or once the cardholder has said what it's worth to them (wallets saved
 // before a value always marked the night may lack the `enrolled` entry).
-export const nightConfirmed = (night: FreeNight, held: WalletCard) =>
+export const nightConfirmed = (
+  night: Pick<FreeNight, 'id'>,
+  held: WalletCard,
+) =>
   (held.enrolled ?? []).includes(night.id) ||
   held.night_values?.[night.id] !== undefined
 
-export const nightSkipped = (night: FreeNight, held: WalletCard) =>
+export const nightSkipped = (night: Pick<FreeNight, 'id'>, held: WalletCard) =>
   (held.skipped_credits ?? []).includes(night.id)
 
-export const nightInUse = (night: FreeNight, held: WalletCard) =>
+export const nightInUse = (night: Pick<FreeNight, 'id'>, held: WalletCard) =>
   nightConfirmed(night, held) && !nightSkipped(night, held)
 
 export type NightState = {

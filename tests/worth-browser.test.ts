@@ -347,4 +347,89 @@ describe('a card page', () => {
     expect(ticked).not.toBe(tapped)
     expect(await status.textContent()).toBe(ticked)
   })
+
+  test.each([
+    ['nothing marked', {}, {}, '$116 short'],
+    [
+      'two used, two not',
+      {
+        enrolled: ['uber-cash', 'dining'],
+        skipped_credits: ['resy', 'dunkin'],
+      },
+      {},
+      null,
+    ],
+    ['an amount tapped', {}, { [RANGE]: '"over-4000"' }, null],
+  ])(
+    'a holder reads what /rate says there: %s',
+    async (_name, held, more, result) => {
+      const at = {
+        [WALLET]: JSON.stringify({
+          valuations: {},
+          memberships: [],
+          cards: [{ id: 'amex-gold', cap_usage: {}, activated: [], ...held }],
+        }),
+        ...more,
+      }
+      const said = async (where: string) => {
+        await open(where, at)
+        const top = page.locator('.fee-check').filter({ visible: true })
+        await top.locator('.fee-result').filter({ visible: true }).waitFor()
+        const read = (part: string) =>
+          top.locator(part).filter({ visible: true }).allInnerTexts()
+        const all = [
+          await read('.fee-headline'),
+          await read('.fee-result'),
+          (await read('.fee-legend li p')).map((t) => t.trim()),
+        ]
+        await page.context().close()
+        return all
+      }
+      const onPage = await said('/cards/amex-gold')
+      expect(onPage).toEqual(await said('/rate'))
+      if (result !== null) expect(onPage[1]?.[0]).toContain(result)
+    },
+  )
+
+  test("a holder's figures wait for their own credits", async () => {
+    const context = await browser.newContext()
+    page = await context.newPage()
+    await page.route('**/card-credits.js', (route) => route.abort())
+    await page.goto(base)
+    await page.evaluate(
+      `localStorage.setItem('${WALLET}', ${JSON.stringify(wallet('amex-gold'))})`,
+    )
+    await page.goto(`${base}/cards/amex-gold`)
+    await page.getByRole('heading', { name: FEE_CHECK_TITLE }).waitFor()
+    expect(
+      await page.locator('.fee-result').filter({ visible: true }).count(),
+    ).toBe(0)
+  })
+
+  test.each([
+    ['amounts', { [SPENDING]: OWN }, 'See it with your amounts'],
+    [
+      'point value',
+      {
+        [WALLET]: JSON.stringify({
+          valuations: { MR: 1.3 },
+          cards: [{ id: 'amex-gold' }],
+        }),
+      },
+      'See it with your point values',
+    ],
+  ])(
+    "a holder's own %s lead to /rate, and typical figures aren't shown",
+    async (_name, more, link) => {
+      await open('/cards/amex-gold', { [WALLET]: wallet('amex-gold'), ...more })
+      expect(
+        await page
+          .getByRole('link', { name: link, exact: true })
+          .getAttribute('href'),
+      ).toBe('/rate#fee=amex-gold')
+      expect(
+        await page.locator('.fee-check').filter({ visible: true }).count(),
+      ).toBe(0)
+    },
+  )
 })
