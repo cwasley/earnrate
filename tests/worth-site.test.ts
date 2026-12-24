@@ -203,9 +203,11 @@ describe("Next card's numbers are the engine's", () => {
       let same = 0
       for (const o of [...worth.keep, ...worth.bonus, ...worth.leftOut]) {
         const was = before.offers.find((x) => x.cardId === o.cardId)
-        // Windows in days, and bonuses the bank likely won't give, are the
-        // engine's two changes.
-        if (was?.days != null || was?.ineligible != null) continue
+        // The engine's three changes: windows in days, bonuses the bank
+        // likely won't give, and one that needs exactly the $2,000 a month
+        // typical spending is named as.
+        const exact = rows !== own && was?.spend === 2000 * (was?.months ?? 0)
+        if (was?.days != null || was?.ineligible != null || exact) continue
         expect(o.plan.twoYears, o.cardId).toBe(was?.plan?.twoYears)
         same++
       }

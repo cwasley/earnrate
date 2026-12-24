@@ -62,11 +62,13 @@ export function worthTopHtml(v: CardWorthView, facts: WorthFacts): string {
     facts.offer === null
       ? ''
       : `<p>${esc([`${facts.offer}.`, ...(bonusLine === null ? [] : [bonusLine])].join(' '))}</p>`
-  return `<p class="worth-title" data-verdict="${v.verdict}">${esc(v.title)}</p>${amount}${
+  const line = (text: string | null, className = '') =>
+    text === null ? '' : `<p${className}>${esc(text)}</p>`
+  return `<p class="worth-title" data-verdict="${v.verdict}">${esc(v.title)}</p>${line(v.refusedLine, ' class="worth-refused"')}${amount}${
     facts.assumes === null
       ? ''
       : `<p class="worth-assumes">${esc(facts.assumes)}</p>`
-  }${v.detail === null ? '' : `<p>${esc(v.detail)}</p>`}${barsHtml(v)}${legend}${years}<div class="worth-offer">${offer}${v.refusedLine === null ? '' : `<p class="worth-refused">${esc(v.refusedLine)}</p>`}<p class="fee-note">${esc(ASK_FOR_LINK)}</p></div>`
+  }${line(v.detail)}${barsHtml(v)}${legend}${years}<div class="worth-offer">${offer}${line(v.membershipLine)}<p class="fee-note">${esc(ASK_FOR_LINK)}</p></div>`
 }
 
 export const worthNotesHtml = (v: CardWorthView): string =>

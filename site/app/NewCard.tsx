@@ -241,13 +241,13 @@ function OfferRow({
           <small>{TWO_YEARS_PER}</small>
         </span>
       </button>
+      {o.refused === null ? null : <p class="warn">{o.refused.text}</p>}
       {basis === null ? null : <p class="worth-basis">{basis}</p>}
       <p>{[`${terms}.`, ...offerLines(o)].join(' ')}</p>
       <p class="worth-after">
         <strong>{o.then}</strong>
         {card ? ` · ${shortFeeText(card)}` : ''}
       </p>
-      {o.refused === null ? null : <p class="warn">{o.refused.text}</p>}
       {o.eligibilityNote ? (
         <p class="muted">
           {o.eligibilityNote}
@@ -338,7 +338,11 @@ function FocusCard({
             </span>
           )}
         </div>
+        {view.refusedLine === null ? null : (
+          <p class="warn">{view.refusedLine}</p>
+        )}
         {view.detail === null ? null : <p>{view.detail}</p>}
+        {view.membershipLine === null ? null : <p>{view.membershipLine}</p>}
         <AddLinks cardId={cardId} />
       </li>
     </ol>
@@ -454,10 +458,15 @@ function Yearly({
   )
 }
 
-const needsText = (cardId: string, membersOnly: { cardId: string }[]) => {
+// `fee`: dollars a year, where the amount shown counts it.
+const needsText = (
+  cardId: string,
+  membersOnly: { cardId: string }[],
+  fee = 0,
+) => {
   const id = cards.get(cardId)?.requires_membership
   return id !== undefined && membersOnly.some((m) => m.cardId === cardId)
-    ? `With ${withArticle(membershipName(id))}, which it needs, `
+    ? `With ${withArticle(membershipName(id))}${fee > 0 ? ` (${wholeDollars(fee)} a year)` : ''}, which it needs, `
     : ''
 }
 
@@ -503,16 +512,19 @@ function TwoYears({
   }))
   const top = lists.flatMap((l) => l.top)
   const first = top[0]
+  // The cost only where it's counted: a free membership has none to name.
+  const memberText = (o: WorthComparison['membersOnly'][number]) =>
+    `${shortName(o.cardId)} +${wholeDollars(o.plan.twoYears)}${o.membershipFee > 0 ? ` (${membershipName(o.membership)}, ${wholeDollars(o.membershipFee)} a year)` : ''}`
   const members = (group: 'keep' | 'bonus') => {
     const ranked = lists.find((l) => l.name === group)
     return placedAmong(
       worth.membersOnly.filter(
-        (o) => o.group === group && o.refused === null && o.ineligible === null,
+        (o) => o.group === group && o.ineligible === null,
       ),
       ranked?.offers ?? [],
       ranked?.top.length ?? 0,
       offerOrder,
-    ).map((o) => `${shortName(o.cardId)} +${wholeDollars(o.plan.twoYears)}`)
+    ).map(memberText)
   }
   const every = [
     ...worth.keep,
@@ -538,11 +550,12 @@ function TwoYears({
     <>
       {asked.map((id) => {
         const offer = every.find((o) => o.cardId === id)
+        const needs = needsText(id, worth.membersOnly, offer?.membershipFee)
         return (
           <Fragment key={id}>
-            {needsText(id, worth.membersOnly) === '' ? null : (
+            {needs === '' ? null : (
               <p class="muted">
-                {needsText(id, worth.membersOnly)}
+                {needs}
                 {shortName(id)}:
               </p>
             )}
@@ -579,6 +592,7 @@ function TwoYears({
       {worth.bonus.length === 0 ? null : <h3>{VERDICT_TITLES.bonus}</h3>}
       {list('bonus')}
       <MemberLine items={members('bonus')} per="over two years" />
+      {worth.unlikely.length === 0 ? null : <h3>{VERDICT_TITLES.unlikely}</h3>}
       {list('unlikely')}
       <p class="muted small">
         {OFFERS_MAY_DIFFER} {APPLYING_AFFECTS_CREDIT}

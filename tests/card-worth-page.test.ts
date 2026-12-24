@@ -48,6 +48,7 @@ describe('a card page for a card the visitor does not have', () => {
       'chase-freedom-flex',
       'amex-blue-cash-preferred',
       'amex-platinum',
+      'robinhood-gold-card',
     ]) {
       const html = worthSection(ctx, cardOf(id))
       for (const range of LEVELS) {
@@ -56,7 +57,7 @@ describe('a card page for a card the visitor does not have', () => {
         if (basis === null) throw new Error(id)
         const v = cardWorthView(basis)
         const shown = plain(`<p ${level(html, range, 'data-worth-top')}`)
-        for (const part of [v.title, v.amount, v.detail, v.refusedLine])
+        for (const part of [v.title, v.amount, v.detail, v.membershipLine])
           if (part !== null) expect(shown, id).toContain(part)
         expect(shown).toContain(ASK_FOR_LINK)
         expect(shown.includes(spendingLine(spending))).toBe(range === null)
@@ -83,7 +84,7 @@ describe('a card page for a card the visitor does not have', () => {
                 : null,
           }),
         )
-        expect(words.split(' ').length, card.id).toBeLessThanOrEqual(60)
+        expect(words.split(' ').length, card.id).toBeLessThanOrEqual(62)
         if (v.bonusLine === null || data.offer === null) continue
         const counted = v.earns.some((e) => e.kind === 'bonus')
         if (v.feeLine !== null) {
@@ -112,6 +113,27 @@ describe('a card page for a card the visitor does not have', () => {
         tile.twoYears,
       )
     }
+  })
+
+  test("a card the bank likely won't open leads with that, and isn't green", () => {
+    const wallet = WalletSchema.parse({
+      cards: [{ id: 'chase-freedom-unlimited' }],
+      past_cards: [{ id: 'chase-freedom-flex', bonus_received: '2026-03' }],
+    })
+    const basis = cardWorthBasis(
+      catalog,
+      wallet,
+      'chase-freedom-flex',
+      TODAY,
+      spendingAmounts(catalog, { range: '1000-to-2000' }),
+    )
+    if (basis === null) throw new Error('no answer')
+    const v = cardWorthView(basis)
+    const html = worthTopHtml(v, { offer: null, assumes: null })
+    expect(html).not.toContain('data-verdict="keep"')
+    expect(plain(html)).toMatch(
+      /^Likely not eligible Chase likely won't open this card again before March 2028\. \+\$/,
+    )
   })
 
   test('a held card keeps its yearly fee section, hidden until the wallet says so', () => {
