@@ -133,6 +133,29 @@ export function sameGroup(catalog: Catalog, a: string, b: string): boolean {
   return group !== undefined && group === membership(catalog, b)?.group
 }
 
+// The same for a membership that raises a card's rate only at stores another
+// one's members shop at (Sam's Club Plus at Sam's Club). Kept per catalog:
+// simulations ask thousands of times.
+const upperTiersOf = new WeakMap<Catalog, [upper: string, basic: string][]>()
+
+function upperTiers(catalog: Catalog) {
+  const found =
+    upperTiersOf.get(catalog) ??
+    catalog.cards.flatMap((card) =>
+      card.rules.flatMap(({ match, requires }) => {
+        const upper = requires?.membership
+        const at = match.merchants ?? []
+        return upper === undefined || at.length === 0
+          ? []
+          : catalog.memberships
+              .filter((m) => at.every((id) => m.members_shop_at.includes(id)))
+              .map((m): [string, string] => [upper, m.id])
+      }),
+    )
+  upperTiersOf.set(catalog, found)
+  return found
+}
+
 // The memberships a person has: the ones they've said, plus the one each of
 // their cards can't be held without (a Costco membership for Costco
 // Anywhere). Gates a rule's `requires.membership` as well as fees. Only the
@@ -154,6 +177,9 @@ export function effectiveMemberships(
   if (travel && out.has(travel.executive_reward.membership))
     for (const m of catalog.memberships)
       if (m.members_shop_at.includes(travel.merchant)) out.add(m.id)
+  if (out.size > 0)
+    for (const [upper, basic] of upperTiers(catalog))
+      if (out.has(upper)) out.add(basic)
   return [...out]
 }
 

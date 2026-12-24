@@ -29,7 +29,13 @@ import {
   type ScratchBest,
   type WalletScore,
 } from '../../src/engine/wallet-score.ts'
+import {
+  cardWorthBasis,
+  type CardWorthBasis,
+} from '../../src/engine/offer-worth.ts'
+import type { SpendingAmounts } from '../../src/engine/spending-range.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
+import type { Wallet } from '../../src/schema/wallet.ts'
 import type { LinkScore } from '../report-check.ts'
 
 export type Job = {
@@ -44,11 +50,15 @@ export type Job = {
   // A card not among them to weigh against them, from a card page's "Your
   // cards" link (`#fee=<id>`); null without one.
   check?: string | null
+  // What that card is weighed beside: the saved wallet Next card reads, so
+  // both give the same number.
+  worth?: { wallet: Wallet; spending: SpendingAmounts } | null
 }
 
 export type Part =
   | { part: 'best'; value: BestCards }
   | { part: 'score'; value: WalletScore | null }
+  | { part: 'worth'; value: CardWorthBasis }
   | { part: 'fee'; cardId: string; value: FeeCheckBasis | null }
   | { part: 'next'; value: Addition | null }
   | { part: 'gaps'; value: Gap[] }
@@ -160,16 +170,43 @@ function scoreOptions(
 export function steps(catalog: Catalog, job: Job): (() => Part)[] {
   const { input, today, spending, score } = job
   const ids = input.cards.map((c) => c.id)
-  const fees = [
-    ...(job.check && !ids.includes(job.check) ? [job.check] : []),
-    ...ids,
-  ].filter(
+  const asked = job.check && !ids.includes(job.check) ? job.check : null
+  const fees = ids.filter(
     (id) => (catalog.cards.find((c) => c.id === id)?.annual_fee ?? 0) > 0,
   )
   let wallet: ReturnType<typeof reportWallet>['wallet'] | null = null
   let next: Addition | null = null
   let best: BestCards | null = null
+  const feePart = (cardId: string): Part => {
+    wallet ??= reportWallet(catalog, input, today, spending).wallet
+    const card = catalog.cards.find((c) => c.id === cardId)
+    return {
+      part: 'fee',
+      cardId,
+      value: card
+        ? feeCheckBasis(catalog, card, today, { wallet, spending })
+        : null,
+    }
+  }
   return [
+    ...(asked === null
+      ? []
+      : [
+          (): Part => {
+            const { worth } = job
+            const value = worth
+              ? cardWorthBasis(
+                  catalog,
+                  worth.wallet,
+                  asked,
+                  today,
+                  worth.spending,
+                )
+              : null
+            // One closed to applicants keeps the yearly fee section.
+            return value === null ? feePart(asked) : { part: 'worth', value }
+          },
+        ]),
     () => {
       next = reportNext(catalog, input, today, spending)
       return { part: 'next', value: next }
@@ -192,17 +229,7 @@ export function steps(catalog: Catalog, job: Job): (() => Part)[] {
             ),
           }),
         ]),
-    ...fees.map((cardId) => (): Part => {
-      wallet ??= reportWallet(catalog, input, today, spending).wallet
-      const card = catalog.cards.find((c) => c.id === cardId)
-      return {
-        part: 'fee',
-        cardId,
-        value: card
-          ? feeCheckBasis(catalog, card, today, { wallet, spending })
-          : null,
-      }
-    }),
+    ...fees.map((cardId) => () => feePart(cardId)),
     () => ({
       part: 'gaps',
       value: reportGaps(

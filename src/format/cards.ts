@@ -5,6 +5,7 @@ import {
   type CardDetails,
 } from '../engine/card-details.ts'
 import { effectiveMemberships, membershipName } from '../engine/memberships.ts'
+import { WORTH_TITLE } from '../engine/offer-worth-text.ts'
 import { choiceLabel } from '../engine/wallet-summary.ts'
 import { issuerName } from './card-text.ts'
 import { merchantName, pickName } from '../engine/rule-text.ts'
@@ -13,6 +14,7 @@ import {
   foreignFeeText,
   idsLine,
   listed,
+  lowerFirst,
   money,
   NETWORK_NAMES,
   optionList,
@@ -113,6 +115,9 @@ export function formatCardInfo(
             : `welcome offer: ${noPublishedOffer(issuer)}`,
           `welcome offer history: ${details.offerHigh?.text ?? NO_OFFER_HISTORY}`,
         ]
+      : []),
+    ...(details?.worth
+      ? [`${lowerFirst(WORTH_TITLE)} ${details.worth.text}`]
       : []),
     ...(details?.feeWorth
       ? [`is the fee worth it? ${details.feeWorth.text}`]

@@ -768,12 +768,17 @@
         // Which tab the app opens on (tabFor in site/tabs.ts) and whether
         // cards are saved, before the first paint, so the outline of that
         // tab shows while the app loads (app.css). It reads the saved wallet
-        // and writes nothing. If the app never starts, the page shows as it
+        // and whether monthly spending was given, never how much, and writes
+        // nothing. If the app never starts, the page shows as it
         // would without scripts.
         ;(() => {
           const main = document.currentScript.parentElement
           let saved = false
+          let spends = false
           try {
+            spends =
+              localStorage.getItem('earnrate:spending-range') !== null ||
+              localStorage.getItem('earnrate:spending') !== null
             const w = JSON.parse(localStorage.getItem('earnrate:wallet'))
             saved = Array.isArray(w.cards) && w.cards.length > 0
           } catch {}
@@ -790,10 +795,11 @@
                   ? 'wallet'
                   : 'best'
           if (saved) main.dataset.saved = ''
+          if (spends) main.dataset.spends = ''
           main.dataset.loading = ''
           addEventListener('load', () => {
             if (main.dataset.loading === undefined) return
-            for (const key of ['tab', 'saved', 'loading'])
+            for (const key of ['tab', 'saved', 'spends', 'loading'])
               delete main.dataset[key]
           })
         })()
@@ -940,10 +946,12 @@
               </section>
             </div>
             <div class="frame-body" data-frame="spending">
-              <div class="segments find-mode frame-held">
+              <div class="segments find-mode">
                 <label class="on"
-                  ><span class="frame-text"
+                  ><span class="frame-text frame-held"
                     >A new card for my wallet</span
+                  ><span class="frame-text frame-unheld"
+                    >A new card</span
                   ></label
                 >
                 <label
@@ -952,31 +960,55 @@
                   ></label
                 >
               </div>
-              <p class="muted frame-held-text">
-                <span class="frame-text"
-                  >Your cards earn about $670 a year on this spending.</span
-                >
-              </p>
-              <div class="segments whatif-view frame-held">
-                <span class="frame-segment frame-on"
-                  ><span class="frame-line"></span
-                ></span>
-                <span class="frame-segment"
-                  ><span class="frame-line"></span
-                ></span>
-              </div>
-              <details class="filters spend-edit frame-unheld">
+              <details class="filters spend-edit frame-asking" data-asking open>
                 <summary>
-                  <span class="frame-text frame-basis"
-                    >On typical U.S. spending, about $1,990 a month.</span
+                  <span class="frame-text"
+                    >About how much goes on your cards a month?</span
                   >
-                  <span class="frame-text">Change it</span>
+                </summary>
+                <div class="chips spend-ranges">
+                  <span class="chip"
+                    ><span class="frame-text">Under $500</span></span
+                  >
+                  <span class="chip"
+                    ><span class="frame-text">$500 to $1,000</span></span
+                  >
+                  <span class="chip"
+                    ><span class="frame-text">$1,000 to $2,000</span></span
+                  >
+                  <span class="chip"
+                    ><span class="frame-text">$2,000 to $4,000</span></span
+                  >
+                  <span class="chip"
+                    ><span class="frame-text">Over $4,000</span></span
+                  >
+                  <span class="chip spend-by-category"
+                    ><span class="frame-text">Set it by category</span></span
+                  >
+                </div>
+              </details>
+              <details class="filters spend-edit frame-answered">
+                <summary>
+                  <span class="frame-text">$1,000 to $2,000 a month</span>
                 </summary>
               </details>
-              <section class="results">
-                <h3 class="frame-unheld">
-                  <span class="frame-line frame-heading"></span>
-                </h3>
+              <p class="spend-first frame-unheld">
+                <span class="chip"
+                  ><span class="frame-text"
+                    >I don't have a credit card</span
+                  ></span
+                >
+              </p>
+              <section class="results new-card">
+                <div class="segments whatif-view frame-held">
+                  <span class="frame-segment frame-on"
+                    ><span class="frame-line"></span
+                  ></span>
+                  <span class="frame-segment"
+                    ><span class="frame-line"></span
+                  ></span>
+                </div>
+                <h3><span class="frame-line frame-heading"></span></h3>
                 <ol class="result-list">
                   <li class="result hero">
                     <div class="result-top">
@@ -984,10 +1016,14 @@
                       <span class="frame-art"></span>
                       <span class="result-name"
                         ><strong class="frame-line"></strong
-                        ><span class="muted frame-line frame-short"></span
                       ></span>
                       <span class="rate frame-line frame-rate"></span>
                     </div>
+                    <p>
+                      <span class="frame-line"></span>
+                      <span class="frame-line"></span>
+                    </p>
+                    <p><span class="frame-line frame-short"></span></p>
                   </li>
                   <li class="result">
                     <div class="result-top">
@@ -995,45 +1031,19 @@
                       <span class="frame-art"></span>
                       <span class="result-name"
                         ><strong class="frame-line"></strong
-                        ><span class="muted frame-line frame-short"></span
                       ></span>
                       <span class="rate frame-line frame-rate"></span>
                     </div>
-                  </li>
-                  <li class="result">
-                    <div class="result-top">
-                      <span class="rank"></span>
-                      <span class="frame-art"></span>
-                      <span class="result-name"
-                        ><strong class="frame-line"></strong
-                        ><span class="muted frame-line frame-short"></span
-                      ></span>
-                      <span class="rate frame-line frame-rate"></span>
-                    </div>
+                    <p>
+                      <span class="frame-line"></span>
+                      <span class="frame-line"></span>
+                    </p>
+                    <p><span class="frame-line frame-short"></span></p>
                   </li>
                 </ol>
                 <span class="more frame-more"></span>
-                <p class="muted frame-unheld">
-                  <span class="frame-text"
-                    >With a wireless or home internet account, its card earns
-                    $563 a year.</span
-                  >
-                </p>
               </section>
-              <details class="filters spend-edit frame-held">
-                <summary>
-                  <span class="frame-text frame-basis"
-                    >On typical U.S. spending, about $1,990 a month.</span
-                  >
-                  <span class="frame-text">Change it</span>
-                </summary>
-              </details>
-              <details class="filters frame-unheld">
-                <summary>
-                  <span class="frame-text">Filters and memberships</span>
-                </summary>
-              </details>
-              <details class="filters whatif-more frame-held">
+              <details class="filters whatif-more">
                 <summary>
                   <span class="frame-text"
                     >Can't get cards from some banks? Leave them out</span

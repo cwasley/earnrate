@@ -19,10 +19,10 @@ import {
   simulateAdditions,
   simulateCatalog,
   spendLineFor,
-  typicalSpend,
-  TYPICAL_SPEND_NOTE,
   type SpendLine,
 } from '../engine/simulate.ts'
+import { spendingNote } from '../engine/offer-worth-text.ts'
+import { spendingAmounts } from '../engine/spending-range.ts'
 import {
   formatAdditions,
   formatCatalogSimulation,
@@ -45,6 +45,8 @@ import {
   channelOf,
   dateProblem,
   membershipProblem,
+  monthlyHelp,
+  monthlyOf,
   optionErrorText,
   parseCliArgs,
   paymentOf,
@@ -100,13 +102,15 @@ const SIMULATE_HELP = `Usage: ${CLI_NAME} simulate [<what>=<dollars a month>...]
 Spends this much every month for a year and ranks the cards, and the
 two-card pairs, that earn the most after annual fees. Each <what> is a
 category (groceries, dining, gas, travel, streaming, other) or a store
-(amazon, costco). With no amounts, it uses typical ones for a U.S. household.
+(amazon, costco). With no amounts, it splits --monthly like a typical U.S.
+household's spending, or uses typical amounts.
 
 Examples:
   ${CLI_NAME} simulate groceries=600 dining=300 gas=150 other=1000
   ${CLI_NAME} simulate groceries=600 amazon=150 other=800 --wallet
 
 Options:
+  ${monthlyHelp(26)}
   --wallet                Start from your wallet and rank the cards that would
                           add the most to it, after their fee.
   --cards <ids>           The same, for cards you name instead of your wallet.
@@ -344,6 +348,7 @@ export async function runSimulate(argv: string[], io: Io): Promise<number> {
       allowPositionals: true,
       options: {
         ...FILTER_FLAGS,
+        monthly: { type: 'string' },
         wallet: { type: 'boolean' },
         cards: { type: 'string' },
         start: { type: 'string' },
@@ -368,15 +373,23 @@ export async function runSimulate(argv: string[], io: Io): Promise<number> {
     io.stderr(`${settings}\n`)
     return USAGE_ERROR
   }
-  const typical = positionals.length === 0
-  const spend = typical
-    ? typicalSpend(catalog)
-    : parseSpend(catalog, positionals)
+  const monthly = monthlyOf(values.monthly)
+  if ('problem' in monthly) {
+    io.stderr(`${monthly.problem}\n`)
+    return USAGE_ERROR
+  }
+  const spend = positionals.length === 0 ? [] : parseSpend(catalog, positionals)
   if (typeof spend === 'string') {
     io.stderr(`${spend}\n`)
     return USAGE_ERROR
   }
-  const lines = resolveSpendLines(catalog, spend)
+  const spending = spendingAmounts(catalog, {
+    ...monthly,
+    lines: resolveSpendLines(catalog, spend),
+  })
+  const { lines } = spending.middle
+  const note = spendingNote(spending)
+  const assumed = note === null ? '' : `${note}\n\n`
   const unknown = lines.filter((l) => l.merchant.source === 'none')
   if (unknown.length > 0) {
     io.stderr(
@@ -416,7 +429,7 @@ export async function runSimulate(argv: string[], io: Io): Promise<number> {
     io.stdout(
       values.json
         ? `${JSON.stringify(result, null, 2)}\n`
-        : `${typical ? `${TYPICAL_SPEND_NOTE}\n\n` : ''}${formatAdditions(
+        : `${assumed}${formatAdditions(
             result,
             catalog,
             values.all ?? false,
@@ -438,7 +451,7 @@ export async function runSimulate(argv: string[], io: Io): Promise<number> {
   io.stdout(
     values.json
       ? `${JSON.stringify(result, null, 2)}\n`
-      : `${typical ? `${TYPICAL_SPEND_NOTE}\n\n` : ''}${formatCatalogSimulation(result, catalog, values.all ?? false, { has: effectiveMemberships(catalog, options.memberships, []), today: options.start })}`,
+      : `${assumed}${formatCatalogSimulation(result, catalog, values.all ?? false, { has: effectiveMemberships(catalog, options.memberships, []), today: options.start })}`,
   )
   return 0
 }
