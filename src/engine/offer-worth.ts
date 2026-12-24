@@ -216,10 +216,17 @@ const paidBy = (catalog: Catalog, wallet: Wallet, spending: SpendingAmounts) =>
 const membershipFeeOf = (catalog: Catalog, card: Card, paid: Set<string>) =>
   sum(membershipCosts(catalog, [card], paid).map((m) => m.annualFee))
 
-const membershipLineOf = (catalog: Catalog, card: Card, fee: number) =>
-  fee > 0 && card.requires_membership !== undefined
-    ? membershipCounted(membershipText(catalog, card.requires_membership))
-    : null
+const membershipLineOf = (
+  catalog: Catalog,
+  card: Card,
+  paid: Set<string>,
+  fee: number,
+) => {
+  const id = missingMembership(card, paid)
+  if (id === null) return null
+  const needs = membershipText(catalog, id)
+  return fee > 0 ? membershipCounted(needs) : `Needs ${needs}.`
+}
 
 // A card's plan at each amount, its bonus counted by the low one's rule and
 // a membership it needs (`membershipFee`) like a fee, both years.
@@ -519,10 +526,8 @@ export type CardWorthBasis = {
     yearly: number // the tile's figure
     membership: string | null // free for a trial, then paid for
   }[]
-  // The membership the card needs that the person hasn't given: valued for a
-  // member, less its cost.
-  membership: string | null
-  // Names it and its yearly cost; null when it's free or theirs already.
+  // Names a membership the card needs that the person hasn't given, with its
+  // yearly cost if it has one: valued for a member, less that cost.
   membershipLine: string | null
   eligibility: OfferEligibility
   refused: CardRefusal | null // the bank likely won't open it for this person
@@ -643,8 +648,7 @@ export function cardWorthBasis(
         },
       ]
     }),
-    membership: missingMembership(card, paid),
-    membershipLine: membershipLineOf(catalog, card, membershipFee),
+    membershipLine: membershipLineOf(catalog, card, paid, membershipFee),
     eligibility,
     refused: cardRefusal(catalog, history ?? wallet, cardId, today),
     notes: [
@@ -677,8 +681,8 @@ export type CardWorthView = {
   // "Chase likely won't open this card again before March 2028." Set with the
   // `unlikely` verdict and no other: show it first, right under the title.
   refusedLine: string | null
-  // "Needs a Robinhood Gold membership ($50 a year), counted as a fee."
-  // Already in `sentence`.
+  // "Needs a Robinhood Gold membership ($50 a year), counted as a fee.",
+  // "Needs a USAA membership." Already in `sentence`.
   membershipLine: string | null
   credits: {
     summary: string // "3 of 11 · $900/yr"

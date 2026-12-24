@@ -330,7 +330,7 @@ function FocusCard({
             <strong>{shortName(cardId)}</strong>
             <span class="muted">
               {view === null ? '' : `${view.title} · `}
-              {feeLabel(cardId)}
+              {feeLabel(cardId, { membership: false })}
             </span>
           </span>
           {view === null || view.amount === null ? null : (
@@ -550,7 +550,11 @@ function TwoYears({
     <>
       {asked.map((id) => {
         const offer = every.find((o) => o.cardId === id)
-        const needs = needsText(id, worth.membersOnly, offer?.membershipFee)
+        // FocusCard names the membership itself.
+        const needs =
+          offer && offer.group !== null
+            ? needsText(id, worth.membersOnly, offer.membershipFee)
+            : ''
         return (
           <Fragment key={id}>
             {needs === '' ? null : (

@@ -234,7 +234,7 @@ export function worthSentence(p: {
   bonusUnlikely: boolean
   // The bank likely won't open the card at all: said first, as the verdict.
   refused: string | null
-  membership: string | null // membershipCounted's line
+  membership: string | null // the line naming one it needs
 }): string {
   const unlikely = p.refused === null && p.bonusUnlikely
   const last =

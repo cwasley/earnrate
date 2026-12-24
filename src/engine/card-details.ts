@@ -43,7 +43,6 @@ import {
   YOUR_SAVED_VALUE,
 } from './text.ts'
 import type { CardInfo } from './setup.ts'
-import { membershipText } from './memberships.ts'
 import { currencyValuation } from './valuation.ts'
 import { headlineRates } from './wallet-summary.ts'
 import { EMPTY_WALLET } from './transient.ts'
@@ -239,10 +238,6 @@ export function cardWorthAnswer(
           `Its bonus: ${offerShortTerms(withOfferDays(catalog, card.id, offer), currencyName(catalog, card.currency))}. ${bonus}`,
         ]),
     ...(eligibilityNote === null ? [] : [eligibilityNote]),
-    // The sentence names a paid one, with what it counts for it.
-    ...(basis.membership === null || view.membershipLine !== null
-      ? []
-      : [`Needs ${membershipText(catalog, basis.membership)}.`]),
     ...(counted.length > 0
       ? [
           `Counts these over two years: ${listed(counted.map((t) => `${t.name} ${wholeDollars(t.twoYears)}${t.needs === null ? '' : ` (${lowerFirst(t.needs)})`}`))}. No other credits or free nights.`,

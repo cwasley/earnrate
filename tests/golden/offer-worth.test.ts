@@ -790,7 +790,7 @@ describe('#67 is this card worth it for me', () => {
   )
 
   goldenTest(
-    '#67v a paid membership a card needs is counted as a fee and named, unless the person has it already',
+    '#67v a membership a card needs is named, and a paid one counted as a fee, unless the person has it already',
     () => {
       const needs = (id: string, membership: string) =>
         made(id, { base_rate: 3, requires_membership: membership })
@@ -815,7 +815,12 @@ describe('#67 is this card worth it for me', () => {
         membershipLine: line('Costco', '$65'),
       })
       const counted = { twoYears: 270, fees: 0, membershipLine: null }
-      expect(pageOf(from, quicksilver, 'union')).toMatchObject(counted)
+      const free = 'Needs a Navy Federal Credit Union membership.'
+      const union = pageOf(from, quicksilver, 'union')
+      expect(union).toMatchObject({ ...counted, membershipLine: free })
+      expect(union.sentence.endsWith(` ${free}`)).toBe(true)
+      const inUnion = { ...quicksilver, memberships: ['navy-federal'] }
+      expect(pageOf(from, inUnion, 'union')).toMatchObject(counted)
 
       const saved = { ...quicksilver, memberships: ['robinhood-gold'] }
       expect(pageOf(from, saved, 'gold')).toMatchObject(counted)
