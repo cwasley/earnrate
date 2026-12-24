@@ -8,8 +8,9 @@ import { currencyName, listed, shortCardName, wholeDollars } from './text.ts'
 
 // What the pill's color stands for: `brand` is one airline's, hotel's or
 // cruise line's points, `travel` a bank's that move to them, `store` rewards
-// or a card for one store, `points` any other. `fee` and `note` are gray.
-export type EarnKind = 'cash' | 'travel' | 'brand' | 'store' | 'points'
+// or a card for one store, `points` any other. `none` (a card that earns
+// nothing), `fee` and `note` are gray.
+export type EarnKind = 'cash' | 'travel' | 'brand' | 'store' | 'points' | 'none'
 export type CardPill = { kind: EarnKind | 'fee' | 'note'; text: string }
 
 type Program = { kind: EarnKind; says: string }
@@ -82,6 +83,12 @@ function programsOf(catalog: Catalog): Map<string, Program> {
 }
 
 function earns(catalog: Catalog, card: Card): CardPill {
+  if (
+    card.base_rate === 0 &&
+    card.rules.length === 0 &&
+    card.milestones.length === 0
+  )
+    return { kind: 'none', text: 'No rewards' }
   if (card.only_at) {
     const { card_pills, brand_only } = catalog.perks ?? {}
     const at =

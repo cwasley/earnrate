@@ -13,7 +13,8 @@ const card = (id: string) => {
   if (!found) throw new Error(`no card ${id}`)
   return found
 }
-const EARNS = ['cash', 'travel', 'brand', 'store', 'points']
+const COLORED = ['cash', 'travel', 'brand', 'store', 'points']
+const EARNS = [...COLORED, 'none']
 const said = (pills: CardPill[]) => pills.map((p) => p.text)
 const pills = catalog.cards.map((c) => ({ c, pills: cardPills(catalog, c) }))
 const noted = pills.flatMap(({ c, pills }) =>
@@ -37,11 +38,12 @@ describe('every card', () => {
       counts[kind] = (counts[kind] ?? 0) + 1
     }
     expect(counts).toEqual({
-      cash: 56,
+      cash: 55,
       travel: 21,
       brand: 53,
       store: 16,
       points: 9,
+      none: 1,
     })
   })
 
@@ -89,7 +91,7 @@ describe('every card', () => {
       'usaa-rewards': 'Points',
     }
     for (const { c, pills: p } of pills) {
-      if (c.only_at) continue
+      if (c.only_at || p[0]?.kind === 'none') continue
       expect(p[0]?.text, `${c.id} (${c.currency})`).toBe(says[c.currency])
     }
   })
@@ -149,6 +151,18 @@ test('a store card names where it works', () => {
     'td-bank-target-circle-card': 'Only at Target',
     'tjx-rewards-credit-card': 'Only at TJX stores',
   })
+})
+
+test('a card whose data has nothing it earns says so in gray', () => {
+  const none = pills.filter(({ pills: p }) => p[0]?.kind === 'none')
+  expect(none.map(({ c }) => c.id)).toEqual([
+    'caltech-efcu-platinum-mastercard',
+  ])
+  expect(none.map(({ pills: p }) => said(p))).toEqual([
+    ['No rewards', 'No annual fee', 'Caltech EFCU members'],
+  ])
+  const paid = { ...card('caltech-efcu-platinum-mastercard'), base_rate: 1 }
+  expect(said(cardPills(catalog, paid))[0]).toBe('Cash back')
 })
 
 test('a third pill says a business card its name hides, or who can have it', () => {
@@ -266,7 +280,7 @@ describe('site/app/pills.css', () => {
         m[2] ?? '',
       ]),
     )
-    const kinds = [...EARNS, 'gray']
+    const kinds = [...COLORED, 'gray']
     expect(vars.size).toBe(kinds.length * 2)
     for (const surface of surfaces)
       for (const kind of kinds) {
@@ -280,7 +294,7 @@ describe('site/app/pills.css', () => {
   })
 
   test('colors every kind, and nothing in it looks or acts like a button', () => {
-    for (const kind of EARNS)
+    for (const kind of COLORED)
       expect(css).toContain(
         `.card-pill[data-kind='${kind}'] {\n  background: var(--pill-${kind});\n  color: var(--pill-${kind}-text);\n}`,
       )
