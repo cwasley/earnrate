@@ -303,7 +303,8 @@ function thingAt(
 
 // A payment many banks don't count as a purchase, typed by itself or with
 // what it's for: "venmo", "venmo to my landlord", "lottery tickets". With
-// anything else after the name it's another business.
+// anything else after the name it's another business. A store found in the
+// same words doesn't change what's paid: "espn bet", "usps money order".
 function cashLike(
   catalog: Catalog,
   found: MerchantResolution,
@@ -312,33 +313,63 @@ function cashLike(
   const terms = catalog.purchaseTerms?.cash_like
   if (!terms || (found.source !== 'none' && found.merchantId === null))
     return null
-  const text = typed
-    .replace(LEAD, '')
-    .replace(NEARBY, '')
-    .replace(/^(\S+)\.com\b/, '$1')
-  for (const { id, what, plural, names, stores } of terms.kinds) {
+  const whole = typed.replace(NEARBY, '')
+  const text = whole.replace(LEAD, '').replace(/^(\S+)\.com\b/, '$1')
+  const isStore = knownStore(catalog, typed, true) !== null
+  // Whether only words that leave the name's meaning follow it.
+  const follows = (rest: string, place: boolean) => {
+    const next = rest.split(' ').find((w) => !terms.after.includes(w))
+    return (
+      rest === '' ||
+      next === undefined ||
+      (place && /^(?:to|for|from|at|on|in|via|through)$/.test(next))
+    )
+  }
+  for (const kind of terms.kinds) {
     const said = {
       category: 'other',
       confidence: 'low' as const,
-      cashLike: { kind: id, what, ...(plural && { plural }) },
+      cashLike: {
+        kind: kind.id,
+        what: kind.what,
+        ...(kind.plural && { plural: kind.plural }),
+      },
     }
-    if (found.merchantId !== null) {
-      if (stores.includes(found.merchantId)) return { ...found, ...said }
-      continue
-    }
-    const name = names.find((n) => {
+    if (found.merchantId !== null && kind.stores.includes(found.merchantId))
+      return { ...found, ...said }
+    if (isStore) continue
+    const name = kind.names.find((n) => {
       const key = normalizeMerchantName(n)
-      if (!` ${text} `.startsWith(`${key} `, 1)) return false
-      const rest = text.slice(key.length).trim().split(' ')
-      const next = rest.findIndex((w) => !terms.after.includes(w))
+      const sold = kind.at_stores.includes(n)
+      if (` ${text} `.startsWith(` ${key} `))
+        return follows(
+          text.slice(key.length).trim(),
+          found.merchantId === null || sold,
+        )
+      const at = sold ? ` ${whole} `.indexOf(` ${key} `) : -1
       return (
-        rest[0] === '' ||
-        next === -1 ||
-        /^(?:to|for|from|at|on|in|via|through)$/.test(rest[next] ?? '')
+        at > 0 &&
+        follows(whole.slice(at + key.length).trim(), false) &&
+        storeFirst(catalog, whole.slice(0, at).trim())?.rest === ''
       )
     })
     if (name !== undefined)
-      return { ...found, ...said, resolvedName: name, source: 'override' }
+      return {
+        ...found,
+        ...said,
+        merchantId: null,
+        resolvedName: name,
+        likelyMcc: null,
+        accepts: null,
+        ambiguity: null,
+        // A store's own, unless the words typed say how it's paid.
+        channel:
+          found.merchantId === null || found.channelWords
+            ? found.channel
+            : null,
+        bookedVia: [],
+        source: 'override',
+      }
   }
   return null
 }

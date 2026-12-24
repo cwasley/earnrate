@@ -24,6 +24,7 @@ cash_like:
           Money transfer,
           Wire transfer,
         ]
+      at_stores: [Western Union, MoneyGram, Money transfer, Wire transfer]
     - id: betting
       what: Betting
       names:
@@ -42,17 +43,18 @@ cash_like:
           Gambling,
           Casino,
           Casino chips,
-          Lottery,
-          Lotto,
-          Powerball,
-          Mega Millions,
-          Scratch-offs,
         ]
       stores: [fanatics-sportsbook]
+    - id: lottery
+      what: Lottery tickets
+      plural: true
+      names: [Lottery, Lotto, Powerball, Mega Millions, Scratch-offs]
+      at_stores: [Lottery, Lotto, Powerball, Mega Millions, Scratch-offs]
     - id: money-orders
       what: Money orders
       plural: true
       names: [Money order, Money orders]
+      at_stores: [Money order, Money orders]
     - id: crypto
       what: Crypto
       names: [Coinbase, Crypto, Cryptocurrency, Bitcoin, Ethereum, Binance]
@@ -75,7 +77,8 @@ cash_like:
       exchange,
     ]
   # Cards whose terms say these payments earn nothing, by the kinds each quote
-  # names. A card not listed keeps its rate, unsure.
+  # names. A card not listed keeps its rate, unsure. Atmos Rewards Summit isn't
+  # listed for lottery tickets: its terms name only those bought abroad.
   # TODO: cards whose terms leave out "cash advances" or "cash equivalents"
   # without naming these (Capital One, Discover, SoFi, Synchrony's, Citi's
   # AAdvantage, Costco and Best Buy); Amex on betting, money orders and
@@ -188,8 +191,11 @@ cash_like:
           quote: 'Cash Equivalent (foreign currency, money orders, wire transfers, travelers checks'
           kinds: [money-orders]
         - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2
-          quote: 'or person-to-person money transfers, bets'
-          kinds: [sending-money]
+          quote: 'or person-to-person money transfers, bets, lottery tickets purchased outside the United States, casino gaming chips, cryptocurrency to the extent accepted'
+          kinds: [sending-money, betting, crypto]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2
+          quote: 'not considered purchases and will not earn points: Balance Transfers and Cash Advances'
+          kinds: [sending-money, betting, money-orders, crypto]
     - card: barclays-carnival-rewards-mastercard
       evidence:
         - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
@@ -197,7 +203,7 @@ cash_like:
           kinds: [money-orders]
         - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
           quote: 'peer to peer payment app transactions and lottery tickets), fees, interest charges and unauthorized/fraudulent purchases are not considered Net Purchases'
-          kinds: [sending-money, betting]
+          kinds: [sending-money, lottery]
     - card: barclays-jetblue-plus
       evidence:
         - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
@@ -205,7 +211,16 @@ cash_like:
           kinds: [money-orders]
         - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
           quote: 'peer to peer payment app transactions and lottery tickets), fees, interest charges and unauthorized/fraudulent purchases are not considered Net Purchases'
-          kinds: [sending-money, betting]
+          kinds: [sending-money, lottery]
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+          quote: 'wagers and other betting transactions, wire transfers and other similar transactions are treated as cash advances'
+          kinds: [betting]
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+          quote: 'Balance transfers, cash advances (including cash equivalent transactions such as, but not limited to, the use of'
+          kinds: [betting]
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+          quote: 'fees, interest charges and unauthorized/fraudulent purchases are not considered Net Purchases and do not earn'
+          kinds: [betting]
     - card: barclays-princess-rewards-visa
       evidence:
         - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250
@@ -213,7 +228,16 @@ cash_like:
           kinds: [money-orders]
         - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250
           quote: 'peer to peer payment app transactions and lottery tickets), fees, interest charges and unauthorized/fraudulent purchases are not considered Net Purchases'
-          kinds: [sending-money, betting]
+          kinds: [sending-money, lottery]
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250
+          quote: 'wagers and other betting transactions, wire transfers and other similar transactions are treated as cash advances'
+          kinds: [betting]
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250
+          quote: 'Balance transfers, cash advances (including cash equivalent transactions such as, but not limited to, the use of'
+          kinds: [betting]
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250
+          quote: 'fees, interest charges and unauthorized/fraudulent purchases are not considered Net Purchases and do not earn'
+          kinds: [betting]
     - card: barclays-wyndham-rewards-earner
       evidence:
         - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
@@ -221,7 +245,16 @@ cash_like:
           kinds: [money-orders]
         - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
           quote: 'peer to peer payment app transactions and lottery tickets), fees, interest charges and unauthorized/fraudulent purchases are not considered Net Purchases'
-          kinds: [sending-money, betting]
+          kinds: [sending-money, lottery]
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
+          quote: 'wagers and other betting transactions, wire transfers and other similar transactions are treated as cash advances'
+          kinds: [betting]
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
+          quote: 'Balance transfers, cash advances (including cash equivalent transactions such as, but not limited to, the use of'
+          kinds: [betting]
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
+          quote: 'fees, interest charges and unauthorized/fraudulent purchases are not considered Net Purchases and do not earn'
+          kinds: [betting]
     - card: bilt-blue
       evidence:
         - url: https://www.bilt.com/terms/bilt-card-offer-terms
@@ -232,7 +265,7 @@ cash_like:
           kinds: [crypto]
         - url: https://www.bilt.com/terms/bilt-card-offer-terms
           quote: 'lottery tickets, casino gaming chips, race track wagers or similar betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.bilt.com/terms/bilt-card-offer-terms
           quote: 'travelers checks, money orders, wire transfers or similar cash-like transactions'
           kinds: [money-orders]
@@ -246,7 +279,7 @@ cash_like:
           kinds: [crypto]
         - url: https://www.bilt.com/terms/bilt-card-offer-terms
           quote: 'lottery tickets, casino gaming chips, race track wagers or similar betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.bilt.com/terms/bilt-card-offer-terms
           quote: 'travelers checks, money orders, wire transfers or similar cash-like transactions'
           kinds: [money-orders]
@@ -260,7 +293,7 @@ cash_like:
           kinds: [crypto]
         - url: https://www.bilt.com/terms/bilt-card-offer-terms
           quote: 'lottery tickets, casino gaming chips, race track wagers or similar betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.bilt.com/terms/bilt-card-offer-terms
           quote: 'travelers checks, money orders, wire transfers or similar cash-like transactions'
           kinds: [money-orders]
@@ -271,10 +304,13 @@ cash_like:
           kinds: [sending-money]
         - url: https://d.comenity.net/legaldocs/breadcashback/legal-documents/cca
           quote: 'lottery tickets, money orders, foreign currency, gift cards or similar items'
-          kinds: [betting, money-orders]
+          kinds: [lottery, money-orders]
+        - url: https://d.comenity.net/legaldocs/breadcashback/legal-documents/cca
+          quote: 'make any other transaction the merchant codes as a cash advance, money transfer or gambling'
+          kinds: [betting]
         - url: https://d.comenity.net/breadcashback/common/Legal/RewardsTermsAndConditionsDisclosure.xhtml
           quote: 'balance transfers, cash advances, transactions treated similar to cash advances'
-          kinds: [betting, money-orders]
+          kinds: [betting, lottery, money-orders]
     - card: chase-aer-lingus
       evidence:
         - url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
@@ -282,7 +318,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -293,7 +329,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -304,7 +340,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/travel-credit-cards/avios/british-airways
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/travel-credit-cards/avios/british-airways
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -315,7 +351,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -326,7 +362,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -337,7 +373,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -348,7 +384,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.chase.com/freedomflex/rewardsagreement
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.chase.com/freedomflex/rewardsagreement
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -359,7 +395,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.chase.com/freedomrise/rewardsagreement
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.chase.com/freedomrise/rewardsagreement
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -370,7 +406,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.chase.com/freedomunlimited/rewardsagreement
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.chase.com/freedomunlimited/rewardsagreement
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -381,7 +417,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -392,7 +428,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -403,7 +439,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/business-credit-cards/IHG/business
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/business-credit-cards/IHG/business
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -414,7 +450,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -425,7 +461,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -436,7 +472,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.chase.com/inkbusinesscash/rewardsagreement
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.chase.com/inkbusinesscash/rewardsagreement
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -447,7 +483,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.chase.com/inkbusinesspreferred/rewardsagreement
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.chase.com/inkbusinesspreferred/rewardsagreement
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -458,7 +494,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.chase.com/inkbusinesspremier/rewardsagreement
           quote: 'lottery tickets, casino gaming chips, race track'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.chase.com/inkbusinesspremier/rewardsagreement
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -469,7 +505,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.chase.com/inkbusinessunlimited/rewardsagreement
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.chase.com/inkbusinessunlimited/rewardsagreement
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -480,7 +516,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.chase.com/marriottboldcard/rewardsagreement
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.chase.com/marriottboldcard/rewardsagreement
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -491,7 +527,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -502,7 +538,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.chase.com/marriottbountifulcard/rewardsagreement
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.chase.com/marriottbountifulcard/rewardsagreement
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -513,7 +549,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.chase.com/amazon/rewardsagreement
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.chase.com/amazon/rewardsagreement
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -524,7 +560,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -535,7 +571,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -546,7 +582,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/business-credit-cards/southwest/performance-business
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/business-credit-cards/southwest/performance-business
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -557,7 +593,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -568,7 +604,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -579,7 +615,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/business-credit-cards/southwest/premier-business
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/business-credit-cards/southwest/premier-business
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -590,7 +626,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -601,7 +637,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.chase.com/unitedbusinesscard/rewardsagreement
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.chase.com/unitedbusinesscard/rewardsagreement
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -612,7 +648,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
           quote: 'lottery tickets, casino gaming chips, racetrack wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
           quote: "traveler's checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency"
           kinds: [money-orders, crypto]
@@ -623,7 +659,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.chase.com/unitedclubbusinesscard/rewardsagreement
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.chase.com/unitedclubbusinesscard/rewardsagreement
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -634,7 +670,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -645,7 +681,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.chase.com/unitedgatewaycard/rewardsagreement
           quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.chase.com/unitedgatewaycard/rewardsagreement
           quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
           kinds: [money-orders, crypto]
@@ -656,7 +692,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
           quote: 'lottery tickets, casino gaming chips, racetrack wagers, or similar offline and online betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
           quote: "traveler's checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency"
           kinds: [money-orders, crypto]
@@ -664,12 +700,12 @@ cash_like:
       evidence:
         - url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
           quote: 'lottery tickets, casino gaming chips, race track wagers or similar betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
     - card: chase-world-of-hyatt-business
       evidence:
         - url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
           quote: 'lottery tickets, casino gaming chips, race track wagers or similar betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
     - card: citi-custom-cash
       evidence:
         - url: https://www.thankyou.com/ccterms
@@ -677,7 +713,7 @@ cash_like:
           kinds: [money-orders]
         - url: https://www.thankyou.com/ccterms
           quote: 'Lottery tickets, gaming chips and similar betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
     - card: citi-double-cash
       evidence:
         - url: https://www.thankyou.com/dcterms
@@ -685,7 +721,7 @@ cash_like:
           kinds: [money-orders]
         - url: https://www.thankyou.com/dcterms
           quote: 'lottery tickets and gaming chips (and similar betting transactions)'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.thankyou.com/dcterms
           quote: 'loads or reloads of balances on gift cards or prepaid cards or cash equivalents, person-to- person payments'
           kinds: [sending-money]
@@ -696,7 +732,7 @@ cash_like:
           kinds: [money-orders]
         - url: https://online.citi.com/US/nga/cards/displayterms?app=UNSOL&HKOP=694a2bccaa4fab7c7710d9d9f1f36fbac5552a971559393761b722e87102c50f
           quote: 'lottery tickets, gaming chips (and similar betting transactions) do not earn ThankYou Points'
-          kinds: [betting]
+          kinds: [betting, lottery]
     - card: citi-strata-elite
       evidence:
         - url: https://www.thankyou.com/terms
@@ -704,7 +740,7 @@ cash_like:
           kinds: [money-orders]
         - url: https://www.thankyou.com/terms
           quote: 'Lottery tickets, gaming chips and similar betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
     - card: citi-strata-premier
       evidence:
         - url: https://www.thankyou.com/terms
@@ -712,17 +748,17 @@ cash_like:
           kinds: [money-orders]
         - url: https://www.thankyou.com/terms
           quote: 'Lottery tickets, gaming chips and similar betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
     - card: fidelity-rewards-visa-signature
       evidence:
         - url: https://online1.elancard.com/pdap/terms?locationCode=24193&offerId=5W8QWVRP5M&sourceCode=88155&st=y
           quote: 'money orders, foreign cash transactions, betting transactions, lottery tickets'
-          kinds: [betting, money-orders]
+          kinds: [betting, lottery, money-orders]
     - card: navy-federal-cash-rewards
       evidence:
         - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
           quote: 'cash-equivalent transactions such as gambling, purchases from securities brokers and dealers (including prediction markets), money orders'
-          kinds: [betting, money-orders]
+          kinds: [betting, lottery, money-orders]
         - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
           quote: 'person-to-person money transfers through third-party services'
           kinds: [sending-money]
@@ -730,7 +766,7 @@ cash_like:
       evidence:
         - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
           quote: 'cash-equivalent transactions such as gambling, purchases from securities brokers and dealers (including prediction markets), money orders'
-          kinds: [betting, money-orders]
+          kinds: [betting, lottery, money-orders]
         - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
           quote: 'person-to-person money transfers through third-party services'
           kinds: [sending-money]
@@ -738,7 +774,7 @@ cash_like:
       evidence:
         - url: https://www.navyfederal.org/loans-cards/credit-cards/more-rewards.html
           quote: 'cash-equivalent transactions such as gambling, purchases from securities brokers and dealers (including prediction markets), money orders'
-          kinds: [betting, money-orders]
+          kinds: [betting, lottery, money-orders]
         - url: https://www.navyfederal.org/loans-cards/credit-cards/more-rewards.html
           quote: 'person-to-person money transfers through third-party services'
           kinds: [sending-money]
@@ -749,12 +785,12 @@ cash_like:
           kinds: [money-orders]
         - url: https://www.onepay.com/legal/onepay-rewards-terms
           quote: 'lottery tickets, casino gaming chips, racetrack wagers or similar betting transactions'
-          kinds: [betting]
+          kinds: [betting, lottery]
     - card: robinhood-gold-card
       evidence:
         - url: https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/
           quote: 'Money orders Wire transfers Lottery tickets and gaming chips (and similar betting transactions)'
-          kinds: [money-orders, betting]
+          kinds: [money-orders, betting, lottery]
         - url: https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/
           quote: 'prepaid cards, or other cash equivalents Person-to-person payments'
           kinds: [sending-money]
@@ -768,7 +804,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
           quote: 'lottery tickets, casino gaming, race track wagers, sports betting including online activity'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
           quote: 'Purchases of gift cards or cryptocurrency'
           kinds: [crypto]
@@ -782,7 +818,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
           quote: 'lottery tickets, casino gaming, race track wagers, sports betting including online activity'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
           quote: 'Purchases of gift cards or cryptocurrency'
           kinds: [crypto]
@@ -796,7 +832,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
           quote: 'lottery tickets, casino gaming, race track wagers, sports betting including online activity'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
           quote: 'Purchases of gift cards or cryptocurrency'
           kinds: [crypto]
@@ -810,7 +846,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
           quote: 'lottery tickets, casino gaming, race track wagers, sports betting including online activity'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
           quote: 'Purchases of gift cards or cryptocurrency'
           kinds: [crypto]
@@ -824,7 +860,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
           quote: 'lottery tickets, casino gaming, race track wagers, sports betting including online activity'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
           quote: 'Purchases of gift cards or cryptocurrency'
           kinds: [crypto]
@@ -838,7 +874,7 @@ cash_like:
           kinds: [sending-money]
         - url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
           quote: 'lottery tickets, casino gaming, race track wagers, sports betting including online activity'
-          kinds: [betting]
+          kinds: [betting, lottery]
         - url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
           quote: 'Purchases of gift cards or cryptocurrency'
           kinds: [crypto]
@@ -846,32 +882,32 @@ cash_like:
       evidence:
         - url: https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=18569&offerId=8BB5BD89H1&sourceCode=88416&page=terms
           quote: 'money orders, foreign cash transactions, betting transactions, and lottery tickets'
-          kinds: [betting, money-orders]
+          kinds: [betting, lottery, money-orders]
     - card: usbank-altitude-go
       evidence:
         - url: https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=18569&offerId=HQWRM3D57Q&sourceCode=88268&page=terms
           quote: 'money orders, foreign cash transactions, betting transactions, and lottery tickets'
-          kinds: [betting, money-orders]
+          kinds: [betting, lottery, money-orders]
     - card: usbank-amazon-business
       evidence:
         - url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
           quote: 'money orders, foreign cash transactions, betting transactions, and lottery tickets'
-          kinds: [betting, money-orders]
+          kinds: [betting, lottery, money-orders]
     - card: usbank-amazon-prime-business
       evidence:
         - url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
           quote: 'money orders, foreign cash transactions, betting transactions, and lottery tickets'
-          kinds: [betting, money-orders]
+          kinds: [betting, lottery, money-orders]
     - card: usbank-cash-plus
       evidence:
         - url: https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=8069&offerId=WRH8D23H2R&sourceCode=88256&page=terms
           quote: 'money orders, foreign cash transactions, betting transactions, and lottery tickets'
-          kinds: [betting, money-orders]
+          kinds: [betting, lottery, money-orders]
     - card: usbank-smartly
       evidence:
         - url: https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=8069&offerId=36672BDX52&sourceCode=87869&page=terms
           quote: 'money orders, foreign cash transactions, betting transactions, and lottery tickets'
-          kinds: [betting, money-orders]
+          kinds: [betting, lottery, money-orders]
     - card: wells-fargo-active-cash
       evidence:
         - url: https://creditcards.wellsfargo.com/active-cash-credit-card/
@@ -879,7 +915,7 @@ cash_like:
           kinds: [sending-money, money-orders, crypto]
         - url: https://creditcards.wellsfargo.com/active-cash-credit-card/
           quote: 'bets or wagers transmitted over the internet, casino gaming chips, lottery tickets or off-track wagers'
-          kinds: [betting]
+          kinds: [betting, lottery]
     - card: wells-fargo-autograph
       evidence:
         - url: https://creditcards.wellsfargo.com/autograph-visa-credit-card/
@@ -887,7 +923,7 @@ cash_like:
           kinds: [sending-money, money-orders, crypto]
         - url: https://creditcards.wellsfargo.com/autograph-visa-credit-card/
           quote: 'bets or wagers transmitted over the internet, casino gaming chips, lottery tickets or off-track wagers'
-          kinds: [betting]
+          kinds: [betting, lottery]
     - card: wells-fargo-autograph-journey
       evidence:
         - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
@@ -895,7 +931,7 @@ cash_like:
           kinds: [sending-money, money-orders, crypto]
         - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
           quote: 'bets or wagers transmitted over the internet, casino gaming chips, lottery tickets or off-track wagers'
-          kinds: [betting]
+          kinds: [betting, lottery]
 
 # Kinds of purchase a card's welcome offer doesn't count.
 bonus_leaves_out:

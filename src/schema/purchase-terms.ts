@@ -9,13 +9,15 @@ import { PerkEvidence } from './perks.ts'
 // card's checked date.
 
 // Payments many banks don't count as a purchase. `names` are what people
-// type; `stores` are merchants in the data that sell only this. `what`
-// starts a sentence, and `plural` picks its verb.
+// type, `at_stores` those a store also sells ("usps money order"; "target
+// venmo" can be paying with it), and `stores` merchants in the data that sell
+// only this. `what` starts a sentence, and `plural` picks its verb.
 const CashLikeKind = z.strictObject({
   id: KebabId,
   what: z.string().min(1),
   plural: z.literal(true).optional(),
   names: z.array(z.string().min(1)).min(1),
+  at_stores: z.array(z.string().min(1)).default([]),
   stores: z.array(KebabId).default([]),
 })
 

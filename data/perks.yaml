@@ -3051,6 +3051,66 @@ purchase_words:
             quote: 'prepaid cards, gift cards, person-to-person payments'
           - url: https://www.bilt.com/terms/bilt-card-offer-terms
             quote: 'do not earn Bilt Points or Bilt Cash: Balance transfers'
+      - card: navy-federal-cash-rewards
+        evidence:
+          - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
+            quote: 'money orders, gift cards, prepaid cards, and person-to-person money transfers through third-party services'
+          - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
+            quote: 'cashRewards credit cards earn 1.5% cash back per dollar spent on eligible purchases.'
+          - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
+            quote: 'Eligible purchases include purchases of goods and services, minus returns and credits, and exclude fees, interest, balance transfers'
+      - card: navy-federal-cash-rewards-plus
+        evidence:
+          - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
+            quote: 'money orders, gift cards, prepaid cards, and person-to-person money transfers through third-party services'
+          - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
+            quote: 'cashRewards Plus credit cards earn 2% cash back per dollar spent on eligible purchases.'
+          - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
+            quote: 'Eligible purchases include purchases of goods and services, minus returns and credits, and exclude fees, interest, balance transfers'
+      - card: navy-federal-more-rewards-amex
+        evidence:
+          - url: https://www.navyfederal.org/loans-cards/credit-cards/more-rewards.html
+            quote: 'money orders, gift cards, prepaid cards, and person-to-person money transfers through third-party services'
+          - url: https://www.navyfederal.org/loans-cards/credit-cards/more-rewards.html
+            quote: 'and 1 point for every $1 of other eligible purchases.'
+          - url: https://www.navyfederal.org/loans-cards/credit-cards/more-rewards.html
+            quote: 'Eligible purchases include purchases of goods and services, minus returns and credits, and exclude fees, interest, balance transfers'
+      - card: usaa-cashback-rewards-plus
+        evidence:
+          - url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+            quote: 'Purchases of gift cards or cryptocurrency'
+          - url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+            quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
+      - card: usaa-eagle-adapt
+        evidence:
+          - url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+            quote: 'Purchases of gift cards or cryptocurrency'
+          - url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+            quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
+      - card: usaa-eagle-ascend
+        evidence:
+          - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+            quote: 'Purchases of gift cards or cryptocurrency'
+          - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+            quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
+      - card: usaa-eagle-ascend-secured
+        evidence:
+          - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+            quote: 'Purchases of gift cards or cryptocurrency'
+          - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+            quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
+      - card: usaa-eagle-navigator
+        evidence:
+          - url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+            quote: 'Purchases of gift cards or cryptocurrency'
+          - url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+            quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
+      - card: usaa-preferred-cash-rewards
+        evidence:
+          - url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+            quote: 'Purchases of gift cards or cryptocurrency'
+          - url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+            quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
       - card: capital-one-kohls-rewards-visa
         rule: kohls
         evidence:

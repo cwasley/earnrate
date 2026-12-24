@@ -17,7 +17,10 @@ base_rate: 1.5
 annual_fee: 0
 foreign_transaction_fee: 0
 requires_membership: usaa
-rules: []
+rules:
+  - id: taxes
+    match: { categories: [government.taxes] }
+    rate: 0
 todo:
   - "Welcome offer not recorded: $200 after $1,000 of purchases by March 31, 2027, a fixed date rather than a window from account opening, which earnrate can't hold yet."
 evidence:
@@ -27,6 +30,12 @@ evidence:
   - rule: base_rate
     url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
     quote: 'You will earn 1.5% in Cash Back for each dollar ($1.00) spent for all Qualifying Purchases'
+  - rule: taxes
+    url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+    quote: 'betting transactions), tax payments, finance charges, Fees of any kind'
+  - rule: taxes
+    url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+    quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
   - rule: annual_fee
     url: https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/rates-and-fees/
     quote: 'Annual Fee None Transaction Fees'

@@ -8,7 +8,7 @@
   changes:
     - cause: addition
       categories: [other]
-      summary: Sending money, betting, money orders and crypto now show 0% on 92 cards whose terms leave them out. Other cards keep their everyday rate, as a guess, and the answer says to check with the bank first.
+      summary: Sending money, betting, lottery tickets, money orders and crypto now show 0% on 92 cards whose terms leave them out. Other cards keep their everyday rate, as a guess, and the answer says to check with the bank first.
     - cause: addition
       merchants: [verizon, t-mobile, att]
       summary: A Verizon, T-Mobile or AT&T bill now says what the company takes off for Auto Pay from a bank account, which paying with another card can lose.
@@ -49,6 +49,49 @@
         ]
       field: milestones
       summary: Gift cards no longer count toward these cards' yearly spend rewards, as American Express's terms say.
+    - cause: correction
+      card: robinhood-gold-card
+      field: rules.taxes
+      summary: Robinhood Gold Card earns nothing on tax payments, as Robinhood's rewards page says. The IRS and property tax had counted at 3%.
+      source: https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/
+    - cause: correction
+      cards:
+        [
+          usaa-cashback-rewards-plus,
+          usaa-eagle-adapt,
+          usaa-eagle-ascend,
+          usaa-eagle-ascend-secured,
+          usaa-eagle-navigator,
+          usaa-preferred-cash-rewards,
+        ]
+      field: rules.taxes
+      summary: USAA's six cards earn nothing on tax payments, as their reward program terms say. The IRS and property tax had counted at each card's everyday rate.
+      source: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+    - cause: correction
+      cards:
+        [
+          usaa-cashback-rewards-plus,
+          usaa-eagle-adapt,
+          usaa-eagle-ascend,
+          usaa-eagle-ascend-secured,
+          usaa-eagle-navigator,
+          usaa-preferred-cash-rewards,
+        ]
+      summary: These cards earn nothing on gift cards, as USAA's reward program terms say. A store's gift card counted as any other purchase there.
+      source: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+    - cause: correction
+      cards:
+        [
+          navy-federal-cash-rewards,
+          navy-federal-cash-rewards-plus,
+          navy-federal-more-rewards-amex,
+        ]
+      summary: These cards earn nothing on gift cards, as Navy Federal's card pages say. A store's gift card counted as any other purchase there.
+      source: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
+    - cause: addition
+      categories: [government.taxes]
+      field: aliases
+      summary: '"Property taxes" finds taxes, as "property tax" does.'
     - cause: wording
       cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
       field: rules.nordstrom-rack.note

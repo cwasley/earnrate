@@ -8,7 +8,7 @@ import {
   PAYPAL_ONLINE_ASSUMPTION,
 } from './checkout-channel.ts'
 import type { Exploration, ExploreEntry } from './explore.ts'
-import { termKey, termQuote } from './gift-cards.ts'
+import { milestoneCounts, termKey, termQuote } from './gift-cards.ts'
 import { supportingQuote } from './quotes.ts'
 import {
   byAmount,
@@ -629,7 +629,9 @@ function rankEntries(
       purchase.amount && charged !== null ? charged / purchase.amount : 1
     const milestones = unpaid
       ? []
-      : milestonesReached(card, held, purchase.date, charged)
+      : milestonesReached(card, held, purchase.date, charged).filter((m) =>
+          milestoneCounts(catalog, merchant, card.id, m.id),
+        )
     const bonusPoints = milestonePoints(milestones)
     const perDollar =
       evaluation.best.rate +
@@ -2330,11 +2332,18 @@ export function recommend(
     entries.every(
       (e) => e.valuation.onlyAt !== null && e.effectiveReturnPct <= EPSILON,
     )
-  // Every card's terms leave this kind of payment out: none is the pick.
+  // Terms leave this kind of payment out, and any other card's rewards can't
+  // be spent here: none is the pick.
   const noneEarn =
     merchant.cashLike !== undefined &&
+    !bonus &&
+    !noneSpendable &&
     entries.length > 0 &&
-    counted.length === 0
+    entries.every(
+      (e) =>
+        !counted.includes(e) ||
+        (e.valuation.onlyAt !== null && e.effectiveReturnPct <= EPSILON),
+    )
   const chosen =
     noneSpendable || noneEarn
       ? undefined

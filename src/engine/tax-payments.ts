@@ -107,10 +107,11 @@ export function taxFeeLines(
       fee: paid?.fee ?? null,
       minimum: paid !== null && paid.fee <= minimum,
       net,
-      // Nothing to say of a bonus the payment is already for, or one whose
-      // terms leave taxes out.
+      // Nothing to say of a bonus the payment is already for, or on a card
+      // whose terms leave taxes out.
       helpsBonus:
         !forBonus &&
+        card.returnPct > 0 &&
         bonusMerchantQualifies(catalog, card.id, {
           merchantId: null,
           category,

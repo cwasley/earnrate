@@ -47,6 +47,8 @@ const UNLIMITED = 'chase-freedom-unlimited'
 const EXPLORER = 'chase-united-explorer'
 const PALLADIUM = 'bilt-palladium'
 const GOLD = 'amex-gold'
+const SUMMIT = 'bank-of-america-atmos-rewards-summit'
+const CARNIVAL = 'barclays-carnival-rewards-mastercard'
 
 describe('a gift card takes no credit for something else', () => {
   test.each([
@@ -102,6 +104,31 @@ describe('taxes and a welcome bonus that leaves them out', () => {
   })
 })
 
+describe('taxes where the bank leaves them out', () => {
+  test('Double Cash takes the IRS from Robinhood', () => {
+    const a = answer('irs', ['robinhood-gold-card', DOUBLE], 1000)
+    expect(a.decision?.cardId).toBe(DOUBLE)
+    expect(a.taxNet?.headline).toBe('Nets about $2.50 after the IRS fee')
+  })
+
+  test.each([
+    'robinhood-gold-card',
+    'usaa-cashback-rewards-plus',
+    'usaa-eagle-adapt',
+    'usaa-eagle-ascend',
+    'usaa-eagle-ascend-secured',
+    'usaa-eagle-navigator',
+    'usaa-preferred-cash-rewards',
+  ])('%s earns nothing', (id) => {
+    for (const typed of ['irs', 'property tax', 'property taxes'])
+      expect(answer(typed, [id]).ranked[0]).toMatchObject({
+        matchedRule: 'taxes',
+        earned: 0,
+      })
+    expect(said('irs', [id])).not.toContain('welcome bonus')
+  })
+})
+
 describe('gift cards where the bank leaves them out', () => {
   const book = (typed: string, id: string) =>
     bookPurchase(
@@ -123,6 +150,37 @@ describe('gift cards where the bank leaves them out', () => {
     expect(book('best buy gift card', 'chase-united-explorer')).toEqual([
       500, 500,
     ])
+  })
+
+  test.each([
+    ['amex-marriott-bonvoy-bevy', 'free-night-15k', 14_900],
+    ['amex-marriott-bonvoy-brilliant', 'earned-choice-60k', 59_900],
+  ])('nor does one reach the reward on %s', (id, milestone, spent) => {
+    const held = {
+      id,
+      milestone_usage: { [milestone]: { period: '2026', spent } },
+    }
+    const reached = (typed: string) =>
+      answer(typed, [held], 200, '2026-12-24').ranked[0]?.milestoneBonus
+    expect(reached('best buy')).not.toBeNull()
+    expect(reached('best buy gift card')).toBeNull()
+  })
+
+  test.each([
+    'usaa-cashback-rewards-plus',
+    'usaa-eagle-adapt',
+    'usaa-eagle-ascend',
+    'usaa-eagle-ascend-secured',
+    'usaa-eagle-navigator',
+    'usaa-preferred-cash-rewards',
+    'navy-federal-cash-rewards',
+    'navy-federal-cash-rewards-plus',
+    'navy-federal-more-rewards-amex',
+  ])('they earn nothing on %s', (id) => {
+    const a = answer('target gift card', [id, QUICKSILVER])
+    expect(a.decision?.cardId).toBe(QUICKSILVER)
+    expect(a.ranked.at(-1)).toMatchObject({ cardId: id, earned: 0 })
+    expect(answer('target', [id]).ranked[0]?.earned).toBeGreaterThan(0)
   })
 
   const line = (cardId: string, description: string) => ({
@@ -216,11 +274,64 @@ describe('sending money, betting, money orders and crypto', () => {
     expect(a.notes).toEqual([])
   })
 
+  test('nor beside a card whose rewards are spendable only at its brand', () => {
+    const a = answer('draftkings', [CARNIVAL, DOUBLE])
+    expect(a.decision).toBeNull()
+    expect(a.noneSpendable).toBe('None of your cards earn on this.')
+  })
+
   test("a card whose bank's words don't name it keeps its rate", () => {
     expect(answer('draftkings', [GOLD]).decision).toMatchObject({
       effectiveReturnPct: 1,
       confidence: 'low',
     })
+  })
+
+  test.each(['draftkings', 'casino', 'coinbase'])(
+    "%s earns nothing on Bank of America's Summit card",
+    (typed) => {
+      expect(answer(typed, [SUMMIT, UNLIMITED]).decision).toBeNull()
+    },
+  )
+
+  test('a card whose terms name only lottery tickets leaves out only those', () => {
+    expect(answer('lottery tickets', [CARNIVAL]).ranked[0]?.reasoning[0]).toBe(
+      'Lottery tickets earn nothing: Barclays leaves them out.',
+    )
+    const bet = answer('draftkings', [CARNIVAL]).ranked[0]
+    expect(bet?.rate).toBe(1)
+    expect(bet?.nothingOn).toBeUndefined()
+    expect(answer('draftkings', ['barclays-jetblue-plus']).decision).toBeNull()
+    // Bank of America's leave out only those bought abroad.
+    expect(answer('lottery', [SUMMIT]).ranked[0]?.earned).toBeGreaterThan(0)
+  })
+
+  test.each([
+    ['espn bet', 'betting', 'ESPN Bet'],
+    ['espn bet app', 'betting', 'ESPN Bet'],
+    ['usps money order', 'money-orders', 'Money order'],
+    ['money order at usps', 'money-orders', 'Money order'],
+    ['walmart money order', 'money-orders', 'Money order'],
+    ['7-eleven lottery tickets', 'lottery', 'Lottery'],
+    ['walmart moneygram', 'sending-money', 'MoneyGram'],
+  ])('%s is read before the store', (typed, kind, name) => {
+    expect(resolvePlace(catalog, typed, null)).toMatchObject({
+      merchantId: null,
+      resolvedName: name,
+      category: 'other',
+      channel: null,
+      confidence: 'low',
+      cashLike: { kind },
+    })
+  })
+
+  test('so it earns no rate of the store', () => {
+    expect(
+      answer('espn bet', ['amex-blue-cash-preferred']).ranked[0],
+    ).toMatchObject({ rate: 1 })
+    expect(
+      answer('usps money order', ['chase-ink-business-preferred']).decision,
+    ).toBeNull()
   })
 
   test('every card is ranked the same way', () => {
@@ -252,8 +363,11 @@ describe('sending money, betting, money orders and crypto', () => {
     'bet on it boutique',
     'money mart',
     'aria resort & casino',
-    'walmart money order',
+    'espn',
+    'espn bet shop tee',
+    'usps',
     'target',
+    'caesars palace casino',
   ])('%s is something else', (typed) => {
     expect(resolvePlace(catalog, typed, null).cashLike).toBeUndefined()
   })
@@ -298,5 +412,6 @@ describe('a phone company that takes money off for paying another way', () => {
     expect(answer('mint mobile', [ACTIVE]).decision?.confidence).toBe('high')
     expect(answer('verizon store', [ACTIVE]).warnings).toEqual([])
     expect(said('t-mobile gift card', [ACTIVE])).not.toContain('AutoPay')
+    expect(said('at&t internet', [ACTIVE])).not.toContain('AutoPay')
   })
 })

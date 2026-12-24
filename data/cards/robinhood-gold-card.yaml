@@ -18,6 +18,10 @@ base_rate: 3
 annual_fee: 0
 foreign_transaction_fee: 3
 requires_membership: robinhood-gold
+rules:
+  - id: taxes
+    match: { categories: [government.taxes] }
+    rate: 0
 evidence:
   - rule: base_rate
     url: https://robinhood.com/creditcard/
@@ -25,6 +29,12 @@ evidence:
   - rule: base_rate
     url: https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/
     quote: 'By default, cardholders earn 3x points on purchases.'
+  - rule: taxes
+    url: https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/
+    quote: 'Tax payments (whether paid directly to a tax authority or through a third-party service)'
+  - rule: taxes
+    url: https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/
+    quote: 'Transactions that don’t earn points include, but are not limited to, the following.'
   - rule: annual_fee
     url: https://api.robinhood.com/creditcard/legal/interest-fees
     quote: 'Annual Fee None with Robinhood Gold membership.'

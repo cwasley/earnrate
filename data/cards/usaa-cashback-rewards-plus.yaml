@@ -53,6 +53,9 @@ rules:
     rate: 5
     cap: military-base
     note: 5% on the first $5,000 a calendar year at commissaries, combined with exchanges and other stores on U.S. military bases, then 1%. USAA counts a commissary as a military base purchase, not a grocery one.
+  - id: taxes
+    match: { categories: [government.taxes] }
+    rate: 0
 todo:
   - "Welcome offer not recorded: $200 after $1,000 of purchases by March 31, 2027, a fixed date rather than a window from account opening, which earnrate can't hold yet."
 evidence:
@@ -92,6 +95,12 @@ evidence:
   - rule: military-base-commissary
     url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
     quote: 'primarily selling goods or services on United States military bases (such as commissaries and exchanges).'
+  - rule: taxes
+    url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+    quote: 'betting transactions), tax payments, finance charges, Fees of any kind'
+  - rule: taxes
+    url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+    quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
   - rule: annual_fee
     url: https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/rates-and-fees/
     quote: 'Annual Fee None Transaction Fees'
