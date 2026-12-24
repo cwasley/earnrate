@@ -1,6 +1,6 @@
 id: capital-one-savorone
 name: Capital One SavorOne Rewards Credit Card
-short_name: SavorOne
+short_name: SavorOne (fair credit)
 color: '#a8412f'
 issuer: capital-one
 # The card page never names the network in visible text; its embedded
@@ -79,7 +79,7 @@ rules:
     note: Eligible music and video streaming services. Verizon FIOS On Demand, audiobook subscriptions and fitness programming are excluded; Capital One doesn't list the eligible services.
 todo:
   - Capital One's article on SavorOne counts activities booked through Capital One Travel at 5%. The card page and rewards FAQ name only hotels, vacation rentals and rental cars, so activities earn the base 1% here.
-  - Capital One's 2022 newsroom page describes a SavorOne with no annual fee. No Capital One page found says what those accounts are called now or whether their fee changed. This file is the $39 card open to applications.
+  - Capital One's 2022 newsroom page describes a SavorOne with no annual fee, and the Savor page's embedded data (not its visible text) says Savor was "previously marketed as the SavorOne card". This file is the $39 card open to applications.
   - Online grocery and delivery (grocery.online, e.g. Instacart) isn't addressed on the card page or in the rewards FAQ. Only grocery.supermarket is modeled.
   - Which streaming services are eligible isn't listed on the card page or in the rewards FAQ, only some exclusions.
   - Aquariums, zoos, record stores, pool halls and bowling alleys earn 3% as entertainment but have no earnrate category. Collegiate sporting events are excluded but can't be told apart from the entertainment category.
