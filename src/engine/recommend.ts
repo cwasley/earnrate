@@ -9,7 +9,6 @@ import {
 } from './checkout-channel.ts'
 import type { Exploration, ExploreEntry } from './explore.ts'
 import { milestoneCounts, termKey, termQuote } from './gift-cards.ts'
-import { afterFeeNote, irsFeePct } from './irs-fee.ts'
 import { supportingQuote } from './quotes.ts'
 import {
   byAmount,
@@ -30,6 +29,7 @@ import {
   type BonusStatus,
 } from './bonus.ts'
 import { cardChecked } from './checked.ts'
+import { afterFeeNote, irsFeePct } from './irs-fee.ts'
 import { isUsTerritory } from './countries.ts'
 import {
   capByKey,
