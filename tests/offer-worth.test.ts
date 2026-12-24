@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { idealHolding } from '../src/engine/explore.ts'
+import * as words from '../src/engine/offer-worth-text.ts'
 import {
   afterText,
   bestYearText,
@@ -432,6 +433,12 @@ describe('a card page', () => {
 })
 
 describe('the words', () => {
+  test('only the choice of having none says "credit card"', () => {
+    expect(words.NO_CARD_YET).toBe("I don't have a credit card")
+    const others = Object.entries(words).filter(([k]) => k !== 'NO_CARD_YET')
+    expect(JSON.stringify(others)).not.toMatch(/credit card/i)
+  })
+
   test('after the first year', () => {
     expect([93, 24, 0, -24, -136].map((n) => thenText(true, n))).toEqual([
       'Then +$93 a year',

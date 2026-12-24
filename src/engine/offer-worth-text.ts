@@ -32,7 +32,7 @@ export const VERDICT_TITLES: Record<WorthVerdict, string> = {
 }
 
 export const WORTH_TITLE = 'Is it worth it for you?'
-export const NO_CARD_YET = "I don't have a card yet"
+export const NO_CARD_YET = "I don't have a credit card"
 export const ASK_FOR_LINK = 'Know someone who has it? Ask for their link.'
 export const WORTH_EARNS = 'Earns'
 export const WORTH_FEES = 'Fees'
