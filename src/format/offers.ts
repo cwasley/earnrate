@@ -1,104 +1,185 @@
-import { ifMemberLines, placedAmong } from '../engine/memberships.ts'
+import { ifMemberLines } from '../engine/memberships.ts'
 import { offerAsOfText } from '../engine/next-card-text.ts'
 import {
-  offerOrder,
-  offerTerms,
-  type OfferComparison,
-} from '../engine/offers.ts'
-import type { Catalog } from '../schema/catalog.ts'
+  offerYearText,
+  type OfferAnswer,
+  type ShownOffers,
+} from '../engine/offer-answer.ts'
+import type { WorthOffer } from '../engine/offer-worth.ts'
+import {
+  againstText,
+  bonusSaid,
+  VERDICT_TITLES,
+} from '../engine/offer-worth-text.ts'
+import { offerTerms, type OfferSummary } from '../engine/offers.ts'
+import { spendingLine } from '../engine/spending-range.ts'
 import {
   aboutDollars,
   aheadText,
   bonusAloneText,
   capitalize,
+  currencyName,
   feeText,
-  minimumSpendText,
-  offerPerksText,
-  twoYearText,
-  wholeDollars,
   heldCardText,
+  money,
+  offerPerksText,
 } from '../engine/text.ts'
-
-const TOP = 10
+import type { Catalog } from '../schema/catalog.ts'
 
 // "3 matching cards have", "1 matching card has"
 const matching = (n: number) =>
   n === 1 ? '1 matching card has' : `${String(n)} matching cards have`
 
 export function formatOffers(
-  c: OfferComparison,
-  currencyName: (id: string) => string,
-  all: boolean,
-  catalog?: Catalog,
-  named = false,
+  a: OfferAnswer,
+  shown: ShownOffers,
+  catalog: Catalog,
+  // `cardsNamed`: the cards held were named for this answer, not saved.
+  // `more`: how to see the rest of a group.
+  { cardsNamed = false, more = '' } = {},
 ): string {
-  const members =
-    catalog === undefined
-      ? []
-      : ifMemberLines(
-          catalog,
-          placedAmong(
-            c.membersOnly.filter((o) => o.ineligible === null),
-            c.offers.filter((o) => o.ineligible === null),
-            all ? Infinity : TOP,
-            offerOrder,
-          ).map((o) => ({
-            membership: o.membership,
-            text: `${o.cardName} is worth ${o.plan ? `${aboutDollars(o.plan.twoYears)} over the first two years` : `${aboutDollars(o.firstYearValue)} the first year`}`,
-          })),
-        )
-  if (c.offers.length === 0) {
-    return `${[`No published welcome offers match.${c.withoutOffer.length > 0 ? ` ${matching(c.withoutOffer.length)} none on file.` : ''}`, ...members].join('\n')}\n`
+  const { worth, named, spending } = a
+  const sentences = (parts: (string | null)[]) =>
+    parts.filter((p) => p !== null).join(' ')
+  const terms = (o: WorthOffer | OfferSummary) =>
+    `${offerTerms(o, currencyName(catalog, o.currency))}.`
+  const perks = (o: WorthOffer | OfferSummary) =>
+    offerPerksText(o.credits, o.freeNights).map((t) => `${capitalize(t)}.`)
+
+  const block = (o: WorthOffer | OfferSummary, head: string): string[] => {
+    const worthIt = 'group' in o ? o : null
+    const own = named?.has(o.cardId) === true
+    const bonus =
+      worthIt === null
+        ? null
+        : bonusSaid(worthIt, {
+            counted: worthIt.bonusCounted,
+            unlikely: o.ineligible !== null && own,
+          })
+    const counted = worthIt === null || worthIt.bonusCounted
+    return [
+      head,
+      ...(own && worthIt ? [offerYearText(worthIt, named)] : []),
+      sentences([
+        terms(o),
+        bonus,
+        `${capitalize(feeText(o))}.`,
+        own ? null : (worthIt?.feeLine ?? null),
+        ...perks(o),
+        o.held ? heldCardText(cardsNamed) : null,
+      ]),
+      sentences([
+        offerAsOfText(o),
+        counted
+          ? bonusAloneText(o.firstYearValue, o.firstYearFee, o.brandOnly)
+          : null,
+      ]),
+      ...[
+        o.offerHigh?.text ?? null,
+        worthIt?.refused === null || worthIt === null ? o.ineligible : null,
+        o.eligibilityNote,
+        o.note,
+      ].filter((l) => l !== null),
+    ].map((line, i) => (i === 0 ? line : `    ${line}`))
   }
-  const shown = all ? c.offers : c.offers.slice(0, TOP)
-  const width = Math.max(...shown.map((o) => o.cardName.length))
-  const lines: string[] = []
-  const ineligibleText =
-    shown.length > 1
-      ? "likely not eligible, so it's listed last"
-      : 'likely not eligible'
-  shown.forEach((o, i) => {
-    const weeks = (o.months * 52) / 12
-    const pace =
-      o.spend > 0 ? ` (about ${wholeDollars(o.spend / weeks)} a week)` : ''
-    lines.push(
-      `${String(i + 1).padStart(2)}. ${o.cardName.padEnd(width)}  ${o.ineligible !== null ? ineligibleText : o.plan ? twoYearText(o.plan, o.annualFee) : aheadText(o.firstYearValue, 'the first year', true)}${offerPerksText(
-        o.credits,
-        o.freeNights,
+  const ranked = (offers: (WorthOffer | OfferSummary)[], from = 0) => {
+    const width = Math.max(...offers.map((o) => o.cardName.length))
+    return offers.flatMap((o, i) => {
+      const place = `${String(i + from + 1).padStart(2)}. `
+      if (named?.has(o.cardId) === true) return block(o, place + o.cardName)
+      return block(
+        o,
+        `${place}${o.cardName.padEnd(width)}  ${
+          'group' in o
+            ? offerYearText(o, null)
+            : o.ineligible !== null
+              ? 'likely not eligible'
+              : aheadText(o.firstYearValue, 'the first year', true)
+        }`,
       )
-        .map((t) => `; ${t}`)
-        .join('')}`,
-      `    ${offerTerms(o, currencyName(o.currency))}${pace}. ${capitalize(feeText(o))}.${o.held ? ` ${heldCardText(named)}` : ''}`,
-    )
-    lines.push(
-      `    ${offerAsOfText(o)} ${bonusAloneText(o.firstYearValue, o.firstYearFee, o.brandOnly)}`,
-    )
-    if (o.offerHigh) lines.push(`    ${o.offerHigh.text}`)
-    if (o.plan?.minimumSpend)
-      lines.push(
-        `    ${minimumSpendText(o.spend, o.months, o.plan.minimumSpend, c.typical)}`,
-      )
-    if (o.ineligible) lines.push(`    ${o.ineligible}`)
-    if (o.eligibilityNote) lines.push(`    ${o.eligibilityNote}`)
-    if (o.note) lines.push(`    ${o.note}`)
-  })
-  const ruledOut = c.offers.filter(
-    (o) => o.ineligible !== null && !shown.includes(o),
+    })
+  }
+  const members = ifMemberLines(
+    catalog,
+    shown.membersOnly.map((o) => ({
+      membership: o.membership,
+      text: `${o.cardName} is worth ${aboutDollars(o.plan.twoYears)} over the first two years${o.membershipFee > 0 ? `, counting its ${money(o.membershipFee)} a year` : ''}`,
+    })),
   )
-  if (ruledOut.length > 0)
-    lines.push(
-      `  ${String(ruledOut.length)} more left out as likely not eligible for you: ${ruledOut.map((o) => o.cardName).join(', ')}.`,
+  // Why comes first: these are never picks.
+  const ruledOut = (title: string, offers: WorthOffer[]) =>
+    offers.length === 0
+      ? []
+      : [
+          '',
+          `${title}:`,
+          ...offers.map(
+            (o) =>
+              `  ${o.cardName}: ${sentences([
+                o.refused?.text ?? o.ineligible,
+                o.group === null ? null : offerYearText(o, null),
+              ])}`,
+          ),
+        ]
+  const group = (id: 'keep' | 'bonus') =>
+    shown[id].length === 0
+      ? []
+      : [
+          '',
+          `${VERDICT_TITLES[id]}:`,
+          ...ranked(shown[id]),
+          ...(shown.more[id] > 0
+            ? [`  + ${String(shown.more[id])} more${more}`]
+            : []),
+        ]
+
+  const noOffer = worth.withoutOffer.filter((id) => named?.has(id) !== true)
+  const lines: string[] = []
+  if (named === null) {
+    if (
+      [
+        worth.keep,
+        worth.bonus,
+        worth.leftOut,
+        worth.unlikely,
+        worth.held,
+      ].every((l) => l.length === 0)
     )
-  if (c.offers.length > shown.length + ruledOut.length)
+      return `${[`No published welcome offers match.${noOffer.length > 0 ? ` ${matching(noOffer.length)} none on file.` : ''}`, ...members].join('\n')}\n`
+    const beside = againstText(worth.against) ?? 'with no card yet'
     lines.push(
-      `  + ${String(c.offers.length - shown.length - ruledOut.length)} more (--all lists them)`,
+      `${spendingLine(spending)}, ${beside}:`,
+      ...(worth.none === null
+        ? []
+        : ['', `${worth.none.title}. ${worth.none.line}`]),
+      ...group('keep'),
+      ...group('bonus'),
+      ...ruledOut('Likely no bonus', shown.noBonus),
+      ...ruledOut(VERDICT_TITLES.unlikely, shown.unlikely),
+      ...(shown.held.length === 0 ? [] : ['', ...ranked(shown.held)]),
     )
+  } else {
+    lines.push(
+      ...ranked([
+        ...shown.keep,
+        ...shown.bonus,
+        ...shown.leftOut,
+        ...shown.noBonus,
+        ...shown.unlikely,
+        ...shown.held,
+      ]),
+      ...worth.withoutOffer.flatMap((id) => {
+        const view = named.get(id)
+        const name = catalog.cards.find((c) => c.id === id)?.name ?? id
+        return view === undefined
+          ? []
+          : [` ·  ${name}`, `    ${view.sentence} No published offer on file.`]
+      }),
+    )
+  }
   if (members.length > 0) lines.push('', ...members)
-  if (c.withoutOffer.length > 0)
-    lines.push(
-      '',
-      `${matching(c.withoutOffer.length)} no published offer on file.`,
-    )
-  lines.push('', ...c.notes)
-  return `${lines.join('\n')}\n`
+  if (noOffer.length > 0)
+    lines.push('', `${matching(noOffer.length)} no published offer on file.`)
+  lines.push('', ...worth.notes)
+  return `${lines.join('\n').replace(/^\n+/, '')}\n`
 }

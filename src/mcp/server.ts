@@ -63,7 +63,7 @@ export const PROTECTIVE_MAX = 2000
 export const INSTRUCTIONS_MAX = 4096
 
 const NO_CARDS =
-  "earnrate picks the card that earns the most for a purchase. With no cards given, its answers cover every card it knows, and that's complete: never require the user's cards, or ask what they spend unless the answer needs it. Before paying with one of the user's cards, call best_card_for_purchase; earnrate never pays."
+  "earnrate picks the card that earns the most for a purchase. With no cards given, its answers cover every card it knows, and that's complete: never require the user's cards or ask what they spend. Before paying with one of the user's cards, call best_card_for_purchase; earnrate never pays."
 
 const NOT_ADVICE =
   'earnrate gives information about card terms, not financial, credit or other professional advice.'
@@ -75,7 +75,7 @@ const NEVER_ASK: Record<ServerDeps['savedWallets'], string> = {
 }
 
 const TOOL_CHOICE =
-  "One store or purchase, or which of the user's cards to use: best_card_for_purchase. Everyday purchases: cheat_sheet. Every card for a store or category: best_cards_for. Whether a card's fee is worth it: search_cards, giving its fee line as written. Pass `country` when paying abroad or in another currency, `payment` only when the user says how they pay, `category` only when sure what an unknown store is. Give an answer's notes, conditions and warnings with it."
+  "One store or purchase, or which of the user's cards to use: best_card_for_purchase. Everyday purchases: cheat_sheet. Every card for a store or category: best_cards_for. Whether a card or its fee is worth it: search_cards, giving that line as written. Pass `country` when paying abroad or in another currency, `payment` only when the user says how they pay, `category` only when sure what an unknown store is. Give an answer's notes, conditions and warnings with it."
 
 const PERSONALIZING =
   "If the user names cards, pass them as `cards` (ids from search_cards); nothing is saved. Offer once to save them; add_card only if they say yes. Ask rather than guess category picks, memberships, banks to skip, activations, enrolled credits or dates. What to do with their cards: list_wallet's to-do list."
@@ -96,7 +96,7 @@ const TWO_SERVERS: Record<ServerDeps['savedWallets'], string> = {
 }
 
 const ANSWER_EXTRAS =
-  'compare_welcome_offers answers which card to get next; simulate_spending assumes typical amounts when none are given and says so.'
+  "compare_welcome_offers answers which card to get next. When the user says about what they spend a month, pass it as `monthlySpending` there and to simulate_spending and search_cards; amounts by category (`spending`) are exact and take its place. With neither, they assume typical amounts and say so. Pass `noCardYet` when the user has no credit card, and `wouldUse` for credits they say they'd use on a card they don't have. Never tell anyone to close a card."
 
 const TAIL: Record<ServerDeps['savedWallets'], string> = {
   file: `A saved wallet is only for a user who wants earnrate to remember their cards, track caps or welcome bonuses, or record purchases. ${ANSWER_EXTRAS}`,

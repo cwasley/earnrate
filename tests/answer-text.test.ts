@@ -367,7 +367,7 @@ describe('answers', () => {
       compare: ['chase-sapphire-preferred', 'capital-one-venture-x'],
     })
     expect(out).toMatch(
-      / 2\. Chase Sapphire Preferred Card +likely not eligible, so it's listed last[;\n]/,
+      / 2\. Chase Sapphire Preferred Card +likely not eligible\n/,
     )
     expect(out).not.toContain('would be about')
     expect(out).toMatch(

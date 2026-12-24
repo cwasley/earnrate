@@ -9,11 +9,10 @@ import {
   yearOneText,
   yearTwoText,
 } from '../../src/engine/next-card-text.ts'
-import { compareOffers } from '../../src/engine/offers.ts'
+import { VERDICT_TITLES } from '../../src/engine/offer-worth-text.ts'
 import {
   afterFeesText,
   bonusAloneText,
-  currencyName,
   costsFigure,
   twoYearText,
   verdictDetail,
@@ -22,7 +21,7 @@ import {
 import { EMPTY_WALLET } from '../../src/engine/transient.ts'
 import { rankedOffers, worthAfterFee } from '../../src/engine/welcome-offers.ts'
 import { formatExploration } from '../../src/format/explore.ts'
-import { formatOffers } from '../../src/format/offers.ts'
+import { offersText } from '../offer-answer-helpers.ts'
 import { formatRecommendation } from '../../src/format/recommendation.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
@@ -283,14 +282,10 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
   goldenTest(
     '#54f welcome offers on cards that lose money say what they cost, in the CLI and MCP text',
     () => {
-      const offers = compareOffers(
+      const text = offersText(
         catalog,
         EMPTY_WALLET,
         {
-          kind: 'any',
-          business: false,
-          noAnnualFee: false,
-          includeHeld: false,
           only: [
             'amex-platinum',
             'chase-sapphire-reserve',
@@ -300,14 +295,10 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
         },
         DATE,
       )
-      const text = formatOffers(
-        offers,
-        (id) => currencyName(catalog, id),
-        true,
-        catalog,
-      )
-      expect(text).toContain(
-        'Chase Sapphire Reserve                           costs about $395 a year after its fee',
+      expect(text).toMatch(
+        new RegExp(
+          `Chase Sapphire Reserve\\n {4}${VERDICT_TITLES.credits}\\. .* only if you'd use about \\$[\\d,]+ of its credits over two years\\.`,
+        ),
       )
       expect(text).toContain(
         "The bonus alone falls $150 short of the first year's fee.",

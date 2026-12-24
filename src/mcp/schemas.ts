@@ -673,12 +673,35 @@ export const OfferComparisonSchema = z.object({
             .describe(
               'Below zero when it costs. `yearText` gives these figures in words, with no minus sign.',
             ),
-          // The three as the answer's text says them: "About $1,690 ahead
-          // over the first two years ($1,290 the first year, then $394 a
-          // year)".
+          // As the answer's text says them: "+$409 over two years. Then
+          // about even.", or a named card's whole answer.
           yearText: z.string().optional(),
         })
         .nullable(),
+      // Worth keeping, just for the bonus, likely not eligible (`refused`), or
+      // none of them (null). Absent on a card they hold, as the rest of these
+      // are.
+      group: z.enum(['keep', 'bonus', 'unlikely']).nullable().optional(),
+      then: z.string().optional(), // "Then about even"
+      bonusCounted: z.boolean().optional(),
+      // Months of spending the minimum takes; null when it isn't counted.
+      bonusMonths: z
+        .object({ from: z.number(), to: z.number() })
+        .nullable()
+        .optional(),
+      bonusLine: z.string().nullable().optional(),
+      feeLine: z.string().nullable().optional(),
+      // The bank likely won't open the card for this person.
+      refused: z
+        .object({
+          text: z.string(),
+          cardIds: z.array(z.string()),
+          from: z.string().nullable(), // YYYY-MM its wait ends
+        })
+        .nullable()
+        .optional(),
+      // Dollars a year counted for a paid membership the card needs.
+      membershipFee: z.number().optional(),
       held: z.boolean(),
       lastVerified: z.string(),
       // The hosted server only: the day to show (a source-check pass later
@@ -696,12 +719,34 @@ export const OfferComparisonSchema = z.object({
       cardId: z.string(),
       cardName: z.string(),
       membership: z.string(),
+      membershipFee: z.number().optional(), // a year, counted in twoYears
       twoYears: z.number().nullable(),
       firstYearValue: z.number(),
     }),
   ),
   withoutOffer: z.array(z.string()),
   typical: z.boolean(),
+  // Dollars a month: rewards count at `middle`, a bonus only if `low`
+  // reaches it.
+  spending: z
+    .object({
+      kind: z.enum(['yours', 'range', 'typical']),
+      range: z.string().nullable(), // "$500 to $1,000"
+      low: z.number(),
+      middle: z.number(),
+      top: z.number(),
+    })
+    .optional(),
+  // What each card is compared with: the user's cards, a no-fee card at
+  // `rate` percent, or no card.
+  against: z
+    .object({
+      kind: z.enum(['cards', 'baseline', 'nothing']),
+      rate: z.number().optional(),
+    })
+    .optional(),
+  // Said in place of the first group when nothing is worth keeping.
+  none: z.object({ title: z.string(), line: z.string() }).nullable().optional(),
   notes: z.array(z.string()),
 })
 
@@ -802,7 +847,47 @@ export const CardSearchSchema = z.object({
       ),
       // Null when the search found more cards than it details.
       earning: z.array(z.string()).nullable(),
-      // Null without an annual fee. "Is the fee worth it?" as the card
+      // For a card the user doesn't have: whether it's worth it over its
+      // first two years, as the card page answers it (`text`), with the
+      // credits counted. Null for a card they hold, which `feeWorth` answers.
+      worth: z
+        .object({
+          verdict: z.enum([
+            'keep',
+            'bonus',
+            'even',
+            'credits',
+            'not',
+            'unlikely',
+          ]),
+          title: z.string(),
+          amount: z.string().nullable(), // "+$409"
+          twoYears: z
+            .number()
+            .describe(
+              'Below zero when it costs. `text` gives it in words, with no minus sign.',
+            ),
+          yearOne: z.string(),
+          yearAfter: z.string(),
+          bonusLine: z.string().nullable(),
+          feeLine: z.string().nullable(),
+          refusedLine: z.string().nullable(),
+          membershipLine: z.string().nullable(),
+          credits: z.array(
+            z.object({
+              id: z.string(),
+              name: z.string(),
+              twoYears: z.number(), // dollars
+              counted: z.boolean(),
+            }),
+          ),
+          notes: z.array(z.string()),
+          text: z.string(),
+        })
+        .nullable()
+        .optional(),
+      // Null without an annual fee, or when `worth` answers. "Is the fee
+      // worth it?" as the card
       // page answers it: what covers the fee (`headline`), how far ahead or
       // short that leaves it (`result`), the perks named but not counted,
       // and the whole answer with what it counts (`text`). Show these

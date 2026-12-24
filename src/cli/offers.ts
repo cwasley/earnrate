@@ -1,12 +1,19 @@
 import { parseArgs } from 'node:util'
 import { CLI_NAME } from '../brand.ts'
 import { loadCatalog, walletPath } from '../data/load.ts'
-import { compareOffers } from '../engine/offers.ts'
+import { offerAnswer, offerData, shownOffers } from '../engine/offer-answer.ts'
 import { isValuationProfile, withValuationProfile } from '../engine/profiles.ts'
 import { findCatalogCard } from '../engine/wallet-change.ts'
-import { currencyName, SAVED_HISTORY_USED } from '../engine/text.ts'
+import { spendingAmounts } from '../engine/spending-range.ts'
+import { SAVED_HISTORY_USED } from '../engine/text.ts'
 import { formatOffers } from '../format/offers.ts'
-import { cardList, optionErrorText, valuationProblem } from './args.ts'
+import {
+  cardList,
+  monthlyHelp,
+  monthlyOf,
+  optionErrorText,
+  valuationProblem,
+} from './args.ts'
 import {
   cardsToUse,
   RUNTIME_ERROR,
@@ -15,14 +22,20 @@ import {
   type Io,
 } from './run.ts'
 
-const OFFERS_HELP = `Usage: ${CLI_NAME} offers [--cash | --points] [--no-fee] [--business] [options]
+const EACH_GROUP = 5
 
-Which card to get next: ranks cards you don't have by their first two years
-together. That's what each adds to your cards at typical spending, plus its
-welcome bonus in year one if the minimum spend fits in the window, less each
-year's annual fee. Each also shows the bonus alone. Banks saved with ${CLI_NAME} skip-issuers are left out.
+const OFFERS_HELP = `Usage: ${CLI_NAME} offers [--monthly <dollars>] [--cash | --points] [--no-fee] [--business] [options]
+
+Which card to get next: cards you don't have, as worth keeping or just for
+the bonus, ranked on their first two years. That's what each adds to your
+cards (with none saved, to a no-fee 2% card), plus its welcome bonus if your
+spending reaches it, less its fees. Statement credits and free nights aren't
+counted. Banks saved with ${CLI_NAME} skip-issuers are left out.
 
 Options:
+  ${monthlyHelp(25)}
+                         Without it, typical U.S. spending.
+  --no-card-yet          You have no credit card yet: compare with having none.
   --cash                 Cash back cards only.
   --points               Points and miles cards only.
   --no-fee               Cards with no annual fee.
@@ -35,7 +48,7 @@ Options:
   --skip-issuer <id>     Leave out a bank's cards (chase), in place of the
                          saved list. Repeat for more.
   --valuation <profile>  flat or points-heavy, instead of your wallet's values.
-  --all                  List every offer, not just the top 10.
+  --all                  List every offer, not just the top ${String(EACH_GROUP)} of each group.
   --json                 Print the full comparison as JSON.
   -h, --help             Show this help.
 `
@@ -46,6 +59,8 @@ export async function runOffers(argv: string[], io: Io): Promise<number> {
     parsed = parseArgs({
       args: argv,
       options: {
+        monthly: { type: 'string' },
+        'no-card-yet': { type: 'boolean' },
         cash: { type: 'boolean' },
         points: { type: 'boolean' },
         'no-fee': { type: 'boolean' },
@@ -77,6 +92,11 @@ export async function runOffers(argv: string[], io: Io): Promise<number> {
   const problem = valuationProblem(values.valuation)
   if (problem !== null) {
     io.stderr(`${problem}\n`)
+    return USAGE_ERROR
+  }
+  const monthly = monthlyOf(values.monthly)
+  if ('problem' in monthly) {
+    io.stderr(`${monthly.problem}\n`)
     return USAGE_ERROR
   }
 
@@ -121,7 +141,7 @@ export async function runOffers(argv: string[], io: Io): Promise<number> {
       ? withValuationProfile(skipped, values.valuation)
       : skipped
 
-  const comparison = compareOffers(
+  const answer = offerAnswer(
     catalog,
     wallet,
     {
@@ -134,22 +154,24 @@ export async function runOffers(argv: string[], io: Io): Promise<number> {
         : {}),
     },
     io.today,
+    spendingAmounts(catalog, monthly),
+    values['no-card-yet'] ?? false,
   )
+  const shown = shownOffers(answer, values.all ? Infinity : EACH_GROUP)
   if (values.json) {
-    io.stdout(`${JSON.stringify(comparison, null, 2)}\n`)
+    io.stdout(
+      `${JSON.stringify(offerData(answer, shownOffers(answer, Infinity)), null, 2)}\n`,
+    )
     return 0
   }
-  const named = (cardList(values.cards)?.length ?? 0) > 0
-  if (named && (wallet.past_cards ?? []).length > 0)
+  const cardsNamed = (cardList(values.cards)?.length ?? 0) > 0
+  if (cardsNamed && (wallet.past_cards ?? []).length > 0)
     io.stdout(`${SAVED_HISTORY_USED}\n`)
   io.stdout(
-    formatOffers(
-      comparison,
-      (id) => currencyName(catalog, id),
-      values.all ?? false,
-      catalog,
-      named,
-    ),
+    formatOffers(answer, shown, catalog, {
+      cardsNamed,
+      more: ' (--all lists them)',
+    }),
   )
   return 0
 }

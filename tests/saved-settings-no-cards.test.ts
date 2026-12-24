@@ -66,9 +66,7 @@ describe('a saved wallet with no cards', () => {
     expect(text(result)).toMatch(
       /^From your hosted earnrate wallet: your card history\.\n/,
     )
-    expect(text(result)).toMatch(
-      /Chase Sapphire Preferred Card +likely not eligible, so it's listed last/,
-    )
+    expect(text(result)).toContain(ruledOut(offers, 'chase-sapphire-preferred'))
   })
 
   test('every-card offer rankings count the history too', async () => {
@@ -200,7 +198,7 @@ describe('a saved wallet with no cards', () => {
       expect(code).toBe(0)
       expect(stdout).toMatch(/^ 1\. Chase Sapphire Reserve/m)
       expect(stdout).toMatch(
-        /^ 2\. Chase Sapphire Preferred Card .*likely not eligible/m,
+        /^ 2\. Chase Sapphire Preferred Card\n[^]*Chase says you may not get this bonus again/m,
       )
     }
   })

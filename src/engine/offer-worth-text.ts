@@ -2,8 +2,10 @@
 // every surface. No headline is a minus. Node-free.
 import { ABOUT_EVEN_DOLLARS } from './compare.ts'
 import { signedDollars } from './next-card-text.ts'
+import { TYPICAL_SPEND_NOTE } from './simulate.ts'
 import {
   spendingLead,
+  spendingLine,
   type FoodLine,
   type SpendingSummary,
 } from './spending-range.ts'
@@ -99,6 +101,17 @@ export const bonusTimeText = (months: { from: number; to: number }) =>
     ? `About ${String(months.to)} month${months.to === 1 ? '' : 's'} of your spending.`
     : `That's ${String(months.from)} to ${String(months.to)} months of your spending.`
 
+// What to say of a bonus beside its offer: how long it takes gives way to
+// the line about the card's fee, and why it isn't counted never does. Null
+// when the bank likely won't give it, which the answer says already.
+export const bonusSaid = (
+  lines: { bonusLine: string | null; feeLine: string | null },
+  bonus: { counted: boolean; unlikely: boolean },
+): string | null =>
+  bonus.unlikely || (bonus.counted && lines.feeLine !== null)
+    ? null
+    : lines.bonusLine
+
 // Under "You don't need a new card". `sure`: false when the amount doesn't
 // hold across the person's range.
 export function bestYearText(
@@ -168,15 +181,26 @@ export const keepMeansText = (s: SpendingSummary) =>
       : `, and covers its fee at ${wholeDollars(s.low.monthly)} and at ${month(s.top.monthly)}`
   }.`
 
+export const spendingCountedText = (s: SpendingSummary) =>
+  s.kind === 'yours'
+    ? `Counts your ${month(s.middle.monthly)}.`
+    : `Counts about ${month(s.middle.monthly)}, split like a typical U.S. household's.`
+
+// The spending a year's simulation assumed; null for exact amounts.
+export const spendingNote = (s: SpendingSummary): string | null =>
+  s.kind === 'yours'
+    ? null
+    : s.kind === 'typical'
+      ? TYPICAL_SPEND_NOTE
+      : `${spendingLine(s)}. ${spendingCountedText(s)}`
+
 // "How this is worked out", but for the line about credits.
 export function howWorthText(
   s: SpendingSummary,
   against: WorthAgainst,
 ): string[] {
   return [
-    s.kind === 'yours'
-      ? `Counts your ${month(s.middle.monthly)}.`
-      : `Counts about ${month(s.middle.monthly)}, split like a typical U.S. household's.`,
+    spendingCountedText(s),
     `The amount is two years: what a card ${
       against.kind === 'cards'
         ? 'adds to yours'

@@ -10,8 +10,10 @@ import {
 } from '../engine/profiles.ts'
 import {
   cardDetails,
+  DETAILED_UP_TO,
   DETAILS_LEFT_OUT,
   searchDetailIds,
+  wouldUseProblem,
 } from '../engine/card-details.ts'
 import { membershipName } from '../engine/memberships.ts'
 import { issuerName } from '../format/card-text.ts'
@@ -24,11 +26,12 @@ import {
   type PastCardInput,
 } from '../engine/wallet-change.ts'
 import { walletSummary } from '../engine/wallet-summary.ts'
+import { spendingAmounts } from '../engine/spending-range.ts'
 import { capitalize, currencyLabel } from '../engine/text.ts'
 import { formatPastCards, trackedBonus } from '../format/wallet.ts'
 import { formatCardInfo, formatNotes } from '../format/cards.ts'
 import type { Wallet } from '../schema/wallet.ts'
-import { optionErrorText } from './args.ts'
+import { cardList, monthlyHelp, monthlyOf, optionErrorText } from './args.ts'
 import { displayPath, RUNTIME_ERROR, USAGE_ERROR, type Io } from './run.ts'
 
 const CARD_OPTIONS = `Options:
@@ -86,11 +89,20 @@ export const WALLET_HELP = {
   cards: `Usage: ${CLI_NAME} cards [search words]
 
 Finds cards in earnrate's catalog by name or bank, with the id to add them
-by and anything they need set up. With no words, lists every card.
+by and anything they need set up. With no words, lists every card. A search
+that finds ${String(DETAILED_UP_TO)} cards or fewer also says whether each is worth it: its first two
+years, for a card you don't have, or a year of its fee, for one you do.
 
 Examples:
   ${CLI_NAME} cards sapphire
   ${CLI_NAME} cards bofa
+  ${CLI_NAME} cards amex gold --monthly 1500 --would-use uber-cash,dining
+
+Options:
+  ${monthlyHelp(25)}
+  --would-use <ids>      Credits and free nights you'd use on a card you don't
+                         have, comma separated, by the ids a search lists.
+                         Without it, none are counted.
 `,
   add: `Usage: ${CLI_NAME} add <card-id> [options]
 
@@ -281,6 +293,8 @@ export async function runWalletCommand(
         remove: { type: 'string' },
         none: { type: 'boolean' },
         profile: { type: 'string' },
+        monthly: { type: 'string' },
+        'would-use': { type: 'string' },
         help: { type: 'boolean', short: 'h' },
       },
     })
@@ -345,6 +359,11 @@ export async function runWalletCommand(
   ) {
     return usage('--none is only for memberships, skip-issuers and history.')
   }
+  if (
+    command !== 'cards' &&
+    (values.monthly !== undefined || values['would-use'] !== undefined)
+  )
+    return usage('--monthly and --would-use are only for cards.')
 
   const catalog = await loadCatalog()
   const file = walletPath(io.env)
@@ -362,13 +381,16 @@ export async function runWalletCommand(
       return RUNTIME_ERROR
     }
     const header = result.exact ? '' : 'No card matches every word. Closest:\n'
-    const details = cardDetails(
-      catalog,
-      searchDetailIds(result),
-      held,
-      io.today,
-      { valued: true },
-    )
+    const monthly = monthlyOf(values.monthly)
+    if ('problem' in monthly) return usage(monthly.problem)
+    const detailed = searchDetailIds(result)
+    const credits = cardList(values['would-use']) ?? []
+    const problem = wouldUseProblem(result.cards, detailed, credits)
+    if (problem !== null) return usage(problem)
+    const details = cardDetails(catalog, detailed, held, io.today, {
+      valued: true,
+      worth: { spending: spendingAmounts(catalog, monthly), credits },
+    })
     const footer =
       details === null || details.length < result.cards.length
         ? `\n${DETAILS_LEFT_OUT}\n`
