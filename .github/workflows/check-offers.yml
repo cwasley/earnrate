@@ -15,6 +15,11 @@ permissions:
   contents: write
   issues: write
 
+# Days are written as they are in Pacific time, so an evening check never
+# shows tomorrow's date.
+env:
+  TZ: America/Los_Angeles
+
 # One writer of the source-checks branch at a time, across both checks and
 # hand checks; the push script also re-merges if a push races. queue: max so
 # a late backup run waiting here never replaces a waiting hand-started one.

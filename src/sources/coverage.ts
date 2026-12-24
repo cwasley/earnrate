@@ -1,12 +1,37 @@
+import { readFileSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parse } from 'yaml'
+import { z } from 'zod'
 import { DATA_DIR } from '../data/load.ts'
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
-import { sourceUrls, withPerkEvidence, type OtherSource } from './check.ts'
+import {
+  PAGE_QUOTES_ID,
+  sourceUrls,
+  withPerkEvidence,
+  type OtherSource,
+} from './check.ts'
 import { sourceExclusions } from './exclusions.ts'
 import { pageKey } from './text.ts'
+import { handPages } from './ways.ts'
+
+// Quotes for cited pages whose own file can't hold them: installed iPhone
+// apps refuse a data release with a field they don't know in a file they
+// download (currencies.yaml), and a card's quotes would date its check.
+const PageQuotesSchema = z.array(
+  z.strictObject({
+    rule: z.string().min(1),
+    url: z.url(),
+    quote: z.string().min(1),
+  }),
+)
+export const loadPageQuotes = (
+  dir = DATA_DIR,
+): z.infer<typeof PageQuotesSchema> =>
+  PageQuotesSchema.parse(
+    parse(readFileSync(path.join(dir, 'page-quotes.yaml'), 'utf8')),
+  )
 
 export function weeklySources(raw: Catalog): {
   catalog: Catalog
@@ -51,7 +76,30 @@ export function weeklySources(raw: Catalog): {
       ),
     })
   const local = catalog.perks?.local_currency
-  if (local) fromQuotes('perks', [{ ...local, rule: 'local-currency' }])
+  const names = catalog.perks?.card_names
+  fromQuotes('perks', [
+    ...(local ? [{ ...local, rule: 'local-currency' }] : []),
+    ...[
+      ...(names?.cards ?? []).map((c) => ({ of: c.id, former: c.former })),
+      ...(names?.programs ?? []).map((p) => ({
+        of: p.currency,
+        former: p.former,
+      })),
+    ].flatMap(({ of, former = [] }) =>
+      former.flatMap((f) =>
+        'evidence' in f
+          ? f.evidence.map((e) => ({ ...e, rule: `former.${of}` }))
+          : [],
+      ),
+    ),
+  ])
+  fromQuotes(PAGE_QUOTES_ID, loadPageQuotes())
+  // Never loaded, only listed: see ways.ts.
+  others.push({
+    id: 'hand-pages',
+    source_urls: handPages.map((p) => p.url),
+    evidence: [],
+  })
   return { catalog, others }
 }
 
@@ -73,6 +121,25 @@ export async function readSourceFiles(
       }),
     ),
   )
+}
+
+// Every web address written anywhere in a data file, whatever its key.
+export function citedPages(
+  files: ReadonlyMap<string, unknown>,
+): Map<string, Set<string>> {
+  const pages = new Map<string, Set<string>>()
+  const visit = (value: unknown, file: string): void => {
+    if (typeof value === 'string') {
+      for (const url of value.match(/https?:\/\/[^\s"'<>)]+/g) ?? []) {
+        const key = pageKey(url.replace(/[.,;:]+$/, ''))
+        pages.set(key, (pages.get(key) ?? new Set()).add(file))
+      }
+    } else if (value !== null && typeof value === 'object') {
+      for (const item of Object.values(value)) visit(item, file)
+    }
+  }
+  for (const [file, data] of files) visit(data, file)
+  return pages
 }
 
 type Reference = {
@@ -213,14 +280,11 @@ export function uncoveredSources(
           }
         } else if (
           pages.get(pageKey(url))?.includes(owner) ||
-          exclusions.some(
-            (e) =>
-              e.field?.test(field) && (e.url === undefined || e.url === url),
-          )
+          exclusions.some((e) => e.field?.test(field))
         ) {
           continue
         }
-      } else if (exclusions.some((e) => e.field?.test(field) && !e.url)) {
+      } else if (exclusions.some((e) => e.field?.test(field))) {
         continue
       }
       errors.push(`${file}:${field} is not checked`)

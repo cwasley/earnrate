@@ -65,6 +65,18 @@ export function appCards<T>(cards: T[], perks?: Catalog['perks']): T[] {
   )
 }
 
+// A card as written, less its quotes of a kind installed apps' integrity
+// rules don't know: they refuse a whole release over one.
+export function appCard(card: unknown): unknown {
+  if (!isObject(card) || !Array.isArray(card.evidence)) return card
+  return {
+    ...card,
+    evidence: card.evidence.filter(
+      (e: unknown) => !isObject(e) || e.rule !== 'applications_closed',
+    ),
+  }
+}
+
 // changes.yaml as written, less the changes installed apps' engines would
 // word wrongly for cardholders (offerEndDateChange); the current engine
 // leaves them out of everything the app shows anyway.

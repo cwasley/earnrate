@@ -210,6 +210,16 @@ describe('the taxes page parts', () => {
 
   test('the fee table gives every processor fee from the file, and no state figures', () => {
     const html = taxFeeSection(ctx, tax)
+    expect(html).toContain('card payment page</a>.</p>')
+    const [fees] = tax.source_urls
+    const checked = pageContext(catalog, {
+      today,
+      dataVersion: 'test',
+      pageCheckedOn: (url) => (url === fees ? '2099-01-05' : null),
+    })
+    expect(taxFeeSection(checked, tax)).toContain(
+      'card payment page</a>, read Jan 5, 2099.</p>',
+    )
     for (const p of tax.processors) {
       expect(html).toContain(p.name)
       expect(html).toContain(`${String(p.credit_card.percent)}%`)

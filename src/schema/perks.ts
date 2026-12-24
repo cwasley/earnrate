@@ -360,11 +360,49 @@ export const GiftCardTermSchema = z
     "a credit's term names no rule and leaves nothing open",
   )
 
+const NameWords = z.string().regex(/^[a-z0-9]+( [a-z0-9]+)*$/)
+
+// Written as one string so data/perks.yaml stays short; a list already split
+// is taken as it is.
+const listOf = <T extends z.ZodType>(item: T) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' ? v.split(/,\s*/) : v),
+    z.array(item).min(1),
+  )
+const WordList = listOf(NameWords)
+const CategoryList = listOf(CategoryId)
+
+// Words after a store's name that leave the answer sure; any other makes it
+// likely. The comment in data/perks.yaml says what each list does.
+export const ExtraWordsSchema = z.strictObject({
+  plain: WordList,
+  departments: WordList,
+  goods: WordList,
+  goods_stores: CategoryList,
+  kinds: z.array(
+    z.strictObject({
+      words: WordList,
+      stores: CategoryList.optional(),
+      counter: z.literal(true).optional(),
+    }),
+  ),
+  counters: CategoryList,
+  located: CategoryList,
+  sellers: listOf(KebabId),
+  stops: WordList,
+  streets: WordList,
+  place_starts: WordList,
+  place_ends: WordList,
+  cities: WordList,
+})
+
 // Words typed with a store that change what's bought or where, read by
 // src/merchants/said.ts. `gift_cards.note` is what an answer says when a
 // card's terms changed it. `sold_in`: "groceries at Target" is Target, not a
 // grocery store. `inside`: a store where a card's terms pay its own store's
 // rate because it's inside that one ("starbucks in target").
+// `extra_words`: the words after a store's name that leave the answer sure,
+// read by src/merchants/longer-name.ts.
 export const PurchaseWordsSchema = z.strictObject({
   gift_cards: z.strictObject({
     words: z.array(z.string().regex(/^[a-z0-9]+( [a-z0-9]+)*$/)).min(1),
@@ -385,6 +423,55 @@ export const PurchaseWordsSchema = z.strictObject({
       evidence: z.array(PerkEvidence).min(1),
     }),
   ),
+  // Optional: a bundle stored before it existed has none.
+  extra_words: ExtraWordsSchema.optional(),
+})
+
+// A name with the issuer's or program's own words for the change. `picture`
+// is for a page that is an image of text, which the source check can't read:
+// what it said on the day someone read it.
+const FormerNameSchema = z.union([
+  z.strictObject({
+    name: z.string().min(1),
+    evidence: z.array(Evidence).min(1),
+  }),
+  z.strictObject({
+    name: z.string().min(1),
+    picture: z.strictObject({
+      source_url: z.url(),
+      read: IsoDate,
+      text: z.string().min(1),
+    }),
+  }),
+])
+
+// What people call a card besides its own name, for finding it only
+// (`src/engine/other-names.ts`). The brand of a card in `brands`,
+// `brand_only` or `only_at`, and its points program, are worked out from
+// those, so an entry holds only what they don't say.
+export const CardNamesSchema = z.strictObject({
+  cards: z
+    .array(
+      z.strictObject({
+        id: KebabId,
+        // The one name to show beside the card's own, only when its own
+        // doesn't say what people call it.
+        shown: z.string().min(1).optional(),
+        former: z.array(FormerNameSchema).min(1).optional(),
+        of: z.array(KebabId).min(1).optional(), // merchant ids
+        also: z.array(z.string().min(1)).min(1).optional(),
+      }),
+    )
+    .min(1),
+  // Names a points program had before.
+  programs: z
+    .array(
+      z.strictObject({
+        currency: CurrencyId,
+        former: z.array(FormerNameSchema).min(1),
+      }),
+    )
+    .default([]),
 })
 
 export const PerksFileSchema = z.strictObject({
@@ -409,6 +496,7 @@ export const PerksFileSchema = z.strictObject({
   payment_rule_notes: z.array(PaymentRuleNoteSchema).optional(),
   offer_days: z.array(OfferDaysSchema).optional(),
   purchase_words: PurchaseWordsSchema.optional(),
+  card_names: CardNamesSchema.optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>
@@ -428,7 +516,9 @@ export type UsOnlyCredit = z.output<typeof UsOnlyCreditSchema>
 export type PlainRuleNote = z.output<typeof PlainRuleNoteSchema>
 export type GiftCardTerm = z.output<typeof GiftCardTermSchema>
 export type PurchaseWords = z.output<typeof PurchaseWordsSchema>
+export type ExtraWords = z.output<typeof ExtraWordsSchema>
 export type OfferDays = z.output<typeof OfferDaysSchema>
+export type CardNames = z.output<typeof CardNamesSchema>
 export type Perks = z.output<typeof PerksFileSchema>
 
 export const perkLabel = (perk: CardPerk): string =>

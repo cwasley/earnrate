@@ -19,8 +19,18 @@ import { nightStates } from './credits.ts'
 import {
   issuerMatcher,
   networkNames,
+  otherNamesMatch,
   typedIssuerPhrases,
 } from './card-search.ts'
+import {
+  isOtherNameWord,
+  otherNameTyped,
+  shortFormTyped,
+  shownNameSays,
+  shownNameTyped,
+  tellingWord,
+  withoutFiller,
+} from './other-names.ts'
 import {
   cardPerks,
   checkoutOf,
@@ -136,7 +146,9 @@ export type CardInfo = {
 }
 
 export type CardSearch = {
-  cards: CardInfo[]
+  // `matched`: the other name that found the card, when its own names don't
+  // hold what was typed ("formerly Alaska Airlines Visa").
+  cards: (CardInfo & { matched?: string })[]
   exact: boolean // false: nothing matched every word, these are the closest
   named: boolean // the first card is the one the query names by id or name
 }
@@ -177,6 +189,10 @@ function editDistance(a: string, b: string): number {
   return row[b.length] ?? 0
 }
 
+// A typo or two in a long word.
+const nearly = (word: string, typed: string) =>
+  typed.length >= 5 && editDistance(word, typed) <= (typed.length >= 8 ? 2 : 1)
+
 const matchers = new WeakMap<
   Catalog,
   WeakMap<Card, ReturnType<typeof buildMatcher>>
@@ -209,11 +225,12 @@ function buildMatcher(catalog: Catalog, card: Card) {
   const matches = (token: string) =>
     network.includes(token) ||
     haystack.some((w) => w.startsWith(token)) ||
-    (token.length >= 4 && compact.includes(token)) ||
-    (token.length >= 5 &&
-      haystack.some(
-        (w) => editDistance(w, token) <= (token.length >= 8 ? 2 : 1),
-      ))
+    // Across two words only when it's no card's other name: "redcard" is
+    // Target's, not the end of "Preferred Card".
+    (token.length >= 4 &&
+      (haystack.some((w) => w.includes(token)) ||
+        (compact.includes(token) && !isOtherNameWord(catalog, token)))) ||
+    haystack.some((w) => nearly(w, token))
   const byPhrase = issuerMatcher(card, [
     card.id,
     card.name,
@@ -491,7 +508,13 @@ export function cardInfo(
 // match, the cards matching the most words come back instead. After an
 // exact name, the common cards come first (`QUICK_CARDS`), then the
 // shortest ids. An issuer's name typed in full keeps its cards, then those
-// with the name in their own (`issuerMatcher`).
+// with the name in their own (`issuerMatcher`). Only when no card's own names
+// match does it read what was typed without filler ("card"), then by the
+// cards' other names (`other-names.ts`), so those never change a search that
+// works without them, except that typing exactly the name shown beside a card
+// ("Amazon" for Prime Visa) lists it after the cards found, and typing exactly
+// its short form ("BA") lists it before them. Cards closed to applications
+// come after open ones, but for the common cards.
 export function searchCards(
   catalog: Catalog,
   query: string,
@@ -537,55 +560,110 @@ export function searchCards(
       }
   }
   // "U.S." is one word, as "us" is.
-  const tokens = searchWords(query.replace(/\b([a-z])\.([a-z])\b\.?/gi, '$1$2'))
-  const scored = catalog.cards.map((card) => {
-    const { matches } = matcher(catalog, card)
-    return { card, score: tokens.filter((t) => matches(t)).length }
-  })
+  const wordsOf = (text: string) =>
+    searchWords(text.replace(/\b([a-z])\.([a-z])\b\.?/gi, '$1$2'))
+  const tokens = wordsOf(query)
   const common = (c: Card) => {
     const i = QUICK_CARDS.indexOf(c.id)
     return i < 0 ? QUICK_CARDS.length : i
   }
-  const byShortestId = (a: { card: Card }, b: { card: Card }) =>
-    common(a.card) - common(b.card) ||
-    searchWords(a.card.id).length - searchWords(b.card.id).length ||
-    a.card.id.localeCompare(b.card.id)
+  const byShortestId = (a: Card, b: Card) =>
+    common(a) - common(b) ||
+    Number(a.applications_closed !== undefined) -
+      Number(b.applications_closed !== undefined) ||
+    searchWords(a.id).length - searchWords(b.id).length ||
+    a.id.localeCompare(b.id)
   const issuerTyped = typedIssuerPhrases(catalog, query)
   const byPhrase = (card: Card) => matcher(catalog, card).byPhrase(issuerTyped)
-  const allWords = scored.filter((s) => s.score === tokens.length)
-  const ofIssuer = allWords.filter((s) => byPhrase(s.card) === 'issuer')
-  const full =
-    ofIssuer.length === 0
-      ? allWords.sort(byShortestId)
-      : [
-          ...ofIssuer.sort(byShortestId),
-          ...allWords
-            .filter((s) => byPhrase(s.card) === 'name')
-            .sort(byShortestId),
-        ]
-  const best = Math.max(0, ...scored.map((s) => s.score))
-  if (lead !== undefined) {
-    const rest = full.filter((s) => s.card !== lead)
+  const holding = (words: string[]) => {
+    const all = catalog.cards
+      .filter((c) => words.every((t) => matcher(catalog, c).matches(t)))
+      .sort(byShortestId)
+    const ofIssuer = all.filter((c) => byPhrase(c) === 'issuer')
+    return ofIssuer.length === 0
+      ? all
+      : [...ofIssuer, ...all.filter((c) => byPhrase(c) === 'name')]
+  }
+  const withReason = (card: Card, matched: string | undefined) => ({
+    ...cardInfo(catalog, card, wallet, today),
+    ...(matched === undefined ? {} : { matched }),
+  })
+  const found = (cards: Card[], exact: boolean, named: boolean) => {
+    const others = (typed: typeof shownNameTyped) =>
+      catalog.cards
+        .filter((c) => !cards.includes(c) && typed(catalog, c, query))
+        .sort(byShortestId)
+        .map((c) => withReason(c, shownNameSays(catalog, c, query)))
     return {
-      cards: [lead, ...rest.map((s) => s.card)].map((c) =>
-        cardInfo(catalog, c, wallet, today),
-      ),
-      exact: true,
-      named: true,
+      cards: [
+        ...others(shortFormTyped),
+        ...cards.map((c) => cardInfo(catalog, c, wallet, today)),
+        ...others(shownNameTyped),
+      ],
+      exact,
+      named,
     }
   }
-  const exact = full.length > 0
-  const chosen = exact
-    ? full
-    : best === 0
-      ? []
-      : scored
-          .filter((s) => s.score === best)
-          .sort(byShortestId)
-          .slice(0, 5)
+  const full = holding(tokens)
+  if (lead !== undefined)
+    return found([lead, ...full.filter((c) => c !== lead)], true, true)
+  if (full.length > 0) return found(full, true, false)
+
+  const kept = holding(wordsOf(withoutFiller(query)))
+  if (kept.length > 0) return found(kept, true, false)
+
+  const starts = (word: string, typed: string) => word.startsWith(typed)
+  for (const alike of [
+    starts,
+    (word: string, typed: string) => starts(word, typed) || nearly(word, typed),
+  ]) {
+    const others = catalog.cards.flatMap((card) => {
+      const other = otherNameTyped(catalog, card, query, alike)
+      return other !== null && otherNamesMatch(catalog, card, query, other.all)
+        ? [{ card, name: other.name }]
+        : []
+    })
+    if (others.length > 0)
+      return {
+        cards: others
+          .sort(
+            (a, b) =>
+              Number(b.name.former) - Number(a.name.former) ||
+              byShortestId(a.card, b.card),
+          )
+          .map((o) => withReason(o.card, o.name.says)),
+        exact: true,
+        named: false,
+      }
+  }
+
+  // The closest: the cards with the most of the words, unless all they share
+  // with what was typed is words like "card" and "Visa".
+  const telling = tokens.some(tellingWord)
+  const near = catalog.cards.map((card) => {
+    const other = otherNameTyped(catalog, card, query)
+    const own = tokens.filter((t) => matcher(catalog, card).matches(t))
+    const words = tokens.filter(
+      (t) => own.includes(t) || other?.words.includes(t),
+    )
+    return {
+      card,
+      score: words.length,
+      told: !telling || words.some(tellingWord),
+      says: words.length > own.length ? other?.name.says : undefined,
+    }
+  })
+  const best = Math.max(0, ...near.filter((n) => n.told).map((n) => n.score))
   return {
-    cards: chosen.map((s) => cardInfo(catalog, s.card, wallet, today)),
-    exact,
+    cards:
+      best === 0
+        ? []
+        : near
+            .filter((n) => n.told && n.score === best)
+            .sort((a, b) => byShortestId(a.card, b.card))
+            .slice(0, 5)
+            .map((n) => withReason(n.card, n.says)),
+    exact: false,
     named: false,
   }
 }

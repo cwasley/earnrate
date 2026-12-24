@@ -16,19 +16,36 @@ import {
   holderNews,
 } from './changes.ts'
 import { offerHigh, type OfferHigh } from './offer-history.ts'
+import {
+  cardWorthBasis,
+  cardWorthView,
+  worthRuns,
+  type CardWorthBasis,
+  type CardWorthView,
+} from './offer-worth.ts'
+import {
+  bonusSaid,
+  CREDITS_NOT_COUNTED,
+  itsBonusText,
+} from './offer-worth-text.ts'
 import { offerTerms, withOfferDays } from './offers.ts'
 import { addDays, inEffect } from './periods.ts'
 import {
   currencyLabel,
   currencyName,
   listed,
+  lowerFirst,
   num,
   possessive,
   shortDate,
+  wholeDollars,
   YOUR_SAVED_VALUE,
 } from './text.ts'
+import type { CardInfo } from './setup.ts'
 import { currencyValuation } from './valuation.ts'
 import { headlineRates } from './wallet-summary.ts'
+import { EMPTY_WALLET } from './transient.ts'
+import type { SpendingAmounts } from './spending-range.ts'
 
 // A search weighs each card's fee only when it finds this many cards or
 // fewer: the fee math simulates a year of spending at many amounts.
@@ -42,6 +59,30 @@ export function searchDetailIds(search: {
 }): string[] {
   const ids = search.cards.map((c) => c.id)
   return ids.length > DETAILED_UP_TO && search.named ? ids.slice(0, 1) : ids
+}
+
+// Why credits named with a search can't be counted, or null: each has to be
+// on a card it weighs that the person doesn't have.
+export function wouldUseProblem(
+  cards: Pick<CardInfo, 'id' | 'held' | 'credits' | 'freeNights'>[],
+  detailed: string[],
+  ids: readonly string[],
+): string | null {
+  const weighed =
+    detailed.length > DETAILED_UP_TO
+      ? []
+      : cards.filter((c) => !c.held && detailed.includes(c.id))
+  const known = weighed.flatMap((c) =>
+    [...c.credits, ...c.freeNights].map((x) => x.id),
+  )
+  const unknown = ids.filter((id) => !known.includes(id))
+  if (unknown.length === 0) return null
+  if (weighed.length === 0)
+    return "Credits you'd use count only for a card you don't have, found by name."
+  return `${listed(unknown.map((id) => `"${id}"`))} ${unknown.length === 1 ? "isn't a credit or free night" : "aren't credits or free nights"} on ${listed(
+    weighed.map((c) => c.id),
+    'or',
+  )}.${known.length === 0 ? '' : ` Known: ${[...new Set(known)].join(', ')}.`}`
 }
 
 export const DETAILS_LEFT_OUT = `To see a card's earning rates and whether its annual fee is worth it, search for it by name: those show when a search finds ${String(DETAILED_UP_TO)} cards or fewer.`
@@ -68,9 +109,34 @@ export type FeeCheckAnswer = {
   text: string
 }
 
+// "Is it worth it for you?" as the card page answers it for a card the
+// person doesn't have: two years beside their cards, or beside a no-fee card
+// with none saved.
+export type CardWorthAnswer = Pick<
+  CardWorthView,
+  | 'verdict'
+  | 'title'
+  | 'amount'
+  | 'twoYears'
+  | 'yearOne'
+  | 'yearAfter'
+  | 'bonusLine'
+  | 'feeLine'
+  | 'refusedLine'
+  | 'membershipLine'
+  | 'notes'
+> & {
+  // Its credits and free nights with a dollar value over the two years.
+  credits: { id: string; name: string; twoYears: number; counted: boolean }[]
+  text: string
+}
+
 export type CardDetails = {
   earning: string[] // its rates now, best first, as the wallet list says them
-  feeWorth: FeeCheckAnswer | null // null without an annual fee
+  // Null without an annual fee, or when `worth` answers.
+  feeWorth: FeeCheckAnswer | null
+  // Only when asked for, for a card the person doesn't have and can get.
+  worth: CardWorthAnswer | null
   // The issuer's changes and earnrate's corrections in the last
   // HOLDER_NEWS_DAYS, newest first, as the to-do list points to them.
   changes: string[]
@@ -147,6 +213,78 @@ export function feeCheckAnswer(view: FeeCheckView): FeeCheckAnswer {
   }
 }
 
+// The answer in words, what its bonus takes or why it isn't counted, and
+// which credits are.
+export function cardWorthAnswer(
+  basis: CardWorthBasis,
+  picked: readonly string[],
+): CardWorthAnswer {
+  const view = cardWorthView(basis, picked)
+  const tiles = view.credits?.tiles ?? []
+  const counted = tiles.filter((t) => t.picked)
+  const { ineligible, eligibilityNote } = basis.eligibility
+  const { bonus } = basis
+  const text = [
+    view.sentence,
+    // The sentence says a refusal of its own.
+    ...(ineligible === null || view.refusedLine !== null ? [] : [ineligible]),
+    // The search gives the offer's terms on a line of their own.
+    ...(bonus === null || bonusSaid(view, bonus) === null
+      ? []
+      : [itsBonusText(bonus.months)]),
+    ...(eligibilityNote === null ? [] : [eligibilityNote]),
+    ...(counted.length > 0
+      ? [
+          `Counts these over two years: ${listed(counted.map((t) => `${t.name} ${wholeDollars(t.twoYears)}${t.needs === null ? '' : ` (${lowerFirst(t.needs)})`}`))}. No other credits or free nights.`,
+        ]
+      : tiles.length > 0
+        ? [CREDITS_NOT_COUNTED]
+        : []),
+  ].join(' ')
+  return {
+    verdict: view.verdict,
+    title: view.title,
+    amount: view.amount,
+    twoYears: view.twoYears,
+    yearOne: view.yearOne,
+    yearAfter: view.yearAfter,
+    bonusLine: view.bonusLine,
+    feeLine: view.feeLine,
+    refusedLine: view.refusedLine,
+    membershipLine: view.membershipLine,
+    notes: view.notes,
+    credits: tiles.map((t) => ({
+      id: t.id,
+      name: t.name,
+      twoYears: t.twoYears,
+      counted: t.picked,
+    })),
+    text,
+  }
+}
+
+// One set of runs for every card asked about. Null for a card held, closed
+// to applicants, or with no fee on file.
+function worthAnswers(
+  catalog: Catalog,
+  saved: Wallet | null,
+  today: string,
+  {
+    spending,
+    credits,
+  }: { spending: SpendingAmounts; credits: readonly string[] },
+) {
+  const wallet = saved ?? EMPTY_WALLET
+  let runs: ReturnType<typeof worthRuns> | null = null
+  return (card: Card): CardWorthAnswer | null => {
+    runs ??= worthRuns(catalog, wallet, spending, today)
+    const basis = cardWorthBasis(catalog, wallet, card.id, today, spending, {
+      runs,
+    })
+    return basis === null ? null : cardWorthAnswer(basis, credits)
+  }
+}
+
 // Rates count the saved memberships (and one the card itself needs); the
 // fee section counts the saved cards, point values and credits marked used,
 // as the card page's does. It's the slow part: `feeWorth: false` leaves it
@@ -161,10 +299,15 @@ export function cardDetails(
     feeWorth?: boolean
     valued?: boolean
     sourceAddresses?: boolean
+    // Answers `worth` in place of `feeWorth` for a card not held, counting
+    // the credits and free nights named.
+    worth?: { spending: SpendingAmounts; credits: readonly string[] }
   } = {},
 ): CardDetails[] | null {
   if (ids.length > DETAILED_UP_TO) return null
   const valuations = saved?.valuations ?? {}
+  const worthOf =
+    options.worth && worthAnswers(catalog, saved, today, options.worth)
   return ids.map((id) => {
     const card = catalog.cards.find((c) => c.id === id)
     if (!card) throw new Error(`unknown card '${id}'`)
@@ -175,8 +318,9 @@ export function cardDetails(
       memberships: saved?.memberships ?? [],
       cards: [held],
     }
+    const worth = worthOf?.(card) ?? null
     const basis =
-      options.feeWorth === false
+      options.feeWorth === false || worth !== null
         ? null
         : feeCheckBasis(catalog, card, today, { wallet: saved })
     const view = basis === null ? null : feeCheckView(basis)
@@ -195,6 +339,7 @@ export function cardDetails(
         value?.centsPerUnit ?? null,
       ),
       feeWorth: view === null ? null : feeCheckAnswer(view),
+      worth,
       changes: recentChanges(
         catalog,
         card,

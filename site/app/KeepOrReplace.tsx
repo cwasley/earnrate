@@ -21,6 +21,7 @@ import type { Spending } from '../../src/engine/renewal.ts'
 import { capitalize, costsFigure } from '../../src/engine/text.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from './CardArt.tsx'
+import { CardText, MEMBER_CARDS } from './CardLink.tsx'
 import { feeLabel, shortName, wholeDollars } from './format.ts'
 import { costMark } from './return-text.ts'
 
@@ -54,10 +55,17 @@ export function KeepOrReplace({
     PERKS_NOT_COUNTED,
     ...keepOrReplaceAssumes(catalog, k, SPENDING_TAB),
   ].filter((t) => t !== '')
+  const others = [
+    k.samePoints,
+    ...k.replacements,
+    ...(k.transfer?.result.replacements ?? []),
+  ].flatMap((r) => (r === null ? [] : [r.cardId]))
   return (
     <div class="keep-answer" aria-live="polite">
       <p>
-        <strong>{keepOrReplaceHeadline(catalog, k)}</strong>
+        <strong>
+          <CardText text={keepOrReplaceHeadline(catalog, k)} ids={others} />
+        </strong>
       </p>
       {k.unsaid.yearly > 0 ? (
         <p class="keep-unsaid">
@@ -71,7 +79,7 @@ export function KeepOrReplace({
       {k.replacements.length > 0 ? (
         <ol class="result-list keep-list">
           {k.replacements.map((r) => {
-            const others = alternativesText(catalog, r)
+            const same = alternativesText(catalog, r)
             const shown = open === r.cardId
             return (
               <li class="result" key={r.cardId}>
@@ -98,16 +106,23 @@ export function KeepOrReplace({
                   <>
                     <p class="muted">
                       {capitalize(replacementKept(k, r))}. {feeLabel(r.cardId)}.
-                      {others === '' ? '' : ` Or ${others}, the same.`}
+                      {same === '' ? null : (
+                        <CardText
+                          text={` Or ${same}, the same.`}
+                          ids={r.alternatives}
+                        />
+                      )}
                     </p>
                     {replacementExtras(catalog, r).map((line) => (
                       <p class="muted" key={line}>
                         {line}
                       </p>
                     ))}
-                    <p>
-                      <a href={`/cards/${r.cardId}`}>See card details</a>
-                    </p>
+                    <div class="row-buttons">
+                      <a class="row-link" href={`/cards/${r.cardId}`}>
+                        See card details
+                      </a>
+                    </div>
                   </>
                 ) : null}
               </li>
@@ -117,14 +132,14 @@ export function KeepOrReplace({
       ) : null}
       {k.members.map((m) => (
         <p class="muted small" key={m}>
-          {m}
+          <CardText text={m} ids={MEMBER_CARDS} />
         </p>
       ))}
       <details class="filters keep-assumes">
         <summary>How this is worked out</summary>
         {details.map((line) => (
           <p class="muted small" key={line}>
-            {line}
+            <CardText text={line} ids={others} />
           </p>
         ))}
       </details>

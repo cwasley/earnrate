@@ -34,6 +34,18 @@ import {
 } from './coverage.ts'
 import { fetchSnapshots } from './fetch.ts'
 import {
+  applyPages,
+  formatTodo,
+  handPageResults,
+  loadPageStatus,
+  pageResults,
+  pagesDue,
+  pagesFileBeside,
+  pagesWithoutWay,
+  weeklyPages,
+  type PageStatus,
+} from './pages.ts'
+import {
   applyResults,
   cardResults,
   formatResults,
@@ -42,8 +54,9 @@ import {
   RunResultsSchema,
   type RunResults,
 } from './status.ts'
-import { earningLines } from './text.ts'
-import { failedSources } from './weekly.ts'
+import { earningLines, pageKey } from './text.ts'
+import { handPages } from './ways.ts'
+import { failedSources, monday } from './weekly.ts'
 
 // Exit codes: 0 nothing changed, 2 only something to check by hand (see
 // needsHandCheck), 3 something changed, 4 uncovered sources. 1 stays free for crashes, so CI can
@@ -74,15 +87,21 @@ const { values } = parseArgs({
     // Comma-separated card ids a person re-read in Chrome, every quote found:
     // record a hand check for them, reading no pages.
     hand: { type: 'string' },
+    // The same for pages, by address, separated by spaces or commas.
+    pages: { type: 'string' },
+    // Print the pages a person opens this week and which are still due,
+    // from checks/pages.json, reading no pages (yarn check-todo).
+    todo: { type: 'boolean' },
   },
 })
 
+const byHand = values.hand !== undefined || values.pages !== undefined
 if (
-  (values.hand !== undefined || values.apply !== undefined) &&
+  (byHand || values.apply !== undefined) &&
   (values.update === true || values.offers === true)
 ) {
   process.stderr.write(
-    '--hand and --apply read no pages; run them without --update or --offers.\n',
+    '--hand, --pages and --apply read no pages; run them without --update or --offers.\n',
   )
   process.exit(1)
 }
@@ -111,6 +130,23 @@ try {
 }
 
 const { catalog, others } = weeklySources(await loadCatalog())
+const files = await readSourceFiles()
+const pages = weeklyPages(files, catalog, others)
+const noPages: PageStatus = { version: 1, pages: {} }
+const shownChecks = checksFile()
+const pageStatus = await loadPageStatus(
+  shownChecks === null ? null : pagesFileBeside(shownChecks),
+)
+if (values.todo === true) {
+  const week = monday(today)
+  const ran = Object.values(pageStatus?.pages ?? {}).some(
+    (p) => p.way === 'automatic' && p.passed >= week,
+  )
+  process.stdout.write(
+    formatTodo(pagesDue(pages, pageStatus, today), { automatic: ran }),
+  )
+  process.exit(0)
+}
 const idList = (value: string | undefined) =>
   value === undefined
     ? undefined
@@ -142,29 +178,52 @@ const record = async (results: RunResults) => {
   await mkdir(path.dirname(file), { recursive: true })
   await writeFile(file, formatStatus(status))
   process.stderr.write(`Recorded ${path.relative(process.cwd(), file)}\n`)
+  if (results.pages === undefined) return
+  const pagesFile = pagesFileBeside(file)
+  const next = applyPages(
+    (await loadPageStatus(pagesFile)) ?? noPages,
+    results.pages,
+    results.day,
+    pages,
+  )
+  await writeFile(pagesFile, `${JSON.stringify(next, null, 2)}\n`)
+  process.stderr.write(`Recorded ${path.relative(process.cwd(), pagesFile)}\n`)
 }
-if (values.hand !== undefined || values.apply !== undefined) {
+if (byHand || values.apply !== undefined) {
+  const ids = [...(idList(values.hand) ?? [])]
+  const urls = (values.pages ?? '').split(/[\s,]+/).filter(Boolean)
   const results =
     values.apply !== undefined
       ? RunResultsSchema.parse(JSON.parse(await readFile(values.apply, 'utf8')))
-      : handResults(catalog, [...(idList(values.hand) ?? [])], today)
-  if (values.hand !== undefined && results.cards.length === 0) {
-    process.stderr.write('--hand takes the ids of the cards re-read\n')
+      : {
+          ...handResults(catalog, ids, today),
+          pages: handPageResults(pages, ids, urls),
+        }
+  if (byHand && ids.length + urls.length === 0) {
+    process.stderr.write(
+      '--hand takes the ids of the cards re-read, and --pages the addresses of pages\n',
+    )
     process.exit(1)
   }
-  if (
-    values.hand !== undefined &&
-    values.record === undefined &&
-    values.results === undefined
-  ) {
+  if (byHand && values.record === undefined && values.results === undefined) {
     const file = checksFile()
     if (file !== null) values.record = file
     process.stderr.write(
-      'This records the hand check on this machine only. To show it on earnrate.dev, record it on the source-checks branch: gh workflow run hand-check.yml -f cards=<ids>\n',
+      'This records the hand check on this machine only. To show it on earnrate.dev, record it on the source-checks branch: gh workflow run hand-check.yml -f cards=<ids>, or -f pages=<addresses>\n',
     )
   }
   await record(results)
   process.stdout.write(formatResults(results))
+  if (byHand) {
+    const marked = new Set(results.pages?.map((p) => p.url))
+    const shared = pages
+      .filter((p) => marked.has(p.url) && p.cards.some((c) => !ids.includes(c)))
+      .map((p) => `- ${p.url} (${p.cards.join(', ')})\n`)
+    if (shared.length > 0)
+      process.stdout.write(
+        `\nThese pages back other cards too, and are recorded as read whole, so every quote on them has to have been found:\n\n${shared.join('')}`,
+      )
+  }
   process.exit(0)
 }
 const issuers = idList(values.issuer)
@@ -185,19 +244,24 @@ if (
   process.stderr.write('--pause takes a number of seconds\n')
   process.exit(1)
 }
-const sourceFiles =
-  !offersOnly && only === undefined ? await readSourceFiles() : undefined
+const sourceFiles = !offersOnly && only === undefined ? files : undefined
 if (values['weekly-part'] !== undefined && sourceFiles === undefined) {
   throw new Error('--weekly-part requires a full source check')
 }
 const uncovered =
   sourceFiles === undefined
     ? []
-    : uncoveredSources(sourceFiles, catalog, others)
+    : [
+        ...uncoveredSources(sourceFiles, catalog, others),
+        ...pagesWithoutWay(sourceFiles, catalog, others),
+      ]
 const checked = cardsToCheck(catalog, others, only, issuers, skipIssuers)
-const urls = offersOnly
+// Pages only a person opens aren't tried (ways.ts).
+const handUrls = new Set(handPages.map((p) => pageKey(p.url)))
+const listed = offersOnly
   ? takingTurns([...offerSourceUrls(catalog, checked).keys()])
   : [...sourceUrls(catalog, checked, others).keys()]
+const urls = listed.filter((url) => !handUrls.has(url))
 let started = Date.now()
 const snapshots = await fetchSnapshots(
   urls,
@@ -252,6 +316,14 @@ const loadAgain = (pages: string[]) =>
     pauseSeconds !== undefined ? pauseSeconds * 1000 : SAME_HOST_PAUSE_MS,
     1,
   )
+for (const url of listed)
+  if (handUrls.has(url))
+    snapshots.set(url, {
+      url,
+      ok: false,
+      reason: 'opened by hand each week, not by this check',
+      byHand: true,
+    })
 let loaded = snapshots
 let result = compare(loaded)
 for (const next of [
@@ -281,17 +353,38 @@ if (second.length > 0) {
   result = compare(loaded)
 }
 const { report, nextLock } = result
-const results = cardResults(
-  catalog,
-  report,
-  offersOnly ? 'offers' : 'full',
-  today,
-  browserPages,
-)
+const read = new Set(listed)
+const results: RunResults = {
+  ...cardResults(
+    catalog,
+    report,
+    offersOnly ? 'offers' : 'full',
+    today,
+    browserPages,
+  ),
+  ...(offersOnly
+    ? {}
+    : {
+        pages: pageResults(
+          pages.filter((p) => read.has(p.url)),
+          compareSources(catalog, loaded, lock, today, undefined, others)
+            .report,
+        ),
+      }),
+}
+const due =
+  sourceFiles === undefined
+    ? []
+    : pagesDue(
+        pages.filter((p) => read.has(pageKey(p.url))),
+        applyPages(pageStatus ?? noPages, results.pages ?? [], today),
+        today,
+      )
+const todo = due.length === 0 ? '' : `\n${formatTodo(due, { automatic: true })}`
 const gaps = uncovered.length
   ? `## Uncovered data sources\n\n- ${uncovered.join('\n- ')}\n\n`
   : ''
-const text = `${gaps}${formatReport(report, today, previous, offersOnly)}\n${formatResults(results, catalog.checks)}${
+const text = `${gaps}${formatReport(report, today, previous, offersOnly)}\n${formatResults(results, catalog.checks)}${todo}${
   browserPages.size === 0
     ? ''
     : `\n## Pages read in a full browser\n\nThe first read couldn't read these, or only as plain HTML; a second read in a full browser could.\n\n${[...browserPages].map((u) => `- ${u}`).join('\n')}\n`

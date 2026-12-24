@@ -269,3 +269,7 @@ main[data-loading] > :not(header, #bills) {
 .bills-protection {
   margin: 8px 0 0;
 }
+
+.bills-card-text a.card-link {
+  font-weight: 600;
+}

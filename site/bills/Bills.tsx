@@ -20,7 +20,7 @@ import {
 } from '../../src/engine/text.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
-import { shortName } from '../app/format.ts'
+import { CardLink, CardText } from '../app/CardLink.tsx'
 import { Protections } from '../app/Protections.tsx'
 import { QuickCards } from '../app/QuickCards.tsx'
 import { SearchInput } from '../app/SearchInput.tsx'
@@ -303,9 +303,9 @@ function CardPicker({
       <ul class="found">
         {found.map((c) => (
           <li key={c.id}>
-            <span class="found-name">
+            <span class="found-name card-tap">
               <CardArt id={c.id} width={32} />
-              <span>{shortName(c.id)}</span>
+              <CardLink id={c.id} />
             </span>
             {c.held ? (
               <span class="muted">Picked</span>
@@ -382,9 +382,14 @@ function Answer({
           </p>
           {everyday === null ? null : (
             <p class="muted">
-              {total.gain >= 0.5
-                ? `+${wholeDollars(total.gain)} vs. all on ${everyday.cardName} (${pct(everyday.effectiveReturnPct)})`
-                : `About the same as all on ${everyday.cardName}`}
+              <CardText
+                text={
+                  total.gain >= 0.5
+                    ? `+${wholeDollars(total.gain)} vs. all on ${everyday.cardName} (${pct(everyday.effectiveReturnPct)})`
+                    : `About the same as all on ${everyday.cardName}`
+                }
+                ids={[everyday.cardId]}
+              />
             </p>
           )}
           {fees === null ? null : <p class="muted small">{fees}</p>}
@@ -431,10 +436,10 @@ function OneCard({ single }: { single: NonNullable<BillsAudit['single']> }) {
   return (
     <div class="bills-single">
       <h2>One card for all of them</h2>
-      <div class="bills-card">
+      <div class="bills-card card-tap">
         <CardArt id={single.cardId} width={44} />
         <div class="bills-card-text">
-          <a href={`/cards/${single.cardId}`}>{single.cardName}</a>
+          <CardLink id={single.cardId} name={single.cardName} />
           <span class="muted small">
             {feeText({ annualFee: single.annualFee, firstYearFee: null })}
           </span>
@@ -532,7 +537,7 @@ function BillRow({
             {payers.map((id, i) => (
               <span key={id}>
                 {i === 0 ? '' : i === payers.length - 1 ? ' and ' : ', '}
-                <a href={`/cards/${id}`}>{shortName(id)}</a>
+                <CardLink id={id} />
               </span>
             ))}
           </p>
@@ -548,10 +553,10 @@ function BillRow({
           </p>
         )
       ) : (
-        <div class="bills-card">
+        <div class="bills-card card-tap">
           <CardArt id={bill.cardId} width={44} />
           <div class="bills-card-text">
-            <a href={`/cards/${bill.cardId}`}>{bill.cardName}</a>
+            <CardLink id={bill.cardId} name={bill.cardName} />
             <span class="muted small">
               {bill.returnPct === null ? '' : pct(bill.returnPct)}
               {bill.credit !== null && bill.credit > 0

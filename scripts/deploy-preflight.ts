@@ -1,6 +1,6 @@
 // What `yarn deploy` decides before it deploys, as pure functions over what
 // git, gh and the check-date guard said, so tests never shell out.
-import { GUARD_PASSED, STALE_BANNER } from './shown-dates.ts'
+import { GUARD_PASSED, PAGES_WAITING, STALE_BANNER } from './shown-dates.ts'
 
 export const WORKERS = ['remote', 'site', 'pass'] as const
 export type Worker = (typeof WORKERS)[number]
@@ -107,11 +107,11 @@ export function originCheck(facts: OriginFacts): Check {
   return stop('HEAD is not origin/main.')
 }
 
-export const CI_COMMAND = (sha: string) => [
+const runsCommand = (workflow: string, sha: string) => [
   'run',
   'list',
   '--workflow',
-  'ci.yml',
+  workflow,
   '--commit',
   sha,
   '--branch',
@@ -123,6 +123,8 @@ export const CI_COMMAND = (sha: string) => [
   '--json',
   'status,conclusion,url,createdAt',
 ]
+export const CI_COMMAND = (sha: string) => runsCommand('ci.yml', sha)
+export const MAC_COMMAND = (sha: string) => runsCommand('mac-bundle.yml', sha)
 
 type CiRun = {
   status: string
@@ -161,26 +163,32 @@ export function newestRun(stdout: string): CiRun | null | undefined {
 const SKIP_HINT =
   'Only for an urgent fix, --skip-ci deploys without this check.'
 
-// The newest ci.yml run for the commit (a re-run keeps its run and takes its
-// newest attempt's state).
-export function ciCheck(gh: Ran, sha: string): Check {
-  const short = sha.trim().slice(0, 7)
+// The newest run for the commit (a re-run keeps its run and takes its newest
+// attempt's state), undefined when it has none, or why gh couldn't say.
+function readRun(gh: Ran, what: string): Check | CiRun | undefined {
   if (gh.code === null)
     return stop(
-      `gh isn't installed, so CI for ${short} can't be read. Install the GitHub CLI (brew install gh), then: gh auth login`,
+      `gh isn't installed, so ${what} can't be read. Install the GitHub CLI (brew install gh), then: gh auth login`,
     )
   if (gh.code !== 0) {
     const signedOut =
       gh.code === 4 || /gh auth login|HTTP 401|Bad credentials/i.test(gh.stderr)
     return stop(
       signedOut
-        ? `gh is signed out, so CI for ${short} can't be read. Run: gh auth login`
-        : `gh couldn't read CI for ${short}: ${firstLine(gh.stderr) || `exit ${String(gh.code)}`}`,
+        ? `gh is signed out, so ${what} can't be read. Run: gh auth login`
+        : `gh couldn't read ${what}: ${firstLine(gh.stderr) || `exit ${String(gh.code)}`}`,
     )
   }
   const latest = newestRun(gh.stdout)
   if (latest === null)
-    return stop(`gh's answer about CI for ${short} wasn't a list of runs.`)
+    return stop(`gh's answer about ${what} wasn't a list of runs.`)
+  return latest
+}
+
+export function ciCheck(gh: Ran, sha: string): Check {
+  const short = sha.trim().slice(0, 7)
+  const latest = readRun(gh, `CI for ${short}`)
+  if (latest && 'outcome' in latest) return latest
   if (latest === undefined)
     return stop(
       `No CI run for ${short} yet. A push to main starts one; wait for it. ${SKIP_HINT}`,
@@ -194,6 +202,27 @@ export function ciCheck(gh: Ran, sha: string): Check {
       `CI did not pass for ${short} (${latest.conclusion ?? 'no conclusion'}): ${latest.url}\n        Fix main first. ${SKIP_HINT}`,
     )
   return ok(`CI passed for ${short}: ${latest.url}`)
+}
+
+// An npm release's own check: the Mac bundle run isn't part of ci.yml, and a
+// deploy doesn't wait for it. There is no way past it.
+export function macCheck(gh: Ran, sha: string): Check {
+  const short = sha.trim().slice(0, 7)
+  const latest = readRun(gh, `the Mac bundle check for ${short}`)
+  if (latest && 'outcome' in latest) return latest
+  if (latest === undefined)
+    return stop(
+      `No Mac bundle run for ${short}. A push to main starts one for the commit it ends on: release that commit.`,
+    )
+  if (latest.status !== 'completed')
+    return stop(
+      `The Mac bundle check hasn't finished for ${short} (${latest.status}): ${latest.url}\n        Once it's green, run this again.`,
+    )
+  if (latest.conclusion !== 'success')
+    return stop(
+      `The Mac bundle check did not pass for ${short} (${latest.conclusion ?? 'no conclusion'}): ${latest.url}\n        If it never got a Mac, gh run rerun ${latest.url.split('/').at(-1) ?? ''}; if it ran and failed, fix main.`,
+    )
+  return ok(`The Mac bundle check passed for ${short}: ${latest.url}`)
 }
 
 export function ciSkipped(sha: string): Check {
@@ -224,6 +253,11 @@ export function datesCheck(guard: Ran): Check {
     return {
       outcome: 'warn',
       text: 'EARNRATE_STALE_DATES=warn: SHIPPING DATES OLDER THAN THE LAST WEEKLY SOURCE CHECK (cards above). Record their check right after.',
+    }
+  if (guard.stderr.includes(PAGES_WAITING))
+    return {
+      outcome: 'warn',
+      text: 'The check-date guard passed, but some pages are waiting for a check (listed above). Record it within the week.',
     }
   if (guard.stdout.includes(GUARD_PASSED))
     return ok('The check-date guard passed.')

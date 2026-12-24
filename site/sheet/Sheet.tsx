@@ -4,8 +4,9 @@ import { cheatSheet } from '../../src/engine/cheat-sheet.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { nearDate } from '../../src/engine/text.ts'
 import { CardArt } from '../app/CardArt.tsx'
+import { CardLink } from '../app/CardLink.tsx'
 import { SheetSaveImage, WalletPass } from '../app/CheatSheetParts.tsx'
-import { rowReturnText, sheetNote, shortName } from '../app/format.ts'
+import { rowReturnText, sheetNote } from '../app/format.ts'
 import { Logo } from '../app/Logo.tsx'
 import { sheetPictureSubtitle } from '../app/sheet-picture-text.ts'
 import { track } from '../app/track.ts'
@@ -83,14 +84,16 @@ function Sent({ link }: { link: SheetLink }) {
           {sheet.rows.map((row) => (
             <li key={row.label}>
               <span class="sheet-label">{row.label}</span>
-              <span class="sheet-card">
+              <span class="sheet-card card-tap">
                 {row.cardId === null ? null : (
                   <CardArt id={row.cardId} width={36} />
                 )}
                 <span class="sheet-card-name">
-                  {row.cardId === null
-                    ? 'None of these cards'
-                    : shortName(row.cardId)}
+                  {row.cardId === null ? (
+                    'None of these cards'
+                  ) : (
+                    <CardLink id={row.cardId} />
+                  )}
                   {sheetNote(row) ? (
                     <span class="row-note">{sheetNote(row)}</span>
                   ) : null}

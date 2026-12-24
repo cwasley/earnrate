@@ -87,9 +87,28 @@ export function splitPage(html: string): { text: string; data: string } {
   return { text: decode(s.replace(TAG, '')), data: data.join('\n') }
 }
 
+// Whether the text continues a number the quote starts or ends with: "1.8" is
+// not on a page that says 1.85, nor "5%" on one that says 1.5%.
+const numberBefore = /\d[.,]?$/
+const numberAfter = /^(?:\d|[.,]\d)/
+
 export function containsQuote(pageTexts: string[], quote: string): boolean {
   const needle = normalizeText(quote)
-  return pageTexts.some((t) => normalizeText(t).includes(needle))
+  const startsInDigit = /^\d/.test(needle)
+  const endsInDigit = /\d$/.test(needle)
+  return pageTexts.some((t) => {
+    const text = normalizeText(t)
+    for (let at = text.indexOf(needle); at >= 0;) {
+      const end = at + needle.length
+      const cut =
+        (startsInDigit &&
+          numberBefore.test(text.slice(Math.max(0, at - 2), at))) ||
+        (endsInDigit && numberAfter.test(text.slice(end, end + 2)))
+      if (!cut) return true
+      at = text.indexOf(needle, at + 1)
+    }
+    return false
+  })
 }
 
 // A stated rate ("5%", "3X", "2 points per $1"). Taglines without a number

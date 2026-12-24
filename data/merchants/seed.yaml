@@ -2628,6 +2628,12 @@
   name: Aer Lingus
   domains: [aerlingus.com]
   category: travel.flights
+- id: level-airlines
+  # The airline's name is LEVEL, too common a word to match by itself.
+  name: LEVEL Airlines
+  aliases: [fly level]
+  domains: [flylevel.com]
+  category: travel.flights
 - id: japan-airlines
   name: Japan Airlines
   aliases: [jal]

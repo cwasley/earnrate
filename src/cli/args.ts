@@ -5,7 +5,12 @@ import {
   type ValuationProfile,
 } from '../engine/profiles.ts'
 import { knownMemberships } from '../engine/setup.ts'
-import { SAY_ABROAD } from '../engine/text.ts'
+import {
+  rangeForMonthly,
+  SPENDING_RANGES,
+  type SpendingRangeId,
+} from '../engine/spending-range.ts'
+import { lowerFirst, SAY_ABROAD } from '../engine/text.ts'
 import type { Channel } from '../engine/types.ts'
 import { COUNTRY_CODE, countryProblem } from '../schema/common.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -94,6 +99,26 @@ export function valuationProblem(text: string | undefined): string | null {
   return text === undefined || isValuationProfile(text)
     ? null
     : `Unknown valuation "${text}". Use flat or points-heavy.`
+}
+
+// An option's line in a help whose descriptions start `column` characters in.
+export const monthlyHelp = (column: number) =>
+  `${'--monthly <dollars>'.padEnd(column - 2)}About what goes on your cards a month, in total. Counts
+${' '.repeat(column)}as one of five ranges, like ${lowerFirst(SPENDING_RANGES[0].name)} or ${SPENDING_RANGES[1].name}.`
+
+// "1500", "$1,500".
+export function monthlyOf(
+  text: string | undefined,
+): { range: SpendingRangeId | null } | { problem: string } {
+  if (text === undefined) return { range: null }
+  const monthly = /^\$?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(text)
+    ? Number(text.replace(/[$,]/g, ''))
+    : 0
+  return monthly > 0
+    ? { range: rangeForMonthly(monthly) }
+    : {
+        problem: `"${text}" isn't an amount in dollars a month, like --monthly 1500.`,
+      }
 }
 
 export function membershipProblem(

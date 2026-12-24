@@ -45,6 +45,7 @@ import { ABROAD_ROW } from './answer-page.ts'
 import { transferAsk } from './transfer-ask.ts'
 import { groupCredits } from './group-credits.ts'
 import { CardArt } from './CardArt.tsx'
+import { CardLink } from './CardLink.tsx'
 import { pastCardNote } from './card-history.ts'
 import { CardPicker } from './AddCards.tsx'
 import { CardSettings, hasFee, type CreditFocus } from './CardSettings.tsx'
@@ -62,6 +63,7 @@ import { badgeWaits, jobKey, scoreJob, scoreSpending } from './score-job.ts'
 import { workOutRank } from './score-run.ts'
 import { myLink } from './my-link.ts'
 import { LINK_KEY } from './report-link.ts'
+import { loadRange, RANGE_KEY } from './spending-range.ts'
 import { SPENDING_KEY, type Row } from './spending-rows.ts'
 import { onWalletSaved } from './wallet-events.ts'
 import { savedRows } from '../rate/source.ts'
@@ -204,10 +206,10 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
                       row.label
                     )}
                   </span>
-                  <span class="sheet-card">
+                  <span class="sheet-card card-tap">
                     {held ? <CardArt id={held.id} width={30} /> : null}
                     <span class="sheet-card-name">
-                      {held ? shortName(held.id) : 'None of your cards'}
+                      {held ? <CardLink id={held.id} /> : 'None of your cards'}
                       {sheetNote(row) ? (
                         <span class="row-note">{sheetNote(row)}</span>
                       ) : null}
@@ -487,8 +489,10 @@ function CardHistory({
               return (
                 <li key={`${p.id}-${String(i)}`} data-past={p.id}>
                   <div class="past-card-name">
-                    <CardArt id={p.id} width={32} />
-                    <span>{shortName(p.id)}</span>
+                    <span class="found-name card-tap">
+                      <CardArt id={p.id} width={32} />
+                      <CardLink id={p.id} />
+                    </span>
                     <button
                       type="button"
                       class="link"
@@ -826,13 +830,12 @@ function ThisQuarter({
                 data-kind={i.kind}
               >
                 <CardArt id={i.cardId} width={32} />
-                <span class="todo-text">
+                <span class="todo-text card-tap">
                   <strong>{i.row.title}</strong>
                   <span class="todo-meta">
                     <span>
-                      {i.row.amount === null
-                        ? i.row.card
-                        : `${i.row.card} · ${i.row.amount}`}
+                      <CardLink id={i.cardId} name={i.row.card} />
+                      {i.row.amount === null ? '' : ` · ${i.row.amount}`}
                     </span>
                     {i.row.when === null ? null : (
                       <span class="todo-when">{i.row.when}</span>
@@ -925,7 +928,7 @@ function InstallHint() {
   if (hidden) return null
   const how = /iPhone|iPad|iPod/.test(navigator.userAgent)
     ? 'tap Share, then Add to Home Screen'
-    : "open your browser's menu and tap Add to Home screen"
+    : "open your browser's menu and tap Add to Home Screen"
   return (
     <p class="callout install-hint">
       <span>
@@ -1190,7 +1193,12 @@ function useScoreSpending() {
     } catch {
       rows = null
     }
-    return scoreSpending(catalog, rows, myLink.state().link?.spending ?? true)
+    return scoreSpending(
+      catalog,
+      rows,
+      myLink.state().link?.spending ?? true,
+      loadRange(),
+    )
   }
   const [spending, setSpending] = useState(read)
   useEffect(() => {
@@ -1198,7 +1206,7 @@ function useScoreSpending() {
       setSpending(read())
     }
     const onStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key === SPENDING_KEY || e.key === LINK_KEY)
+      if (e.key === null || [SPENDING_KEY, RANGE_KEY, LINK_KEY].includes(e.key))
         reread()
     }
     const off = onWalletSaved(reread)
@@ -1538,9 +1546,9 @@ export function MyWallet({
         </p>
         <ul class="add-ask-cards">
           {asking.map((id) => (
-            <li key={id}>
+            <li class="card-tap" key={id}>
               <CardArt id={id} width={32} />
-              <span>{shortName(id)}</span>
+              <CardLink id={id} />
             </li>
           ))}
         </ul>

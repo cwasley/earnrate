@@ -10,6 +10,7 @@ import { noteHash } from '../src/schema/checks.ts'
 import { CategoriesFileSchema } from '../src/schema/category.ts'
 import { CurrenciesFileSchema } from '../src/schema/currency.ts'
 import { MerchantsFileSchema } from '../src/schema/merchant.ts'
+import type { Perks } from '../src/schema/perks.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 
 const cashPlusYaml = `
@@ -685,6 +686,9 @@ test('purchase_words takes only what an issuer states, about real ids', async ()
   })
   words.gift_cards.words.push('starbucks')
   words.sold_in[0]?.things.push('no-such-category')
+  words.extra_words?.kinds.push({ words: ['dental'], stores: ['no-such-kind'] })
+  words.extra_words?.sellers.push('no-such-seller')
+  words.extra_words?.located.push('no-such-spot')
   const where =
     'perks purchase_words gift cards sams-club-mastercard no-such-store'
   expect(catalogProblems(catalog)).toEqual(
@@ -694,6 +698,10 @@ test('purchase_words takes only what an issuer states, about real ids', async ()
       "perks purchase_words gift cards chase-sapphire-reserve no-such-credit: chase-sapphire-reserve has no credit 'no-such-credit'",
       "perks purchase_words: 'starbucks' is a store's name",
       "perks purchase_words sold_in: unknown category 'no-such-category'",
+      "perks purchase_words extra_words: unknown category 'no-such-kind'",
+      "perks purchase_words: 'dental' listed twice after a store",
+      "perks purchase_words extra_words: unknown merchant 'no-such-seller'",
+      "perks purchase_words extra_words: unknown category 'no-such-spot'",
     ]),
   )
 })
@@ -991,6 +999,67 @@ test("a rental coverage's U.S.-only note needs a note and a quote naming the U.S
     'protections car_rental amex-gold: note_geography without a note',
     'protections car_rental amex-gold: no quote says the note is for the U.S.',
   ])
+})
+
+describe("data/perks.yaml's card_names", () => {
+  const withNames = async (
+    change: (names: NonNullable<Perks['card_names']>) => void,
+  ) => {
+    const broken = await loadCatalog()
+    const names = broken.perks?.card_names
+    if (!names) throw new Error('no card_names')
+    change(names)
+    return catalogProblems(broken)
+  }
+
+  test('each card, store and program exists, once', async () => {
+    expect(
+      await withNames((names) => {
+        names.cards.push({ id: 'uber-visa' }, { id: 'citi-strata' })
+        names.cards.push({ id: 'apple-card', of: ['nowhere'] })
+        names.programs.push({ currency: 'spg-points', former: [] })
+      }),
+    ).toEqual([
+      'perks card_names citi-strata: listed twice',
+      'perks card_names uber-visa: not a card in the catalog',
+      "perks card_names apple-card: 'nowhere' is not a merchant",
+      'perks card_names spg-points: not a currency',
+    ])
+  })
+
+  test('a former name is in its quote', async () => {
+    expect(
+      await withNames((names) => {
+        names.cards.push({
+          id: 'apple-card',
+          former: [
+            {
+              name: 'Orange Card',
+              evidence: [
+                { url: 'https://www.apple.com/', quote: 'This is Apple Card.' },
+              ],
+            },
+          ],
+        })
+      }),
+    ).toEqual(["perks card_names apple-card: no quote names 'Orange Card'"])
+  })
+
+  test('the name shown is short, found by a search and not in its own name', async () => {
+    expect(
+      await withNames((names) => {
+        names.cards.push(
+          { id: 'apple-card', shown: 'Apple' },
+          { id: 'venmo-credit-card', shown: 'The Purple Pay Card' },
+        )
+      }),
+    ).toEqual([
+      "perks card_names apple-card: its own name already says 'Apple'",
+      "perks card_names apple-card: a search for 'Apple' misses it",
+      "perks card_names venmo-credit-card: 'The Purple Pay Card' is over three words",
+      "perks card_names venmo-credit-card: a search for 'The Purple Pay Card' misses it",
+    ])
+  })
 })
 
 describe('data/travel-sites.yaml', () => {

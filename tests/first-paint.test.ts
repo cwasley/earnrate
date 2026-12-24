@@ -88,8 +88,18 @@ describe("the home page's first paint", () => {
     }
   })
 
-  test('only reads the saved wallet', () => {
-    expect(run(script, { hash: '' }, WALLET).read).toEqual(['earnrate:wallet'])
+  test('only reads the saved wallet and whether spending was given, never how much', () => {
+    const { dataset, read: keys } = run(
+      script,
+      { hash: '#spending' },
+      '"500-to-1000"',
+    )
+    expect(keys).toEqual(['earnrate:spending-range', 'earnrate:wallet'])
+    expect(dataset.spends).toBe('')
+    expect(JSON.stringify(dataset)).not.toMatch(/500|1000/)
+    expect('spends' in run(script, { hash: '#spending' }, null).dataset).toBe(
+      false,
+    )
   })
 
   test("the outline's tabs are the app's", () => {
@@ -207,6 +217,8 @@ test("the outlines' words are the app's, or a typical figure's line", () => {
           'site/app/pass-request.ts',
           'site/app/purchase-options.ts',
           'site/app/sheet-picture-text.ts',
+          'src/engine/spending-range.ts',
+          'src/engine/offer-worth-text.ts',
         ].map(read),
       )
       .join(' '),

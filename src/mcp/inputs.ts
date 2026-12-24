@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { ALL_PERSONAL_CARDS } from '../engine/explore.ts'
 import { profileText, VALUATION_PROFILES } from '../engine/profiles.ts'
 import { knownMemberships } from '../engine/setup.ts'
-import { listed } from '../engine/text.ts'
+import { SPENDING_RANGES } from '../engine/spending-range.ts'
+import { listed, lowerFirst } from '../engine/text.ts'
 import type { CardInput, PastCardInput } from '../engine/wallet-change.ts'
 import { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -75,6 +76,15 @@ export const CardId = z
   .string()
   .min(1)
   .describe("A card's product id, e.g. chase-sapphire-preferred.")
+
+const RANGE_NAMES = SPENDING_RANGES.map((r) => lowerFirst(r.name))
+export const MonthlySpending = z
+  .number()
+  .positive()
+  .optional()
+  .describe(
+    `About how much the user says goes on their cards a month, in total, in US dollars. Optional: without it, typical U.S. spending is used. It counts as one of five ranges (${RANGE_NAMES.join(', ')}), split like a typical household's, and isn't saved.`,
+  )
 
 // The filters every catalog-wide answer takes.
 const OfferFilters = {

@@ -16,7 +16,7 @@ import {
   repeatMonthFields,
   repeatRuleParts,
 } from '../src/engine/repeat-bonus.ts'
-import { formatOffers } from '../src/format/offers.ts'
+import { offersText } from './offer-answer-helpers.ts'
 import {
   heldInHistoryLine,
   removeFromWallet,
@@ -226,9 +226,11 @@ describe('repeat-bonus review fixes', () => {
       pastIndex: 0,
       field: 'bonus_received',
     })
-    const text = formatOffers(asked, (id) => id, true, catalog)
+    const text = offersText(catalog, PAST_CFU, filters, TODAY)
     expect(text).toContain(cfu?.eligibilityNote)
-    expect(text).not.toMatch(/likely not eligible for you: .*Freedom Unlimited/)
+    expect(text).not.toMatch(
+      /Likely not eligible:[^]* {2}Chase Freedom Unlimited:/,
+    )
   })
 
   test("a known wait still rules an offer out when another card's month is missing", () => {

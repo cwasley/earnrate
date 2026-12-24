@@ -34,10 +34,10 @@ function rowParts(row: HTMLElement) {
       ':scope > .sheet-rate[data-cost]',
     )
     if (!name || !figure) return null
-    const text = [...name.childNodes]
-      .filter((n) => n.nodeType === Node.TEXT_NODE)
-      .map((n) => n.textContent)
-      .join(' ')
+    const text =
+      name.querySelector('.card-link')?.textContent ??
+      name.firstChild?.textContent ??
+      ''
     return { name, text, font: name, figure, lines: 2 }
   }
   const name = row.querySelector<HTMLElement>(

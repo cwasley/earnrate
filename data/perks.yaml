@@ -186,6 +186,50 @@ perks:
             quote: 'you will receive 12 months of complimentary DashPass'
           - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless
             quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-british-airways
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/british-airways
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/british-airways
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/british-airways
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-aer-lingus
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-iberia
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-marriott-bonvoy-bountiful
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+            quote: 'you must use your eligible Chase card for payment at checkout'
       - card: chase-southwest-plus
         activate_by: 2027-12-31
         months: 12
@@ -578,6 +622,28 @@ card_perks:
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless
             quote: 'automatic Silver Elite Status, and 15 Elite Night Credits'
+  - card: chase-marriott-bonvoy-bountiful
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Gold Elite
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+            quote: 'You will automatically receive Gold Elite Status each calendar year as a cardmember.'
+  - card: chase-british-airways
+    perks:
+      - kind: special
+        order: 1
+        label: Award flight fee credits
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/british-airways
+            quote: 'when you book a Reward Flight travelling on British Airways and pay taxes, fees and carrier charges'
+  - card: chase-aer-lingus
+    perks: []
+  - card: chase-iberia
+    perks: []
+  - card: chase-ink-business-premier
+    perks: []
   - card: chase-southwest-plus
     perks:
       - kind: checked-bag
@@ -1001,6 +1067,13 @@ card_perks:
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
             quote: 'eligible for a complimentary upgrade to Hertz Five Star status'
+  - card: amex-green
+    perks:
+      - kind: transfer-partners
+        order: 1
+        evidence:
+          - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
+            quote: 'You may be able to transfer points to partner loyalty programs.'
   - card: amex-blue-cash-preferred
     perks: []
   - card: amex-business-gold
@@ -1868,10 +1941,20 @@ brands:
   - merchant: air-canada
     kind: airline
     cards: [chase-aeroplan]
+  - merchant: british-airways
+    kind: airline
+    cards: [chase-british-airways]
+  - merchant: aer-lingus
+    kind: airline
+    cards: [chase-aer-lingus]
+  - merchant: iberia-airlines
+    kind: airline
+    cards: [chase-iberia]
   - merchant: marriott
     kind: hotel
     cards:
       - chase-marriott-bonvoy-boundless
+      - chase-marriott-bonvoy-bountiful
       - amex-marriott-bonvoy-bevy
       - amex-marriott-bonvoy-brilliant
       - amex-marriott-bonvoy-business
@@ -2881,6 +2964,12 @@ purchase_words:
             quote: 'Cash advances and cash equivalents, including Gift Cards'
           - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
             quote: 'Eligible purchases do NOT include:'
+      - card: amex-green
+        evidence:
+          - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
+            quote: 'Cash advances and cash equivalents, including Gift Cards'
+          - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
+            quote: 'Eligible purchases do NOT include:'
       - card: amex-platinum
         evidence:
           - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
@@ -3111,6 +3200,11 @@ purchase_words:
         evidence:
           - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited
             quote: 'Purchase of gift cards, car rentals, vehicle service centers, miscellaneous fees, and other Lyft products and services are excluded'
+      - card: chase-ink-business-premier
+        rule: lyft
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/ink/premier
+            quote: 'Purchase of gift cards, car rentals, vehicle service centers, miscellaneous fees and other Lyft products and services are excluded'
       - card: chase-ink-business-unlimited
         rule: lyft
         evidence:
@@ -3215,7 +3309,585 @@ purchase_words:
       evidence:
         - url: https://www.target.com/circlecard
           quote: 'Save at any in-store Starbucks location.'
+  # Words after a store's name that leave the answer sure. Any other makes it
+  # likely ("Shell Trophy Shop"); none changes the store, card or rate.
+  # `plain` are the words statements and signs add anywhere. `departments` and
+  # `goods` count at `goods_stores` only, and goods vouch for the words before
+  # them too ("church candles"). `kinds` are kinds of business: each fits its
+  # `stores`, with `counter` the `counters` stores too ("Walmart Pharmacy"),
+  # and a store with the word in its name. A `located` kind of store has a name
+  # of its own at each address ("Hilton Bayfront"), so only `kinds` are judged
+  # there ("Six Flags Dental"). `sellers` put another business's name after
+  # their own. After `stops` only where or why is said. `streets` make the
+  # words before them an address. A word from `place_starts` before another, or
+  # `place_ends` after one, makes the two a place ("Pike Place", "Floral
+  # Park"), but the store's own name isn't half of one ("Shell Beach").
+  # `cities` are the other whole names, airport codes last; one that starts
+  # with the store's name ("Hilton Head") makes it likely.
+  extra_words:
+    plain: >-
+      store, stores, shop, shops, shopping, outlet, outlets, factory,
+      company store, online, app, web, website, com, www, inc, llc, corp, ltd,
+      usa, the, and, new, more, supercenter, super, wholesale, whse, warehouse,
+      club, retail, brand, brands, boutique, flagship, location, branch, office,
+      counter, kiosk, center, centre, ctr, plaza, mall, downtown, uptown,
+      midtown, airport, terminal, concourse, gate, express, local, main, north,
+      south, east, west, central, international, intl, oil, service, services,
+      serv, stat, station, stations, stn, stop, truck, travel plaza,
+      travel center, mart, food, foods, mini, drive, thru, carryout, takeout,
+      take out, fresh, purchase, purchases, sale, sales, pos, debit, credit,
+      visa, mastercard, recurring, pending, auth, payment, payments, pay, pmt,
+      bill, billing, bills, invoice, autopay, auto pay, myacct, account, acct,
+      help, support, customer service, membership, member, members, memberships,
+      annual, monthly, yearly, renewal, renew, dues, fee, fees, charge, charges,
+      surcharge, toll, tolls, tax, tip, subscription, subscriptions, premium,
+      plus, pro, basic, student, family, plan, plans, bundle, trial, order,
+      orders, delivery, pickup, pick up, curbside, shipping, returns, return,
+      refund, preorder, reservation, reservations, booking, bookings, ticket,
+      tickets, ticketing, pass, passes, season pass, trip, trips, ride, rides,
+      fare, fares, flight, flights, airfare, seat, seats, upgrade, upgrades,
+      award, awards, miles, points, rewards, baggage, bag fee, luggage, lounge,
+      wifi, internet, onboard, inflight, cargo, companion, status, stay, stays,
+      night, nights, room, rooms, suite, suites, gift, gifts, giftcard,
+      giftcards, egift, registry, card, cards, reload, wallet, cash, money,
+      wrls, mobile, phone, prepaid, device, devices, installment, installments,
+      protection, warranty, rent a car, car, cars, fuel station, diesel,
+      premium gas, charging, pump, wash, air, court, rack, marketplace, mktp,
+      mkt, digital, cloud, ads, donation, donations, foundation, tour, event,
+      events, concert, show, nearby, today, yesterday, sun, mon, tue, wed, thu,
+      fri, sat, neighborhood, city center, town center, combo, meal, meals,
+      dinner, lunch, breakfast, brunch, snack, snacks, drink, drinks,
+      coffee shop, dessert, business, busn, enterprise, corporate, personal,
+      individual, unlimited, one, go, max, select, direct, live,
+      theatre tickets, dine, dining, imax, concessions, hypermarket, vacation,
+      cruise, airways, airlines, air lines, home internet, oil change, ground,
+      print, copy, mexican, italian, chinese, japanese, thai, indian, seafood,
+      balance, early bird, business class, first class, economy, cabin, deposit,
+      sailing, sailings, voyage, ocean cruise, river cruise, tomorrow, reserve,
+      same day, subscribe and save, located, package, packages, mail,
+      authorized retailer, authorized dealer, centers, visitor center,
+      corner store, coffee company, roastery, daily shop, ecomm, ecom, mktpl,
+      mktplace, pmts, des, checkcard, purch, trans, txn, ach, ppd, ccd, indn,
+      ref, conf, sky club
+    departments: >-
+      tool, tools, equipment, parts, doors, windows, tile, tiles, gear, health,
+      wellness, beauty, home, kids, kid, baby, men, mens, women, womens, girls,
+      boys, pets, pet, repair, repairs, installation, install, setup, garden,
+      photo, photos, tire center, hearing aid center, hearing center, vision,
+      music, video, videos, movies, movie, tv, games, game, book, books, ebook,
+      party, clearance, equipment rental, tool rental, prescription,
+      prescriptions, wood, paint, plants, toys, clothing, appliances, produce,
+      meat, fish, wine, beer, water, golf, bar, hot bar, care, ski rental,
+      bike rental, gallery, marketing services, garage, brow bar, geek squad,
+      minute clinic
+    goods: >-
+      maker, machine, grinder, appliance, uniform, uniforms, clothes, shoe,
+      sneakers, boots, socks, jeans, shirt, shirts, tshirt, dress, dresses,
+      jacket, jackets, coat, coats, pants, shorts, hat, hats, purse, handbag,
+      backpack, bag, bags, belt, watch, watches, sunglasses, glasses, contacts,
+      necklace, earrings, makeup, perfume, shampoo, soap, sunscreen, skincare,
+      vitamins, medicine, vaccine, vaccines, detergent, candle, candles, stuff,
+      decor, decorations, sheets, towels, bedding, pillow, pillows, blanket,
+      blankets, rug, rugs, curtains, lamp, lamps, lights, light bulbs, chair,
+      chairs, table, tables, desk, couch, sofa, bed, frame, frames, shelf,
+      shelves, mirror, dishes, pan, pans, cookware, knife, knives, blender,
+      toaster, microwave, oven, stove, fridge, refrigerator, freezer,
+      dishwasher, washer, dryer, heater, fan, fans, vacuum, vacuums,
+      air conditioner, air fryer, laptop, laptops, computer, computers, tablet,
+      tablets, monitor, monitors, keyboard, mouse, printer, ink, paper, camera,
+      cameras, headphones, earbuds, speaker, speakers, charger, chargers, cable,
+      cables, battery, batteries, console, controller, tvs, television, phones,
+      case, cases, iphone, ipad, macbook, airpods, toy, puzzle, puzzles, doll,
+      dolls, bike, bikes, bicycle, tent, tents, kayak, skis, grill cover, mat,
+      mats, weights, treadmill, ball, balls, drill, saw, hammer, screws, brush,
+      brushes, plywood, faucet, faucets, toilet, sink, door, window, blinds,
+      plant, seeds, soil, mulch, mower, hose, pots, christmas tree, ornaments,
+      costume, costumes, stroller, car seat, crib, diapers, wipes, formula,
+      dog food, cat food, cat litter, treats, leash, milk, eggs, bread, chicken,
+      steak, cheese, fruit, vegetables, cereal, chips, candy, chocolate,
+      cookies, cake, cakes, ice cream, soda, juice, notebook, notebooks, pens,
+      pencils, stamps, boxes, tape, playlist, accessories, motor oil,
+      wiper blades, supplies, office supplies, pet supplies, collection,
+      gas grill, charcoal grill, electric grill, stand, polish, toothbrush,
+      toothpaste, shoes
+    goods_stores: >-
+      superstore, warehouse_club, grocery, department_store, drugstore,
+      online_retail, military_base, electronics, clothing, furniture,
+      home_improvement, sporting_goods, office_supply, toy_store, pet_store,
+      cosmetics, convenience_store, streaming, other
+    kinds:
+      # Never a store's own, listed for `located` stores: anywhere else an
+      # unlisted word makes the answer likely already.
+      - words: >-
+          funeral, mortuary, cemetery, realty, realtor, realtors, real estate,
+          properties, law, attorney, attorneys, lawyers, notary, pawn, church,
+          churches, ministries, tattoo, daycare, day care, child care,
+          preschool, elementary, montessori, martial arts, motors, welding,
+          credit union
+      # Health and pets
+      - words: >-
+          dental, dentist, dentists, dentistry, orthodontics, chiropractic,
+          chiropractor, dermatology, pediatrics, physical therapy, counseling,
+          hospice
+        stores: medical, insurance
+      - words: clinic, urgent care, optometry, optical, eye care, vision center
+        stores: medical, department_store, pet_store
+        counter: true
+      - words: pharmacy, drug, drugs, apothecary
+        stores: insurance, pet_store
+        counter: true
+      - words: >-
+          veterinary, vet clinic, animal hospital, pet hospital, kennel,
+          grooming
+        stores: pet_store, salons
+      # Trades, homes and cars
+      - words: >-
+          plumbing, plumbers, hvac, electrician, electricians, roofing,
+          landscaping, lawn care, pest control, remodeling, construction,
+          contractors, contracting, builders, locksmith
+        stores: home_improvement
+      - words: electric, electrical, solar, heating, air conditioning
+        stores: home_improvement, utilities, gas, ev_charging
+        counter: true
+      - words: laundry, cleaners, dry cleaning, laundromat
+        stores: >-
+          home_improvement, gas, other, travel.hotels, travel.cruise,
+          travel.campgrounds
+        counter: true
+      - words: cleaning, car wash
+        stores: >-
+          home_improvement, gas, convenience_store, other, membership_orgs,
+          travel.hotels, travel.cruise, travel.campgrounds, travel.car_rental
+        counter: true
+      - words: cleaning fee
+        stores: travel, transit
+      - words: >-
+          painting, concrete, fencing, garage doors, flooring, carpet, carpets,
+          cabinets, hardware, lumber
+        stores: home_improvement, furniture
+        counter: true
+      - words: moving, movers, self storage
+        stores: home_improvement, shipping, other, travel.car_rental
+      - words: rental, rentals
+        stores: >-
+          home_improvement, sporting_goods, gas, other, travel, transit,
+          entertainment, movie_theaters
+        counter: true
+      - words: >-
+          auto, auto repair, auto care, auto glass, auto parts, tire, tires
+        stores: >-
+          gas, convenience_store, home_improvement, other, membership_orgs,
+          insurance
+        counter: true
+      - words: auto body, collision, towing, auto sales, used cars
+        stores: gas, insurance, membership_orgs, travel.car_rental
+      - words: limo, limousine
+        stores: travel, transit
+      # Money and work for other businesses
+      - words: >-
+          loans, lending, mortgage, accounting, tax preparation, tax service,
+          tax services, payroll, consulting, staffing, logistics, trucking,
+          engineering, manufacturing, marketing, photography
+        stores: software, insurance, shipping, online_advertising
+      - words: insurance
+        stores: >-
+          insurance, membership_orgs, pet_store, phone, shipping, travel,
+          transit
+        counter: true
+      - words: insurance agency
+        stores: insurance, membership_orgs
+      - words: print shop, printing
+        stores: office_supply, shipping
+        counter: true
+      # Looks and fitness
+      - words: >-
+          salon, hair salon, nail salon, beauty salon, nails, barber,
+          barbershop, tanning, waxing, massage, spa
+        stores: >-
+          salons, cosmetics, fitness, department_store, pet_store,
+          travel.hotels, travel.cruise, travel.campgrounds
+        counter: true
+      - words: gym, crossfit, yoga, pilates
+        stores: fitness, clothing, sporting_goods, travel.hotels, travel.cruise
+      # Places to stay and travel. A restaurant or a ride often names the hotel.
+      - words: hotel, hotels, resort, resorts, casino
+        stores: travel, entertainment, dining, transit, pet_store
+        counter: true
+      - words: motel, inn, lodge, hostel, apartments, condo, condos
+        stores: entertainment, travel.hotels, travel.cruise, travel.campgrounds
+      - words: >-
+          vacations, vacation club, vacation rental, vacation rentals,
+          timeshare, travel, travel agency, tours
+        stores: travel, transit, entertainment, membership_orgs, sporting_goods
+        counter: true
+      # Food and shops
+      - words: >-
+          restaurant, grill, pizza, burgers, sushi, ramen, bbq, barbecue,
+          catering, cafe, coffee, donuts, bagels, deli, bakery
+        stores: >-
+          dining, department_store, furniture, sporting_goods, gas,
+          convenience_store, toy_store, other, fitness, transit, entertainment,
+          movie_theaters, travel.hotels, travel.cruise, travel.campgrounds
+        counter: true
+      - words: >-
+          pizzeria, taqueria, bistro, diner, steakhouse, tavern, pub, brewery,
+          brewing, winery, cantina
+        stores: >-
+          dining, entertainment, movie_theaters, travel.hotels, travel.cruise,
+          travel.campgrounds
+      - words: >-
+          supermarket, supermarkets, grocery, groceries, liquor, liquors,
+          spirits, propane
+        stores: convenience_store, gas, liquor_store, home_improvement
+        counter: true
+      - words: gas, gasoline, fuel, refueling
+        stores: convenience_store, gas, utilities, travel.car_rental
+        counter: true
+      - words: fuel surcharge
+        stores: gas, shipping, travel, transit
+      - words: smoke shop, vape, tobacco
+        stores: convenience_store, gas, liquor_store
+      - words: florist, flowers, floral, nursery
+        stores: home_improvement, other
+        counter: true
+      - words: jewelers, jewelry, furniture, mattress, mattresses
+        stores: >-
+          department_store, clothing, furniture, home_improvement,
+          office_supply, other
+        counter: true
+      # Another business, or where the store is
+      - words: freight, storage, software, wireless
+        stores: shipping, software, phone, tv_internet, office_supply, other
+        counter: true
+      - words: market, food mart, food store, mini mart, gas station
+        stores: >-
+          gas, convenience_store, dining, department_store, furniture,
+          home_improvement, other, travel.hotels
+        counter: true
+      - words: >-
+          hospital, medical center, university, college, school, academy,
+          museum, theater, theatre, farm, farms, orchard, bank
+        stores: >-
+          medical, insurance, membership_orgs, dining, entertainment,
+          movie_theaters, travel.hotels, travel.cruise, travel.campgrounds
+    counters: >-
+      superstore, warehouse_club, grocery, drugstore, online_retail,
+      military_base
+    located: >-
+      travel.hotels, travel.campgrounds, entertainment, movie_theaters,
+      membership_orgs, military_base, utilities, transit.parking
+    sellers: >-
+      doordash, uber-eats, grubhub, postmates, caviar, delivery-com, instacart,
+      ticketmaster, eventbrite, axs, ebay, etsy
+    stops: >-
+      in, at, inside, near, by, on, for, to, from, with, next to, through, via,
+      abroad
+    streets: >-
+      st, street, ave, avenue, rd, road, blvd, boulevard, ln, lane, dr, drive,
+      hwy, highway, pkwy, parkway, sq, ct, way, pike, circle, cir, pl, ter,
+      terrace, trl, trail, expy, tpke, turnpike, fwy
+    place_starts: >-
+      san, santa, los, las, el, la, le, fort, ft, port, mount, mt, saint, st,
+      north, south, east, west, upper, lower, lake, palm, cape, glen, new
+    place_ends: >-
+      city, town, beach, springs, heights, hill, hills, valley, harbor, harbour,
+      village, park, square, falls, lake, lakes, island, isle, grove, ridge,
+      creek, point, pointe, pt, bay, cove, river, bluff, bluffs, rock, woods,
+      gardens, shore, shores, coast, knob, head, junction, crossing, crossings,
+      landing, township, place, commons, galleria, mill, mills, promenade, pier,
+      wharf, boardwalk, marketplace
+    # Larger U.S. cities, and districts with stores of their own: names only,
+    # typed from general knowledge, not copied from a list.
+    cities: >-
+      nyc, brooklyn, manhattan, queens, bronx, harlem, buffalo, rochester,
+      syracuse, albany, yonkers, white plains, ithaca, fresno, sacramento,
+      oakland, bakersfield, anaheim, riverside, stockton, irvine, chula vista,
+      fremont, modesto, fontana, glendale, oceanside, rancho cucamonga, ontario,
+      corona, palmdale, salinas, pomona, hayward, escondido, sunnyvale,
+      torrance, pasadena, orange, fullerton, roseville, visalia, concord,
+      thousand oaks, vallejo, berkeley, fairfield, richmond, antioch, carlsbad,
+      downey, costa mesa, temecula, ventura, burbank, palo alto, mountain view,
+      cupertino, napa, monterey, hollywood, malibu, vacaville, pleasanton,
+      livermore, davis, chico, redding, san luis obispo, truckee, chicago,
+      aurora, naperville, joliet, rockford, springfield, peoria, elgin,
+      waukegan, champaign, evanston, schaumburg, skokie, oak brook, houston,
+      dallas, austin, arlington, corpus christi, plano, laredo, lubbock, irving,
+      garland, frisco, mckinney, amarillo, grand prairie, brownsville, killeen,
+      mesquite, mcallen, denton, waco, carrollton, abilene, beaumont, odessa,
+      midland, tyler, galveston, sugar land, the woodlands, katy,
+      college station, phoenix, tucson, mesa, chandler, scottsdale, gilbert,
+      tempe, surprise, goodyear, flagstaff, yuma, sedona, prescott,
+      philadelphia, pittsburgh, allentown, erie, reading, scranton, bethlehem,
+      lancaster, harrisburg, york, king of prussia, state college, jacksonville,
+      miami, tampa, orlando, st petersburg, hialeah, port st lucie, tallahassee,
+      pembroke pines, gainesville, miramar, clearwater, lakeland, boca raton,
+      naples, sarasota, kissimmee, pensacola, ocala, key west, melbourne,
+      columbus, cleveland, cincinnati, toledo, akron, dayton, canton,
+      youngstown, dublin, indianapolis, evansville, carmel, fishers,
+      bloomington, hammond, gary, lafayette, charlotte, raleigh, greensboro,
+      durham, winston salem, fayetteville, cary, wilmington, asheville, seattle,
+      spokane, tacoma, vancouver, bellevue, kent, everett, renton, yakima,
+      kirkland, redmond, bellingham, olympia, issaquah, denver, lakewood,
+      thornton, arvada, westminster, pueblo, boulder, greeley, longmont, aspen,
+      vail, breckenridge, washington, georgetown, nashville, memphis, knoxville,
+      chattanooga, clarksville, murfreesboro, franklin, gatlinburg,
+      pigeon forge, tulsa, norman, broken arrow, edmond, boston, worcester,
+      cambridge, lowell, brockton, quincy, lynn, somerville, framingham, salem,
+      plymouth, burlington, portland, eugene, gresham, hillsboro, beaverton,
+      bend, medford, corvallis, henderson, reno, sparks, summerlin, detroit,
+      grand rapids, warren, ann arbor, lansing, flint, dearborn, livonia, troy,
+      kalamazoo, louisville, lexington, bowling green, owensboro, covington,
+      baltimore, annapolis, bethesda, rockville, silver spring, gaithersburg,
+      towson, hagerstown, milwaukee, madison, kenosha, racine, appleton,
+      albuquerque, rio rancho, roswell, taos, omaha, lincoln, wichita, olathe,
+      topeka, lawrence, st louis, independence, columbia, st charles, branson,
+      atlanta, augusta, savannah, athens, macon, alpharetta, marietta, decatur,
+      buckhead, chesapeake, norfolk, newport news, alexandria, hampton, roanoke,
+      portsmouth, suffolk, lynchburg, charlottesville, williamsburg, fairfax,
+      reston, tysons, falls church, mclean, leesburg, fredericksburg,
+      baton rouge, shreveport, metairie, lake charles, minneapolis, st paul,
+      duluth, edina, eden prairie, mankato, honolulu, waikiki, maui, kauai,
+      hilo, kona, lahaina, newark, paterson, elizabeth, trenton, camden,
+      hoboken, princeton, paramus, red bank, morristown, edison, des moines,
+      cedar rapids, davenport, ames, provo, orem, ogden, st george, sandy, lehi,
+      moab, birmingham, montgomery, huntsville, tuscaloosa, auburn, hoover,
+      bentonville, rogers, jonesboro, boise, meridian, nampa, coeur dalene,
+      fargo, bismarck, grand forks, billings, missoula, bozeman, helena,
+      kalispell, cheyenne, casper, laramie, jackson hole, charleston,
+      greenville, spartanburg, hilton head island, huntington, morgantown,
+      parkersburg, bridgeport, stamford, hartford, waterbury, norwalk, danbury,
+      greenwich, providence, warwick, cranston, newport, manchester, nashua,
+      dover, bangor, montpelier, stowe, freeport, jackson, gulfport, biloxi,
+      hattiesburg, tupelo, oxford, anchorage, fairbanks, juneau, penn station,
+      grand central, soho, tribeca, french quarter, the strip, red lodge,
+      hilton head, broadway, atl, dfw, ord, lax, jfk, lga, ewr, clt, mco, mia,
+      sea, phx, sfo, iah, hou, bos, fll, msp, dtw, phl, slc, bwi, dca, iad, tpa,
+      aus, bna, mdw, hnl, dal, pdx, stl, rdu, smf, msy, sjc, sna, oak, mci, cle,
+      ind, pit, cvg, cmh, pbi, rsw, jax, ont, bur, bdl, mke, abq, oma, ogg, anc,
+      lgb, pvd, yyz, yvr, lhr, cdg
 
 local_currency:
   url: https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion
   quote: 'pay in your home currency, which includes exchange rate and additional fees'
+
+# What people call a card besides its own name, so a search finds it
+# (src/engine/other-names.ts). A card's brand and points program are worked
+# out from brands, brand_only and the card file, so they aren't repeated here.
+# `former`: a name it had, from its issuer's or program's own page. `of`: a
+# store it's the card for that nothing else here says. `also`: a common short
+# form. `shown`: the one name lists may show beside its own, only when its own
+# doesn't say what people call it.
+card_names:
+  cards:
+    - id: amex-blue-business-cash
+      also: [BBC]
+    - id: amex-blue-business-plus
+      also: [BBP]
+    - id: amex-blue-cash-everyday
+      also: [BCE]
+    - id: amex-blue-cash-preferred
+      also: [BCP]
+    - id: amex-business-gold
+      also: [Amex Biz Gold]
+    - id: amex-business-platinum
+      also: [Amex Biz Platinum]
+    - id: amex-hilton-honors-surpass
+      former:
+        - name: Hilton Honors Ascend
+          evidence:
+            - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-surpass-credit-card/25330-10-0#offer-terms
+              quote: 'have or have had this Card, the Hilton Honors Amex Ascend Card or previous versions of these Cards'
+    - id: amex-marriott-bonvoy-brilliant
+      former:
+        - name: SPG
+          evidence:
+            - url: https://news.marriott.com/news/2019/01/16/marriott-international-announces-marriott-bonvoy-the-new-brand-name-of-its-loyalty-program
+              quote: 'replacing the current loyalty brands – Marriott Rewards, The Ritz-Carlton Rewards and Starwood Preferred Guest (SPG)'
+        - name: Starwood Preferred Guest Luxury Card
+          evidence:
+            - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-brilliant-card/25330-10-0#offer-terms
+              quote: 'this Card or the Starwood Preferred Guest® American Express Luxury Card or previous versions of these Cards'
+    - id: amex-marriott-bonvoy-business
+      former:
+        - name: SPG
+          evidence:
+            - url: https://news.marriott.com/news/2019/01/16/marriott-international-announces-marriott-bonvoy-the-new-brand-name-of-its-loyalty-program
+              quote: 'replacing the current loyalty brands – Marriott Rewards, The Ritz-Carlton Rewards and Starwood Preferred Guest (SPG)'
+        - name: Starwood Preferred Guest Business Credit Card
+          evidence:
+            - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/marriott-bonvoy-business-american-express-card/45094-9-0#offer-terms
+              quote: 'this Card or the Starwood Preferred Guest® Business Credit Card from American Express or previous versions of these Cards'
+    - id: bank-of-america-atmos-rewards-ascent
+      shown: Alaska Airlines
+      former:
+        - name: Alaska Airlines Visa
+          evidence:
+            - url: https://news.alaskaair.com/loyalty/alaska-airlines-and-bank-of-america-present-a-new-premium-credit-card/
+              quote: 'The Alaska Airlines Visa Signature® card transforms into the Atmos Rewards Ascent Visa Signature® card.'
+      of: [hawaiian-airlines]
+    - id: bank-of-america-atmos-rewards-business
+      shown: Alaska Airlines
+      former:
+        - name: Alaska Airlines Visa Business
+          evidence:
+            - url: https://news.alaskaair.com/loyalty/introducing-atmos-rewards/
+              quote: 'Alaska Airlines Visa® Business card are being rebranded to Atmos Rewards Ascent Visa Signature® card and Atmos Rewards Visa® Business'
+      of: [hawaiian-airlines]
+    - id: bank-of-america-atmos-rewards-summit
+      shown: Alaska Airlines
+      of: [alaska-airlines, hawaiian-airlines]
+    - id: bank-of-america-norwegian-cruise-line
+      also: [NCL]
+    - id: bank-of-america-royal-one
+      shown: Royal Caribbean
+      former:
+        - name: Royal Caribbean Visa
+          evidence:
+            - url: https://www.royalcaribbean.com/faq/questions/royal-caribbean-visa-upgrade
+              quote: 'Your Royal Caribbean® Visa® card account is being upgraded to the new Royal ONE™ Visa Signature® credit card.'
+    - id: bank-of-america-royal-one-plus
+      shown: Royal Caribbean
+    - id: barclays-carnival-rewards-mastercard
+      former:
+        - name: Carnival World Mastercard
+          evidence:
+            - url: https://cards.barclaycardus.com/banking/cards/faqs/carnival-faqs/
+              quote: 'In September 2026, the Carnival Mastercard® became the new Carnival Rewards™ Mastercard®'
+              # The old card's column in the page's comparison.
+            - url: https://cards.barclaycardus.com/banking/cards/faqs/carnival-faqs/
+              quote: 'Carnival® World Mastercard® 2X Fun Points on Carnival'
+    - id: barclays-gap-encore-credit-card
+      former:
+        - name: Gap Good Rewards Credit Card
+          evidence:
+            - url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+              quote: 'If you already have a Gap Good Rewards Credit Card, nothing changes.'
+    - id: barclays-gap-encore-mastercard
+      former:
+        - name: Gap Good Rewards Credit Card
+          evidence:
+            - url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+              quote: 'If you already have a Gap Good Rewards Credit Card, nothing changes.'
+    - id: barclays-princess-rewards-visa
+      of: [princess-cruises]
+    - id: capital-one-venture-x
+      also: [C1VX, VX]
+    - id: chase-british-airways
+      also: [BA]
+    - id: chase-freedom-flex
+      also: [CFF]
+    - id: chase-freedom-unlimited
+      also: [CFU]
+    - id: chase-ink-business-cash
+      also: [CIC]
+    - id: chase-ink-business-preferred
+      also: [CIP, CIBP]
+    - id: chase-ink-business-unlimited
+      also: [CIU]
+    - id: chase-prime-visa
+      shown: Amazon
+      former:
+        - name: Amazon Prime Rewards Visa
+          evidence:
+            - url: https://media.chase.com/news/chase-and-amazon-announce-new-benefits-features-amazon-visa-card-portfolio
+              quote: 'Prime Visa (Formerly the Amazon Prime Rewards Visa Signature Card)'
+      of: [amazon]
+    - id: chase-sapphire-preferred
+      also: [CSP]
+    - id: chase-sapphire-reserve
+      also: [CSR]
+    # Citi's benefit sheets for the Barclays accounts it took over in 2026,
+    # each a picture with no text in it.
+    - id: citi-aadvantage-business
+      shown: American Airlines
+      former:
+        - name: Barclays AAdvantage Aviator Business
+          picture:
+            source_url: https://citicards.citi.com/hc/dwk-pdfs/Business-Benefits-Overview.pdf
+            read: 2026-12-24
+            text: 'former AAdvantage® Aviator® World Elite Business Mastercard® cardmembers; Barclays Converted Accounts'
+    - id: citi-aadvantage-executive
+      shown: American Airlines
+    - id: citi-aadvantage-globe
+      shown: American Airlines
+      former:
+        - name: Barclays AAdvantage Aviator Silver
+          picture:
+            source_url: https://citicards.citi.com/hc/dwk-pdfs/Globe-Benefits-Overview.pdf
+            read: 2026-12-24
+            text: 'former AAdvantage® Aviator® Silver World Elite Mastercard® cardmembers; Barclays Converted Accounts'
+    - id: citi-aadvantage-platinum-select
+      shown: American Airlines
+      former:
+        - name: Barclays AAdvantage Aviator Red
+          picture:
+            source_url: https://citicards.citi.com/hc/dwk-pdfs/Platinum-Benefits-Overview.pdf
+            read: 2026-12-24
+            text: 'former AAdvantage® Aviator® Red World Elite Mastercard® cardmembers; Barclays Converted Accounts'
+    - id: citi-custom-cash
+      also: [CCC]
+    - id: citi-double-cash
+      also: [CDC]
+    - id: citi-strata
+      former:
+        - name: Citi Rewards+
+          evidence:
+            - url: https://www.citigroup.com/global/news/press-release/2025/citi-launches-citi-strata-elite-credit-card
+              quote: 'the Citi Strata Card—a rich enhancement of the former Citi Rewards+® Card'
+    - id: mylowes-rewards-credit-card
+      former:
+        - name: Lowe's Advantage Card
+          evidence:
+            - url: https://corporate.lowes.com/newsroom/press-releases/lowes-launches-mylowes-rewards-loyalty-program-aimed-helping-diyers-get-more-value-when-they-choose-lowes-their-home-improvement-needs-01-10-24
+              quote: "Current Lowe's Advantage Credit Card holders will automatically transition to the MyLowe's Rewards Credit Card in March"
+    - id: onepay-cashrewards-mastercard
+      shown: Walmart
+      of: [walmart]
+    - id: td-bank-target-circle-card
+      shown: RedCard
+      former:
+        - name: Target RedCard
+          evidence:
+            - url: https://www.target.com/help/articles/target-circle/about-target-circle-card
+              quote: 'Target RedCard™ has changed its name to Target Circle™ Card!'
+    - id: tjx-rewards-credit-card
+      shown: T.J. Maxx
+    - id: tjx-rewards-platinum-mastercard
+      shown: T.J. Maxx
+    - id: usbank-amazon-business
+      former:
+        - name: Amazon Business American Express
+          evidence:
+            - url: https://www.usbank.com/splash/amazon-business/card-transition.html
+              quote: 'Amazon Business Prime and Amazon Business cards from American Express will transition to a new card issued by U.S. Bank'
+    - id: usbank-amazon-prime-business
+      shown: Amazon
+      former:
+        - name: Amazon Business Prime American Express
+          evidence:
+            - url: https://www.usbank.com/splash/amazon-business/card-transition.html
+              quote: 'Amazon Business Prime and Amazon Business cards from American Express will transition to a new card issued by U.S. Bank'
+      of: [amazon]
+  programs:
+    - currency: atmos-points
+      former:
+        - name: Mileage Plan
+          evidence:
+            - url: https://news.alaskaair.com/loyalty/introducing-atmos-rewards/
+              quote: 'Mileage Plan members are now Atmos Rewards members.'
+        - name: HawaiianMiles
+          evidence:
+            - url: https://news.alaskaair.com/loyalty/introducing-atmos-rewards/
+              quote: 'HawaiianMiles members and all their miles will automatically transition into Atmos Rewards on Oct. 1.'
+    - currency: carnival-rewards-points
+      former:
+        - name: Fun Points
+          evidence:
+            - url: https://cards.barclaycardus.com/banking/cards/faqs/carnival-faqs/
+              quote: 'the balance of your Fun Points will become Carnival Rewards Points'
+    - currency: marriott-bonvoy
+      former:
+        - name: Marriott Rewards
+          evidence:
+            - url: https://news.marriott.com/news/2019/01/16/marriott-international-announces-marriott-bonvoy-the-new-brand-name-of-its-loyalty-program
+              quote: 'replacing the current loyalty brands – Marriott Rewards, The Ritz-Carlton Rewards and Starwood Preferred Guest (SPG)'

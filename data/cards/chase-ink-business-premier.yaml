@@ -1,0 +1,82 @@
+id: chase-ink-business-premier
+name: Ink Business Premier
+color: '#23303f'
+issuer: chase
+# The pricing and terms say "By becoming a Visa Business Card cardmember".
+network: visa
+# Its cash back is earned as points, and its program agreement gives no way to
+# move them to another card, so they don't pool as the other Ink cards' do.
+currency: cash
+last_verified: 2026-12-24
+verified_by: claude
+source_urls:
+  - https://creditcards.chase.com/business-credit-cards/ink/premier
+  - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63834.html
+  # The card's rewards program agreement (a PDF).
+  - https://www.chase.com/inkbusinesspremier/rewardsagreement
+base_rate: 2
+business: true
+annual_fee: 195
+foreign_transaction_fee: 0
+welcome_offer:
+  dollars: 1000
+  spend: 10000
+  months: 3
+  repeat: { may: true }
+  note: 'No end date given. Chase: "The new cardmember bonus may not be available to you if you have ever had this card." Chase may also consider factors about your business.'
+rules:
+  - id: large-purchases
+    match: { any: true }
+    rate: 2.5
+    min_amount: 5000
+    note: A single purchase of $5,000 or more, anywhere. It has to bill and post as one charge of at least $5,000, so items that ship at different times and bill for less earn 2%.
+  - id: chase-travel
+    match: { merchants: [chase-travel] }
+    rate: 5
+    note: Travel booked through Chase Travel, not through its FROSCH agencies.
+  - id: lyft
+    match: { merchants: [lyft] }
+    rate: 5
+    valid_to: 2027-09-30
+    note: Limited-time offer, a total of 5% on Lyft products bought in the Lyft app through September 30, 2027.
+# Issuer text backing each rule; `yarn check-sources` checks it weekly.
+evidence:
+  - rule: base_rate
+    url: https://creditcards.chase.com/business-credit-cards/ink/premier
+    quote: 'unlimited 2% cash back on all other business purchases'
+  - rule: base_rate
+    url: https://creditcards.chase.com/business-credit-cards/ink/premier
+    quote: "You'll earn 2% Cash Back rewards for each $1 spent."
+  - rule: large-purchases
+    url: https://creditcards.chase.com/business-credit-cards/ink/premier
+    quote: 'Earn a total of 2.5% cash back on every purchase of $5,000 or more.'
+  - rule: large-purchases
+    url: https://creditcards.chase.com/business-credit-cards/ink/premier
+    quote: 'Each purchase must bill and post to your account in an amount that is equal to or greater than $5,000'
+  - rule: chase-travel
+    url: https://creditcards.chase.com/business-credit-cards/ink/premier
+    quote: 'Earn unlimited 5% cash back on travel purchased through Chase Travel'
+  - rule: chase-travel
+    url: https://www.chase.com/inkbusinesspremier/rewardsagreement
+    quote: 'made using your card through FROSCH will not qualify to earn 5% Cash Back rewards'
+  - rule: lyft
+    url: https://creditcards.chase.com/business-credit-cards/ink/premier
+    quote: 'Earn 5% cash back now through September 30, 2027 with your Chase Ink Business Premier card.'
+  - rule: annual_fee
+    url: https://creditcards.chase.com/business-credit-cards/ink/premier
+    quote: 'ANNUAL FEE $195'
+  - rule: annual_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63834.html
+    quote: 'Annual Membership Fee $195'
+  - rule: foreign_transaction_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63834.html
+    quote: 'Foreign Transactions None Penalty Fees'
+  - rule: welcome_offer
+    url: https://creditcards.chase.com/business-credit-cards/ink/premier
+    quote: 'Earn $1,000 bonus cash back after you spend $10,000 on purchases in your first 3 months from account opening'
+  - rule: repeat
+    url: https://creditcards.chase.com/business-credit-cards/ink/premier
+    quote: 'may not be available to you if you have ever had this card'
+todo:
+  - The card is Pay in Full with a Flex for Business limit; only the Flex part can carry a balance. Not modeled, since it doesn't change what a purchase earns.
+  - "The guide to benefits its page links (BGC11375) names other Ink cards and not this one, so where its rental car coverage holds isn't on file."

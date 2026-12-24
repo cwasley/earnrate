@@ -138,19 +138,10 @@ jobs:
       - run: yarn smoke:pack
       - run: yarn smoke:mcpb
 
-  # Claude Desktop runs the bundle on macOS and Windows; check it there too.
-  bundle-on-desktop:
-    strategy:
-      fail-fast: false
-      matrix:
-        # macos-15 (Apple silicon), not macos-latest (macos-26-arm64), whose
-        # pool often had no runner free.
-        os: [macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
-    # The check takes about a minute. This limit doesn't count the wait for a
-    # runner: when GitHub has no Mac free it gives up on its own after about 15
-    # minutes ("not acquired by Runner"), and retry-mac-runner.yml runs the job
-    # again.
+  # Claude Desktop runs the bundle on Windows and macOS; the Mac half is
+  # mac-bundle.yml, after a merge.
+  bundle-on-windows:
+    runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7

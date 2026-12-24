@@ -3,6 +3,81 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.24.1'
+  date: 2026-12-24
+  changes:
+    - cause: quote
+      currencies:
+        [
+          MR,
+          UR,
+          C1,
+          TYP,
+          WFR,
+          BILT,
+          sofi-rewards,
+          best-buy-rewards,
+          aadvantage-miles,
+          southwest-rapid-rewards,
+          delta-skymiles,
+          hilton-honors,
+        ]
+      summary: The pages behind point values are now quoted, so the weekly check compares them too. No value changed.
+    - cause: quote
+      categories: [travel]
+      summary: Each country's currency is now quoted from the ISO list, and El Salvador's from the Commerce Department's page. No currency changed.
+      source: https://www.trade.gov/country-commercial-guides/el-salvador-business-travel
+
+- version: '2026.12.24'
+  date: 2026-12-24
+  changes:
+    - cause: addition
+      cards: [chase-british-airways, chase-aer-lingus, chase-iberia]
+      summary: "Chase's three Avios cards are new: British Airways, Aer Lingus and Iberia. Each earns 3 Avios a dollar on flights bought directly with those airlines or LEVEL, 2 at hotels booked directly and 1 elsewhere, for $95 a year."
+    - cause: addition
+      cards: [chase-marriott-bonvoy-bountiful]
+      summary: 'The Marriott Bonvoy Bountiful card is new: 6 points at Marriott, 4 on dining and groceries up to $15,000 a year, 2 elsewhere, for $250 a year.'
+    - cause: addition
+      cards: [chase-ink-business-premier]
+      summary: 'Ink Business Premier is new: 2.5% on single purchases of $5,000 or more, 5% through Chase Travel and 2% elsewhere, for $195 a year.'
+    - cause: addition
+      cards: [amex-green]
+      summary: 'The American Express Classic Green Card is new, for people who still have it: 3 points on travel, transit and at restaurants, and up to $219 back on a CLEAR+ membership each year, for $150 a year. Amex no longer takes applications.'
+    - cause: addition
+      currencies: [avios]
+      summary: Avios are new, counted at 1 cent each. British Airways, Aer Lingus and Iberia publish no fixed value.
+    - cause: review
+      currencies:
+        [UR, TYP, WFR, aeroplan, atmos-points, ihg-points, marriott-bonvoy]
+      field: range
+      summary: "The top of each points range follows The Points Guy's December 2026 values: Chase 2.1 cents, Citi 1.95, Wells Fargo 1.8, Aeroplan 1.4, Atmos 1.6, IHG 0.55 and Marriott 0.7. The values earnrate counts by default didn't change."
+      source: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+    - cause: correction
+      currencies: [TYP]
+      field: note
+      summary: The ThankYou points note gives cash back as 0.5 cents a point on Citi Strata, 0.75 on Strata Premier and Strata Elite, and 1 on Double Cash and Custom Cash. It said 0.75 on all the Strata cards.
+      source: https://www.thankyou.com/pointsTransparency.htm
+    - cause: quote
+      cards: [citi-custom-cash]
+      field: applications_closed
+      summary: The day Citi stopped taking applications for Custom Cash is now quoted from its page.
+      source: https://www.citi.com/credit-cards/citi-custom-cash-credit-card
+    - cause: addition
+      merchants: [level-airlines]
+      summary: LEVEL, the airline, is a store earnrate didn't know.
+    - cause: correction
+      cards: [amex-marriott-bonvoy-bevy]
+      field: welcome_offer.not_with
+      summary: The welcome offer's terms now list Chase's Marriott Bonvoy Bountiful card among those that can rule it out, as Amex's terms do.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0#offer-terms
+
+- version: '2026.12.23'
+  date: 2026-12-23
+  changes:
+    - cause: correction
+      categories: [travel, dining, entertainment, superstore, grocery, gas]
+      summary: A store's name with words that don't fit it ("Six Flags Dental") keeps the store's card and rate, and the answer says it's likely, not sure.
+
 - version: '2026.12.22.3'
   date: 2026-12-22
   changes:

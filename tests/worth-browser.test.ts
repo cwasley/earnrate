@@ -1,0 +1,254 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { type Browser, chromium, type Page } from 'playwright'
+import { build } from 'vite'
+import { afterEach, beforeAll, describe, expect, test } from 'vitest'
+import { loadCatalog } from '../src/data/load.ts'
+import { FEE_CHECK_TITLE } from '../src/engine/fee-check.ts'
+import { cardWorthBasis, cardWorthView } from '../src/engine/offer-worth.ts'
+import { WORTH_CREDITS, WORTH_TITLE } from '../src/engine/offer-worth-text.ts'
+import { localToday } from '../src/engine/periods.ts'
+import { spendingAmounts } from '../src/engine/spending-range.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
+import { pageContext } from '../scripts/pages/context.ts'
+import { cardWorthSection } from '../scripts/pages/worth.ts'
+import { PAST_TYPICAL } from '../site/app/spending-rows.ts'
+import { worthTilesHtml } from '../site/cards/worth-html.ts'
+import { ROOT } from './helpers.ts'
+
+// "Is this card worth it for you?" in a real browser, on the built site.
+
+const catalog = await loadCatalog()
+const WALLET = 'earnrate:wallet'
+const RANGE = 'earnrate:spending-range'
+const SPENDING = 'earnrate:spending'
+const OWN = JSON.stringify([
+  { what: 'Groceries', monthly: 640 },
+  { what: 'Everything else', monthly: 311 },
+])
+const wallet = (...ids: string[]) =>
+  JSON.stringify({
+    valuations: {},
+    memberships: [],
+    cards: ids.map((id) => ({ id, cap_usage: {}, activated: [] })),
+  })
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+}
+
+let browser: Browser
+let base: string
+let page: Page
+
+beforeAll(async () => {
+  const dist = await mkdtemp(path.join(tmpdir(), 'earnrate-worth-'))
+  await build({
+    root: path.join(ROOT, 'site'),
+    configFile: path.join(ROOT, 'site', 'vite.config.ts'),
+    logLevel: 'error',
+    build: { outDir: dist, emptyOutDir: true },
+  })
+  await build({
+    configFile: path.join(ROOT, 'site', 'cards.config.ts'),
+    logLevel: 'error',
+    build: { outDir: dist },
+  })
+  const ctx = pageContext(catalog, { today: localToday(), dataVersion: 'test' })
+  const css = await readFile(path.join(ROOT, 'site/public/pages.css'), 'utf8')
+  const server = createServer((req, res) => {
+    const { pathname } = new URL(req.url ?? '/', 'http://localhost')
+    const card = catalog.cards.find((c) => pathname === `/cards/${c.id}`)
+    if (card) {
+      const room = '<div style="height: 1200px"></div>'
+      res.writeHead(200, { 'content-type': TYPES['.html'] ?? '' })
+      res.end(
+        `<!doctype html><html lang="en"><style>${css}</style><main>${room}${cardWorthSection(ctx, card)}${room}</main></html>`,
+      )
+      return
+    }
+    const name =
+      pathname === '/'
+        ? 'index.html'
+        : pathname.slice(1).replace(/^rate$/, 'rate.html')
+    readFile(path.join(dist, name)).then(
+      (body) => {
+        res.writeHead(200, {
+          'content-type': TYPES[path.extname(name)] ?? 'text/plain',
+        })
+        res.end(body)
+      },
+      () => res.writeHead(404).end(),
+    )
+  })
+  await new Promise<void>((done) => server.listen(0, done))
+  base = `http://localhost:${String((server.address() as AddressInfo).port)}`
+  // CI's test job has no Playwright browser, so this starts the runner's
+  // Chrome.
+  browser = await chromium
+    .launch()
+    .catch(() => chromium.launch({ channel: 'chrome' }))
+  return async () => {
+    await browser.close()
+    server.close()
+    await rm(dist, { recursive: true, force: true })
+  }
+}, 120_000)
+
+afterEach(() => page.context().close())
+
+async function open(
+  at: string,
+  saved: Record<string, string>,
+  width = 390,
+): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width, height: 900 } })
+  await context.addInitScript((entries: Record<string, string>) => {
+    if (sessionStorage.getItem('seeded')) return
+    for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v)
+    sessionStorage.setItem('seeded', '1')
+  }, saved)
+  page = await context.newPage()
+  await page.goto(base + at)
+  return page
+}
+
+const focused = () => page.evaluate('document.activeElement.textContent')
+
+describe('Next card', () => {
+  test.each([390, 768, 1100, 1440])(
+    'the answer takes the room its placeholder held, %i px wide',
+    async (width) => {
+      await open('/#spending', { [RANGE]: '"1000-to-2000"' }, width)
+      await page.locator('.new-card [data-whatif]').first().waitFor()
+      const shift = await page.evaluate(
+        `new Promise((done) => {
+          let total = 0
+          new PerformanceObserver((list) => {
+            for (const e of list.getEntries()) total += e.value
+          }).observe({ type: 'layout-shift', buffered: true })
+          setTimeout(() => done(total), 500)
+        })`,
+      )
+      expect(shift).toBeLessThan(0.02)
+    },
+  )
+
+  test('Cancel under "Replace your amounts?" goes back to the amount tapped', async () => {
+    await open('/#spending', { [SPENDING]: OWN })
+    await page.locator('.spend-edit > summary').click()
+    await page.getByRole('button', { name: '$500 to $1,000' }).click()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    expect(await focused()).toBe('$500 to $1,000')
+    expect(await page.evaluate(`localStorage.getItem('${SPENDING}')`)).toBe(OWN)
+  })
+})
+
+describe('/rate#fee= for a card not held', () => {
+  test('a credit ticked by keyboard keeps the focus, on the tiles a card page draws', async () => {
+    const id = 'amex-platinum'
+    await open(`/rate#fee=${id}`, {
+      [WALLET]: wallet('capital-one-quicksilver'),
+    })
+    await page.locator('.worth summary', { hasText: WORTH_CREDITS }).click()
+    const tiles = page.locator('.worth-credits')
+    const basis = cardWorthBasis(
+      catalog,
+      WalletSchema.parse(JSON.parse(wallet('capital-one-quicksilver'))),
+      id,
+      localToday(),
+      spendingAmounts(catalog, {}),
+    )
+    if (basis === null) throw new Error(id)
+    const drawn = (picked: string[]) =>
+      page.evaluate(
+        `(() => {
+          const ul = document.createElement('ul')
+          ul.innerHTML = ${JSON.stringify(worthTilesHtml(cardWorthView(basis, picked)))}
+          return ul.innerHTML
+        })()`,
+      )
+    expect(await tiles.innerHTML()).toBe(await drawn([]))
+    const second = tiles.locator('[data-credit]').nth(1)
+    const credit = (await second.getAttribute('data-credit')) ?? ''
+    await second.focus()
+    await page.keyboard.press('Space')
+    await page
+      .locator(`[data-credit="${credit}"][aria-pressed="true"]`)
+      .waitFor()
+    expect(await page.evaluate('document.activeElement.dataset.credit')).toBe(
+      credit,
+    )
+    expect(await tiles.innerHTML()).toBe(await drawn([credit]))
+  })
+})
+
+describe('a card page', () => {
+  test.each([
+    ["someone who doesn't hold the card", WORTH_TITLE, []],
+    ['a holder', FEE_CHECK_TITLE, ['amex-platinum']],
+  ])('#annual-fee opens on the section, for %s', async (_who, title, held) => {
+    await open('/cards/amex-platinum#annual-fee', {
+      [WALLET]: wallet(...held),
+    })
+    const heading = page.getByRole('heading', { name: title })
+    await expect
+      .poll(async () => Math.round((await heading.boundingBox())?.y ?? NaN))
+      .toBe(0)
+  })
+
+  test("someone's own amounts take the question's place, and point to Your cards", async () => {
+    const asks = () => page.locator('[data-worth-spend]').isVisible()
+    const points = () => page.getByText('Your cards uses the amounts you set.')
+    await open('/cards/amex-platinum', {
+      [SPENDING]: OWN,
+      [RANGE]: '"under-500"',
+    })
+    expect(await asks()).toBe(false)
+    expect(await points().isVisible()).toBe(true)
+    expect(await points().getByRole('link').getAttribute('href')).toBe(
+      '/rate#fee=amex-platinum',
+    )
+    expect(await page.locator('.worth-assumes:visible').count()).toBe(1)
+    for (const typical of [...PAST_TYPICAL.map((r) => r.toReversed()), null]) {
+      await page.context().close()
+      await open(
+        '/cards/amex-platinum',
+        typical === null ? {} : { [SPENDING]: JSON.stringify(typical) },
+      )
+      expect(await asks()).toBe(true)
+      expect(await points().isVisible()).toBe(false)
+    }
+  })
+
+  test('an amount or a credit tapped is announced once, as the title and amount on screen', async () => {
+    await open('/cards/amex-platinum', {})
+    const status = page.locator('.worth [role="status"]')
+    expect(
+      await page.locator('.worth [aria-live], .worth [role="status"]').count(),
+    ).toBe(1)
+    expect(await status.textContent()).toBe('')
+    const shown = async () =>
+      (
+        await page
+          .locator('.worth-title:visible, .worth-amount:visible')
+          .allTextContents()
+      ).join('. ')
+    const typical = await shown()
+    await page.getByText('Over $4,000', { exact: true }).click()
+    const tapped = await shown()
+    expect(tapped).not.toBe(typical)
+    expect(await status.textContent()).toBe(tapped)
+    await page.locator('.worth summary', { hasText: WORTH_CREDITS }).click()
+    expect(await status.textContent()).toBe(tapped)
+    await page.locator('[data-credit]').first().click()
+    const ticked = await shown()
+    expect(ticked).not.toBe(tapped)
+    expect(await status.textContent()).toBe(ticked)
+  })
+})

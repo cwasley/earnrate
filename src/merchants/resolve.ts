@@ -2,7 +2,9 @@ import type { Channel, MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
 import { stripProcessorPrefixes } from './descriptor.ts'
+import { fitsStore } from './longer-name.ts'
 import { withSaid } from './said.ts'
+import { STATE_CODE, STATE_NAME } from './states.ts'
 import type { Merchant } from '../schema/merchant.ts'
 
 // "Café" finds "cafe" and "Häagen-Dazs" "haagen dazs": accents are dropped.
@@ -47,7 +49,7 @@ function buildIndex(merchants: Merchant[]): Map<string, Merchant> {
   return index
 }
 
-type Found = { key: string; merchant: Merchant }
+export type Found = { key: string; merchant: Merchant }
 
 // Exact match first, then the longest known name the input starts with, so
 // "whole foods market santa monica" still finds Whole Foods.
@@ -90,6 +92,7 @@ function lookup(
 const WHOLE_NAMES: Record<string, string> = {
   'b&h': 'bh-photo',
   budget: 'budget',
+  iberia: 'iberia-airlines',
   national: 'national-car-rental',
   youtube: 'youtube-premium',
   'youtube.com': 'youtube-premium',
@@ -683,7 +686,17 @@ function resolveQuery(
   const typedDomain = found.domains.some(
     (d) => normalizeMerchantName(d) === query,
   )
-  return fromMerchant(catalog, found, source, input, channel, typedDomain)
+  const store = fromMerchant(
+    catalog,
+    found,
+    source,
+    input,
+    channel,
+    typedDomain,
+  )
+  return fitsStore(catalog, match, query)
+    ? store
+    : { ...store, confidence: 'medium' }
 }
 
 function fromMerchant(
@@ -941,10 +954,6 @@ export const NEARBY = /\s+(?:near me|nearby|around here|close by)$/i
 const ABROAD_AT_END =
   /^(.+?)\s+(abroad|overseas|internationally|outside (?:of )?the u\.?s\.?)$/i
 const PLACE_AT_END = /^(.+?)\s+((?:in|at)\s+\S.*)$/i
-const STATE_NAME =
-  /^(?:alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming)$/i
-const STATE_CODE =
-  /^(?:al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)$/i
 
 function motorVehicleState(query: string): string | null {
   const state = /^(.+?) (?:dmv|department of motor vehicles)$/.exec(query)?.[1]
@@ -1000,6 +1009,17 @@ export const knownStore = (
   if (!whole) return lookup(overrides, words) ?? lookup(seeds, words)
   const merchant = overrides.get(words) ?? seeds.get(words)
   return merchant ? { key: words, merchant } : null
+}
+
+// Whether other words after the store's name leave it only likely to be that
+// store, whatever else makes the answer unsure.
+export function likelyName(
+  catalog: Catalog,
+  { input, merchantId }: MerchantResolution,
+): boolean {
+  const query = normalizeMerchantName(input)
+  const found = knownStore(catalog, query)
+  return found?.merchant.id === merchantId && !fitsStore(catalog, found, query)
 }
 
 // What someone typed: a store earnrate knows, else a category word

@@ -19,11 +19,10 @@ import {
   type Replayed,
 } from '../../src/import/best-cards.ts'
 import { CardArt } from '../app/CardArt.tsx'
+import { CardLink, CardText, MEMBER_CARDS } from '../app/CardLink.tsx'
 import { cards, shortName } from '../app/format.ts'
 
 const SHOWN = 3
-
-const cardLink = (id: string) => <a href={`/cards/${id}`}>{shortName(id)}</a>
 
 const gapText = (gap: number) =>
   Math.abs(gap) < HALF_CENT
@@ -80,7 +79,9 @@ export function BestCards({
             <CardArt id={id} width={32} key={id} />
           ))}
         </span>
-        <span class="best-name">{name}</span>
+        <span class={r.cardIds.length > 1 ? 'best-name' : 'best-name card-tap'}>
+          {name}
+        </span>
         <span class="best-amount">{dollarsAndCents(r.earned)}</span>
         <span class="best-gap">
           {only ? 'Your card' : gapText(roundCents(r.net - usedNet))}
@@ -103,7 +104,7 @@ export function BestCards({
           const id = r.cardIds[0] ?? ''
           return row(
             r,
-            cardLink(id),
+            <CardLink newTab id={id} />,
             capitalize(
               feeText({
                 annualFee: cards.get(id)?.annual_fee ?? null,
@@ -120,8 +121,8 @@ export function BestCards({
             {row(
               best.pair,
               <>
-                {cardLink(best.pair.cardIds[0] ?? '')} +{' '}
-                {cardLink(best.pair.cardIds[1] ?? '')}
+                <CardLink newTab id={best.pair.cardIds[0] ?? ''} /> +{' '}
+                <CardLink newTab id={best.pair.cardIds[1] ?? ''} />
               </>,
               best.pair.annualFees === 0
                 ? 'No annual fees'
@@ -132,7 +133,7 @@ export function BestCards({
       ) : null}
       {members.map((line) => (
         <p class="muted small" key={line}>
-          {line}
+          <CardText newTab text={line} ids={MEMBER_CARDS} />
         </p>
       ))}
     </section>

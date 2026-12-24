@@ -49,6 +49,7 @@ import { pickName } from '../../src/engine/rule-text.ts'
 import { capitalize, listed, type Voice } from '../../src/engine/text.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
+import { CardLink, CardText } from '../app/CardLink.tsx'
 import { CreditPicks } from '../app/CreditPicks.tsx'
 import {
   cards,
@@ -66,6 +67,15 @@ import { TipThanks } from '../app/TipThanks.tsx'
 import { myLink, offerScore, startMyLink } from '../app/my-link.ts'
 import { canWorkOutScores } from '../app/score-run.ts'
 import type { LinkState, LinkUpdater } from '../app/report-link.ts'
+import {
+  spendingAmounts,
+  spendingLine,
+  type SpendingAmounts,
+  type SpendingRangeId,
+} from '../../src/engine/spending-range.ts'
+import type { CardWorthBasis } from '../../src/engine/offer-worth.ts'
+import { howWorthText, WORTH_TITLE } from '../../src/engine/offer-worth-text.ts'
+import { loadRange, RANGE_KEY, rangeRows } from '../app/spending-range.ts'
 import { sameRows } from '../app/spending-rows.ts'
 import { track } from '../app/track.ts'
 import {
@@ -102,6 +112,7 @@ import {
 } from '../../src/engine/fee-check.ts'
 import { FeeCheck } from './FeeCheck.tsx'
 import { SaveImage } from './SaveImage.tsx'
+import { WorthCheck } from './WorthCheck.tsx'
 import { REPORT_FRAME } from './frame.ts'
 import { runReport } from './run.ts'
 import {
@@ -265,6 +276,7 @@ type Parts = {
   // The report start the best cards were worked out with, so the comparison
   // shows one result at a time.
   bestStart: ReportStart | null
+  worth: CardWorthBasis | null // the card a card page asked about
   fees: Map<string, FeeCheckBasis | null>
   next: Addition | null | undefined
   gaps: Gap[] | null
@@ -274,6 +286,7 @@ type Parts = {
 const NO_PARTS: Parts = {
   best: null,
   bestStart: null,
+  worth: null,
   fees: new Map(),
   next: undefined,
   gaps: null,
@@ -284,6 +297,8 @@ function withPart(was: Parts, p: Part, start: ReportStart): Parts {
   switch (p.part) {
     case 'best':
       return { ...was, best: p.value, bestStart: start }
+    case 'worth':
+      return { ...was, worth: p.value }
     case 'fee':
       return { ...was, fees: new Map(was.fees).set(p.cardId, p.value) }
     case 'next':
@@ -319,10 +334,11 @@ function useParts(
   voice: Voice,
   score: ScoreInput | null,
   check: string | null = null,
+  worth: Job['worth'] = null,
 ) {
   const job = useMemo(
-    () => ({ input, spending, today, voice, score, check }),
-    [input, spending, today, voice, score, check],
+    () => ({ input, spending, today, voice, score, check, worth }),
+    [input, spending, today, voice, score, check, worth],
   )
   const startNow = useRef(start)
   startNow.current = start
@@ -356,7 +372,7 @@ function useParts(
 // "$1,716".
 const AMOUNT = /([−+-]?\$[\d,]+(?:\.\d+)?)/
 
-function Words({ text }: { text: string }) {
+function Words({ text, ids = [] }: { text: string; ids?: string[] }) {
   return (
     <>
       {text.split(AMOUNT).map((t, i) =>
@@ -365,7 +381,7 @@ function Words({ text }: { text: string }) {
             {t}
           </span>
         ) : (
-          t
+          <CardText text={t} ids={ids} key={i} />
         ),
       )}
     </>
@@ -399,16 +415,39 @@ function Comparison({
 }) {
   const [mine, , flat] = comparisonRows(start, best, shortName, voice)
   const top = best === null ? null : pairBeats(best) ? best.pair : best.single
-  const rows: (CompareRow & { key: string; note: string | null })[] = [
-    ...(mine ? [{ ...mine, key: 'mine', note: '' }] : []),
+  const rows: (CompareRow & {
+    key: string
+    note: string | null
+    ids: string[]
+  })[] = [
+    ...(mine
+      ? [
+          {
+            ...mine,
+            key: 'mine',
+            note: '',
+            ids: start.cards.map((c) => c.cardId),
+          },
+        ]
+      : []),
     {
       key: 'best',
       label: top?.cards.length === 1 ? 'Best one card' : 'Best two cards',
       value: top?.net ?? null,
       mine: false,
       note: best === null ? null : bestNote(catalog, start, best),
+      ids: top?.cards.map((c) => c.cardId) ?? [],
     },
-    ...(flat ? [{ ...flat, key: 'flat', note: flatNote(start) }] : []),
+    ...(flat
+      ? [
+          {
+            ...flat,
+            key: 'flat',
+            note: flatNote(start),
+            ids: start.flat ? [start.flat.cardId] : [],
+          },
+        ]
+      : []),
   ]
   const max = Math.max(0, ...rows.map((r) => r.value ?? 0))
   return (
@@ -430,7 +469,9 @@ function Comparison({
               r.value !== null && Math.round(r.value) < 0 ? '' : undefined
             }
           >
-            <span class="rate-label">{r.label}</span>
+            <span class="rate-label">
+              <CardText text={r.label} ids={r.ids} />
+            </span>
             {r.value === null ? (
               <>
                 <Bar value={0} max={0} />
@@ -451,7 +492,9 @@ function Comparison({
                 <Lines n={3} />
               </div>
             ) : r.note === '' ? null : (
-              <p class="rate-note muted small">{r.note}</p>
+              <p class="rate-note muted small">
+                <CardText text={r.note} ids={r.ids} />
+              </p>
             )}
           </div>
         ))}
@@ -472,12 +515,14 @@ function FeeCards({
   busy,
   voice,
   check,
+  range,
 }: {
   start: ReportStart
   fees: Map<string, FeeCheckBasis | null>
   busy: Busy
   voice: Voice
   check: string | null
+  range: string | null
 }) {
   const shares = useMemo(() => cardShares(catalog, start), [start])
   const withFee = shares.filter(
@@ -517,6 +562,7 @@ function FeeCards({
                 <FeeCheck
                   basis={basis}
                   fixed={voice === 'neutral'}
+                  range={range}
                   {...(check === id ? { opensOn: 'cards' as const } : {})}
                 />
               ) : basis === undefined ? (
@@ -528,8 +574,10 @@ function FeeCards({
         {noFee.map((s) => (
           <li class="rate-fee-plain" key={s.cardId}>
             <CardArt id={s.cardId} width={40} />
-            <span>
-              <strong>{shortName(s.cardId)}</strong>
+            <span class="card-tap">
+              <strong>
+                <CardLink id={s.cardId} />
+              </strong>
               <span class="muted small rate-fee-label">No annual fee</span>
             </span>
             <span class="rate-fee-amount">
@@ -547,8 +595,10 @@ function FeeHead({ id }: { id: string }) {
   return (
     <div class="rate-fee-head">
       <CardArt id={id} width={40} />
-      <span>
-        <strong>{shortName(id)}</strong>
+      <span class="card-tap">
+        <strong>
+          <CardLink id={id} />
+        </strong>
         <span class="muted small rate-fee-label">{feeLabel(id)}</span>
       </span>
     </div>
@@ -559,19 +609,26 @@ function FeeHead({ id }: { id: string }) {
 // what it would add to them, first.
 function CheckCard({
   id,
+  worth,
   basis,
+  range,
   busy,
 }: {
   id: string
-  basis: FeeCheckBasis | null | undefined
+  worth: CardWorthBasis | null
+  basis: FeeCheckBasis | null | undefined // one closed to applicants
+  range: string | null
   busy: boolean
 }) {
+  const answer = worth?.cardId === id ? worth : null
   return (
     <section class="panel rate-part rate-check" aria-busy={busy}>
-      <h2>{FEE_CHECK_TITLE}</h2>
+      <h2>{basis ? FEE_CHECK_TITLE : WORTH_TITLE}</h2>
       <FeeHead id={id} />
-      {basis ? (
-        <FeeCheck basis={basis} />
+      {answer ? (
+        <WorthCheck basis={answer} key={id} />
+      ) : basis ? (
+        <FeeCheck basis={basis} range={range} />
       ) : basis === undefined ? (
         <Lines n={4} />
       ) : (
@@ -660,8 +717,11 @@ function Gaps({
             {(all ? gaps : gaps.slice(0, GAPS_SHOWN)).map((g) => (
               <li key={g.label}>
                 <CardArt id={g.bestCardId} width={32} />
-                <span>
-                  <Words text={gapText(catalog, withoutReminder(g), voice)} />
+                <span class="card-tap">
+                  <Words
+                    text={gapText(catalog, withoutReminder(g), voice)}
+                    ids={[g.bestCardId]}
+                  />
                   {g.bestReminder === undefined ? null : (
                     <span data-tone="site">{g.bestReminder}</span>
                   )}
@@ -853,6 +913,7 @@ function Report({
   thanks,
   nothing = null,
   check = null,
+  ranged = null,
   scoreAfter,
   stored = null,
   today,
@@ -876,8 +937,11 @@ function Report({
   nothing?: string | null
   // A card a card page's "Your cards" link asked about (`#fee=<id>`).
   check?: string | null
+  // The monthly amount tapped in Next card, when the report is on it.
+  ranged?: SpendingAmounts | null
 }) {
-  const { best, bestStart, fees, next, gaps } = parts
+  const { best, bestStart, worth, fees, next, gaps } = parts
+  const range = ranged === null ? null : spendingLine(ranged)
   const assumes = useMemo(
     () => document.querySelector('[data-rate-assumes]'),
     [],
@@ -936,9 +1000,9 @@ function Report({
       ) : null}
       <ul class="rate-cards" aria-label="The cards rated">
         {start.cards.map((c) => (
-          <li key={c.cardId}>
+          <li class="card-tap" key={c.cardId}>
             <CardArt id={c.cardId} width={28} />
-            <span>{shortestName(c.cardId)}</span>
+            <CardLink id={c.cardId} name={shortestName(c.cardId)} />
           </li>
         ))}
       </ul>
@@ -953,8 +1017,10 @@ function Report({
         start.cards.some((c) => c.cardId === check) ? null : (
           <CheckCard
             id={check}
+            worth={worth}
             basis={fees.get(check)}
-            busy={busy(`fee:${check}`)}
+            range={range}
+            busy={busy('worth') && busy(`fee:${check}`)}
           />
         )}
         {answers}
@@ -971,6 +1037,7 @@ function Report({
           busy={busy}
           voice={voice}
           check={check}
+          range={range}
         />
         <Next next={next} busy={busy('next')} after={thanks} />
         <Gaps gaps={gaps} busy={busy('gaps')} voice={voice} />
@@ -978,9 +1045,16 @@ function Report({
       </div>
       <Into el={assumes}>
         <ul class="assumptions">
-          {rateNotes(catalog, start, dataVersion, voice, today).map((n) => (
+          {rateNotes(catalog, start, dataVersion, voice, today).map((n, i) => (
             <li key={n}>
-              <Words text={n} />
+              <Words
+                text={
+                  // The first says where the spending comes from.
+                  i === 0 && ranged !== null
+                    ? (howWorthText(ranged, { kind: 'cards' })[0] ?? n)
+                    : n
+                }
+              />
             </li>
           ))}
           {/* The holder's typical-spending note already lists them. */}
@@ -1005,17 +1079,17 @@ function Report({
 function SpendingEditor({
   rows,
   setRows,
-  start,
+  basis,
 }: {
   rows: Row[]
   setRows: (rows: Row[]) => void
-  start: ReportStart
+  basis: string
 }) {
   const [adding, setAdding] = useState('')
   return (
     <details class="filters spend-edit">
       <summary>
-        <span class="basis">{basisText(start)}</span> Change it
+        <span class="basis">{basis}</span> Change it
       </summary>
       <div class="panel">
         <p class="muted small">
@@ -1259,6 +1333,7 @@ function ShareBox({
   scored,
   mine,
   edited,
+  ranged,
 }: {
   input: ReportInput
   spending: Spending
@@ -1273,6 +1348,9 @@ function ShareBox({
   scored: boolean
   mine: LinkUpdater
   edited: boolean
+  // On a monthly amount tapped in Next card, which never goes in a link: its
+  // report and score are on typical spending.
+  ranged: boolean
 }) {
   const [, redraw] = useState(0)
   const [note, setNote] = useState<string | null>(null)
@@ -1340,7 +1418,9 @@ function ShareBox({
   }
 
   const share = () => {
-    const title = shareTitle(linkTitleScore(score, edited, own?.scored ?? null))
+    const title = shareTitle(
+      linkTitleScore(score, edited || ranged, own?.scored ?? null),
+    )
     const url = target()
     navigator.share({ title, url }).then(
       () => track('report-made'),
@@ -1397,6 +1477,7 @@ function ShareBox({
       {have !== null && edited ? (
         <p class="small">Changes made only on this page aren’t in your link.</p>
       ) : null}
+      {ranged ? <p class="small">Your link uses typical spending.</p> : null}
       {linkState?.trouble ? <p class="small">{linkState.trouble}</p> : null}
       {shown === null || shown === boxed ? null : (
         <input
@@ -1465,6 +1546,29 @@ function Answers({
   )
 }
 
+// Amounts typed here belong to this page only, so they're kept in its own
+// step of the tab's history: Back from a card's page brings them back, and
+// only while the amounts they were typed over are the same.
+type Typed = { rows: string; over: string }
+
+const typedHere = () =>
+  (history.state as { typedSpending?: Typed } | null)?.typedSpending
+
+function typedOver(first: Row[]): Row[] {
+  const typed = typedHere()
+  return typed?.over === JSON.stringify(first)
+    ? (savedRows(typed.rows) ?? first)
+    : first
+}
+
+function keepTyped(rows: Row[], first: Row[]) {
+  const typedSpending: Typed = {
+    rows: JSON.stringify(rows),
+    over: JSON.stringify(first),
+  }
+  history.replaceState({ ...history.state, typedSpending }, '')
+}
+
 // The visitor's own wallet. Credit answers save to it; picks and amounts
 // changed here stay on the page. Amounts saved from Best setups in another
 // tab replace the page's.
@@ -1472,6 +1576,8 @@ function Rated({
   initial,
   scoreBase,
   rows: savedRows,
+  range,
+  wallet,
   save,
   mine,
   check,
@@ -1479,21 +1585,30 @@ function Rated({
   initial: ReportInput
   scoreBase: ScoreInput
   rows: Row[] | null
+  range: SpendingRangeId | null // tapped in Next card, with no rows saved
+  wallet: Wallet // as saved
   save: Saver | null
   mine: LinkUpdater
   check: string | null
 }) {
   const today = useMemo(() => localToday(), [])
   const rowsFrom = (saved: Row[] | null) =>
-    saved ?? TYPICAL_MONTHLY_SPEND.map((t) => ({ ...t }))
+    saved ??
+    (range === null
+      ? TYPICAL_MONTHLY_SPEND.map((t) => ({ ...t }))
+      : rangeRows(range))
   const [firstRows, setFirstRows] = useState<Row[]>(() => rowsFrom(savedRows))
-  const [rows, setRows] = useState<Row[]>(firstRows)
+  const [rows, setTyped] = useState<Row[]>(() => typedOver(firstRows))
+  const setRows = (next: Row[]) => {
+    keepTyped(next, firstRows)
+    setTyped(next)
+  }
   useEffect(() => {
     const next = rowsFrom(savedRows)
     if (sameRows(next, firstRows)) return
     setFirstRows(next)
-    setRows(next)
-  }, [savedRows])
+    setTyped(next)
+  }, [savedRows, range])
   const [picks, setPicks] = useState<Record<string, Picks>>({})
   const [included, setIncluded] = useState(SHARE_SPENDING)
   useLinkState(mine)
@@ -1506,8 +1621,33 @@ function Rated({
     mine.setSpending(on)
   }
   const answers = useAnswers(initial, save)
-  const own = useMemo(() => spendingOf(rows), [rows])
-  const spending = include ? own : TYPICAL
+  // Until an amount is changed here, the range counts as Next card has it.
+  const tapped = sameRows(rows, firstRows) ? range : null
+  const own = useMemo(
+    (): Spending =>
+      tapped === null
+        ? spendingOf(rows)
+        : {
+            lines: spendingAmounts(catalog, { range: tapped }).middle.lines,
+            typical: false,
+          },
+    [rows, tapped],
+  )
+  const spending = include || tapped !== null ? own : TYPICAL
+  const amounts = useMemo(
+    () =>
+      spendingAmounts(
+        catalog,
+        tapped !== null
+          ? { range: tapped }
+          : { lines: spending.typical ? null : spending.lines },
+      ),
+    [spending, tapped],
+  )
+  const worth = useMemo(
+    () => (check === null ? null : { wallet, spending: amounts }),
+    [check, wallet, amounts],
+  )
   const input = useMemo(() => {
     const marked = applyMarks(initial, answers.marks)
     return {
@@ -1547,6 +1687,7 @@ function Rated({
     'you',
     score,
     check,
+    worth,
   )
   const shownScore = parts.score ?? null
   const edited =
@@ -1570,6 +1711,7 @@ function Rated({
       busy={busy}
       voice="you"
       check={check}
+      ranged={tapped === null ? null : amounts}
       thanks={<TipThanks gain={parts.next?.gain} per="year" />}
       nothing={
         spending.typical ? null : nothingCounted(catalog, spending.lines)
@@ -1577,7 +1719,15 @@ function Rated({
       answers={<Answers start={start} answers={answers} />}
       editors={
         <>
-          <SpendingEditor rows={rows} setRows={setRows} start={start} />
+          <SpendingEditor
+            rows={rows}
+            setRows={setRows}
+            basis={
+              amounts.kind === 'range'
+                ? `${spendingLine(amounts)}.`
+                : basisText(start)
+            }
+          />
           <PicksEditor
             start={start}
             picks={picks}
@@ -1588,8 +1738,9 @@ function Rated({
       share={
         <ShareBox
           input={linked}
-          spending={spending}
-          ownSpending={!own.typical}
+          spending={tapped === null ? spending : TYPICAL}
+          ownSpending={tapped === null && !own.typical}
+          ranged={tapped !== null}
           include={include}
           setInclude={setInclude}
           score={canWorkOutScores() ? parts.score : null}
@@ -1763,9 +1914,9 @@ function CardFinder({
       <ul class="found">
         {found.map((c) => (
           <li key={c.id}>
-            <span class="found-name">
+            <span class="found-name card-tap">
               <CardArt id={c.id} width={32} />
-              <span>{shortName(c.id)}</span>
+              <CardLink id={c.id} />
             </span>
             {c.held ? (
               <span class="muted">Added</span>
@@ -1844,7 +1995,12 @@ function Pick({
   )
 }
 
-const WATCHED = ['earnrate:wallet', 'earnrate:spending', 'earnrate:sync']
+const WATCHED = [
+  'earnrate:wallet',
+  'earnrate:spending',
+  RANGE_KEY,
+  'earnrate:sync',
+]
 
 const hasCards = (w: Wallet | null) =>
   (w?.cards ?? []).some((c) => cards.has(c.id))
@@ -1875,6 +2031,7 @@ function Mine({
 }) {
   const [wallet, setWallet] = useState<Wallet | null>(() => OWN_WALLET.read())
   const [rows, setRows] = useState<Row[] | null>(first.rows)
+  const [range, setRange] = useState(loadRange)
   const [fromPicker] = useState(first.kind === 'pick')
   const [picking, setPicking] = useState(first.kind === 'pick')
   const [added, setAdded] = useState<string[]>([])
@@ -1884,6 +2041,7 @@ function Mine({
     const reread = () => {
       setWallet(OWN_WALLET.read())
       setRows(readSaved().rows)
+      setRange(loadRange())
     }
     const pull = () => {
       void pullSynced().then((w) => {
@@ -1932,11 +2090,13 @@ function Mine({
     wallet === null ? null : walletScoreInput(catalog, wallet, localToday()),
   )
   const steadyRows = useSame(rows)
+  const steadyWallet = useSame(wallet)
 
   if (
     picking ||
     !input ||
     !scoreBase ||
+    !steadyWallet ||
     input.cards.length === 0 ||
     !hasCards(wallet)
   )
@@ -1981,6 +2141,8 @@ function Mine({
         initial={input}
         scoreBase={scoreBase}
         rows={steadyRows}
+        range={steadyRows === null ? range : null}
+        wallet={steadyWallet}
         save={saveAnswer}
         mine={mine}
         check={check}

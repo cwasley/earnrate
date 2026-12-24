@@ -102,7 +102,7 @@ describe('ids and classes say nothing about the visitor', () => {
       ...sources('site/rate', /\.tsx$/),
       ...sources(
         'site/app',
-        /^(MyWallet|CreditPicks|CardSettings|NewCard|WalletAnswer|QuickCards)\.tsx$/,
+        /^(MyWallet|CreditPicks|CardSettings|NewCard|WalletAnswer|QuickCards|SpendingAsk)\.tsx$/,
       ),
     ])
       for (const m of text.matchAll(/\sclass(?:Name)?=\{(`[^`]*`|[^}]*)\}/g)) {
@@ -136,6 +136,29 @@ describe('ids and classes say nothing about the visitor', () => {
         )
           bad.push(file)
       }
+    expect(bad).toEqual([])
+  })
+
+  test('the monthly amount tapped goes in data-* and aria-pressed, never an id or class', () => {
+    const files = [
+      ...sources('site/app', /^(SpendingAsk|Spending|NewCard)\.tsx$/),
+      ...sources('site/rate', /^(WorthCheck|FeeCheck|Rate)\.tsx$/),
+      ...sources('site/cards', /\.ts$/),
+      ...sources('scripts/pages', /^worth\.ts$/),
+    ]
+    expect(files.length).toBeGreaterThan(8)
+    const bad: string[] = []
+    for (const { file, text } of files) {
+      for (const m of text.matchAll(
+        /\s(?:class(?:Name)?|id)=(?:\{(`[^`]*`|[^}]*)\}|"([^"]*)")/g,
+      ))
+        if (
+          /range|level|picked|against|verdict/i.test(m[1] ?? '') ||
+          /\$\{/.test(m[2] ?? '')
+        )
+          bad.push(`${file}: ${m[0].trim()}`)
+      if (/classList|\.className\s*=|\.id\s*=(?!=)/.test(text)) bad.push(file)
+    }
     expect(bad).toEqual([])
   })
 })

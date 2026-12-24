@@ -4,7 +4,7 @@ import { BestFor, type Scope } from './BestFor.tsx'
 import { MyWallet } from './MyWallet.tsx'
 import { answerFor, jobFor } from './find/run.ts'
 import { Spending, type FindMode } from './Spending.tsx'
-import { loadSpendingRows } from './spending-rows.ts'
+import { loadSpendingBasis } from './spending-range.ts'
 import {
   ANY_PURCHASE,
   purchaseCount,
@@ -759,7 +759,7 @@ export function App() {
   const saved = wallet ?? EMPTY_WALLET
   const hasCards = saved.cards.length > 0
   const scope: Scope = scopeSet ?? (hasCards ? 'yours' : 'every')
-  const find: FindMode = findSet ?? (hasCards ? 'add' : 'scratch')
+  const find: FindMode = findSet ?? 'add'
   const [purchase, setPurchase] = useState<Purchase>(ANY_PURCHASE)
   const filterProps = {
     settings,
@@ -841,12 +841,11 @@ export function App() {
       answerFor(
         catalog,
         jobFor(
-          loadSpendingRows(),
+          loadSpendingBasis(),
           settings,
           saved,
           localToday(),
-          find === 'add' && hasCards ? wallet : null,
-          wallet,
+          find === 'add',
         ),
       )
   }

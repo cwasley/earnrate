@@ -1,7 +1,7 @@
 {
   "name": "earnrate",
   "version": "0.2.51",
-  "description": "Which credit card earns the most at a store, from your cards or every card, and why",
+  "description": "Which of 150+ credit cards earns the most at a store, or which of yours does, and why",
   "keywords": [
     "credit cards",
     "rewards",
@@ -31,6 +31,7 @@
     "dist",
     "data",
     "!data/sources.lock.json",
+    "!data/page-quotes.yaml",
     "!data/CLAUDE.md",
     "checks/sources.json",
     "wallet.example.yaml"
@@ -39,6 +40,7 @@
     "earnrate": "node src/cli/bin.ts",
     "mcp": "node src/mcp/bin.ts",
     "check-sources": "node src/sources/bin.ts",
+    "check-todo": "node scripts/fetch-checks.ts && node src/sources/bin.ts --todo",
     "usage": "node scripts/usage.ts",
     "benchmark": "node scripts/benchmark/run.ts",
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
@@ -57,7 +59,7 @@
     "deploy": "node scripts/deploy.ts",
     "monitor:check": "WRANGLER_SEND_METRICS=false wrangler deploy --config monitor/wrangler.jsonc --dry-run --outdir dist",
     "monitor:deploy": "WRANGLER_SEND_METRICS=false wrangler deploy --config monitor/wrangler.jsonc",
-    "site:build": "node scripts/fetch-checks.ts && vite build site && vite build site --config site/statement.config.ts && vite build site --config site/who-pays.config.ts && node scripts/build-pages.ts && node scripts/build-report-codes.ts && node scripts/build-app-catalog.ts && node scripts/make-score-images.ts",
+    "site:build": "node scripts/fetch-checks.ts && vite build site && vite build site --config site/statement.config.ts && vite build site --config site/who-pays.config.ts && vite build site --config site/cards.config.ts && node scripts/build-pages.ts && node scripts/build-report-codes.ts && node scripts/build-app-catalog.ts && node scripts/make-score-images.ts",
     "site:dev": "vite site",
     "site:check-who-pays": "node site/check-who-pays.ts",
     "site:check-statement": "node site/check-statement.ts",
@@ -74,6 +76,7 @@
     "validate": "node scripts/static-checks.ts && yarn test",
     "validate:queued": "node scripts/validate-slot.ts",
     "check:fast": "node scripts/check-fast.ts",
+    "check:mac-bundle": "node scripts/check-mac-bundle.ts",
     "check:no-minus": "EARNRATE_NO_MINUS_ALL=1 vitest run tests/no-minus-",
     "data:renumber": "node scripts/data-renumber.ts"
   },

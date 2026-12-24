@@ -14,6 +14,7 @@ import {
 import { deploy } from '../scripts/deploy.ts'
 import {
   GUARD_PASSED,
+  PAGES_WAITING,
   GUARDED_BUILDS,
   STALE_BANNER,
 } from '../scripts/shown-dates.ts'
@@ -423,6 +424,9 @@ describe('yarn deploy, once the preflight passes', () => {
     expect(r.out).toContain(`  WARN  ${unrun}`)
     expect(r.out).toContain(`  warning     ${unrun}`)
     expect(datesCheck(ran(`${GUARD_PASSED}\n`)).outcome).toBe('ok')
+    expect(
+      datesCheck(ran(`${GUARD_PASSED}\n`, 0, `1 ${PAGES_WAITING}`)).outcome,
+    ).toBe('warn')
   })
 
   test('stops at the first deploy that fails, and says which went out', async () => {

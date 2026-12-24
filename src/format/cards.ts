@@ -5,6 +5,7 @@ import {
   type CardDetails,
 } from '../engine/card-details.ts'
 import { effectiveMemberships, membershipName } from '../engine/memberships.ts'
+import { WORTH_TITLE } from '../engine/offer-worth-text.ts'
 import { choiceLabel } from '../engine/wallet-summary.ts'
 import { issuerName } from './card-text.ts'
 import { merchantName, pickName } from '../engine/rule-text.ts'
@@ -13,6 +14,7 @@ import {
   foreignFeeText,
   idsLine,
   listed,
+  lowerFirst,
   money,
   NETWORK_NAMES,
   optionList,
@@ -29,7 +31,7 @@ import type { Catalog } from '../schema/catalog.ts'
 // cardDetails counts them in its rates.
 export function formatCardInfo(
   catalog: Catalog,
-  card: CardInfo,
+  card: CardInfo & { matched?: string },
   details: CardDetails | null = null,
   saved: { memberships: readonly string[]; today: string } | null = null,
 ): string {
@@ -114,6 +116,9 @@ export function formatCardInfo(
           `welcome offer history: ${details.offerHigh?.text ?? NO_OFFER_HISTORY}`,
         ]
       : []),
+    ...(details?.worth
+      ? [`${lowerFirst(WORTH_TITLE)} ${details.worth.text}`]
+      : []),
     ...(details?.feeWorth
       ? [`is the fee worth it? ${details.feeWorth.text}`]
       : []),
@@ -139,7 +144,7 @@ export function formatCardInfo(
     ['yearly points', card.yearlyPoints.map((y) => y.id)],
   ])
   return [
-    `${card.name} (${card.id}): ${NETWORK_NAMES[card.network] ?? card.network}${fee}${card.held ? ' [in wallet]' : ''}`,
+    `${card.name} (${card.id})${card.matched === undefined ? '' : `, ${card.matched}`}: ${NETWORK_NAMES[card.network] ?? card.network}${fee}${card.held ? ' [in wallet]' : ''}`,
     ...[...needs, ...(ids === null ? [] : [ids])].map((n) => `    ${n}`),
   ].join('\n')
 }

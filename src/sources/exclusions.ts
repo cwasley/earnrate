@@ -1,4 +1,6 @@
-type Exclusion = { file: string; reason: string; field?: RegExp; url?: string }
+// Files and fields with no quotes of their own to hold to their page. The
+// pages they cite still need a weekly way (ways.ts, pagesWithoutWay).
+type Exclusion = { file: string; reason: string; field?: RegExp }
 
 export const sourceExclusions: readonly Exclusion[] = [
   { file: 'apple-poi.yaml', reason: 'Local Apple Maps category aliases' },
@@ -26,42 +28,23 @@ export const sourceExclusions: readonly Exclusion[] = [
   {
     file: 'currencies.yaml',
     field: /^\d+\.sources\.\d+$/,
-    reason: 'Unquoted valuation and redemption references',
+    reason:
+      'Valuations and redemptions, quoted in page-quotes.yaml or the card files',
   },
   {
     file: 'country-currencies.yaml',
     field: /^source_urls\.\d+$/,
-    url: 'https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml',
-    reason: 'ISO currency reference in XML',
-  },
-  {
-    file: 'country-currencies.yaml',
-    field: /^source_urls\.\d+$/,
-    url: 'https://www.trade.gov/country-commercial-guides/panama-business-travel',
-    reason: 'Panama currency reference without a stored quote',
-  },
-  {
-    file: 'country-currencies.yaml',
-    field: /^source_urls\.\d+$/,
-    url: 'https://travel.state.gov/en/international-travel/travel-advisories/el-salvador.html',
-    reason: 'El Salvador currency reference without a stored quote',
-  },
-  {
-    file: 'country-currencies.yaml',
-    field: /^source_urls\.\d+$/,
-    url: 'https://www.australia.com/en-gb/facts-and-planning/about-australia/useful-tips.html',
-    reason: 'Australian currency reference without a stored quote',
-  },
-  {
-    file: 'country-currencies.yaml',
-    field: /^source_urls\.\d+$/,
-    url: 'https://visitfaroeislands.com/en/plan-your-stay/get-ready-for-your-trip/general-facts/money',
-    reason: 'Faroese currency reference without a stored quote',
+    reason: 'Its unquoted pages are quoted in page-quotes.yaml',
   },
   {
     file: 'perks.yaml',
     field: /^payment_rule_notes\.\d+\.quote$/,
     reason:
       "Payment words copied from a card rule's own note, pinned by note_hash",
+  },
+  {
+    file: 'perks.yaml',
+    field: /^card_names\.\w+\.\d+\.former\.\d+\.picture\.source_url$/,
+    reason: "A card's former name on a page that is an image, read by hand",
   },
 ]

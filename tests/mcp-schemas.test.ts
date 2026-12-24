@@ -91,6 +91,30 @@ describe('wallet setup', () => {
       ['simulate_spending', {}],
       ['simulate_spending', { compareToWallet: true }],
       ['compare_welcome_offers', {}],
+      [
+        'compare_welcome_offers',
+        {
+          cards: [{ cardId: 'capital-one-quicksilver' }],
+          monthlySpending: 5000,
+        },
+      ],
+      [
+        'compare_welcome_offers',
+        {
+          compare: ['amex-platinum', 'chase-sapphire-preferred'],
+          noCardYet: true,
+          monthlySpending: 300,
+        },
+      ],
+      ['simulate_spending', { monthlySpending: 750 }],
+      [
+        'search_cards',
+        {
+          query: 'chase sapphire reserve',
+          monthlySpending: 1500,
+          wouldUse: [],
+        },
+      ],
       ['search_cards', { query: 'gold' }],
       ['search_cards', { query: 'amex gold' }],
       ['search_cards', { query: 'td-bank-nordstrom-visa' }],

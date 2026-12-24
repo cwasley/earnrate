@@ -18,6 +18,19 @@ export function pageActions(sets: ActionSet[], cardId?: string): string {
     .join('')}</div><script>${ACTIONS_SCRIPT}</script>`
 }
 
+// Whole sections in the same way: hidden or shown by what the visitor holds.
+export const whenVisitor = (
+  sets: ActionSet[],
+  cardId: string,
+  id: string,
+): string =>
+  `<div id="${esc(id)}" data-actions data-card="${esc(cardId)}">${sets
+    .map(
+      (s, i) =>
+        `<div data-when="${s.when.join(' ')}"${i === 0 ? '' : ' hidden'}>${s.html}</div>`,
+    )
+    .join('')}</div><script>${ACTIONS_SCRIPT}</script>`
+
 // Runs where it sits, before the page paints, so the right buttons show
 // from the start, and again when another tab changes the wallet or the page
 // comes back from the back-forward cache. A synced wallet is cached in the
