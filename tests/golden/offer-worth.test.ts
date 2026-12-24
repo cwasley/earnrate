@@ -622,4 +622,83 @@ describe('#67 is this card worth it for me', () => {
       ])
     },
   )
+
+  goldenTest(
+    '#67r a fee covered only by typical groceries and restaurants says so, in place of a note',
+    () => {
+      const line =
+        'With few groceries or restaurants, it may not cover its fee.'
+      const at = (id: string, wallet = quicksilver) => {
+        const spending = spendingAmounts(catalog, { range: 'over-4000' })
+        const basis = cardWorthBasis(catalog, wallet, id, DATE, spending)
+        if (basis === null) throw new Error(`no answer for ${id}`)
+        return { basis, view: cardWorthView(basis) }
+      }
+      const { basis, view } = at('amex-gold')
+      expect(view).toMatchObject({
+        verdict: 'keep',
+        feeLine: line,
+        detail: line,
+      })
+      expect(view.sentence.endsWith(` each year after. ${line}`)).toBe(true)
+      expect(view.notes).not.toContain(line)
+      expect(view.notes.some((n) => n.startsWith('Worth keeping'))).toBe(false)
+      expect(view.notes).toHaveLength(basis.notes.length)
+      const listed = next(quicksilver, 'over-4000').keep
+      expect(listed.find((o) => o.cardId === 'amex-gold')?.feeLine).toBe(line)
+
+      // A fee that few restaurants don't touch, and no fee at all.
+      for (const id of ['amex-blue-cash-preferred', 'chase-freedom-flex']) {
+        const other = at(id).view
+        expect(other.feeLine).toBeNull()
+        expect(other.sentence).not.toContain(line)
+        expect(listed.find((o) => o.cardId === id)?.feeLine ?? null).toBeNull()
+      }
+    },
+  )
+
+  goldenTest(
+    '#67s that line goes when a ticked credit covers the fee, when the amounts are exact, or when only one of the two matters',
+    () => {
+      const card = (id: string, categories: string[], extra: object = {}) =>
+        made(id, {
+          annual_fee: 30,
+          rules: categories.map((c) => ({
+            id: c,
+            match: { categories: [c] },
+            rate: 4,
+          })),
+          credits: [
+            {
+              id: 'credit',
+              match: { merchants: ['instacart'] },
+              amount: 10,
+              period: 'month',
+            },
+          ],
+          ...extra,
+        })
+      const from = withCards([
+        card('both', ['grocery', 'dining']),
+        card('groceries', ['grocery']),
+        card('free', ['grocery', 'dining'], { annual_fee: 0 }),
+      ])
+      const line = (id: string, picked: string[] = []) =>
+        pageOf(from, quicksilver, id, picked).feeLine
+      expect(line('both')).toMatch(/^With few groceries or restaurants/)
+      expect(line('both', ['credit'])).toBeNull()
+      expect(line('groceries')).toBeNull()
+      expect(line('free')).toBeNull()
+      const { lines } = spendingAmounts(from, { range: '500-to-1000' }).middle
+      const exact = cardWorthBasis(
+        from,
+        quicksilver,
+        'both',
+        DATE,
+        spendingAmounts(from, { lines }),
+      )
+      if (exact === null) throw new Error('no answer')
+      expect(cardWorthView(exact).feeLine).toBeNull()
+    },
+  )
 })

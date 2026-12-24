@@ -25,7 +25,9 @@ import {
   CREDITS_TICKED,
   creditsNeededText,
   creditsSummary,
+  FEW_FOOD_FEE,
   howWorthText,
+  keepMeansText,
   NO_NEW_CARD,
   NONE_KEEP,
   notWorthText,
@@ -56,10 +58,12 @@ import {
   type AdditionsRun,
   type MembersOnly,
 } from './simulate.ts'
-import type {
-  RangeLevel,
-  SpendingAmounts,
-  SpendingSummary,
+import {
+  withFew,
+  type FoodLine,
+  type RangeLevel,
+  type SpendingAmounts,
+  type SpendingSummary,
 } from './spending-range.ts'
 import {
   CREDITS_APART,
@@ -75,10 +79,12 @@ const LEVELS: readonly RangeLevel[] = ['low', 'middle', 'top']
 // Every card beside one wallet at a spending's three amounts (one run when
 // they're the same). Pass it again to ask with other filters or about one
 // card; a different wallet, spending, date or `startingOut` needs a new one.
-export type WorthRuns = { against: WorthAgainst } & Record<
-  RangeLevel,
-  AdditionsRun
->
+export type WorthRuns = {
+  against: WorthAgainst
+  // The middle amount with few groceries, few restaurants, or both. Null when
+  // the person gave exact amounts, which already say how much goes on each.
+  few: ((cut: readonly FoodLine[]) => AdditionsRun) | null
+} & Record<RangeLevel, AdditionsRun>
 
 const BASELINE_ID = 'no-fee-baseline'
 
@@ -113,15 +119,22 @@ export function worthRuns(
   startingOut = false,
 ): WorthRuns {
   const beside = besideWallet(catalog, wallet, today, startingOut)
-  const run = (level: RangeLevel) =>
-    additionsRun(beside.catalog, beside.wallet, spending[level].lines, {
-      start: today,
-    })
-  const middle = run('middle')
+  const run = ({ lines }: SpendingAmounts['middle']) =>
+    additionsRun(beside.catalog, beside.wallet, lines, { start: today })
+  const middle = run(spending.middle)
   const other = (level: RangeLevel) =>
-    spending[level] === spending.middle ? middle : run(level)
+    spending[level] === spending.middle ? middle : run(spending[level])
+  const fewRuns = new Map<string, AdditionsRun>()
+  const few = (cut: readonly FoodLine[]) => {
+    const key = cut.join()
+    const found =
+      fewRuns.get(key) ?? run(withFew(catalog, spending.middle, cut))
+    fewRuns.set(key, found)
+    return found
+  }
   return {
     against: beside.against,
+    few: spending.kind === 'yours' ? null : few,
     low: other('low'),
     middle,
     top: other('top'),
@@ -226,6 +239,34 @@ function groupOf(
   return bonus > 0 ? 'bonus' : null
 }
 
+// A fee card's year two with few groceries and restaurants, no credits
+// counted. Null where the line about them can't be true, whichever credits
+// are ticked (`credits`, what all of them add to year two): no fee, one never
+// covered or always covered, or one of the two makes no difference.
+function yearTwoWithFew(
+  runs: WorthRuns,
+  card: Card,
+  credits = 0,
+): number | null {
+  const { few } = runs
+  if (few === null || (card.annual_fee ?? 0) <= 0) return null
+  const gain = (run: AdditionsRun) => run.tried(card).addition.gain
+  if (LEVELS.some((l) => gain(runs[l]) + credits < 0)) return null
+  const yearTwo = gain(few(['Groceries', 'Dining']))
+  if (yearTwo >= 0) return null
+  const lowers = (cut: FoodLine) =>
+    Math.round(gain(runs.middle) - gain(few([cut]))) >= 1
+  return lowers('Groceries') && lowers('Dining') ? yearTwo : null
+}
+
+// `years`: the low, middle and top amounts. A fee not covered at one of them
+// isn't down to groceries and restaurants, and the answer says so already.
+const feeLineOf = (years: Years[], few: () => number | null) => {
+  if (years.some((y) => y.yearTwo < 0)) return null
+  const yearTwo = few()
+  return yearTwo !== null && Math.round(yearTwo) < 0 ? FEW_FOOD_FEE : null
+}
+
 export type WorthOffer = Omit<OfferSummary, 'plan'> & {
   // At the middle amount, with the bonus only if the low one reaches it.
   plan: OfferPlan
@@ -234,6 +275,9 @@ export type WorthOffer = Omit<OfferSummary, 'plan'> & {
   bonusMonths: { from: number; to: number } | null
   // Why its bonus isn't counted, or how long the bonus takes.
   bonusLine: string | null
+  // "With few groceries or restaurants, it may not cover its fee." Show it in
+  // place of a `bonusLine` that only says how long, never as well.
+  feeLine: string | null
   // Set when the bank likely won't open the card for this person.
   refused: CardRefusal | null
   then: string // "Then about even"
@@ -308,18 +352,19 @@ export function worthOffers(
         o.dollars ?? undefined,
       ) ?? 0
     const bonus = bonusOf({ ...o, value }, spending, o.ineligible !== null)
-    return { bonus, at: plansOf(runs, spending, card, o, bonus) }
+    return { card, bonus, at: plansOf(runs, spending, card, o, bonus) }
   }
   const worthOf = <T extends OfferSummary>(o: T) => {
     const found = plansFor(o)
     if (found === null) return []
-    const { bonus, at } = found
+    const { card, bonus, at } = found
     const plan = at('middle')
     const group = groupOf(
       plan,
       () => [at('low'), at('top')],
       bonus.counted ? bonus.value : 0,
     )
+    const refused = cardRefusal(catalog, who, o.cardId, today)
     return [
       {
         ...o,
@@ -328,7 +373,11 @@ export function worthOffers(
         bonusCounted: bonus.counted,
         bonusMonths: bonus.months,
         bonusLine: bonusLineOf(bonus),
-        refused: cardRefusal(catalog, who, o.cardId, today),
+        feeLine:
+          group === null || refused !== null
+            ? null
+            : feeLineOf(LEVELS.map(at), () => yearTwoWithFew(runs, card)),
+        refused,
         then: thenText(group === 'keep', plan.yearTwo),
       },
     ]
@@ -384,6 +433,8 @@ export function worthOffers(
   }
 }
 
+const sum = (ns: number[]) => ns.reduce((t, n) => t + n, 0)
+
 type LevelYears = Record<RangeLevel, Years>
 
 export type CardWorthBasis = {
@@ -392,6 +443,9 @@ export type CardWorthBasis = {
   against: WorthAgainst
   spending: SpendingSummary
   years: LevelYears // with no credits counted
+  // Year two at the middle amount with few groceries and restaurants, null
+  // where that never decides whether its fee is covered.
+  fewYearTwo: number | null
   fees: number // both years', dollars
   bonus: Bonus | null // null with no public offer
   // The card's credits and free nights with a dollar value, none counted
@@ -411,7 +465,7 @@ export type CardWorthBasis = {
   membership: string | null
   eligibility: OfferEligibility
   refused: CardRefusal | null // the bank likely won't open it for this person
-  notes: string[] // all but the one about credits: show CardWorthView's
+  notes: string[] // without the one about credits: show CardWorthView's
 }
 
 // Null for a card the person holds, whose page asks about its yearly fee
@@ -505,6 +559,7 @@ export function cardWorthBasis(
       top: { monthly: spending.top.monthly },
     },
     years: { low: years('low'), middle: years('middle'), top: years('top') },
+    fewYearTwo: yearTwoWithFew(runs, card, sum([...next.values()])),
     fees:
       (card.first_year_fee ?? card.annual_fee ?? 0) + (card.annual_fee ?? 0),
     bonus,
@@ -542,7 +597,7 @@ export type CardWorthView = {
   title: string // "Just for the bonus"
   amount: string | null // "+$409", null for `credits` and `not`
   // Under the title or amount: "You'd need about $1,796 of them over two
-  // years.", less what the ticked ones are worth.
+  // years.", less what the ticked ones are worth, or `feeLine`.
   detail: string | null
   twoYears: number // whole dollars, as the amount says
   yearOne: string // "+$402"
@@ -554,6 +609,9 @@ export type CardWorthView = {
   }[]
   fees: number // both years', whole dollars
   bonusLine: string | null // "That's 3 to 6 months of your spending."
+  // "With few groceries or restaurants, it may not cover its fee." Already in
+  // `detail` and `sentence`, in place of a note.
+  feeLine: string | null
   // "Chase likely won't open this card again before March 2028."
   refusedLine: string | null
   credits: {
@@ -570,8 +628,6 @@ export type CardWorthView = {
   sentence: string // the answer in words
   notes: string[] // "How this is worked out"
 }
-
-const sum = (ns: number[]) => ns.reduce((t, n) => t + n, 0)
 
 export function cardWorthView(
   b: CardWorthBasis,
@@ -620,6 +676,18 @@ export function cardWorthView(
         : isAhead(yearTwo)
           ? yearEndText(b.spending[after].monthly, now[after].yearTwo)
           : null
+  const few = b.fewYearTwo
+  const feeLine =
+    verdict === 'credits' ||
+    verdict === 'not' ||
+    evenDetail !== null ||
+    b.refused !== null ||
+    few === null
+      ? null
+      : feeLineOf(
+          LEVELS.map((l) => now[l]),
+          () => roundCents(few + sum(chosen.map((c) => c.yearTwo))),
+        )
   const total = Math.round(twoYears)
   const fees = Math.round(b.fees)
   const bonus = Math.round(counted)
@@ -644,13 +712,14 @@ export function cardWorthView(
         ? creditsNeededText(needed, chosen.length > 0)
         : verdict === 'not'
           ? notWorthText(twoYears)
-          : evenDetail,
+          : (evenDetail ?? feeLine),
     twoYears: total,
     yearOne: signedDollars(yearOne),
     yearAfter: afterText(yearTwo),
     earns: every.filter((p) => p.value > 0),
     fees,
     bonusLine: bonusLineOf(b.bonus),
+    feeLine,
     refusedLine: b.refused?.text ?? null,
     credits:
       b.credits.length === 0
@@ -685,12 +754,14 @@ export function cardWorthView(
       yearTwo,
       needed,
       ticked: chosen.length > 0,
-      detail: evenDetail,
+      detail: evenDetail ?? feeLine,
       bonusUnlikely: b.bonus?.unlikely === true,
       refused: b.refused?.text ?? null,
     }),
     notes: [
-      ...b.notes,
+      ...b.notes.filter(
+        (n) => feeLine === null || n !== keepMeansText(b.spending),
+      ),
       ...(b.credits.length === 0
         ? []
         : [chosen.length > 0 ? CREDITS_TICKED : CREDITS_NOT_COUNTED]),

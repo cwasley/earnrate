@@ -127,6 +127,36 @@ export function spendingAmounts(
   }
 }
 
+// What "few groceries or restaurants" means: this share of the typical
+// month's, with the rest spent on everything else, so the total stays.
+const FEW_SHARE = 0.25
+export type FoodLine = 'Groceries' | 'Dining'
+
+export function withFew(
+  catalog: Catalog,
+  spending: SpendingAmount,
+  few: readonly FoodLine[],
+): SpendingAmount {
+  const categoryOf = (what: string) =>
+    spendLineFor(catalog, what, 1).category ?? null
+  const cut = new Set(few.map(categoryOf))
+  const rest = categoryOf('Everything else')
+  const isCut = (l: ResolvedLine) => cut.has(l.merchant.category)
+  const freed = spending.lines
+    .filter(isCut)
+    .reduce((t, l) => t + l.monthly * (1 - FEW_SHARE), 0)
+  return {
+    monthly: spending.monthly,
+    lines: spending.lines.map((l) =>
+      isCut(l)
+        ? { ...l, monthly: l.monthly * FEW_SHARE }
+        : l.merchant.category === rest
+          ? { ...l, monthly: l.monthly + freed }
+          : l,
+    ),
+  }
+}
+
 export const SPENDING_ASK = 'About how much goes on your cards a month?'
 export const SPENDING_BY_CATEGORY = 'Set it by category'
 export const SPENDING_REPLACE = 'Replace your amounts?'

@@ -202,6 +202,7 @@ describe('Next card', () => {
             o.group === 'keep' ? 'keep' : null,
           )
           expect(view.verdict === 'bonus').toBe(o.group === 'bonus')
+          if (o.group !== null) expect(view.feeLine).toBe(o.feeLine)
           const earned = view.earns.reduce((t, p) => t + p.value, 0)
           expect(Math.abs(earned - view.fees - view.twoYears)).toBeLessThan(2)
         }

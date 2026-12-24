@@ -37,6 +37,8 @@ export const BONUS_NOT_COUNTED =
   "That's more than you spend, so it isn't counted."
 export const BONUS_UNLIKELY =
   "The bank likely won't give you its bonus, so it isn't counted."
+export const FEW_FOOD_FEE =
+  'With few groceries or restaurants, it may not cover its fee.'
 export const CREDITS_NOT_COUNTED =
   "Statement credits and free nights aren't counted."
 export const CREDITS_TICKED =
@@ -137,12 +139,20 @@ export const creditsSummary = (
           : `${wholeDollars(pickedTwoYears)} over two years`
       }`
 
+const month = (n: number) => `${wholeDollars(n)} a month`
+
+export const keepMeansText = (s: SpendingSummary) =>
+  `Worth keeping means it adds ${wholeDollars(ABOUT_EVEN_DOLLARS)} or more a year after the first${
+    s.range === null
+      ? ''
+      : `, and covers its fee at ${wholeDollars(s.low.monthly)} and at ${month(s.top.monthly)}`
+  }.`
+
 // "How this is worked out", but for the line about credits.
 export function howWorthText(
   s: SpendingSummary,
   against: WorthAgainst,
 ): string[] {
-  const month = (n: number) => `${wholeDollars(n)} a month`
   return [
     s.kind === 'yours'
       ? `Counts your ${month(s.middle.monthly)}.`
@@ -155,11 +165,7 @@ export function howWorthText(
           : 'earns'
     }, plus its bonus, minus its fees.`,
     `A bonus counts only if ${month(s.low.monthly)} reaches it, with everything on the new card. Better rates you'd give up on other cards to do that aren't counted.`,
-    `Worth keeping means it adds ${wholeDollars(ABOUT_EVEN_DOLLARS)} or more a year after the first${
-      s.range === null
-        ? ''
-        : `, and covers its fee at ${wholeDollars(s.low.monthly)} and at ${month(s.top.monthly)}`
-    }.`,
+    keepMeansText(s),
   ]
 }
 
@@ -179,7 +185,8 @@ export function worthSentence(p: {
   yearTwo: number
   needed: number | null // dollars of credits over two years
   ticked: boolean // some credits are counted already
-  detail: string | null // under "About even": where the amount doesn't hold
+  // Where the amount doesn't hold, or FEW_FOOD_FEE.
+  detail: string | null
   bonusUnlikely: boolean
   refused: string | null // the bank likely won't open the card at all
 }): string {
