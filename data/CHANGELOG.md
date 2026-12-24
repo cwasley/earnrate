@@ -19,6 +19,20 @@ The Marriott Bonvoy Bevy card's welcome offer now lists Bountiful among the card
 
 `data/perks.yaml` has a new section, `card_names`: old and everyday names that find a card in a search ("alaska" finds the Atmos Rewards cards). Former names are quoted from issuer and program pages. No purchase answer reads them.
 
+Point values were read again against [The Points Guy's December 2026 table](https://thepointsguy.com/loyalty-programs/monthly-valuations/). The top of the range moved for seven programs, and every other note that cites the table now says December. No default value changed. Where two cards in a wallet earn exactly the same, the points with the higher top win the tie, so a few of those picks move.
+
+| Points                 | Top of the range, was | Now   |
+| ---------------------- | --------------------- | ----- |
+| Chase Ultimate Rewards | 2.05¢                 | 2.1¢  |
+| Citi ThankYou          | 1.9¢                  | 1.95¢ |
+| Wells Fargo Rewards    | 1.75¢                 | 1.8¢  |
+| Aeroplan               | 1.5¢                  | 1.4¢  |
+| Atmos Rewards          | 1.55¢                 | 1.6¢  |
+| IHG One Rewards        | 0.6¢                  | 0.55¢ |
+| Marriott Bonvoy        | 0.75¢                 | 0.7¢  |
+
+The ThankYou note gave cash back as 0.75¢ on all the Strata cards. [Citi's page](https://www.thankyou.com/pointsTransparency.htm) gives 0.5¢ on Strata, 0.75¢ on Strata Premier and Strata Elite, and 1¢ on Double Cash and Custom Cash.
+
 Citi Custom Cash now has Citi's own words for the day applications closed: "[Citi is no longer accepting applications for the Citi Custom Cash® Card product as of May 28, 2026](https://www.citi.com/credit-cards/citi-custom-cash-credit-card)." Its other quotes were found again on 2026-12-24, and nothing else about it changed.
 
 Gap's page showed two holiday sale banners when it was read again. Its cards' earning terms haven't changed.

@@ -21,6 +21,17 @@
     - cause: addition
       currencies: [avios]
       summary: Avios are new, counted at 1 cent each. British Airways, Aer Lingus and Iberia publish no fixed value.
+    - cause: review
+      currencies:
+        [UR, TYP, WFR, aeroplan, atmos-points, ihg-points, marriott-bonvoy]
+      field: range
+      summary: "The top of each points range follows The Points Guy's December 2026 values: Chase 2.1 cents, Citi 1.95, Wells Fargo 1.8, Aeroplan 1.4, Atmos 1.6, IHG 0.55 and Marriott 0.7. The values earnrate counts by default didn't change."
+      source: https://thepointsguy.com/loyalty-programs/monthly-valuations/
+    - cause: correction
+      currencies: [TYP]
+      field: note
+      summary: The ThankYou points note gives cash back as 0.5 cents a point on Citi Strata, 0.75 on Strata Premier and Strata Elite, and 1 on Double Cash and Custom Cash. It said 0.75 on all the Strata cards.
+      source: https://www.thankyou.com/pointsTransparency.htm
     - cause: quote
       cards: [citi-custom-cash]
       field: applications_closed

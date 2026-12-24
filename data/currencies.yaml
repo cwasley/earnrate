@@ -10,15 +10,15 @@
   name: Amex Membership Rewards
   value_cents: 1.0
   range: [1.0, 2.0]
-  note: 1.0¢ booking flights through Amex Travel with points. 2.0¢ is TPG's October 2026 valuation.
+  note: 1.0¢ booking flights through Amex Travel with points. 2.0¢ is TPG's December 2026 valuation.
   sources:
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
 
 - id: UR
   name: Chase Ultimate Rewards
   value_cents: 1.0
-  range: [1.0, 2.05]
-  note: 1.0¢ cashing out. 2.05¢ is TPG's October 2026 valuation.
+  range: [1.0, 2.1]
+  note: 1.0¢ cashing out. 2.1¢ is TPG's December 2026 valuation.
   sources:
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
 
@@ -91,7 +91,7 @@
   name: Capital One miles
   value_cents: 1.0
   range: [1.0, 1.85]
-  note: 1.0¢ toward travel, per Capital One. 1.85¢ is TPG's October 2026 valuation.
+  note: 1.0¢ toward travel, per Capital One. 1.85¢ is TPG's December 2026 valuation.
   sources:
     - https://www.capitalone.com/credit-cards/venture-x/
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
@@ -99,17 +99,17 @@
 - id: TYP
   name: Citi ThankYou points
   value_cents: 1.0
-  range: [1.0, 1.9]
-  note: 1.0¢ toward travel or gift cards, per Citi's points-value tool; cash back is 0.75¢ on the Strata cards. 1.9¢ is TPG's October 2026 valuation.
+  range: [1.0, 1.95]
+  note: 1.0¢ toward travel or gift cards, per Citi's points-value tool; cash back is 0.5¢ on Strata, 0.75¢ on Strata Premier and Strata Elite, and 1.0¢ on Double Cash and Custom Cash. 1.95¢ is TPG's December 2026 valuation.
   sources:
-    - https://www.thankyou.com/
+    - https://www.thankyou.com/pointsTransparency.htm
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
 
 - id: WFR
   name: Wells Fargo Rewards
   value_cents: 1.0
-  range: [1.0, 1.75]
-  note: 1.0¢ per point, per Wells Fargo. 1.75¢ is TPG's October 2026 valuation.
+  range: [1.0, 1.8]
+  note: 1.0¢ per point, per Wells Fargo. 1.8¢ is TPG's December 2026 valuation.
   sources:
     - https://creditcards.wellsfargo.com/autograph-visa-credit-card/
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
@@ -118,7 +118,7 @@
   name: Bilt points
   value_cents: 1.0
   range: [1.0, 2.2]
-  note: Bilt publishes no cash value, so 1.0¢ is a conservative default. 2.2¢ is TPG's October 2026 valuation; TPG discloses that its founder advises and invests in Bilt.
+  note: Bilt publishes no cash value, so 1.0¢ is a conservative default. 2.2¢ is TPG's December 2026 valuation; TPG discloses that its founder advises and invests in Bilt.
   sources:
     - https://www.bilt.com/card/obsidian
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
@@ -129,7 +129,7 @@
   name: United MileagePlus miles
   value_cents: 1.0
   range: [1.0, 1.2]
-  note: United publishes no fixed cash value, so 1.0¢ is a conservative default. 1.2¢ is TPG's October 2026 valuation.
+  note: United publishes no fixed cash value, so 1.0¢ is a conservative default. 1.2¢ is TPG's December 2026 valuation.
   sources:
     - https://creditcards.chase.com/travel-credit-cards/united/united-explorer
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
@@ -138,7 +138,7 @@
   name: American Airlines AAdvantage miles
   value_cents: 1.0
   range: [1.0, 1.45]
-  note: AAdvantage publishes no fixed cash value, so 1.0¢ is a conservative default. 1.45¢ is TPG's October 2026 valuation.
+  note: AAdvantage publishes no fixed cash value, so 1.0¢ is a conservative default. 1.45¢ is TPG's December 2026 valuation.
   sources:
     - https://www.citi.com/credit-cards/citi-aadvantage-credit-cards
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
@@ -147,7 +147,7 @@
   name: Southwest Rapid Rewards points
   value_cents: 1.0
   range: [1.0, 1.25]
-  note: Southwest publishes no fixed value; award prices track the cash fare. 1.0¢ is a conservative default. 1.25¢ is TPG's October 2026 valuation.
+  note: Southwest publishes no fixed value; award prices track the cash fare. 1.0¢ is a conservative default. 1.25¢ is TPG's December 2026 valuation.
   sources:
     - https://www.southwest.com/rapid-rewards/points/how-to-redeem/
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
@@ -155,8 +155,8 @@
 - id: aeroplan
   name: Aeroplan points
   value_cents: 1.0
-  range: [1.0, 1.5]
-  note: No published fixed U.S. redemption value; Pay Yourself Back rates are shown only at redemption. 1.0¢ is a conservative default. 1.5¢ is TPG's October 2026 valuation.
+  range: [1.0, 1.4]
+  note: No published fixed U.S. redemption value; Pay Yourself Back rates are shown only at redemption. 1.0¢ is a conservative default. 1.4¢ is TPG's December 2026 valuation.
   sources:
     - https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
@@ -173,8 +173,8 @@
 - id: atmos-points
   name: Atmos Rewards points
   value_cents: 1.0
-  range: [1.0, 1.55]
-  note: Atmos Rewards (Alaska and Hawaiian Airlines) publishes no fixed cash value, so 1.0¢ is a conservative default. 1.55¢ is TPG's October 2026 valuation.
+  range: [1.0, 1.6]
+  note: Atmos Rewards (Alaska and Hawaiian Airlines) publishes no fixed cash value, so 1.0¢ is a conservative default. 1.6¢ is TPG's December 2026 valuation.
   sources:
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
 
@@ -182,7 +182,7 @@
   name: JetBlue TrueBlue points
   value_cents: 1.0
   range: [1.0, 1.35]
-  note: JetBlue publishes no fixed cash value; award prices track the published base fare, and the Barclays Points Payback rate is shown only at redemption. 1.0¢ is a conservative default. 1.35¢ is TPG's November 2026 valuation.
+  note: JetBlue publishes no fixed cash value; award prices track the published base fare, and the Barclays Points Payback rate is shown only at redemption. 1.0¢ is a conservative default. 1.35¢ is TPG's December 2026 valuation.
   sources:
     - https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
@@ -190,8 +190,8 @@
 - id: ihg-points
   name: IHG One Rewards points
   value_cents: 0.5
-  range: [0.5, 0.6]
-  note: IHG prices award nights dynamically and publishes no fixed cash value. 0.5¢ is a conservative default, since hotel points are worth far less than airline miles. 0.6¢ is TPG's October 2026 valuation.
+  range: [0.5, 0.55]
+  note: IHG prices award nights dynamically and publishes no fixed cash value. 0.5¢ is a conservative default, since hotel points are worth far less than airline miles. 0.55¢ is TPG's December 2026 valuation.
   sources:
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
 
@@ -199,7 +199,7 @@
   name: Delta SkyMiles
   value_cents: 1.0
   range: [1.0, 1.2]
-  note: Delta's Pay with Miles lets Delta Amex cardholders take $50 off a Delta fare for every 5,000 miles (1.0¢ a mile). 1.2¢ is TPG's November 2026 valuation.
+  note: Delta's Pay with Miles lets Delta Amex cardholders take $50 off a Delta fare for every 5,000 miles (1.0¢ a mile). 1.2¢ is TPG's December 2026 valuation.
   sources:
     - https://www.delta.com/paywithmiles
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
@@ -207,7 +207,7 @@
 - id: hilton-honors
   name: Hilton Honors points
   value_cents: 0.4
-  note: Hilton publishes no general cash value for points; its terms say rewards can't be redeemed for cash, and the only fixed rate is for Event Credits on group bills (25,000 points for $50, 0.2¢). 0.4¢ is TPG's November 2026 valuation, below the 0.5¢ default used for IHG, so it's the default here.
+  note: Hilton publishes no general cash value for points; its terms say rewards can't be redeemed for cash, and the only fixed rate is for Event Credits on group bills (25,000 points for $50, 0.2¢). 0.4¢ is TPG's December 2026 valuation, below the 0.5¢ default used for IHG, so it's the default here.
   sources:
     - https://www.hilton.com/en/hilton-honors/terms/
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
@@ -215,8 +215,8 @@
 - id: marriott-bonvoy
   name: Marriott Bonvoy points
   value_cents: 0.5
-  range: [0.5, 0.75]
-  note: Marriott publishes no general cash value for points. The only fixed rate is Chase's Pay Yourself Back on the Bonvoy Bold card, $100 for every 12,500 points (0.8¢), limited to airline and Marriott purchases on that card. 0.5¢ is the conservative default IHG uses too; 0.75¢ is TPG's November 2026 valuation.
+  range: [0.5, 0.7]
+  note: Marriott publishes no general cash value for points. The only fixed rate is Chase's Pay Yourself Back on the Bonvoy Bold card, $100 for every 12,500 points (0.8¢), limited to airline and Marriott purchases on that card. 0.5¢ is the conservative default IHG uses too; 0.7¢ is TPG's December 2026 valuation.
   sources:
     - https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bold
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
@@ -225,7 +225,7 @@
   name: Wyndham Rewards points
   value_cents: 0.5
   range: [0.5, 0.55]
-  note: Wyndham publishes no cash value for points; free nights cost 5,000 to 45,000 points a bedroom. 0.5¢ is the conservative default IHG and Marriott use too; 0.55¢ is TPG's November 2026 valuation.
+  note: Wyndham publishes no cash value for points; free nights cost 5,000 to 45,000 points a bedroom. 0.5¢ is the conservative default IHG and Marriott use too; 0.55¢ is TPG's December 2026 valuation.
   sources:
     - https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/

@@ -735,7 +735,7 @@ test('a point value names no payer while an activation or a cap could change it 
   expect(alone.conditions).toContainEqual(
     expect.objectContaining({
       owner: 'other',
-      evidence: { currency: 'UR', centsPerUnit: 2.05 },
+      evidence: { currency: 'UR', centsPerUnit: 2.1 },
       flips: 'other',
     }),
   )
