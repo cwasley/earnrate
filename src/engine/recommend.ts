@@ -2341,7 +2341,7 @@ export function recommend(
     entries.length > 0 &&
     entries.every(
       (e) =>
-        !counted.includes(e) ||
+        (!counted.includes(e) && e.evaluation.best.rate <= EPSILON) ||
         (e.valuation.onlyAt !== null && e.effectiveReturnPct <= EPSILON),
     )
   const chosen =

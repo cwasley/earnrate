@@ -626,7 +626,8 @@ export function exploreCards(
         standard: earnText(catalog, top.rate, top.currency),
         returnPct: larger.rate * top.centsPerUnit - (top.foreignFee ?? 0),
       })
-    if (paid)
+    // How it's paid doesn't make betting or crypto a purchase that earns.
+    if (paid && merchant.cashLike === undefined)
       ifPaid.set(card.id, {
         payment: paid.payment,
         earn: earnText(catalog, paid.nominalRate, top.currency),
