@@ -1176,6 +1176,26 @@ describe('category words', () => {
     expect((await record({ category: 'dining' })).isError).not.toBe(true)
   })
 
+  test.each(['venmo', 'casino', 'fanatics sportsbook'])(
+    '%s counts toward an open bonus once its kind is given',
+    async (merchant) => {
+      const client = await connect(await walletCopy())
+      const id = 'chase-sapphire-preferred'
+      await client.callTool({
+        name: 'update_card',
+        arguments: { cardId: id, bonus: { opened: '2026-10-01', spent: 0 } },
+      })
+      const result = await client.callTool({
+        name: 'record_purchase',
+        arguments: { merchant, cardId: id, amount: 50, category: 'other' },
+      })
+      expect(result.structuredContent).toMatchObject({
+        recorded: true,
+        bonus: { after: 50 },
+      })
+    },
+  )
+
   test('work like stores in best_cards_for', async () => {
     const client = await connect(await walletCopy())
     const result = await client.callTool({

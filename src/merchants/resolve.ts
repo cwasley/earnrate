@@ -808,6 +808,17 @@ export function resolveMerchantById(
   )
 }
 
+// What many banks don't count as a purchase, where the caller says it was
+// one and what kind.
+export function countedAs(
+  merchant: MerchantResolution,
+  category: string,
+): MerchantResolution {
+  const bought = { ...merchant }
+  delete bought.cashLike
+  return { ...bought, category, confidence: 'medium', source: 'caller' }
+}
+
 // Curated merchant data always wins over a category supplied with the
 // request; the caller's category wins over an unknown name or a different
 // category word. A category word given another category ("cafe" with
@@ -823,15 +834,8 @@ export function withCallerCategory(
   if (merchant.source === 'none')
     return { ...merchant, category, confidence: 'medium', source: 'caller' }
   // Venmo can also pay a business, and the caller says which kind.
-  if (
-    merchant.cashLike &&
-    merchant.merchantId === null &&
-    category !== 'other'
-  ) {
-    const store = { ...merchant }
-    delete store.cashLike
-    return { ...store, category, confidence: 'medium', source: 'caller' }
-  }
+  if (merchant.cashLike && merchant.merchantId === null && category !== 'other')
+    return countedAs(merchant, category)
   if (merchant.source !== 'category' || merchant.category === category)
     return merchant
   const input = merchant.input.trim()

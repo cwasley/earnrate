@@ -51,6 +51,7 @@ import {
   subscriptionText,
 } from '../../format/wallet.ts'
 import type { WalletCard } from '../../schema/wallet.ts'
+import { countedAs } from '../../merchants/resolve.ts'
 import { fail, type Context } from '../context.ts'
 import {
   CardChange,
@@ -332,11 +333,13 @@ export function walletHandlers(
         purchase.channel,
         category ?? null,
       )
+      if (resolved.merchant.cashLike && category !== undefined)
+        resolved.merchant = countedAs(resolved.merchant, category)
       if (resolved.merchant.source === 'none')
         return fail(
           `earnrate doesn't recognize "${merchant}", so it can't tell which caps this purchase counts toward. Nothing was recorded. Call record_purchase again with category if you can tell what kind of business it is (a restaurant, a grocery store, a gas station), or ask the user. If nobody knows, category "other" records it toward a welcome bonus without touching any cap.`,
         )
-      if (resolved.merchant.cashLike && category === undefined)
+      if (resolved.merchant.cashLike)
         return fail(
           `Many cards don't count "${merchant}" as a purchase. Nothing was recorded. If it paid a business, call record_purchase again with that business's category; if the card's statement shows it as a purchase, with category "other".`,
         )
