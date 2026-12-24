@@ -13,6 +13,7 @@ import { supportingQuote } from './quotes.ts'
 import {
   byAmount,
   findMerchant,
+  likelyName,
   merchantFamily,
   resolveMerchant,
   resolveMerchantById,
@@ -76,6 +77,7 @@ import {
   rankedFigure,
   PAYMENT_PHRASES,
   confidenceText,
+  LIKELY_ANSWER,
   shopperAssumptions,
   amountUnknownText,
   balanceAmountText,
@@ -2874,7 +2876,8 @@ export function ruleConfidence(
   if (
     confidence === 'medium' &&
     merchant.ambiguity !== null &&
-    namesAsItsCategory(rule, merchant, card)
+    namesAsItsCategory(rule, merchant, card) &&
+    !likelyName(catalog, merchant)
   )
     confidence = 'high'
   if (confidence === 'high') {
@@ -3076,14 +3079,18 @@ export function answerWording(
       open: false,
       rule: row?.rule ?? [],
       evidence: row?.evidence ?? null,
-      assumptions: shopperAssumptions(answer.assumptions),
+      assumptions: shopperAssumptions(answer.assumptions).filter(
+        (a) => a !== LIKELY_ANSWER,
+      ),
       bonus: bonus?.detail ?? null,
       protections: answer.protections.map((p) => p.text),
       threshold: rec?.sensitivity ?? null,
       confidence: rec
         ? rec.decision &&
           confidenceText(rec.decision.confidence, merchant, catalog)
-        : `Merchant match: ${merchant.confidence} confidence.`,
+        : answer.assumptions.includes(LIKELY_ANSWER)
+          ? LIKELY_ANSWER
+          : `Merchant match: ${merchant.confidence} confidence.`,
     },
   }
 }

@@ -25,6 +25,7 @@ import {
   capitalize,
   choiceName,
   creditGroupTitle,
+  LIKELY_ANSWER,
   categoryScope,
   afterFeesText,
   costsFigure,
@@ -83,6 +84,7 @@ export function formatExploration(
     m.source === 'category' && !noteOnly(r)
       ? categoryScope(catalog, m.category)
       : null
+  const likely = r.assumptions.includes(LIKELY_ANSWER) ? LIKELY_ANSWER : null
   const leftOut = leftOutLines(r.excluded)
   const shown = all ? r.ranked : r.ranked.slice(0, TOP_BEST)
   const categoryNote = shownCategoryNote(catalog, r, shown)
@@ -98,6 +100,7 @@ export function formatExploration(
   const lines = [
     `Best cards for ${title}`,
     ...(scope === null ? [] : [scope]),
+    ...(likely === null ? [] : [likely]),
     '',
     ...lead,
     ...(r.credits.length === 0
@@ -145,7 +148,7 @@ export function formatExploration(
       ...(protectionsNote === null ? [] : [protectionsNote]),
     )
   for (const w of r.warnings) lines.push('', `! ${w}`)
-  lines.push('', ...r.assumptions.filter((a) => a !== scope))
+  lines.push('', ...r.assumptions.filter((a) => a !== scope && a !== likely))
   return `${lines.join('\n')}\n`
 }
 
