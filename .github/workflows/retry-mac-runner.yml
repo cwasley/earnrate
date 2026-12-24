@@ -3,12 +3,13 @@ name: Retry Mac runner
 # GitHub cancels a job it can't find a hosted runner for after about 15
 # minutes ("The job was not acquired by Runner of type hosted even after
 # multiple attempts"), and its timeout-minutes doesn't change that. macOS
-# runners are often short, so CI's Mac bundle job can fail on main or a PR without
-# ever starting. When that is the only thing that failed, run it again, up to
-# three attempts in all. A job that ran and failed is never retried.
+# runners are often short, so the Mac bundle run on main can fail without ever
+# starting, and an npm release needs it green. When that is the only thing that
+# failed, run it again, up to three attempts in all. A job that ran and failed
+# is never retried.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [Mac bundle]
     types: [completed]
 
 permissions:
@@ -19,9 +20,8 @@ jobs:
   retry:
     if: >-
       github.event.workflow_run.conclusion == 'failure' &&
-      (github.event.workflow_run.event == 'pull_request' ||
-        (github.event.workflow_run.event == 'push' &&
-          github.event.workflow_run.head_branch == 'main')) &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.run_attempt < 3
     runs-on: ubuntu-latest
     timeout-minutes: 5
