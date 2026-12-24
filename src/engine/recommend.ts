@@ -2419,6 +2419,7 @@ export function recommend(
           {
             card: displayName(backup),
             returnPct: backup.effectiveReturnPct,
+            brandOnly: backup.valuation.onlyAt !== null,
           },
         ),
       )

@@ -315,12 +315,13 @@ export const travelSiteOnly = (
 // (a foreign fee). With no card on another network there's nothing to say.
 export const notEverywhereText = (
   network: string,
-  backup: { card: string; returnPct: number },
+  // `brandOnly`: it earns here, but for its own stores.
+  backup: { card: string; returnPct: number; brandOnly: boolean },
 ): string =>
   `Not every business takes ${network}. If it's declined, ${backup.card} ${
     costsBelowZero(backup.returnPct)
       ? `${returnWords(backup.returnPct)} here`
-      : pct(backup.returnPct) === '0%'
+      : pct(backup.returnPct) === '0%' && !backup.brandOnly
         ? 'earns nothing here'
         : 'is your best card on another network'
   }.`
