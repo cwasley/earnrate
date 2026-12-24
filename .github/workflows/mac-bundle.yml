@@ -1,0 +1,36 @@
+name: Mac bundle
+
+# Claude Desktop runs the bundle on macOS too, but the wait for one of GitHub's
+# Macs can run to 50 minutes, so this is apart from CI: pull requests and
+# deploys never wait for it. An npm release does: release.yml refuses a commit
+# whose run here isn't green (scripts/check-mac-bundle.ts).
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# As in ci.yml: checked dates older than the last weekly check only warn here.
+env:
+  EARNRATE_STALE_DATES: warn
+
+jobs:
+  bundle-on-mac:
+    # macos-15 (Apple silicon), not macos-latest (macos-26-arm64), whose pool
+    # often had no runner free.
+    runs-on: macos-15
+    # The check takes about a minute. This limit doesn't count the wait for a
+    # runner: when GitHub has no Mac free it gives up on its own after about 15
+    # minutes ("not acquired by Runner"), and retry-mac-runner.yml runs the job
+    # again.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn mcpb:pack
+      - run: yarn smoke:mcpb
