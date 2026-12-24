@@ -8,6 +8,8 @@
         "com.openai": {
           "auth": {
             "type": "oauth",
+            "authorizationUrl": "https://mcp.earnrate.dev/authorize",
+            "tokenUrl": "https://mcp.earnrate.dev/oauth/token",
             "client": { "mode": "cimd" }
           }
         }

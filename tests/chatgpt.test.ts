@@ -89,5 +89,14 @@ test('the ChatGPT package points at the hosted server with OAuth', async () => {
   const servers = Object.values(mcp.mcpServers)
   expect(servers).toHaveLength(1)
   expect(servers[0]?.url).toBe(ORIGIN)
-  expect(JSON.stringify(servers[0]?.extensions)).toContain('"type":"oauth"')
+  expect(servers[0]?.extensions).toEqual({
+    'com.openai': {
+      auth: {
+        type: 'oauth',
+        authorizationUrl: `${ORIGIN}/authorize`,
+        tokenUrl: `${ORIGIN}/oauth/token`,
+        client: { mode: 'cimd' },
+      },
+    },
+  })
 })
