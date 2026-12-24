@@ -2240,6 +2240,11 @@ p.callout .link,
   margin: 12px 0 14px;
 }
 
+.app .whatif-view label {
+  text-align: center;
+  white-space: normal;
+}
+
 .app .skip-saved {
   margin: 12px 0 0;
   font-size: 15px;

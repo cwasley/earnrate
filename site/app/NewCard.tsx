@@ -199,7 +199,7 @@ const offerLines = (o: WorthOffer): string[] =>
 
 function OfferRow({
   offer: o,
-  rank,
+  place,
   basis,
   open,
   setOpen,
@@ -208,7 +208,7 @@ function OfferRow({
   onChange,
 }: {
   offer: WorthOffer
-  rank: number
+  place: number
   // What the amount rests on, said once, under the first amount.
   basis: string | null
   open: boolean
@@ -219,6 +219,8 @@ function OfferRow({
 }) {
   const card = cards.get(o.cardId)
   const terms = offerShortTerms(o, currencyName(catalog, o.currency))
+  // A card the bank likely won't open has no place in the ranking.
+  const rank = o.refused === null ? place : null
   return (
     <li class={rank === 1 ? 'result hero' : 'result'} data-whatif={o.cardId}>
       <button
@@ -227,7 +229,9 @@ function OfferRow({
         aria-expanded={open}
         onClick={() => setOpen(open ? null : o.cardId)}
       >
-        <span class="rank">{rank}</span>
+        <span class="rank" aria-hidden={rank === null}>
+          {rank ?? '·'}
+        </span>
         <CardArt id={o.cardId} />
         <span class="result-name">
           <strong>{shortName(o.cardId)}</strong>
@@ -709,7 +713,7 @@ export function NewCard({
             <OfferRow
               key={offer.cardId}
               offer={offer}
-              rank={rank}
+              place={rank}
               basis={basis}
               open={open === offer.cardId}
               setOpen={setOpen}
