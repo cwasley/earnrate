@@ -843,7 +843,39 @@ export const CardSearchSchema = z.object({
       ),
       // Null when the search found more cards than it details.
       earning: z.array(z.string()).nullable(),
-      // Null without an annual fee. "Is the fee worth it?" as the card
+      // For a card the user doesn't have: whether it's worth it over its
+      // first two years, as the card page answers it (`text`), with the
+      // credits counted. Null for a card they hold, which `feeWorth` answers.
+      worth: z
+        .object({
+          verdict: z.enum(['keep', 'bonus', 'even', 'credits', 'not']),
+          title: z.string(),
+          amount: z.string().nullable(), // "+$409"
+          twoYears: z
+            .number()
+            .describe(
+              'Below zero when it costs. `text` gives it in words, with no minus sign.',
+            ),
+          yearOne: z.string(),
+          yearAfter: z.string(),
+          bonusLine: z.string().nullable(),
+          feeLine: z.string().nullable(),
+          refusedLine: z.string().nullable(),
+          credits: z.array(
+            z.object({
+              id: z.string(),
+              name: z.string(),
+              twoYears: z.number(), // dollars
+              counted: z.boolean(),
+            }),
+          ),
+          notes: z.array(z.string()),
+          text: z.string(),
+        })
+        .nullable()
+        .optional(),
+      // Null without an annual fee, or when `worth` answers. "Is the fee
+      // worth it?" as the card
       // page answers it: what covers the fee (`headline`), how far ahead or
       // short that leaves it (`result`), the perks named but not counted,
       // and the whole answer with what it counts (`text`). Show these

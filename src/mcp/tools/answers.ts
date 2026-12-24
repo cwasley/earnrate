@@ -5,6 +5,7 @@ import {
   DETAILED_UP_TO,
   DETAILS_LEFT_OUT,
   searchDetailIds,
+  wouldUseProblem,
   type CardDetails,
 } from '../../engine/card-details.ts'
 import { acceptanceIn } from '../../engine/evaluate.ts'
@@ -872,7 +873,7 @@ export function registerAnswerTools(
     'search_cards',
     {
       title: 'Search cards',
-      description: `Finds credit cards in earnrate's catalog by name or issuer, e.g. "sapphire", "amex gold" or "bofa". Returns each card's id (the product id a wallet saves it under), network, annual fee (and any first-year waiver), foreign transaction fee, whether it's already in the wallet, what it needs set up (category picks and their options, memberships, activations and when they open), its yearly spend bonuses, first-year rates, credits (statement credits, and Uber Cash and other credits taken off at checkout) and yearly free nights (valued at their point cap, "up to"), each with the id a saved card's settings use, perks it includes at a store (DashPass: listed with its activate-by date, not given a dollar value), and the points it gives every year with nothing to enroll in. When it finds ${String(DETAILED_UP_TO)} cards or fewer (or more, for the card named exactly, which comes first), also each card's earning rates (with a note on how they're counted where they'd read oddly), its published welcome offer and the highest public offer earnrate has recorded for it (offerHigh), its recent changes and, for a card with an annual fee, whether the fee is worth it: what covers the fee (its credits, its points, what it earns beyond a no-fee 2% card on typical U.S. spending, and a checked bag at the airline's own price), the result ("$136 ahead", "$134 short" or about even), for a points card that comes up short the point value that would cover the fee, and up to three perks it names but doesn't count. That line, as it stands, is the answer to "is the <card> worth it?" or "is its annual fee worth it?". With no query, it lists every card. US cards only. The answer is information about card terms, not financial, credit or other professional advice.`,
+      description: `Finds credit cards in earnrate's catalog by name or issuer, e.g. "sapphire", "amex gold" or "bofa". Returns each card's id (the product id a wallet saves it under), network, annual fee (and any first-year waiver), foreign transaction fee, whether it's already in the wallet, what it needs set up (category picks and their options, memberships, activations and when they open), its yearly spend bonuses, first-year rates, credits (statement credits, and Uber Cash and other credits taken off at checkout) and yearly free nights (valued at their point cap, "up to"), each with the id a saved card's settings use, perks it includes at a store (DashPass: listed with its activate-by date, not given a dollar value), and the points it gives every year with nothing to enroll in. When it finds ${String(DETAILED_UP_TO)} cards or fewer (or more, for the card named exactly, which comes first), also each card's earning rates (with a note on how they're counted where they'd read oddly), its published welcome offer and the highest public offer earnrate has recorded for it (offerHigh), its recent changes and the answer to "is the <card> worth it?" or "is its annual fee worth it?". For a card the user doesn't have, that is \`worth\`: its first two years beside their saved cards, or beside a no-fee 2% card, with its bonus when their spending reaches it, less its fees, and none of its credits unless \`wouldUse\` names them. For a card they hold, it is \`feeWorth\`: a year of what covers the fee, how far ahead or short that leaves it ("$136 ahead", "$134 short" or about even), and up to three perks it names but doesn't count. Either line stands as written. \`monthlySpending\` is optional; without it, the answer uses typical U.S. spending and says so. With no query, it lists every card. US cards only. The answer is information about card terms, not financial, credit or other professional advice.`,
       inputSchema: strictInput(
         'search_cards',
         z.object({
@@ -880,6 +881,13 @@ export function registerAnswerTools(
             .string()
             .optional()
             .describe('Card name or issuer, as the user said it.'),
+          monthlySpending: MonthlySpending,
+          wouldUse: z
+            .array(z.string().min(1))
+            .optional()
+            .describe(
+              "Statement credits and free nights the user says they'd use on a card they don't have, as ids from the card's search result. Only these count toward whether it's worth it. Nothing is saved.",
+            ),
         }),
       ),
       outputSchema: CardSearchSchema,
@@ -890,17 +898,25 @@ export function registerAnswerTools(
         openWorldHint: false,
       },
     },
-    async ({ query }) => {
+    async ({ query, monthlySpending, wouldUse }) => {
       const held = await deps.store.load().catch(() => null)
       const today = deps.today()
       const result = searchCards(catalog, query ?? '', held, today)
-      const details = cardDetails(
-        catalog,
-        searchDetailIds(result),
-        held,
-        today,
-        { valued: true },
-      )
+      const detailed = searchDetailIds(result)
+      const problem = wouldUseProblem(result.cards, detailed, wouldUse ?? [])
+      if (problem !== null) return fail(problem)
+      const details = cardDetails(catalog, detailed, held, today, {
+        valued: true,
+        worth: {
+          spending: spendingAmounts(catalog, {
+            range:
+              monthlySpending === undefined
+                ? null
+                : rangeForMonthly(monthlySpending),
+          }),
+          credits: wouldUse ?? [],
+        },
+      })
       const header = result.exact
         ? ''
         : result.cards.length > 0
@@ -911,6 +927,7 @@ export function registerAnswerTools(
         ...(withoutPointValue(details?.[i]) ?? {
           earning: null,
           feeWorth: null,
+          worth: null,
           changes: null,
           welcomeOffer: null,
           offerHigh: null,
