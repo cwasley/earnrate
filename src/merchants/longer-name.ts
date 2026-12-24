@@ -65,8 +65,9 @@ function wordsOf({ other, extra }: Lists): Words {
 const within = (category: string, among: readonly string[]) =>
   among.some((c) => category === c || category.startsWith(`${c}.`))
 
-// What follows a store number is where the store is.
-const STORE_NUMBER = /\d{3}/
+// What follows a store number is where the store is. Three digits are as often
+// part of a name ("Delta 360 Plumbing").
+const STORE_NUMBER = /\d{4}/
 
 // Whether `rest`, the words after a store's name, still name that store.
 // Words after another store's name can be that store's: "uber eats cvs
@@ -118,7 +119,8 @@ export function longerName(
     )
   const endsInState = (at: number) =>
     at === words.length - 1 && STATE_CODE.test(words[at] ?? '')
-  const isStreet = (at: number) => other.streets.includes(words[at] ?? '')
+  const isStreet = (at: number) =>
+    other.streets.includes(words[at] ?? '') && !endsInState(at)
 
   let fit: Fit = 'store'
   const read = words.map(

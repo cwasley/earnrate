@@ -797,6 +797,20 @@ function purchaseWordProblems(
       if (!catalog.categories.some((k) => k.id === c))
         problems.push(`perks purchase_words ${list}: unknown category '${c}'`)
   stores('perks purchase_words other_business', other?.sellers ?? [])
+  // Each word means one thing after a store's name.
+  const listed = [
+    ...(other?.kinds.flatMap((k) => k.words) ?? []),
+    ...(extra?.plain ?? []),
+    ...(extra?.departments ?? []),
+    ...(extra?.goods ?? []),
+    ...(extra?.cities ?? []),
+  ]
+  const once = new Set<string>()
+  for (const w of listed) {
+    if (once.has(w))
+      problems.push(`perks purchase_words: '${w}' listed twice after a store`)
+    once.add(w)
+  }
   const seen = new Set<string>()
   for (const t of words.gift_cards.terms) {
     const key = [t.card, t.rule, t.credit, t.stores?.join()]

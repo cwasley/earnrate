@@ -701,6 +701,7 @@ test('purchase_words takes only what an issuer states, about real ids', async ()
       "perks purchase_words: 'starbucks' is a store's name",
       "perks purchase_words sold_in: unknown category 'no-such-category'",
       "perks purchase_words other_business: unknown category 'no-such-kind'",
+      "perks purchase_words: 'dental' listed twice after a store",
       "perks purchase_words other_business: unknown merchant 'no-such-seller'",
       "perks purchase_words extra_words: unknown category 'no-such-spot'",
     ]),

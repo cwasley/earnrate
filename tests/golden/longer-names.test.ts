@@ -26,6 +26,7 @@ const line = (description: string) =>
 describe('another business where the store could never have it', () => {
   test.each([
     'Six Flags Dental',
+    'SIX FLAGS DENTAL CT',
     'Delta Pizza',
     'Delta Community Credit Union',
     'Delta Auto Body',
@@ -47,6 +48,11 @@ describe('another business where the store could never have it', () => {
       source: 'none',
     })
     expect(line(typed).source).toBe('none')
+  })
+
+  test('a number in the name does not hide it', () => {
+    expect(find('Delta 360 Plumbing').merchantId).toBeNull()
+    expect(find('Starbucks 123 Main St').confidence).toBe('high')
   })
 
   test('an answer for one is a guess at everyday rates', () => {
@@ -103,6 +109,7 @@ describe('a store that sells goods is never unknown for a kind of business', () 
     ['SHELL OIL BALLSTON SPA NY', 'shell'],
     ['CHEVRON CHURCH ROCK NM', 'chevron'],
     ['STARBUCKS CHURCH ROCK NM', 'starbucks'],
+    ['STARBUCKS CHURCH SQ', 'starbucks'],
   ])('%s', (typed, merchantId) => {
     expect(find(typed)).toMatchObject({ merchantId })
     expect(find(typed).confidence).not.toBe('low')
@@ -196,6 +203,12 @@ describe('a name that may be another business is likely, not sure', () => {
     ['Shell Trading Company', 'shell'],
     ['Delta Faucet', 'delta'],
     ['Delta Electronics', 'delta'],
+    ['Delta Cinema', 'delta'],
+    ['Delta Airport Parking', 'delta'],
+    ['Delta Food Mart', 'delta'],
+    ['Shell Theaters', 'shell'],
+    ['United Storage', 'united'],
+    ['United Wireless', 'united'],
     ['Shell Beach', 'shell'],
     ['Shell Trophy Shop', 'shell'],
     ['Apple Valley', 'apple-store'],
@@ -286,6 +299,14 @@ describe('words that only say where, how or what are still a sure answer', () =>
     ['TARGET GLENVIEW IL', 'target'],
     ['TARGET BAR HARBOR ME', 'target'],
     ['starbucks times square', 'starbucks'],
+    ['Starbucks Broadway', 'starbucks'],
+    ['Starbucks JFK', 'starbucks'],
+    ['Whole Foods Columbus Circle', 'whole-foods'],
+    ['TARGET ECOMM', 'target'],
+    ['TARGET WEB PMTS', 'target'],
+    ['TARGET DES:PAYMENT', 'target'],
+    ['TARGET CHECKCARD 1223', 'target'],
+    ['AMAZON MKTPL*2K4AB1CD0', 'amazon'],
     ['SHELL FOOD MART', 'shell'],
     ['UPS FREIGHT', 'ups'],
     ['Starbucks Pike Place', 'starbucks'],

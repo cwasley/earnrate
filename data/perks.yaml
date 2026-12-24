@@ -3394,7 +3394,11 @@ purchase_words:
         stores: insurance, membership_orgs, gas, home_improvement, other
         counter: true
         unsure: true
-      - words: market, gas station
+      - words: freight, storage, cloud storage, software, wireless
+        stores: shipping, software, phone, tv_internet, office_supply, other
+        counter: true
+        unsure: true
+      - words: market, food mart, food store, mini mart, gas station
         stores: >-
           gas, convenience_store, dining, bakery, department_store, furniture,
           home_improvement, other, travel.hotels
@@ -3411,7 +3415,8 @@ purchase_words:
         unsure: true
     streets: >-
       st, street, ave, avenue, rd, road, blvd, boulevard, ln, lane, dr, drive,
-      hwy, highway, pkwy, parkway
+      hwy, highway, pkwy, parkway, sq, ct, way, pike, circle, cir, pl, ter,
+      terrace, trl, trail, expy, tpke, turnpike, fwy
     towns: church, spa, lodge, gas
     sellers: >-
       doordash, uber-eats, grubhub, postmates, caviar, delivery-com, instacart,
@@ -3423,7 +3428,7 @@ purchase_words:
   # ("church candles"). After `stops` only where or why is said. A word from
   # `place_starts` before another, or `place_ends` after one, makes the two a
   # place ("Pike Place"), but the store's own name isn't half of one ("Shell
-  # Beach"). `cities` are whole names; one that starts
+  # Beach"). `cities` are whole names, airport codes last; one that starts
   # with the store's name ("Hilton Head") makes it likely. A `located` kind
   # of store has a name of its own at each address ("Hilton Bayfront"), so
   # its other words aren't judged.
@@ -3473,9 +3478,9 @@ purchase_words:
       deposit, sailing, sailings, voyage, ocean cruise, river cruise, tomorrow,
       reserve, same day, subscribe and save, located, package, packages, mail,
       authorized retailer, authorized dealer, centers, visitor center,
-      corner store, coffee company, roastery, daily shop, sky club, cinema,
-      theaters, parking, garage, freight, storage, cloud storage, software,
-      wireless, food mart, food store, mini mart
+      corner store, coffee company, roastery, daily shop, ecomm, ecom, mktpl,
+      mktplace, web pmts, pmts, des, checkcard, purch, trans, txn, ach, ppd,
+      ccd, indn, ref, conf, sky club
     departments: >-
       tool, tools, equipment, parts, doors, windows, tile, tiles, gear, health,
       wellness, beauty, home, kids, kid, baby, men, mens, women, womens, girls,
@@ -3486,7 +3491,7 @@ purchase_words:
       clearance, equipment rental, tool rental, prescription, prescriptions,
       wood, paint, plants, toys, clothing, appliances, produce, meat, fish,
       wine, beer, water, golf, bar, hot bar, care, ski rental, bike rental,
-      gallery, marketing services, brow bar, geek squad, minute clinic
+      gallery, marketing services, garage, brow bar, geek squad, minute clinic
     goods: >-
       maker, machine, grinder, appliance, uniform, uniforms, clothes, shoe,
       sneakers, boots, socks, jeans, shirt, shirts, tshirt, dress, dresses,
@@ -3626,7 +3631,12 @@ purchase_words:
       anchorage, fairbanks, juneau, times square, union square, herald square,
       penn station, grand central, soho, tribeca, fishermans wharf,
       french quarter, the strip, church hill, church point, college park,
-      college point, gas city, new market, red lodge, hilton head
+      college point, gas city, new market, red lodge, hilton head, broadway,
+      atl, dfw, ord, lax, jfk, lga, ewr, clt, mco, mia, sea, phx, sfo, iah, hou,
+      bos, fll, msp, dtw, phl, slc, bwi, dca, iad, tpa, aus, bna, mdw, hnl, dal,
+      pdx, stl, rdu, smf, msy, sjc, sna, oak, mci, cle, ind, pit, cvg, cmh, pbi,
+      rsw, jax, ont, bur, bdl, mke, abq, oma, ogg, anc, lgb, pvd, yyz, yvr, lhr,
+      cdg
 
 local_currency:
   url: https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion
