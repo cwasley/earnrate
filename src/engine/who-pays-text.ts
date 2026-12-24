@@ -8,6 +8,7 @@ import type { SettlementCondition } from './settled.ts'
 import {
   ACCEPTANCE_UNCHECKED,
   CAP_ADJECTIVES,
+  NONE_EARN,
   PAYMENT_PHRASES,
   brandOnlyHeadline,
   capitalize,
@@ -234,6 +235,8 @@ function missing(row: WhoPaysRow, other: string) {
   if (row.status === 'empty') return `Add ${whose} cards to compare.`
   if (row.status === 'invalid') return `Check ${whose} card list.`
   if (!rec) return 'Check the purchase details.'
+  if (rec.noneSpendable === NONE_EARN)
+    return `None of ${whose} cards earn on this.`
   if (rec.noneSpendable) {
     const brands = rec.ranked.flatMap((r) =>
       r.brandOnly

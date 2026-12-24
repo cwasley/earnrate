@@ -592,3 +592,15 @@ test("a rental abroad that a card's guide may leave out says to check the guide,
     "Friend’s Wells Fargo Active Cash doesn't cover rental cars there.",
   ])
 })
+
+test('cards that earn nothing on a purchase are said in a whole sentence', () => {
+  const { view } = compare(
+    'draftkings',
+    ['chase-freedom-unlimited', 'citi-double-cash'],
+    ['chase-freedom-unlimited'],
+  )
+  expect(view.conditions).toEqual([
+    'None of your cards earn on this.',
+    'None of Friend’s cards earn on this.',
+  ])
+})
