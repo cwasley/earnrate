@@ -2,6 +2,41 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.24
+
+Six more cards, bringing the catalog to 155. Each was read from its issuer's own pages on 2026-12-24.
+
+- British Airways Visa Signature Card (`chase-british-airways`): 3 Avios on flights bought directly with British Airways, Aer Lingus, Iberia or LEVEL, 2 at hotels booked directly, 1 elsewhere, 2,500 Avios each anniversary, $95 ([card page](https://creditcards.chase.com/travel-credit-cards/avios/british-airways), [pricing and terms](https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61716.html)). A Travel Together Ticket after $30,000 in a calendar year.
+- Aer Lingus Visa Signature Card (`chase-aer-lingus`): the same rates, fee and anniversary Avios, and an economy companion ticket after $30,000 in a calendar year ([card page](https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus)).
+- Iberia Visa Signature Card (`chase-iberia`): the same rates, fee and anniversary Avios ([card page](https://creditcards.chase.com/travel-credit-cards/avios/iberia)).
+- Marriott Bonvoy Bountiful (`chase-marriott-bonvoy-bountiful`): 6 points at Marriott, 4 on dining and at grocery stores (the first $15,000 a year together, then 2), 2 elsewhere, $250, and a Free Night Award after $15,000 in a calendar year ([card page](https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful)).
+- Ink Business Premier (`chase-ink-business-premier`): 2.5% on single purchases of $5,000 or more, 5% through Chase Travel, 5% on Lyft through September 30, 2027, 2% elsewhere, $195 ([card page](https://creditcards.chase.com/business-credit-cards/ink/premier)).
+- American Express Classic Green Card (`amex-green`), for people who still have it: 3 points on travel, transit and at restaurants, 1 elsewhere, $150, and up to $219 a year back on a CLEAR+ membership ([CLEAR+ terms](https://www.americanexpress.com/en-us/travel/benefits/clear/)), the only statement credit on [Amex's list of its benefits](https://global.americanexpress.com/card-benefits/view-all/amex-green). Its rental car coverage is secondary. Amex no longer takes applications and its card page is gone, so the rates are from the [Membership Rewards terms of November 2026](https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf) and the fees from its [cardmember agreement](https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-classic-green-card-09-30-2026.pdf). No Amex page gives the day applications closed; July 23, 2026 is when its page was reported gone.
+
+None of the six charges a foreign transaction fee. Avios is a new currency, counted at 1 cent each, as the other airline programs are, with 1.35 cents, The Points Guy's December 2026 valuation, as the top of its range. LEVEL is a new store, and "iberia" by itself now finds the airline.
+
+The Marriott Bonvoy Bevy card's welcome offer now lists Bountiful among the cards that rule it out, as its Amex terms do.
+
+`data/perks.yaml` has a new section, `card_names`: old and everyday names that find a card in a search ("alaska" finds the Atmos Rewards cards). Former names are quoted from issuer and program pages. No purchase answer reads them.
+
+Point values were read again against [The Points Guy's December 2026 table](https://thepointsguy.com/loyalty-programs/monthly-valuations/). The top of the range moved for seven programs, and every other note that cites the table now says December. No default value changed. Where two cards in a wallet earn exactly the same, the points with the higher top win the tie, so a few of those picks move.
+
+| Points                 | Top of the range, was | Now   |
+| ---------------------- | --------------------- | ----- |
+| Chase Ultimate Rewards | 2.05¢                 | 2.1¢  |
+| Citi ThankYou          | 1.9¢                  | 1.95¢ |
+| Wells Fargo Rewards    | 1.75¢                 | 1.8¢  |
+| Aeroplan               | 1.5¢                  | 1.4¢  |
+| Atmos Rewards          | 1.55¢                 | 1.6¢  |
+| IHG One Rewards        | 0.6¢                  | 0.55¢ |
+| Marriott Bonvoy        | 0.75¢                 | 0.7¢  |
+
+The ThankYou note gave cash back as 0.75¢ on all the Strata cards. [Citi's page](https://www.thankyou.com/pointsTransparency.htm) gives 0.5¢ on Strata, 0.75¢ on Strata Premier and Strata Elite, and 1¢ on Double Cash and Custom Cash.
+
+Citi Custom Cash now has Citi's own words for the day applications closed: "[Citi is no longer accepting applications for the Citi Custom Cash® Card product as of May 28, 2026](https://www.citi.com/credit-cards/citi-custom-cash-credit-card)." Its other quotes were found again on 2026-12-24, and nothing else about it changed.
+
+Gap's page showed two holiday sale banners when it was read again. Its cards' earning terms haven't changed.
+
 ## 2026.12.23
 
 An answer for a store's name with other words after it is no longer always called sure. The store, card and rate stay the same. `purchase_words` in `data/perks.yaml` has a new section, `extra_words`: the words that leave the answer sure.

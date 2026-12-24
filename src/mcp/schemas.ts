@@ -777,6 +777,7 @@ export const CardSearchSchema = z.object({
     z.object({
       id: z.string(),
       name: z.string(),
+      matched: z.string().optional(), // the other name that found it
       issuer: z.string(),
       network: CardNetwork,
       currency: z.string(),

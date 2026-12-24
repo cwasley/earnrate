@@ -50,7 +50,13 @@ export function cardRefusal(
     return found?.short_name ?? shortCardName(found?.name ?? id)
   }
 
-  const held = wallet.cards.filter((c) => offer.not_with?.includes(c.id))
+  // Another bank's cards in `not_with` or `also` cost only the bonus
+  // (Chase's Bonvoy cards name Amex's for that alone).
+  const sameBank = (id: string) =>
+    catalog.cards.find((c) => c.id === id)?.issuer === card.issuer
+  const held = wallet.cards.filter(
+    (c) => offer.not_with?.includes(c.id) && sameBank(c.id),
+  )
   if (held.length > 0)
     return {
       text: `${lead} while you have your ${listed(held.map((c) => c.checkout_label ?? name(c.id)))}.`,
@@ -58,11 +64,7 @@ export function cardRefusal(
       from: null,
     }
 
-  // Another bank's cards in `also` cost only the bonus (Bonvoy Bold's terms
-  // name Amex's Bonvoy cards for that alone).
-  const family = [cardId, ...(offer.repeat?.also ?? [])].filter(
-    (id) => catalog.cards.find((c) => c.id === id)?.issuer === card.issuer,
-  )
+  const family = [cardId, ...(offer.repeat?.also ?? [])].filter(sameBank)
   const ruling = (ids: string[]) =>
     bonusEligibility(
       catalog,

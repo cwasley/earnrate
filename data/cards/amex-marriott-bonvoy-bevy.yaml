@@ -21,6 +21,7 @@ welcome_offer:
   not_with:
     [
       amex-marriott-bonvoy-brilliant,
+      chase-marriott-bonvoy-bountiful,
       chase-marriott-bonvoy-boundless,
       chase-marriott-bonvoy-bold,
     ]
@@ -112,6 +113,9 @@ evidence:
   - rule: not_with
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0#offer-terms
     quote: 'if you have or have had this Card, the Marriott Bonvoy Brilliant® American Express® Card'
+  - rule: not_with
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0#offer-terms
+    quote: 'the Marriott Bonvoy Bountiful™ Credit Card from Chase, the Marriott Bonvoy Boundless® Credit Card from Chase'
   - rule: not_with
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0#offer-terms
     quote: 'the Marriott Bonvoy Bold® Credit Card from Chase, the Marriott Bonvoy® Premier Plus Business Credit Card'

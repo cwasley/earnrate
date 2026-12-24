@@ -45,6 +45,9 @@ import { ROOT } from './helpers.ts'
 import { scan, unexplained, type Finding } from './no-minus-helpers.ts'
 import { PAGES_CSS_LINK } from '../scripts/pages/site.ts'
 import { FILTER_SCRIPT, filterScript } from '../scripts/pages/filter.ts'
+import { cardMatchesTyped } from '../src/engine/card-search.ts'
+import { otherNames } from '../src/engine/other-names.ts'
+import { cardText } from '../src/format/card-text.ts'
 import { landingPage } from '../site/vite.config.ts'
 import { APP_BANNER, APP_STORE_URL } from '../site/app-store.ts'
 import { homeScreenScript } from '../site/home-screen.ts'
@@ -413,7 +416,7 @@ describe('the built static pages', () => {
     // Store and category pages, comparisons and year-end pages are each
     // indexed only where they say something of their own.
     expect(indexed('/best/')).toBeGreaterThan(130)
-    expect(indexed('/best/')).toBeLessThan(260)
+    expect(indexed('/best/')).toBeLessThan(270)
     expect(indexed('/compare/')).toBeGreaterThan(40)
     expect(indexed('/compare/')).toBeLessThan(100)
     expect(indexed('/year-end/')).toBeLessThan(25)
@@ -675,7 +678,7 @@ describe('the built static pages', () => {
     expect(html).toContain('<input id="filter-no-fx" type="checkbox" />')
     const marked = [
       ...html.matchAll(
-        /<li data-q="[^"]*"(?: data-by="[^"]*")? data-no-fx><a href="\/cards\/([^"]+)"/g,
+        /<li data-q="[^"]*"(?: data-by="[^"]*")?(?: data-also="[^"]*")?(?: data-name="[^"]*")? data-no-fx><a href="\/cards\/([^"]+)"/g,
       ),
     ].map((m) => m[1])
     expect(marked.sort()).toEqual(
@@ -687,18 +690,33 @@ describe('the built static pages', () => {
     expect(html).toContain('href="/abroad"')
   })
 
+  test('a closed card gives the day applications ended only when its bank does', () => {
+    const page = (id: string) =>
+      readFileSync(path.join(out, `cards/${id}.html`), 'utf8')
+    expect(page('citi-custom-cash')).toContain(
+      ' Citi stopped taking applications for it on May 28, 2026; cardholders keep earning.',
+    )
+    expect(page('amex-green')).toContain(
+      ' American Express no longer takes applications for it; cardholders keep earning.',
+    )
+    expect(page('amex-green')).not.toContain('July 23')
+    expect(page('amex-green')).not.toContain('Jul 23')
+  })
+
   test("the card index's box keeps to an issuer once its name is typed in full", () => {
     const html = readFileSync(path.join(out, 'cards/index.html'), 'utf8')
     const rows = [
       ...html.matchAll(
-        /<li data-q="([^"]*)"(?: data-by="([^"]*)")?[^>]*><a href="\/cards\/([^"]+)"/g,
+        /<li data-q="([^"]*)"(?: data-by="([^"]*)")?(?: data-also="([^"]*)")?(?: data-name="([^"]*)")?[^>]*><a href="\/cards\/([^"]+)"/g,
       ),
     ].map((m) => ({
-      id: m[3] ?? '',
+      id: m[5] ?? '',
       hidden: false,
       dataset: {
         q: unescape(m[1] ?? ''),
         ...(m[2] === undefined ? {} : { by: unescape(m[2]) }),
+        ...(m[3] === undefined ? {} : { also: unescape(m[3]) }),
+        ...(m[4] === undefined ? {} : { name: unescape(m[4]) }),
       },
     }))
     expect(rows).toHaveLength(catalog.cards.length)
@@ -710,7 +728,11 @@ describe('the built static pages', () => {
     }
     const box = () => ({ top: 0, bottom: 0 })
     const wrap = { hidden: true, offsetHeight: 0, getBoundingClientRect: box }
-    const none = { hidden: true, querySelector: () => null }
+    const none = {
+      hidden: true,
+      querySelector: () => null,
+      getBoundingClientRect: box,
+    }
     const section = {
       hidden: false,
       tagName: 'SECTION',
@@ -758,6 +780,8 @@ describe('the built static pages', () => {
     expect(shown('Credit One Wander')).toEqual(['credit-one-wander-amex'])
     expect(issuers('us bank')).toEqual(['usbank'])
     expect(issuers('U.S. Bank')).toEqual(['usbank'])
+    for (const query of ['ba', 'BA Visa', 'ba card'])
+      expect(shown(query)).toContain('chase-british-airways')
     for (const query of [
       'amex',
       'american express',
@@ -780,6 +804,29 @@ describe('the built static pages', () => {
       expect.arrayContaining(['capital-one', 'credit-one']),
     )
     expect(shown('')).toHaveLength(catalog.cards.length)
+    const { shortName } = cardText(catalog)
+    for (const typed of [
+      ...catalog.cards.flatMap((c) => [
+        c.id,
+        ...otherNames(catalog, c).map((n) => n.name),
+      ]),
+      'alaska card',
+      'chase amazon',
+      'barclays aadvantage',
+      'the prime visa card',
+      'sams club',
+      'kohls',
+      'citi rewards+',
+      'uber card',
+      'ritz carlton visa',
+      'card',
+    ])
+      expect(shown(typed).sort(), typed).toEqual(
+        catalog.cards
+          .filter((c) => cardMatchesTyped(catalog, c, shortName, typed))
+          .map((c) => c.id)
+          .sort(),
+      )
   })
 
   test('the card index and bonus rules find cards by name, short name and issuer', () => {

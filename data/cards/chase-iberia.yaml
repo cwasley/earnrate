@@ -1,0 +1,85 @@
+id: chase-iberia
+name: Iberia Visa Signature Card
+short_name: Iberia Visa
+color: '#a3312b'
+issuer: chase
+network: visa # Visa Signature
+currency: avios
+last_verified: 2026-12-24
+verified_by: claude
+source_urls:
+  - https://creditcards.chase.com/travel-credit-cards/avios/iberia
+  - https://www.chase.com/personal/credit-cards/rewards-category-faq
+  - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61715.html
+  # The card's rewards program agreement (a PDF).
+  - https://www.chase.com/iberiacard/rewardsagreement
+base_rate: 1
+annual_fee: 95
+foreign_transaction_fee: 0
+welcome_offer:
+  points: 75000
+  spend: 5000
+  months: 3
+  repeat: { after_months: 24, from: bonus }
+  note: 'No end date given. Not available to current cardmembers of this card, or previous cardmembers who received a new cardmember bonus for this card within the last 24 months.'
+rules:
+  - id: avios-airlines
+    match:
+      {
+        merchants:
+          [british-airways, aer-lingus, iberia-airlines, level-airlines],
+      }
+    rate: 3
+    note: Flights bought directly with Iberia, British Airways, LEVEL or Aer Lingus, not through a travel agency or travel site.
+  - id: hotels-direct
+    match: { categories: [travel.hotels] }
+    rate: 2
+    note: Only hotel stays booked directly with the hotel. Not travel agencies, discount travel sites, vacation clubs, tour operators or packages.
+yearly_points:
+  - id: anniversary-avios
+    points: 2500
+    note: Posted 6-8 weeks after each account anniversary.
+# Issuer text backing each rule; `yarn check-sources` checks it weekly.
+evidence:
+  - rule: base_rate
+    url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+    quote: '1 Avios for every $1 spent on all other purchases'
+  - rule: base_rate
+    url: https://www.chase.com/iberiacard/rewardsagreement
+    quote: '1 Avios point for each $1 spent on all other purchases'
+  - rule: avios-airlines
+    url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+    quote: '3 Avios points for each $1 spent on flight purchases made directly with Iberia, British Airways, LEVEL, and Aer Lingus'
+  - rule: avios-airlines
+    url: https://www.chase.com/iberiacard/rewardsagreement
+    quote: '3 Avios points for each $1 spent on flight purchases made directly with'
+  - rule: hotels-direct
+    url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+    quote: '2 Avios points for each $1 spent on hotel accommodations when purchased directly with the hotel'
+  - rule: hotels-direct
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Hotel accommodations not booked directly with the hotel will not qualify'
+  - rule: annual_fee
+    url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+    quote: 'ANNUAL FEE $95'
+  - rule: annual_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61715.html
+    quote: 'Annual Membership Fee $95'
+  - rule: foreign_transaction_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61715.html
+    quote: 'Foreign Transactions None Penalty Fees'
+  - rule: foreign_transaction_fee
+    url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+    quote: 'No foreign transaction fees'
+  - rule: welcome_offer
+    url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+    quote: 'Earn 75,000 Avios after you spend $5,000 on purchases within the first 3 months of account opening'
+  - rule: repeat
+    url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+    quote: 'received a new cardmember bonus for this credit card within the last 24 months'
+    in_collapsed: true
+  - rule: anniversary-avios
+    url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+    quote: 'You will receive 2,500 bonus Avios points each account anniversary year'
+todo:
+  - 'Not modeled: $10 off one non-restaurant DoorDash order a month (or a quarter, if DashPass was activated before September 2026) with DashPass on, through December 31, 2027.'

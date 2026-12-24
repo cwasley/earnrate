@@ -50,7 +50,13 @@ describe("the iPhone app's card data download", () => {
       cruiseLines,
       ...rest
     } = await loadCatalog()
-    expect(parsed.catalog).toEqual(rest)
+    expect(parsed.catalog).toEqual({
+      ...rest,
+      cards: rest.cards.map((c) => ({
+        ...c,
+        evidence: c.evidence.filter((e) => e.rule !== 'applications_closed'),
+      })),
+    })
     expect(billPrices?.prices.length).toBeGreaterThan(0)
     expect(perks?.perks.length).toBeGreaterThan(0)
     expect(perks?.fee_baseline?.cards.length).toBeGreaterThan(0)
@@ -63,6 +69,14 @@ describe("the iPhone app's card data download", () => {
     expect(ports?.length).toBeGreaterThan(0)
     expect(costcoTravel?.merchant).toBe('costco-travel')
     expect(cruiseLines?.length).toBeGreaterThan(0)
+  })
+
+  test("leaves out quotes for a closing day, which installed apps' integrity rules refuse", () => {
+    const quotes = file.data.cards.flatMap(
+      (c) => (c as { evidence?: { rule: string }[] }).evidence ?? [],
+    )
+    expect(quotes.length).toBeGreaterThan(0)
+    expect(quotes.map((e) => e.rule)).not.toContain('applications_closed')
   })
 
   test("leaves out data/perks.yaml, whose fields an installed app's schemas don't know", () => {
