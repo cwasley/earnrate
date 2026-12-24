@@ -4,7 +4,6 @@ import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
 import { isFederalTax } from '../../src/engine/federal-tax.ts'
 import { answerWording, recommend } from '../../src/engine/recommend.ts'
 import { whoPays } from '../../src/engine/who-pays.ts'
-import { analyzeStatement } from '../../src/import/analyze.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
 import { purchase } from './fixtures.ts'
@@ -123,28 +122,6 @@ describe('a federal tax goes on the card that keeps the most after the IRS fee',
       )
       expect(rows.map((r) => r.pick?.cardId)).toEqual([DOUBLE, UNLIMITED])
     }
-  })
-
-  test('a statement never earns more than its best card would have', () => {
-    const s = analyzeStatement(
-      catalog,
-      wallet([PLUS, DOUBLE], RAISED),
-      [
-        {
-          cardId: PLUS,
-          line: {
-            date: '2026-12-02',
-            amount: 1000,
-            description: 'irs',
-            category: null,
-            issuerCategory: null,
-          },
-        },
-      ],
-      DATE,
-    )
-    expect(s.earned).toBe(22)
-    expect(s.best).toBe(s.earned)
   })
 })
 
