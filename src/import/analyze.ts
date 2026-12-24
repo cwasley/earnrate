@@ -6,6 +6,7 @@ import {
 } from '../engine/bonus.ts'
 import { HALF_CENT } from '../engine/compare.ts'
 import { capByKey, categoryMatches, usableAt } from '../engine/evaluate.ts'
+import { isFederalTax } from '../engine/federal-tax.ts'
 import { milestoneCounts } from '../engine/gift-cards.ts'
 import { milestoneProgress } from '../engine/milestones.ts'
 import { periodKey } from '../engine/periods.ts'
@@ -440,11 +441,16 @@ export function analyzeStatement(
       credits: false,
     }).ranked[0]
     if (!used || !top) continue
+    // The best card for a federal tax is picked after the IRS fee, so it can
+    // earn less than the card used.
+    const most = isFederalTax(took)
+      ? Math.max(used.earned ?? 0, top.earned ?? 0)
+      : (top.earned ?? 0)
     earned += used.earned ?? 0
-    best += top.earned ?? 0
+    best += most
     totals.earned += used.earned ?? 0
     month.earned += used.earned ?? 0
-    month.best += top.earned ?? 0
+    month.best += most
     const group = topCategory(catalog, took.category)
     const category = categories.get(group) ?? {
       category: group,

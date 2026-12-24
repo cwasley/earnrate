@@ -1151,7 +1151,11 @@ function resolveWords(
   // counts only when typed whole doesn't count once a word was dropped.
   if (Object.hasOwn(WHOLE_NAMES, normalizeMerchantName(bare))) return asGiven
   const found = attempt(bare)
-  return found.source === 'none' ? asGiven : found
+  if (found.source === 'none') return asGiven
+  // "Local" before a tax says whose tax it is, not where.
+  return found.source === 'category' && /\blocal\b.*\btax(?:es)?\b/i.test(text)
+    ? { ...found, input: `local ${bare}` }
+    : found
 }
 
 const AMOUNT_WORDS = /^\$\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?\s+/i

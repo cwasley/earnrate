@@ -9,6 +9,7 @@ import {
 } from './checkout-channel.ts'
 import type { Exploration, ExploreEntry } from './explore.ts'
 import { milestoneCounts, termKey, termQuote } from './gift-cards.ts'
+import { afterFeeNote, irsFeePct } from './irs-fee.ts'
 import { supportingQuote } from './quotes.ts'
 import {
   byAmount,
@@ -259,6 +260,9 @@ type Entry = {
   // A milestone's points count toward the ranking but are shown on their own.
   rateReturnPct: number
   fee: number // foreign transaction fee percent on this purchase, else 0
+  // On a federal tax, the IRS processor's fee as a percent of it, else 0. The
+  // ranking counts it; no figure shown for the card does.
+  irsFee: number
   // The card's merchant credit here, and what it adds to this purchase's
   // return: its dollars as a percent of the amount (0 without one).
   credit: CreditState | null
@@ -331,9 +335,12 @@ const worthAbove = (n: number) =>
     : `${roundUp(n)}¢ or more`
 const roundDown = (n: number) => String(Math.floor(n * 100 + EPSILON) / 100)
 
+// What the ranking goes by: a card's return, less the IRS fee on a federal tax.
+const kept = (e: Entry) => e.effectiveReturnPct - e.irsFee
+
 const earning = (e: Entry): Earning => ({
-  returnPct: e.effectiveReturnPct,
-  upside: e.upside,
+  returnPct: kept(e),
+  upside: e.upside - e.irsFee,
   rateReturnPct: e.rateReturnPct,
   capped: e.evaluation.best.cap !== null,
   network: e.card.network,
@@ -352,7 +359,7 @@ const brandPct = (e: Entry) =>
 // spendable only at another brand go by what they're worth there first, so
 // "2% · TJX only" comes before "1% · Gap only".
 function compareEarning(a: Entry, b: Entry): number {
-  if (Math.abs(a.effectiveReturnPct - b.effectiveReturnPct) <= EPSILON) {
+  if (Math.abs(kept(a) - kept(b)) <= EPSILON) {
     const byBrand = brandPct(b) - brandPct(a)
     if (Math.abs(byBrand) > EPSILON) return byBrand
   }
@@ -692,6 +699,7 @@ function rankEntries(
       milestones,
       perDollar,
       fee,
+      irsFee: irsFeePct(catalog, merchant, card, purchase.amount),
       credit,
       creditDollars: back,
       creditPct,
@@ -774,8 +782,7 @@ function rankEntries(
 
 // What the card earns here without a spend bonus the purchase reaches.
 const withoutSpendBonus = (e: Entry) =>
-  e.effectiveReturnPct -
-  (e.perDollar - e.evaluation.best.rate) * e.valuation.centsPerUnit
+  kept(e) - (e.perDollar - e.evaluation.best.rate) * e.valuation.centsPerUnit
 
 // A spend bonus the purchase reaches comes with a later purchase too, but a
 // credit's dollars end with its period: a card whose credit pays here moves
@@ -1311,19 +1318,29 @@ const earnedHere = (entry: Entry, rate = entry.rateReturnPct) =>
   entry.charged === null ? null : Math.round(entry.charged * rate) / 100
 
 // A spend milestone can move to a later purchase. Only ordinary earnings
-// and credits are lost by putting this purchase on another card.
-function ordinaryDollars(card: Entry | RankedCard, rate?: number) {
+// and credits are lost by putting this purchase on another card. `irsFee` is
+// the card's on a federal tax.
+function ordinaryDollars(
+  card: Entry | RankedCard,
+  irsFee: number,
+  rate?: number,
+) {
   const earned = 'earned' in card ? card.earned : earnedHere(card, rate)
   const credit =
     'creditDollars' in card ? card.creditDollars : card.credit?.dollars
-  return earned === null ? null : roundCents(earned + (credit ?? 0))
+  return earned === null
+    ? null
+    : roundCents(earned + (credit ?? 0) - ((card.charged ?? 0) * irsFee) / 100)
 }
 
-function bestOrdinary<T extends Entry | RankedCard>(cards: T[]) {
+function bestOrdinary<T extends Entry | RankedCard>(
+  cards: T[],
+  irsFee: (card: T) => number,
+) {
   let best = cards[0]
   let most = -Infinity
   for (const card of cards) {
-    const earned = ordinaryDollars(card)
+    const earned = ordinaryDollars(card, irsFee(card))
     if (earned === null) break
     if (earned > most) {
       best = card
@@ -1460,7 +1477,8 @@ function tieNote(
   if (!winner || winner.valuation.onlyAt !== null) return null
   const tied = rest.filter(
     (e) =>
-      Math.abs(e.effectiveReturnPct - winner.effectiveReturnPct) <= EPSILON,
+      Math.abs(kept(e) - kept(winner)) <= EPSILON &&
+      Math.abs(e.irsFee - winner.irsFee) <= EPSILON,
   )
   const first = tied[0]
   if (!first) return null
@@ -1527,11 +1545,11 @@ function sensitivity(catalog: Catalog, entries: Entry[]): string | null {
     const wRate = winner.perDollar
     const oRate = other.perDollar
 
-    // Net return is rate × value − fee + credit, so each flip point adds the
-    // fee back and takes the credit off.
+    // Net return is rate × value − fees + credit, so each flip point adds the
+    // fees back and takes the credit off.
     if (w.range && wRate > 0) {
       const threshold =
-        (other.effectiveReturnPct + winner.fee - winner.creditPct) / wRate
+        (kept(other) + winner.fee + winner.irsFee - winner.creditPct) / wRate
       if (threshold < w.centsPerUnit && threshold >= w.range[0]) {
         const worth = `${pointsName(currencyName(catalog, w.currency))} are worth less than ${roundDown(threshold)}¢`
         consider(
@@ -1547,7 +1565,7 @@ function sensitivity(catalog: Catalog, entries: Entry[]): string | null {
     }
     if (o.range && oRate > 0) {
       const threshold =
-        (winner.effectiveReturnPct + other.fee - other.creditPct) / oRate
+        (kept(winner) + other.fee + other.irsFee - other.creditPct) / oRate
       if (threshold > o.centsPerUnit && threshold <= o.range[1]) {
         const worth = `${pointsName(currencyName(catalog, o.currency))} are worth ${worthAbove(threshold)}`
         consider(
@@ -1582,7 +1600,7 @@ function activateFirstLine(
         e !== pick &&
         e.ifActivated !== null &&
         earnsSomething(e.ifActivated.rateReturnPct) &&
-        e.ifActivated.returnPct > pick.effectiveReturnPct + EPSILON,
+        e.ifActivated.returnPct - e.irsFee > kept(pick) + EPSILON,
     )
     .sort(
       (a, b) =>
@@ -1612,7 +1630,7 @@ function pickFirstLine(
         e !== pick &&
         e.ifPicked !== null &&
         earnsSomething(e.ifPicked.rateReturnPct) &&
-        e.ifPicked.returnPct > pick.effectiveReturnPct + EPSILON,
+        e.ifPicked.returnPct - e.irsFee > kept(pick) + EPSILON,
     )
     .sort(
       (a, b) => (b.ifPicked?.returnPct ?? 0) - (a.ifPicked?.returnPct ?? 0),
@@ -1646,8 +1664,7 @@ function ifPaying(
   return entries.flatMap((e) => {
     if (
       !e.ifPaid ||
-      (e !== winner &&
-        e.ifPaid.returnPct <= winner.effectiveReturnPct + EPSILON)
+      (e !== winner && e.ifPaid.returnPct - e.irsFee <= kept(winner) + EPSILON)
     )
       return []
     const currency = e.valuation.currency
@@ -1772,7 +1789,7 @@ function assumptionsFor(
     if (!e.ifLarger || !winner) continue
     if (
       e !== winner &&
-      e.ifLarger.returnPct <= winner.effectiveReturnPct + EPSILON
+      e.ifLarger.returnPct - e.irsFee <= kept(winner) + EPSILON
     )
       continue
     const currency = e.valuation.currency
@@ -1787,10 +1804,7 @@ function assumptionsFor(
   }
   for (const e of entries) {
     if (!e.ifNew || !winner) continue
-    if (
-      e !== winner &&
-      e.ifNew.returnPct <= winner.effectiveReturnPct + EPSILON
-    )
+    if (e !== winner && e.ifNew.returnPct - e.irsFee <= kept(winner) + EPSILON)
       continue
     const currency = e.valuation.currency
     assumptions.push(
@@ -2213,10 +2227,10 @@ export function recommend(
   const counted = entries.filter((e) =>
     bonusMerchantQualifies(catalog, e.card.id, merchant),
   )
-  const regular = bestOrdinary(entries)
-  const bestDollars = regular ? ordinaryDollars(regular) : null
+  const regular = bestOrdinary(entries, (e) => e.irsFee)
+  const bestDollars = regular ? ordinaryDollars(regular, regular.irsFee) : null
   const bonusCost = (entry: Entry, rate?: number) => {
-    const earned = ordinaryDollars(entry, rate)
+    const earned = ordinaryDollars(entry, entry.irsFee, rate)
     return bestDollars === null || earned === null
       ? null
       : roundCents(bestDollars - earned)
@@ -2235,10 +2249,7 @@ export function recommend(
     purchase.date,
     (e) => bonusCost(e, e.rateReturnPct + e.fee),
   )
-  const gap =
-    open && winner
-      ? winner.effectiveReturnPct - open.entry.effectiveReturnPct
-      : Infinity
+  const gap = open && winner ? kept(winner) - kept(open.entry) : Infinity
   // Already the best card, it's the pick anyway: a tie needs no note.
   const isBest = open !== null && open.entry === first
   const ties = !isBest && gap <= EPSILON && (open?.cost ?? 0) === 0
@@ -2466,6 +2477,8 @@ export function recommend(
             : null,
         )
   if (tie) notes.push(tie)
+  const afterFee = afterFeeNote(entries)
+  if (afterFee) notes.push(afterFee)
   const top = ranked.find((r) => r.cardId === chosen?.card.id)
   if (
     chargingAt >= 0 &&
@@ -2497,6 +2510,7 @@ export function recommend(
         : ''
     const worth =
       status.value === null ? '' : `, worth about ${money(status.value)}`
+    const feesDiffer = Math.abs(bonus.entry.irsFee - regular.irsFee) > EPSILON
     notes.unshift(
       ties
         ? `${displayName(bonus.entry)} earns as much here as any of your cards, so it's the pick: it helps its welcome bonus, ${money(remaining)} more to spend by ${shortDate(deadline)}${worth}.`
@@ -2504,8 +2518,10 @@ export function recommend(
             costHere === 0 || (isBest && costHere === null)
               ? ''
               : costHere === null
-                ? ` ${bonusRatesText(top.effectiveReturnPct, regular.rateReturnPct, displayName(regular))}`
-                : ` Using it here earns ${money(costHere)} less than ${displayName(regular)}${status.value === null ? '' : ', which the bonus outweighs'}.`
+                ? feesDiffer
+                  ? ` After the IRS fee, it ${earnsWords(kept(bonus.entry))} here and ${displayName(regular)} ${earnsWords(kept(regular))}.`
+                  : ` ${bonusRatesText(top.effectiveReturnPct, regular.rateReturnPct, displayName(regular))}`
+                : ` ${feesDiffer ? 'After the IRS fee, using' : 'Using'} it here earns ${money(costHere)} less than ${displayName(regular)}${status.value === null ? '' : ', which the bonus outweighs'}.`
           }`,
     )
   }
@@ -3005,13 +3021,21 @@ function bonusWording(
   pick: RankedCard,
   regular: RankedCard,
   first: RankedCard,
+  irsFee: (row: RankedCard) => number,
 ) {
   const value = b.value === null ? '' : `, worth about ${money(b.value)}`
   const goal = `Spend ${money(b.remaining)} more by ${shortDate(b.deadline)} for the welcome bonus${value}.`
   const name = regular.checkoutLabel ?? shortCardName(regular.cardName)
-  const rates = `${name} at ${rankedFigure(regular.effectiveReturnPct, regular.brandOnly)} vs. ${rankedFigure(pick.effectiveReturnPct, pick.brandOnly)} here`
+  const feesDiffer = Math.abs(irsFee(pick) - irsFee(regular)) > EPSILON
+  const figure = (row: RankedCard) =>
+    rankedFigure(
+      row.effectiveReturnPct - (feesDiffer ? irsFee(row) : 0),
+      row.brandOnly,
+    )
+  const rates = `${name} at ${figure(regular)} vs. ${figure(pick)} here${feesDiffer ? ', after the IRS fee' : ''}`
   const same = pick.cardId === regular.cardId
   const tied =
+    !feesDiffer &&
     Math.abs(pick.effectiveReturnPct - regular.effectiveReturnPct) <= EPSILON
   const milestone =
     first.milestoneBonus && first !== regular
@@ -3063,10 +3087,17 @@ export function answerWording(
     : ranked[0]
   const row = winner && rowWording(catalog, merchant, winner)
   const conditions = row?.conditions ?? []
-  const regular = rec?.bonus && bestOrdinary(ranked)
+  const irsFee = (r: RankedCard) =>
+    irsFeePct(
+      catalog,
+      merchant,
+      catalog.cards.find((c) => c.id === r.cardId),
+      r.charged,
+    )
+  const regular = rec?.bonus && bestOrdinary(ranked, irsFee)
   const bonus =
     rec?.bonus && winner && regular
-      ? bonusWording(rec.bonus, winner, regular, ranked[0] ?? regular)
+      ? bonusWording(rec.bonus, winner, regular, ranked[0] ?? regular, irsFee)
       : null
   const alternative = bonus && regular && regular !== winner ? regular : null
   const fallback = alternative && rowWording(catalog, merchant, alternative)
