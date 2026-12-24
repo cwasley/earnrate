@@ -2,8 +2,12 @@
 // every surface. No headline is a minus. Node-free.
 import { ABOUT_EVEN_DOLLARS } from './compare.ts'
 import { signedDollars } from './next-card-text.ts'
-import { spendingLead, type SpendingSummary } from './spending-range.ts'
-import { pct, wholeDollars } from './text.ts'
+import {
+  spendingLead,
+  type FoodLine,
+  type SpendingSummary,
+} from './spending-range.ts'
+import { listed, pct, wholeDollars } from './text.ts'
 
 export type WorthVerdict = 'keep' | 'bonus' | 'even' | 'credits' | 'not'
 
@@ -37,12 +41,19 @@ export const BONUS_NOT_COUNTED =
   "That's more than you spend, so it isn't counted."
 export const BONUS_UNLIKELY =
   "The bank likely won't give you its bonus, so it isn't counted."
-export const FEW_FOOD_FEE =
-  'With few groceries or restaurants, it may not cover its fee.'
 export const CREDITS_NOT_COUNTED =
   "Statement credits and free nights aren't counted."
 export const CREDITS_TICKED =
   'Counts only the statement credits and free nights you ticked.'
+
+const FOOD_WORDS: Record<FoodLine, string> = {
+  Groceries: 'groceries',
+  Dining: 'restaurants',
+}
+
+// "With few groceries and restaurants, it may not cover its fee."
+export const fewFoodText = (few: readonly FoodLine[]) =>
+  `With few ${listed(few.map((f) => FOOD_WORDS[f]))}, it may not cover its fee.`
 
 // Beside the amount.
 export const againstText = (a: WorthAgainst): string | null =>
@@ -185,7 +196,7 @@ export function worthSentence(p: {
   yearTwo: number
   needed: number | null // dollars of credits over two years
   ticked: boolean // some credits are counted already
-  // Where the amount doesn't hold, or FEW_FOOD_FEE.
+  // Where the amount doesn't hold, or fewFoodText.
   detail: string | null
   bonusUnlikely: boolean
   refused: string | null // the bank likely won't open the card at all

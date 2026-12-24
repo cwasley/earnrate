@@ -627,7 +627,7 @@ describe('#67 is this card worth it for me', () => {
     '#67r a fee covered only by typical groceries and restaurants says so, in place of a note',
     () => {
       const line =
-        'With few groceries or restaurants, it may not cover its fee.'
+        'With few groceries and restaurants, it may not cover its fee.'
       const at = (id: string, wallet = quicksilver) => {
         const spending = spendingAmounts(catalog, { range: 'over-4000' })
         const basis = cardWorthBasis(catalog, wallet, id, DATE, spending)
@@ -658,7 +658,7 @@ describe('#67 is this card worth it for me', () => {
   )
 
   goldenTest(
-    '#67s that line goes when a ticked credit covers the fee, when the amounts are exact, or when only one of the two matters',
+    '#67s that line names only the kinds that matter, and goes when a ticked credit covers the fee or the amounts are exact',
     () => {
       const card = (id: string, categories: string[], extra: object = {}) =>
         made(id, {
@@ -666,7 +666,7 @@ describe('#67 is this card worth it for me', () => {
           rules: categories.map((c) => ({
             id: c,
             match: { categories: [c] },
-            rate: 4,
+            rate: c === 'dining' ? 6 : 4,
           })),
           credits: [
             {
@@ -680,14 +680,25 @@ describe('#67 is this card worth it for me', () => {
         })
       const from = withCards([
         card('both', ['grocery', 'dining']),
-        card('groceries', ['grocery']),
+        card('groceries', ['grocery'], { annual_fee: 22 }),
+        // Restaurants add a few dollars of it.
+        card('mostly-groceries', ['grocery'], {
+          annual_fee: 26,
+          rules: [
+            { id: 'g', match: { categories: ['grocery'] }, rate: 4 },
+            { id: 'd', match: { categories: ['dining'] }, rate: 1.9 },
+          ],
+        }),
         card('free', ['grocery', 'dining'], { annual_fee: 0 }),
       ])
       const line = (id: string, picked: string[] = []) =>
         pageOf(from, quicksilver, id, picked).feeLine
-      expect(line('both')).toMatch(/^With few groceries or restaurants/)
+      const says = (kinds: string) =>
+        `With few ${kinds}, it may not cover its fee.`
+      expect(line('both')).toBe(says('groceries and restaurants'))
       expect(line('both', ['credit'])).toBeNull()
-      expect(line('groceries')).toBeNull()
+      expect(line('groceries')).toBe(says('groceries'))
+      expect(line('mostly-groceries')).toBe(says('groceries'))
       expect(line('free')).toBeNull()
       const { lines } = spendingAmounts(from, { range: '500-to-1000' }).middle
       const exact = cardWorthBasis(

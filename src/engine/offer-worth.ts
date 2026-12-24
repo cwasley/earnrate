@@ -25,7 +25,7 @@ import {
   CREDITS_TICKED,
   creditsNeededText,
   creditsSummary,
-  FEW_FOOD_FEE,
+  fewFoodText,
   howWorthText,
   keepMeansText,
   NO_NEW_CARD,
@@ -239,32 +239,35 @@ function groupOf(
   return bonus > 0 ? 'bonus' : null
 }
 
-// A fee card's year two with few groceries and restaurants, no credits
-// counted. Null where the line about them can't be true, whichever credits
-// are ticked (`credits`, what all of them add to year two): no fee, one never
-// covered or always covered, or one of the two makes no difference.
-function yearTwoWithFew(
-  runs: WorthRuns,
-  card: Card,
-  credits = 0,
-): number | null {
+const FOOD: readonly FoodLine[] = ['Groceries', 'Dining']
+
+// Which of groceries and restaurants a card's fee depends on, and its year
+// two with few of them, no credits counted.
+type FewFood = { kinds: FoodLine[]; yearTwo: number }
+
+// Null where the line about them can't be true, whichever credits are ticked
+// (`credits`, what all of them add to year two): no fee, or one never covered
+// or always covered. A kind that moves the year by less than counts as about
+// even isn't named, or left out of the total either.
+function fewFood(runs: WorthRuns, card: Card, credits = 0): FewFood | null {
   const { few } = runs
   if (few === null || (card.annual_fee ?? 0) <= 0) return null
   const gain = (run: AdditionsRun) => run.tried(card).addition.gain
   if (LEVELS.some((l) => gain(runs[l]) + credits < 0)) return null
-  const yearTwo = gain(few(['Groceries', 'Dining']))
-  if (yearTwo >= 0) return null
-  const lowers = (cut: FoodLine) =>
-    Math.round(gain(runs.middle) - gain(few([cut]))) >= 1
-  return lowers('Groceries') && lowers('Dining') ? yearTwo : null
+  const kinds = FOOD.filter((k) => isAhead(gain(runs.middle) - gain(few([k]))))
+  if (kinds.length === 0) return null
+  const yearTwo = gain(few(kinds))
+  return yearTwo < 0 ? { kinds, yearTwo } : null
 }
 
 // `years`: the low, middle and top amounts. A fee not covered at one of them
 // isn't down to groceries and restaurants, and the answer says so already.
-const feeLineOf = (years: Years[], few: () => number | null) => {
+const feeLineOf = (years: Years[], few: () => FewFood | null) => {
   if (years.some((y) => y.yearTwo < 0)) return null
-  const yearTwo = few()
-  return yearTwo !== null && Math.round(yearTwo) < 0 ? FEW_FOOD_FEE : null
+  const food = few()
+  return food !== null && Math.round(food.yearTwo) < 0
+    ? fewFoodText(food.kinds)
+    : null
 }
 
 export type WorthOffer = Omit<OfferSummary, 'plan'> & {
@@ -275,7 +278,7 @@ export type WorthOffer = Omit<OfferSummary, 'plan'> & {
   bonusMonths: { from: number; to: number } | null
   // Why its bonus isn't counted, or how long the bonus takes.
   bonusLine: string | null
-  // "With few groceries or restaurants, it may not cover its fee." Show it in
+  // "With few groceries and restaurants, it may not cover its fee." Show it in
   // place of a `bonusLine` that only says how long, never as well.
   feeLine: string | null
   // Set when the bank likely won't open the card for this person.
@@ -376,7 +379,7 @@ export function worthOffers(
         feeLine:
           group === null || refused !== null
             ? null
-            : feeLineOf(LEVELS.map(at), () => yearTwoWithFew(runs, card)),
+            : feeLineOf(LEVELS.map(at), () => fewFood(runs, card)),
         refused,
         then: thenText(group === 'keep', plan.yearTwo),
       },
@@ -443,9 +446,9 @@ export type CardWorthBasis = {
   against: WorthAgainst
   spending: SpendingSummary
   years: LevelYears // with no credits counted
-  // Year two at the middle amount with few groceries and restaurants, null
-  // where that never decides whether its fee is covered.
-  fewYearTwo: number | null
+  // Null where few groceries or restaurants never decide whether its fee is
+  // covered.
+  few: FewFood | null
   fees: number // both years', dollars
   bonus: Bonus | null // null with no public offer
   // The card's credits and free nights with a dollar value, none counted
@@ -559,7 +562,7 @@ export function cardWorthBasis(
       top: { monthly: spending.top.monthly },
     },
     years: { low: years('low'), middle: years('middle'), top: years('top') },
-    fewYearTwo: yearTwoWithFew(runs, card, sum([...next.values()])),
+    few: fewFood(runs, card, sum([...next.values()])),
     fees:
       (card.first_year_fee ?? card.annual_fee ?? 0) + (card.annual_fee ?? 0),
     bonus,
@@ -609,7 +612,7 @@ export type CardWorthView = {
   }[]
   fees: number // both years', whole dollars
   bonusLine: string | null // "That's 3 to 6 months of your spending."
-  // "With few groceries or restaurants, it may not cover its fee." Already in
+  // "With few groceries and restaurants, it may not cover its fee." Already in
   // `detail` and `sentence`, in place of a note.
   feeLine: string | null
   // "Chase likely won't open this card again before March 2028."
@@ -676,7 +679,7 @@ export function cardWorthView(
         : isAhead(yearTwo)
           ? yearEndText(b.spending[after].monthly, now[after].yearTwo)
           : null
-  const few = b.fewYearTwo
+  const { few } = b
   const feeLine =
     verdict === 'credits' ||
     verdict === 'not' ||
@@ -686,7 +689,12 @@ export function cardWorthView(
       ? null
       : feeLineOf(
           LEVELS.map((l) => now[l]),
-          () => roundCents(few + sum(chosen.map((c) => c.yearTwo))),
+          () => ({
+            ...few,
+            yearTwo: roundCents(
+              few.yearTwo + sum(chosen.map((c) => c.yearTwo)),
+            ),
+          }),
         )
   const total = Math.round(twoYears)
   const fees = Math.round(b.fees)

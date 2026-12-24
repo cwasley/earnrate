@@ -127,7 +127,7 @@ export function spendingAmounts(
   }
 }
 
-// What "few groceries or restaurants" means: this share of the typical
+// What "few groceries and restaurants" means: this share of the typical
 // month's, with the rest spent on everything else, so the total stays.
 const FEW_SHARE = 0.25
 export type FoodLine = 'Groceries' | 'Dining'
