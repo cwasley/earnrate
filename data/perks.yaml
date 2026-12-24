@@ -3220,7 +3220,8 @@ purchase_words:
   # business or sell its goods themselves ("Walmart Pharmacy" is Walmart); a
   # store whose own name has the word always does. With `unsure`, the words
   # are as often where a store is, so it stands, less surely. `places` are
-  # towns and stops with such a word in their name, `streets` the words that
+  # towns and stops with such a word in their name, `also` single stores that
+  # sell it though their kind doesn't, `streets` the words that
   # make the one before them an address, and `sellers` the merchants that put
   # another business's name after their own. Add a kind of business here,
   # never one company's name: a company goes in data/merchants.
@@ -3358,6 +3359,7 @@ purchase_words:
           ]
         stores: [home_improvement]
       - words: [electric, solar, heating, air conditioning]
+        also: [best-buy]
         stores:
           [
             home_improvement,
@@ -3382,6 +3384,7 @@ purchase_words:
             garage doors,
             moving,
           ]
+        also: [best-buy]
         stores:
           [
             home_improvement,
@@ -3483,10 +3486,11 @@ purchase_words:
             real estate,
             properties,
             property management,
-            apartments,
             condominiums,
             title company,
           ]
+      - words: [apartments, condo, condos]
+        also: [airbnb, vrbo, expedia, booking-com, hotels-com]
       - words:
           [
             law,
@@ -3518,6 +3522,7 @@ purchase_words:
           ]
         stores: [software, insurance, warehouse_club]
       - words: [insurance]
+        also: [amazon, best-buy, kroger]
         stores:
           [
             insurance,
@@ -3605,6 +3610,7 @@ purchase_words:
           ]
       - words:
           [motel, inn, lodge, hostel, bed and breakfast, campground, rv park]
+        also: [airbnb, vrbo, expedia, booking-com, hotels-com]
         stores:
           [
             travel.hotels,
@@ -3887,6 +3893,7 @@ purchase_words:
             military_base,
           ]
       - words: [furniture, mattress, mattresses]
+        also: [best-buy]
         stores:
           [
             furniture,
@@ -3903,6 +3910,19 @@ purchase_words:
             military_base,
           ]
       # Another business, or where the store is
+      - words: [auto]
+        unsure: true
+        stores:
+          [
+            insurance,
+            membership_orgs,
+            gas,
+            home_improvement,
+            other,
+            superstore,
+            warehouse_club,
+            online_retail,
+          ]
       - words:
           [
             hospital,
@@ -4033,6 +4053,67 @@ purchase_words:
         axs,
         ebay,
         etsy,
+      ]
+  # Words after a store's name that leave the answer sure. `goods` are things
+  # bought at `goods_stores`, whatever word is before them ("church candles").
+  extra_words:
+    goods: >-
+      maker, machine, grinder, appliance, uniform, uniforms, clothes, shoe,
+      sneakers, boots, socks, jeans, shirt, shirts, tshirt, dress, dresses,
+      jacket, jackets, coat, coats, pants, shorts, hat, hats, purse, handbag,
+      backpack, bag, bags, belt, watch, watches, sunglasses, glasses, contacts,
+      necklace, earrings, makeup, perfume, shampoo, soap, sunscreen, skincare,
+      vitamins, medicine, vaccine, vaccines, detergent, candle, candles, stuff,
+      decor, decorations, sheets, towels, bedding, pillow, pillows, blanket,
+      blankets, rug, rugs, curtains, lamp, lamps, lights, light bulbs, chair,
+      chairs, table, tables, desk, couch, sofa, bed, frame, frames, shelf,
+      shelves, mirror, dishes, pan, pans, cookware, knife, knives, blender,
+      toaster, microwave, oven, stove, fridge, refrigerator, freezer,
+      dishwasher, washer, dryer, heater, fan, fans, vacuum, vacuums,
+      air conditioner, air fryer, laptop, laptops, computer, computers, tablet,
+      tablets, monitor, monitors, keyboard, mouse, printer, ink, paper, camera,
+      cameras, headphones, earbuds, speaker, speakers, charger, chargers, cable,
+      cables, battery, batteries, console, controller, tvs, television, phones,
+      phone case, case, cases, iphone, ipad, macbook, airpods, toy, puzzle,
+      puzzles, doll, dolls, bike, bikes, bicycle, tent, tents, kayak, skis,
+      grill cover, mat, mats, weights, treadmill, ball, balls, drill, saw,
+      hammer, screws, brush, brushes, lumber, plywood, faucet, faucets, toilet,
+      sink, door, window, blinds, plant, seeds, soil, mulch, mower, hose, pots,
+      christmas tree, ornaments, costume, costumes, wrapping paper, stroller,
+      car seat, crib, diapers, wipes, formula, dog food, cat food, cat litter,
+      treats, leash, milk, eggs, bread, chicken, steak, cheese, fruit,
+      vegetables, cereal, chips, candy, chocolate, cookies, cake, cakes,
+      ice cream, soda, juice, notebook, notebooks, pens, pencils, stamps, boxes,
+      tape, playlist, accessories, motor oil, wiper blades, car battery,
+      school supplies, cleaning supplies, office supplies, art supplies,
+      pet supplies, party supplies, craft supplies, baby supplies,
+      medical supplies, moving supplies, painting supplies, kitchen supplies,
+      camping supplies, plumbing supplies, electrical supplies,
+      laundry supplies, pool supplies, garden supplies, sewing supplies,
+      hair supplies, church supplies, collection, gift card, gift cards,
+      giftcard, giftcards, gas grill, charcoal grill, electric grill, stand,
+      polish, toothbrush, toothpaste
+    goods_stores:
+      [
+        superstore,
+        warehouse_club,
+        grocery,
+        department_store,
+        drugstore,
+        online_retail,
+        military_base,
+        electronics,
+        clothing,
+        furniture,
+        home_improvement,
+        sporting_goods,
+        office_supply,
+        toy_store,
+        pet_store,
+        cosmetics,
+        convenience_store,
+        other,
+        streaming,
       ]
 
 local_currency:

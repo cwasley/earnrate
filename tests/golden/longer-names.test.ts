@@ -80,6 +80,40 @@ describe("another business whose name starts with a store's", () => {
   })
 })
 
+describe('a store and something bought there is still that store', () => {
+  test.each([
+    ['Best Buy coffee maker', 'best-buy'],
+    ['Best Buy furniture', 'best-buy'],
+    ['Best Buy laundry', 'best-buy'],
+    ['Best Buy air conditioning', 'best-buy'],
+    ['Best Buy insurance', 'best-buy'],
+    ['Target church candles', 'target'],
+    ['Target school supplies', 'target'],
+    ['Walmart college dorm stuff', 'walmart'],
+    ['Costco hotel sheets', 'costco'],
+    ['Amazon moving boxes', 'amazon'],
+    ['Amazon insurance', 'amazon'],
+    ['Kroger laundry detergent', 'kroger'],
+    ['Nike travel bags', 'nike'],
+    ['Old Navy school uniforms', 'old-navy'],
+    ["Macy's coffee machine", 'macys'],
+    ['Home Depot gas grill', 'home-depot'],
+    ['Apple gym bag', 'apple-store'],
+    ['Airbnb apartments', 'airbnb'],
+    ['Expedia lodge', 'expedia'],
+  ])('%s', (typed, merchantId) => {
+    expect(find(typed)).toMatchObject({ merchantId, confidence: 'high' })
+  })
+
+  test('a store that sells no goods is only likely', () => {
+    expect(find('Delta travel bags')).toMatchObject({ merchantId: 'delta' })
+    expect(find('Marriott coffee maker')).toMatchObject({
+      merchantId: 'marriott',
+    })
+    expect(find('Apple Furniture')).toMatchObject({ merchantId: null })
+  })
+})
+
 describe('a name that may be another business is likely, not sure', () => {
   test.each([
     ['Delta College', 'delta'],

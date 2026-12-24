@@ -91,14 +91,14 @@ function lookup(
 }
 
 function fitOf(catalog: Catalog, store: Merchant, rest: string): Fit {
-  const data = catalog.perks?.purchase_words?.other_business
-  if (!data) return 'store'
+  const words = catalog.perks?.purchase_words
+  if (!words?.other_business) return 'store'
   const { overrides, seed } = catalog.merchants
   return longerName(
-    data,
+    { other: words.other_business, extra: words.extra_words },
     store,
     rest,
-    (words) => buildIndex(overrides).get(words) ?? buildIndex(seed).get(words),
+    (text) => buildIndex(overrides).get(text) ?? buildIndex(seed).get(text),
     (m) => [m.name, ...m.aliases].map(normalizeMerchantName),
   )
 }
