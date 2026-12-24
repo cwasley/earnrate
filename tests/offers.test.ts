@@ -7,7 +7,7 @@ import {
   OFFERS_MAY_DIFFER,
   type OfferFilters,
 } from '../src/engine/offers.ts'
-import { formatOffers } from '../src/format/offers.ts'
+import { offersText } from './offer-answer-helpers.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -100,18 +100,14 @@ test('an offer that varies reads as "up to", and every offer says when it was ch
   const varying = card('varies', {
     welcome_offer: { points: 100000, spend: 6000, months: 6, varies: true },
   })
-  const text = formatOffers(
-    compareOffers(
-      { ...catalog, cards: [varying, ...cards] },
-      wallet,
-      filters(),
-      TODAY,
-    ),
-    () => 'points',
-    true,
+  const text = offersText(
+    { ...catalog, cards: [varying, ...cards] },
+    wallet,
+    { only: ['varies', 'points-fee'] },
+    TODAY,
   )
-  expect(text).toMatch(/Up to 100,000 points after \$6,000/)
-  expect(text).toMatch(/^ {4}60,000 points after \$4,000/m)
+  expect(text).toMatch(/Up to 100,000 Cash back after \$6,000/)
+  expect(text).toMatch(/^ {4}60,000 Chase Ultimate Rewards after \$4,000/m)
   expect(text).toMatch(/Public offer as of Oct 1, 2026\. The bonus alone/)
   expect(text).not.toMatch(/may differ/i)
   expect(text.split(OFFERS_MAY_DIFFER).length - 1).toBe(1)

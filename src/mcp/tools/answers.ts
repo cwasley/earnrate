@@ -5,6 +5,7 @@ import {
   DETAILED_UP_TO,
   DETAILS_LEFT_OUT,
   searchDetailIds,
+  wouldUseProblem,
   type CardDetails,
 } from '../../engine/card-details.ts'
 import { acceptanceIn } from '../../engine/evaluate.ts'
@@ -16,7 +17,12 @@ import {
   topOf,
 } from '../../engine/explore.ts'
 import { effectiveMemberships, placedAmong } from '../../engine/memberships.ts'
-import { compareOffers, offerOrder } from '../../engine/offers.ts'
+import {
+  offerAnswer,
+  offerData,
+  shownIds,
+  shownOffers,
+} from '../../engine/offer-answer.ts'
 import { withValuationProfile } from '../../engine/profiles.ts'
 import { noteOnly, placedPurchase, recommend } from '../../engine/recommend.ts'
 import { searchCards } from '../../engine/setup.ts'
@@ -27,18 +33,20 @@ import {
   resolveSpendLines,
   simulateAdditions,
   simulateCatalog,
-  TYPICAL_SPEND_NOTE,
-  typicalSpendLines,
 } from '../../engine/simulate.ts'
+import {
+  rangeForMonthly,
+  spendingAmounts,
+  type SpendingAmounts,
+} from '../../engine/spending-range.ts'
 import {
   ACCEPTANCE_UNCHECKED,
   categoryPhrase,
-  currencyName,
   takesNetworks,
   fromEveryCardText,
 } from '../../engine/text.ts'
-import type { Spending } from '../../engine/renewal.ts'
 import { EMPTY_WALLET } from '../../engine/transient.ts'
+import { spendingNote } from '../../engine/offer-worth-text.ts'
 import { findCatalogCard } from '../../engine/wallet-change.ts'
 import type { MerchantResolution } from '../../engine/types.ts'
 import type { Catalog } from '../../schema/catalog.ts'
@@ -62,7 +70,6 @@ import { ALL_CARDS_NOTE, fail, type Context } from '../context.ts'
 import {
   explorationPhrases,
   OFFER_ANSWER_NOTES,
-  planYearText,
   PROTECTIONS_ON_FILE_NOTE,
   recommendationPhrases,
   sheetPhrases,
@@ -77,6 +84,7 @@ import {
   PaymentInput,
   DateInput,
   Merchant,
+  MonthlySpending,
   settings,
   strictInput,
   type makeInputs,
@@ -144,6 +152,7 @@ const withNote = <T extends { notes: string[] }>(
 })
 
 const TOP = 10
+const EACH_GROUP = 5 // welcome offers shown from each group
 
 // earnrate never reads a country from a place name; the model can.
 const placeRetry = (m: MerchantResolution, country: string, tool: string) =>
@@ -402,32 +411,36 @@ export function registerAnswerTools(
     )
     .optional()
     .describe(
-      'Monthly spending lines the user gave, each a category (grocery.supermarket, dining, gas, other) or a merchant (Amazon, Costco). Optional: without it, typical amounts are used.',
+      'Monthly spending lines the user gave, each a category (grocery.supermarket, dining, gas, other) or a merchant (Amazon, Costco). Optional: they count exactly, in place of `monthlySpending`, and without either, typical amounts are used.',
     )
   type GivenLine = NonNullable<z.infer<typeof SpendingLines>>[number]
 
-  // Spending lines as given, or typical amounts; a string is why they can't
-  // be used.
-  const spendingFrom = (given: GivenLine[]): Spending | string => {
+  // Spending lines as given, else the range a monthly total falls in, else
+  // the typical month; a string is why the lines can't be used.
+  const spendingFrom = (
+    given: GivenLine[],
+    monthly: number | undefined,
+  ): SpendingAmounts | string => {
+    if (given.length === 0)
+      return spendingAmounts(catalog, {
+        range: monthly === undefined ? null : rangeForMonthly(monthly),
+      })
     if (given.some((l) => l.merchant === undefined && l.category === undefined))
       return 'Each spending line needs a merchant or a category.'
-    const lines =
-      given.length === 0
-        ? typicalSpendLines(catalog)
-        : resolveSpendLines(
-            catalog,
-            given.map((l) => ({
-              merchant: l.merchant ?? null,
-              category: l.merchant === undefined ? (l.category ?? null) : null,
-              monthly: l.monthly,
-            })),
-          )
+    const lines = resolveSpendLines(
+      catalog,
+      given.map((l) => ({
+        merchant: l.merchant ?? null,
+        category: l.merchant === undefined ? (l.category ?? null) : null,
+        monthly: l.monthly,
+      })),
+    )
     const unknown = lines.filter((l) => l.merchant.source === 'none')
     if (unknown.length > 0)
       return `earnrate doesn't know ${unknown.map((l) => `"${l.merchant.input}"`).join(', ')}. Give a category for those lines instead.`
     const none = nothingCounted(catalog, lines)
     if (none !== null) return none
-    return { lines, typical: given.length === 0 }
+    return spendingAmounts(catalog, { lines })
   }
 
   server.registerTool(
@@ -435,7 +448,7 @@ export function registerAnswerTools(
     {
       title: 'Compare welcome offers',
       description:
-        "Answers which card to get next, or which has the best sign-up bonus. It ranks cards the user doesn't have by what they'd be worth over the first two years: what each adds to the user's cards (or, with none, earns) on their spending, plus the public welcome (sign-up) bonus in year one if its minimum spend fits in the window, less each year's annual fee. A card that needs a membership the user hasn't given (Verizon Visa) is left out of the ranking and named after it, in `membersOnly`. Each offer also shows the bonus alone (first-year value), year one and year two, and how many weeks of spending the minimum takes. Offers the bank rules out because of a card in the user's wallet, or because of its repeat-bonus rule and the cards the user has had (the wallet's saved card history), are marked likely not eligible, with the month the wait ends when known (eligibleFrom), and listed last; when the rule needs a month the user hasn't given, or the date is only approximate, the offer stays in the ranking and eligibilityNote says so (monthAsk names the card and the month that would settle it); issuers the user can't get cards from (skippedIssuers, or the wallet's saved list) are left out. With `compare`, it compares just the cards the user names (\"Sapphire Preferred or Venture X?\"), held or not, whatever the other filters. Spending is optional (typical amounts otherwise). Each offer's offerHigh line says the highest public offer earnrate has recorded for the card and whether this one is lower; it can miss offers that came and went between checks, so it doesn't show whether an offer is a good deal. It covers only the cards earnrate knows, offers vary by person, and each offer's note gives the bank's eligibility rules: the answer's notes carry these caveats. It gives no application links. The answer is information about card terms, not financial, credit or other professional advice.",
+        "Answers which card to get next, whether a new card is worth it, or which has the best sign-up bonus. Cards the user doesn't have are in two groups, each ranked on its first two years: Worth keeping, and Just for the bonus (it stops paying off after that). When none is worth keeping, the answer says so. A card's two years are what it adds to the user's cards (with none given or saved, to a no-fee 2% card), plus its public welcome (sign-up) bonus, less its fees and any paid membership it needs. A bonus counts when the user's spending reaches its minimum and the bank is likely to give it to them, and not otherwise. Statement credits and free nights aren't counted. The answer is information about card terms, not financial, credit or other professional advice.\n\nEvery input is optional. `monthlySpending` is a rough monthly total, `spending` exact amounts; with neither, the answer uses typical U.S. amounts and says so. `noCardYet` compares with no card at all. With `compare`, it answers for just the cards the user names (\"Sapphire Preferred or Venture X?\"), held or not, whatever the other filters, each with its own verdict.\n\nEach offer gives its group, `then` (the years after the first), `bonusLine` (how long the minimum spend takes, or why the bonus isn't counted) and `feeLine` (when its fee depends on groceries and restaurants). A card the bank likely won't open for the user (`refused`) is listed last as likely not eligible, whatever it's worth. One whose bonus is ruled out by a card they hold or by the bank's repeat-bonus rule (`ineligible`, from the wallet and its saved card history) keeps its group if it's worth it without, and is otherwise listed as likely no bonus. Both give the month the wait ends when known. When the rule needs a month the user hasn't given, eligibilityNote says so and monthAsk names it. Issuers the user can't get cards from (skippedIssuers, or the wallet's saved list) are left out, and a card that needs a membership the user hasn't given (Verizon Visa) is named after the groups, in `membersOnly`. offerHigh is the highest public offer earnrate has recorded for the card; it can miss offers that came and went between checks, so it doesn't show whether an offer is a good deal. It covers only the cards earnrate knows, offers vary by person, and the notes carry these caveats. It gives no application links.",
       inputSchema: strictInput(
         'compare_welcome_offers',
         z.object({
@@ -454,7 +467,14 @@ export function registerAnswerTools(
             ),
           cards: NamedCards,
           memberships: NamedMemberships,
+          monthlySpending: MonthlySpending,
           spending: SpendingLines,
+          noCardYet: z
+            .boolean()
+            .optional()
+            .describe(
+              'true when the user says they have no credit card yet: new cards are then compared with having none, in place of a no-fee 2% card. It changes nothing when cards are named or saved.',
+            ),
           skippedIssuers: SkippedIssuers.optional().describe(
             "Issuers the user says they can't or won't get a new card from (for example Chase, over its 5/24 rule), for this answer. Replaces the saved list.",
           ),
@@ -473,7 +493,7 @@ export function registerAnswerTools(
       if (typeof wallet === 'string') return fail(wallet)
       const { heldCards: _, ...kept } = await ctx.saved()
       const found = wallet ?? { ...EMPTY_WALLET, ...kept }
-      const spending = spendingFrom(args.spending ?? [])
+      const spending = spendingFrom(args.spending ?? [], args.monthlySpending)
       if (typeof spending === 'string') return fail(spending)
       for (const id of args.compare ?? []) {
         const card = findCatalogCard(catalog, id, deps.today())
@@ -485,7 +505,7 @@ export function registerAnswerTools(
       const base = args.skippedIssuers
         ? { ...withMembers, skipped_issuers: args.skippedIssuers }
         : withMembers
-      const comparison = compareOffers(
+      const answer = offerAnswer(
         catalog,
         args.valuation ? withValuationProfile(base, args.valuation) : base,
         {
@@ -497,31 +517,18 @@ export function registerAnswerTools(
         },
         deps.today(),
         spending,
+        args.noCardYet ?? false,
       )
-      const eligible = comparison.offers.filter((o) => o.ineligible === null)
-      const trimmed = {
-        ...comparison,
-        notes: [...comparison.notes, ...OFFER_ANSWER_NOTES],
-        // Offers ruled out by a card the user holds sort last; keep them in
-        // view so the reason shows.
-        offers: comparison.offers.filter(
-          (o, i) => i < TOP || o.ineligible !== null,
-        ),
-        membersOnly: placedAmong(
-          comparison.membersOnly.filter((o) => o.ineligible === null),
-          eligible,
-          TOP,
-          offerOrder,
-        ),
+      const { worth } = answer
+      const noted = {
+        ...answer,
+        worth: { ...worth, notes: [...worth.notes, ...OFFER_ANSWER_NOTES] },
       }
-      const more = comparison.offers.length - trimmed.offers.length
-      const compared = [
-        ...trimmed.offers.map((o) => o.cardId),
-        ...trimmed.membersOnly.map((o) => o.cardId),
-      ]
+      const shown = shownOffers(answer, EACH_GROUP)
       const leaned = ctx.leanedOn(found, [
         ...found.cards.map((c) => c.id),
-        ...compared,
+        ...shownIds(shown),
+        ...shown.membersOnly.map((o) => o.cardId),
       ])
       return {
         content: [
@@ -536,36 +543,16 @@ export function registerAnswerTools(
                 : await ctx.fromCards(args.cards, args, leaned, {
                     history: true,
                   })) +
-              formatOffers(
-                trimmed,
-                (id) => currencyName(catalog, id),
-                true,
-                catalog,
-                (args.cards?.length ?? 0) > 0,
-              ) +
-              (more > 0
-                ? `\nThe top ${String(TOP)} of ${String(comparison.offers.length)} offers${trimmed.offers.length > TOP ? `, plus ${String(trimmed.offers.length - TOP)} likely not eligible` : ''}. Narrow them by kind of card, to cards with no annual fee, or to business cards.\n`
+              formatOffers(noted, shown, catalog, {
+                cardsNamed: (args.cards?.length ?? 0) > 0,
+              }) +
+              (shown.more.keep + shown.more.bonus > 0
+                ? '\nNarrow them by kind of card, to cards with no annual fee, or to business cards.\n'
                 : '') +
               (await ctx.countedValuesLine(args, leaned)),
           },
         ],
-        structuredContent: {
-          ...trimmed,
-          offers: trimmed.offers.map((o) => ({
-            ...o,
-            plan: o.plan && {
-              ...o.plan,
-              yearText: planYearText(o.plan, o.annualFee),
-            },
-          })),
-          membersOnly: trimmed.membersOnly.map((o) => ({
-            cardId: o.cardId,
-            cardName: o.cardName,
-            membership: o.membership,
-            twoYears: o.plan?.twoYears ?? null,
-            firstYearValue: o.firstYearValue,
-          })),
-        },
+        structuredContent: offerData(noted, shown),
       }
     },
   )
@@ -657,10 +644,11 @@ export function registerAnswerTools(
     {
       title: 'Simulate a year of spending',
       description:
-        'Spends monthly amounts for a year across every card earnrate knows, and ranks single cards and two-card pairs by rewards minus annual fees. A card that needs a membership the user hasn\'t given (Verizon Visa; spending at Costco counts as Costco\'s) is left out of singles and pairs and named after them, in `membersOnly`. Spending is optional: without it, typical U.S. household amounts are used and the answer says so. With `cards` (named in the conversation) or compareToWallet (the saved wallet), it ranks the cards that would add the most to those cards instead. It answers "which card fits my spending?" or "is it worth adding a card?". Flights and hotels count each card\'s rate through its own travel site where that earns more; each such line\'s `through` and a note name the site. It leaves out welcome bonuses. The answer is information about card terms, not financial, credit or other professional advice.',
+        'Spends monthly amounts for a year across every card earnrate knows, and ranks single cards and two-card pairs by rewards minus annual fees. A card that needs a membership the user hasn\'t given (Verizon Visa; spending at Costco counts as Costco\'s) is left out of singles and pairs and named after them, in `membersOnly`. Spending is optional: `spending` takes exact amounts and `monthlySpending` a rough total, and without either, typical U.S. household amounts are used and the answer says so. With `cards` (named in the conversation) or compareToWallet (the saved wallet), it ranks the cards that would add the most to those cards instead. It answers "which card fits my spending?" or "is it worth adding a card?". Flights and hotels count each card\'s rate through its own travel site where that earns more; each such line\'s `through` and a note name the site. It leaves out welcome bonuses. The answer is information about card terms, not financial, credit or other professional advice.',
       inputSchema: strictInput(
         'simulate_spending',
         z.object({
+          monthlySpending: MonthlySpending,
           spending: SpendingLines,
           cards: NamedCards,
           compareToWallet: z
@@ -681,11 +669,11 @@ export function registerAnswerTools(
       },
     },
     async (args) => {
-      const given = args.spending ?? []
-      const spending = spendingFrom(given)
+      const spending = spendingFrom(args.spending ?? [], args.monthlySpending)
       if (typeof spending === 'string') return fail(spending)
-      const { lines } = spending
-      const notes = given.length === 0 ? [TYPICAL_SPEND_NOTE] : []
+      const { lines } = spending.middle
+      const assumed = spendingNote(spending)
+      const notes = assumed === null ? [] : [assumed]
       const options = {
         ...settings(args, await ctx.saved()),
         start: deps.today(),
@@ -885,7 +873,7 @@ export function registerAnswerTools(
     'search_cards',
     {
       title: 'Search cards',
-      description: `Finds credit cards in earnrate's catalog by name or issuer, e.g. "sapphire", "amex gold" or "bofa". Returns each card's id (the product id a wallet saves it under), network, annual fee (and any first-year waiver), foreign transaction fee, whether it's already in the wallet, what it needs set up (category picks and their options, memberships, activations and when they open), its yearly spend bonuses, first-year rates, credits (statement credits, and Uber Cash and other credits taken off at checkout) and yearly free nights (valued at their point cap, "up to"), each with the id a saved card's settings use, perks it includes at a store (DashPass: listed with its activate-by date, not given a dollar value), and the points it gives every year with nothing to enroll in. When it finds ${String(DETAILED_UP_TO)} cards or fewer (or more, for the card named exactly, which comes first), also each card's earning rates (with a note on how they're counted where they'd read oddly), its published welcome offer and the highest public offer earnrate has recorded for it (offerHigh), its recent changes and, for a card with an annual fee, whether the fee is worth it: what covers the fee (its credits, its points, what it earns beyond a no-fee 2% card on typical U.S. spending, and a checked bag at the airline's own price), the result ("$136 ahead", "$134 short" or about even), for a points card that comes up short the point value that would cover the fee, and up to three perks it names but doesn't count. That line, as it stands, is the answer to "is the <card> worth it?" or "is its annual fee worth it?". With no query, it lists every card. US cards only. The answer is information about card terms, not financial, credit or other professional advice.`,
+      description: `Finds credit cards in earnrate's catalog by name or issuer, e.g. "sapphire", "amex gold" or "bofa". Returns each card's id (the product id a wallet saves it under), network, annual fee (and any first-year waiver), foreign transaction fee, whether it's already in the wallet, what it needs set up (category picks and their options, memberships, activations and when they open), its yearly spend bonuses, first-year rates, credits (statement credits, and Uber Cash and other credits taken off at checkout) and yearly free nights (valued at their point cap, "up to"), each with the id a saved card's settings use, perks it includes at a store (DashPass: listed with its activate-by date, not given a dollar value), and the points it gives every year with nothing to enroll in. When it finds ${String(DETAILED_UP_TO)} cards or fewer (or more, for the card named exactly, which comes first), also each card's earning rates (with a note on how they're counted where they'd read oddly), its published welcome offer and the highest public offer earnrate has recorded for it (offerHigh), its recent changes and the answer to "is the <card> worth it?" or "is its annual fee worth it?". For a card the user doesn't have, that is \`worth\`: its first two years beside their saved cards, or beside a no-fee 2% card, with its bonus when their spending reaches it, less its fees, and none of its credits unless \`wouldUse\` names them. For a card they hold, it is \`feeWorth\`: a year of what covers the fee, how far ahead or short that leaves it ("$136 ahead", "$134 short" or about even), and up to three perks it names but doesn't count. Either line stands as written. \`monthlySpending\` is optional; without it, the answer uses typical U.S. spending and says so. With no query, it lists every card. US cards only. The answer is information about card terms, not financial, credit or other professional advice.`,
       inputSchema: strictInput(
         'search_cards',
         z.object({
@@ -893,6 +881,13 @@ export function registerAnswerTools(
             .string()
             .optional()
             .describe('Card name or issuer, as the user said it.'),
+          monthlySpending: MonthlySpending,
+          wouldUse: z
+            .array(z.string().min(1))
+            .optional()
+            .describe(
+              "Statement credits and free nights the user says they'd use on a card they don't have, as ids from the card's search result. Only these count toward whether it's worth it. Nothing is saved.",
+            ),
         }),
       ),
       outputSchema: CardSearchSchema,
@@ -903,17 +898,25 @@ export function registerAnswerTools(
         openWorldHint: false,
       },
     },
-    async ({ query }) => {
+    async ({ query, monthlySpending, wouldUse }) => {
       const held = await deps.store.load().catch(() => null)
       const today = deps.today()
       const result = searchCards(catalog, query ?? '', held, today)
-      const details = cardDetails(
-        catalog,
-        searchDetailIds(result),
-        held,
-        today,
-        { valued: true },
-      )
+      const detailed = searchDetailIds(result)
+      const problem = wouldUseProblem(result.cards, detailed, wouldUse ?? [])
+      if (problem !== null) return fail(problem)
+      const details = cardDetails(catalog, detailed, held, today, {
+        valued: true,
+        worth: {
+          spending: spendingAmounts(catalog, {
+            range:
+              monthlySpending === undefined
+                ? null
+                : rangeForMonthly(monthlySpending),
+          }),
+          credits: wouldUse ?? [],
+        },
+      })
       const header = result.exact
         ? ''
         : result.cards.length > 0
@@ -924,6 +927,7 @@ export function registerAnswerTools(
         ...(withoutPointValue(details?.[i]) ?? {
           earning: null,
           feeWorth: null,
+          worth: null,
           changes: null,
           welcomeOffer: null,
           offerHigh: null,

@@ -29,7 +29,7 @@ import { esc } from './site.ts'
 // Where a card page sends "Your cards": /rate, with the card to weigh.
 export const yourCardsHref = (cardId: string) => `/rate#fee=${cardId}`
 
-const YOUR_CARDS = 'Your cards'
+export const YOUR_CARDS = 'Your cards'
 
 // What it earns over its fee: two bars on one scale.
 function barsHtml(v: FeeCheckView): string {
@@ -94,7 +94,15 @@ export function feeCheckViews(
   }))
 }
 
-export function feeWorthSection(ctx: PageContext, card: Card): string {
+// Where links to a card page's fee section land, saved home pages' included.
+export const FEE_ANCHOR = 'annual-fee'
+
+// `anchored` is off inside a section that has the anchor itself.
+export function feeWorthSection(
+  ctx: PageContext,
+  card: Card,
+  anchored = true,
+): string {
   const basis = feeCheckBasis(ctx.catalog, card, ctx.today)
   if (basis === null) return ''
   const views = feeCheckViews(basis)
@@ -120,7 +128,7 @@ export function feeWorthSection(ctx: PageContext, card: Card): string {
           )
           .join('')}</div></div>`
   const counted = views[0]?.view.counted ?? []
-  return `<h2 id="annual-fee">${esc(FEE_CHECK_TITLE)}</h2>
+  return `<h2${anchored ? ` id="${FEE_ANCHOR}"` : ''}>${esc(FEE_CHECK_TITLE)}</h2>
       ${against}
       <div class="fee-check">
       ${each(feeTopHtml)}

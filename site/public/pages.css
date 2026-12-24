@@ -512,6 +512,202 @@ details.fee-more[open] > summary::after {
   display: block;
 }
 
+/* The same for "Is it worth it for you?", by the monthly amount tapped. */
+.worth:has(input[value='under-500']:checked)
+  .fee-level:not([data-level='under-500']),
+.worth:has(input[value='500-to-1000']:checked)
+  .fee-level:not([data-level='500-to-1000']),
+.worth:has(input[value='1000-to-2000']:checked)
+  .fee-level:not([data-level='1000-to-2000']),
+.worth:has(input[value='2000-to-4000']:checked)
+  .fee-level:not([data-level='2000-to-4000']),
+.worth:has(input[value='over-4000']:checked)
+  .fee-level:not([data-level='over-4000']) {
+  display: none;
+}
+.worth:has(input[value='under-500']:checked) .fee-level[data-level='under-500'],
+.worth:has(input[value='500-to-1000']:checked)
+  .fee-level[data-level='500-to-1000'],
+.worth:has(input[value='1000-to-2000']:checked)
+  .fee-level[data-level='1000-to-2000'],
+.worth:has(input[value='2000-to-4000']:checked)
+  .fee-level[data-level='2000-to-4000'],
+.worth:has(input[value='over-4000']:checked)
+  .fee-level[data-level='over-4000'] {
+  display: revert;
+}
+
+/* "Is it worth it for you?" for a card the visitor doesn't have: the answer,
+   its two-year amount, then the fee section's bars. */
+.worth-title {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.worth-title[data-verdict='keep'] {
+  color: var(--good);
+}
+.worth-amount {
+  color: var(--muted);
+  font-size: 15px;
+}
+.worth-amount strong {
+  color: var(--accent);
+  font-size: 28px;
+  line-height: 1.25;
+}
+.fee-check .worth-assumes {
+  font-size: 15px;
+  font-weight: 600;
+}
+[data-part='bonus'] {
+  background: var(--accent);
+}
+.worth .fee-bar {
+  gap: 2px;
+}
+.worth-years {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.worth-years dt {
+  color: var(--muted);
+  font-size: 15px;
+}
+.worth-years dd {
+  margin: 0;
+  font-weight: 600;
+}
+.worth-offer {
+  margin-top: 12px;
+}
+.fee-check .worth-spent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.worth-spent strong {
+  font-weight: 600;
+}
+.worth-spent span {
+  color: var(--muted);
+  font-size: 15px;
+}
+.worth-refused {
+  color: var(--weak);
+}
+.worth-spend [data-said] {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  justify-content: space-between;
+}
+.worth-spend [hidden] {
+  display: none;
+}
+.worth-spend .fee-level {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 400;
+}
+.worth-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+.worth-ranges label {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.worth-ranges label:has(input:checked) {
+  background: var(--accent);
+  color: var(--surface);
+}
+.worth-ranges label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.worth-ranges input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* Its credits, none counted until ticked. */
+.worth-credits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(8em, 100%), 1fr));
+  gap: 8px;
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.worth-credits li {
+  display: flex;
+}
+.worth-credits button {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 60px;
+  padding: 8px 30px 8px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: break-word;
+  cursor: pointer;
+}
+.worth-credits strong {
+  color: var(--accent);
+}
+.worth-credits button[aria-pressed='true'] {
+  border-color: var(--good);
+}
+.worth-credits i {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: none;
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--good);
+  color: var(--surface);
+}
+.worth-credits button[aria-pressed='true'] i {
+  display: block;
+}
+.worth-credits svg {
+  display: block;
+}
+
 /* A page's next step: one button and, beside it, a plain link. */
 .actions {
   display: flex;

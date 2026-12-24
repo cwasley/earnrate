@@ -1,3 +1,4 @@
+import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { CheckedBy } from '../schema/checks.ts'
 import { offerChecked, offerCheckedOn } from './checked.ts'
@@ -12,8 +13,10 @@ import {
   directBookingListText,
   simulateAdditions,
   typicalSpendLines,
+  type Addition,
   type AdditionsRun,
   type MembersOnly,
+  type WalletWhatIf,
 } from './simulate.ts'
 import { missingMembership, paidMemberships } from './memberships.ts'
 import { bonusEligibility, type MonthAsk } from './repeat-bonus.ts'
@@ -208,6 +211,8 @@ export const OFFERS_MAY_DIFFER =
 export const APPLYING_AFFECTS_CREDIT =
   'Applying can affect your credit score, and approval is up to the bank.'
 
+export const RANKED_LEAD = 'Ranked on the first two years together'
+
 // The one line about paying a big bill by card that no issuer's terms give.
 export const CARD_SURCHARGE_NOTE =
   "Some vendors add a surcharge for paying by card, or don't take every card, so ask before you pay: a 3% surcharge can cancel much of a bonus."
@@ -304,9 +309,9 @@ export const offerOrder = (a: OfferSummary, b: OfferSummary) =>
   b.firstYearValue - a.firstYearValue ||
   a.cardId.localeCompare(b.cardId)
 
-const WEEKS_A_MONTH = 52 / 12
+export const WEEKS_A_MONTH = 52 / 12
 
-function minimumSpend(
+export function minimumSpend(
   spend: number,
   months: number,
   monthly: number,
@@ -317,6 +322,39 @@ function minimumSpend(
   return {
     reachable: monthly * months >= spend,
     weeks: Number.isFinite(weeks) ? weeks : 0,
+  }
+}
+
+// A card's two years from what it adds a year (AdditionsRun.tried): its bonus
+// counts when `minimum` is null or reachable.
+export function offerPlan(
+  card: Card,
+  bonusValue: number, // dollars
+  minimum: OfferPlan['minimumSpend'],
+  tried: {
+    addition: Pick<Addition, 'extraRewards' | 'annualFee' | 'simulation'>
+    direct: Pick<WalletWhatIf['direct'][number], 'simulation'> | null
+  },
+): OfferPlan {
+  const { addition, direct } = tried
+  const reached = minimum === null || minimum.reachable
+  // Yearly points come after each anniversary, so not in year one.
+  const anniversary = (direct?.simulation ?? addition.simulation).yearlyPoints
+    .filter((y) => y.cardId === card.id)
+    .reduce((sum, y) => sum + y.value, 0)
+  const yearOne = roundCents(
+    addition.extraRewards -
+      anniversary +
+      (reached ? bonusValue : 0) -
+      (card.first_year_fee ?? card.annual_fee ?? 0),
+  )
+  const yearTwo = roundCents(addition.extraRewards - addition.annualFee)
+  return {
+    extraRewards: addition.extraRewards,
+    minimumSpend: minimum,
+    yearOne,
+    yearTwo,
+    twoYears: roundCents(yearOne + yearTwo),
   }
 }
 
@@ -412,29 +450,10 @@ export function compareOffers(
     const addition = added.get(card.id)
     const minimum = minimumSpend(offer.spend, offer.months, monthly)
     const plan: OfferPlan | null = addition
-      ? (() => {
-          const reached = minimum === null || minimum.reachable
-          // Yearly points come after each anniversary, so not in year one.
-          const anniversary = (
-            bookedDirect.get(card.id)?.simulation ?? addition.simulation
-          ).yearlyPoints
-            .filter((y) => y.cardId === card.id)
-            .reduce((sum, y) => sum + y.value, 0)
-          const yearOne = roundCents(
-            addition.extraRewards -
-              anniversary +
-              (reached ? value : 0) -
-              (firstYearFee ?? 0),
-          )
-          const yearTwo = roundCents(addition.extraRewards - addition.annualFee)
-          return {
-            extraRewards: addition.extraRewards,
-            minimumSpend: minimum,
-            yearOne,
-            yearTwo,
-            twoYears: roundCents(yearOne + yearTwo),
-          }
-        })()
+      ? offerPlan(card, value, minimum, {
+          addition,
+          direct: bookedDirect.get(card.id) ?? null,
+        })
       : null
     const brandOnly =
       offer.points === undefined
@@ -500,7 +519,7 @@ export function compareOffers(
       : `Compares only the cards you named: ${listed(only.map(cardName))}.`,
     `Each offer is the public one on the bank's page on the date shown; earnrate checks them twice a week. Its history line is the highest public offer earnrate has recorded for the card. That misses offers that came and went between checks, and offers sent to people directly. ${OFFERS_MAY_DIFFER} Banks also limit who can get a bonus: each card's note says how, and cards you have or had are checked against the bank's repeat-bonus rule.`,
     APPLYING_AFFECTS_CREDIT,
-    `Ranked on the first two years together: what each card ${wallet.cards.length > 0 ? 'adds to your cards' : 'earns'} on ${spending.typical ? 'typical U.S. spending' : 'your spending'}${wallet.cards.length > 0 ? ' (it takes the purchases where it earns more)' : ''}, plus the welcome bonus in year one if the minimum spend fits in the window with all your spending on it, less each year's annual fee. Year one counts the card at its standard rates${offers.some((o) => (catalog.cards.find((c) => c.id === o.cardId)?.yearly_points.length ?? 0) > 0) ? ', and points a card gives every year from year two, after its first anniversary' : ''}.`,
+    `${RANKED_LEAD}: what each card ${wallet.cards.length > 0 ? 'adds to your cards' : 'earns'} on ${spending.typical ? 'typical U.S. spending' : 'your spending'}${wallet.cards.length > 0 ? ' (it takes the purchases where it earns more)' : ''}, plus the welcome bonus in year one if the minimum spend fits in the window with all your spending on it, less each year's annual fee. Year one counts the card at its standard rates${offers.some((o) => (catalog.cards.find((c) => c.id === o.cardId)?.yearly_points.length ?? 0) > 0) ? ', and points a card gives every year from year two, after its first anniversary' : ''}.`,
     "First-year value is the bonus alone at your point values, less the first year's fee.",
     ...linesCountSitesText(
       countedLines(catalog, spending.lines)

@@ -11,6 +11,8 @@
   "include": [
     "app",
     "bills",
+    "cards",
+    "cards.config.ts",
     "check-selectors.ts",
     "check-statement.ts",
     "check-who-pays.ts",

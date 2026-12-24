@@ -11,8 +11,12 @@ type Result = {
   isError?: boolean
 }
 
-async function call(name: string, args: Record<string, unknown>) {
-  const client = await connect(await walletCopy('version: 1\ncards: []\n'))
+async function call(
+  name: string,
+  args: Record<string, unknown>,
+  wallet = 'version: 1\ncards: []\n',
+) {
+  const client = await connect(await walletCopy(wallet))
   const result = (await client.callTool({ name, arguments: args })) as Result
   expect(result.isError ?? false, JSON.stringify(result.content)).toBe(false)
   const text = (result.content as { text: string }[])
@@ -144,9 +148,11 @@ describe('a phrase beside each signed figure in structured content', () => {
   })
 
   test('search_cards: feeWorth headline', async () => {
-    const { out, text } = await call('search_cards', {
-      query: 'amex gold',
-    })
+    const { out, text } = await call(
+      'search_cards',
+      { query: 'amex gold' },
+      'cards:\n  - id: amex-gold\n',
+    )
     const worth = (
       out.cards as { feeWorth: { headline: string; result: string } | null }[]
     )[0]?.feeWorth
