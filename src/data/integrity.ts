@@ -778,23 +778,25 @@ function purchaseWordProblems(
     if (!catalog.categories.some((k) => k.id === c))
       problems.push(`perks purchase_words sold_in: unknown category '${c}'`)
   const other = words.other_business
-  for (const c of other?.kinds.flatMap((k) => k.stores ?? []) ?? [])
-    if (!catalog.categories.some((k) => k.id === c))
-      problems.push(
-        `perks purchase_words other_business: unknown category '${c}'`,
-      )
-  const named = other?.kinds.flatMap((k) => k.words) ?? []
-  for (const w of new Set(named))
-    if (named.filter((n) => n === w).length > 1)
-      problems.push(`perks purchase_words other_business: '${w}' listed twice`)
-  stores('perks purchase_words other_business', [
-    ...(other?.sellers ?? []),
-    ...(other?.kinds.flatMap((k) => k.also ?? []) ?? []),
-  ])
   const extra = words.extra_words
-  for (const c of [...(extra?.goods_stores ?? []), ...(extra?.located ?? [])])
-    if (!catalog.categories.some((k) => k.id === c))
-      problems.push(`perks purchase_words extra_words: unknown category '${c}'`)
+  for (const [list, categories] of [
+    [
+      'other_business',
+      [
+        ...(other?.counters ?? []),
+        ...(other?.also_kept ?? []),
+        ...(other?.kinds.flatMap((k) => k.stores ?? []) ?? []),
+      ],
+    ],
+    [
+      'extra_words',
+      [...(extra?.goods_stores ?? []), ...(extra?.located ?? [])],
+    ],
+  ] as const)
+    for (const c of categories)
+      if (!catalog.categories.some((k) => k.id === c))
+        problems.push(`perks purchase_words ${list}: unknown category '${c}'`)
+  stores('perks purchase_words other_business', other?.sellers ?? [])
   const seen = new Set<string>()
   for (const t of words.gift_cards.terms) {
     const key = [t.card, t.rule, t.credit, t.stores?.join()]

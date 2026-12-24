@@ -3,7 +3,10 @@ import { loadCatalog } from '../../src/data/load.ts'
 import { recommend } from '../../src/engine/recommend.ts'
 import { formatRecommendation } from '../../src/format/recommendation.ts'
 import { resolveLine } from '../../src/import/analyze.ts'
-import { resolvePlace } from '../../src/merchants/resolve.ts'
+import {
+  normalizeMerchantName,
+  resolvePlace,
+} from '../../src/merchants/resolve.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
 import { purchase, TODAY } from './fixtures.ts'
 
@@ -18,40 +21,21 @@ const line = (description: string) =>
     category: null,
   }).known
 
-describe("another business whose name starts with a store's", () => {
+describe('another business where the store could never have it', () => {
   test.each([
-    'Apple Valley Plumbing',
-    'Shell Vacations Club',
     'Six Flags Dental',
-    'Costco Family Dentistry',
-    'Apple Valley Dental Group',
-    'Apple Valley Community Church',
-    'APPLE VALLEY PLUMBING 760-555-0100 CA',
-    'Apple Tree Preschool',
-    'Apple Hardware',
-    'Shell Beach Realty',
-    'Shell Beach Inn',
-    'Shell Island Resort',
-    'Target Pest Control',
-    'Target Roofing LLC',
     'Delta Pizza',
     'Delta Community Credit Union',
     'Delta Auto Body',
-    'United Heating and Cooling',
-    'United Funeral Home',
-    'Marathon Physical Therapy',
-    'Sprouts Child Care',
-    'Gap Insurance',
     'Delta Insurance Agency',
     'Delta Motel',
-    'Express Pizza',
-    'Express Dry Cleaners',
+    'United Heating and Cooling',
+    'United Funeral Home',
     'Enterprise Law Group',
     'Chipotle Family Dentistry',
     'Hilton Chiropractic',
     'Starbucks Tax Service',
     'Marriott Plumbing Supply',
-    'Whole Foods Veterinary Clinic',
     'Subway Tattoo',
   ])('%s is unknown', (typed) => {
     expect(find(typed)).toMatchObject({
@@ -69,8 +53,8 @@ describe("another business whose name starts with a store's", () => {
       WalletSchema.parse({
         cards: [{ id: 'apple-card' }, { id: 'amex-gold' }],
       }),
-      purchase('Costco Family Dentistry', { amount: 100 }),
-      find('Costco Family Dentistry'),
+      purchase('Six Flags Dental', { amount: 100 }),
+      find('Six Flags Dental'),
       { today: TODAY },
     )
     expect(decision).toMatchObject({
@@ -81,13 +65,92 @@ describe("another business whose name starts with a store's", () => {
   })
 })
 
+describe('a store that sells goods is never unknown for a kind of business', () => {
+  test.each([
+    ['Home Depot grill', 'home-depot'],
+    ["Lowe's grill", 'lowes'],
+    ['Best Buy grill', 'best-buy'],
+    ['Ace Hardware grill', 'ace-hardware'],
+    ['Walmart BBQ grill', 'walmart'],
+    ['Target BBQ grill', 'target'],
+    ['Walmart BBQ sauce', 'walmart'],
+    ['Costco BBQ', 'costco'],
+    ['Walmart ramen', 'walmart'],
+    ['Target ramen', 'target'],
+    ['Costco ramen', 'costco'],
+    ['Amazon ramen', 'amazon'],
+    ['Costco gym equipment', 'costco'],
+    ['Amazon gym equipment', 'amazon'],
+    ['Target gym equipment', 'target'],
+    ['Walmart gym equipment', 'walmart'],
+    ['Nike gym shoes', 'nike'],
+    ['Best Buy massage gun', 'best-buy'],
+    ['Staples accounting software', 'staples'],
+    ['Amazon law books', 'amazon'],
+    ['The UPS Store Notary', 'ups'],
+    ['Staples Notary', 'staples'],
+    ['PetSmart Pharmacy', 'petsmart'],
+    ['Petco Pharmacy', 'petco'],
+    ['PetSmart Doggie Day Care', 'petsmart'],
+    ['Walmart Vet Clinic', 'walmart'],
+    ['U-Haul Self Storage', 'u-haul'],
+    ['IKEA Bistro', 'ikea'],
+    ["Buc-ee's BBQ", 'buc-ees'],
+    ['American Girl Doll Hair Salon', 'american-girl'],
+    ['Dollar General pharmacy', 'dollar-general'],
+    ['SHELL OIL BALLSTON SPA NY', 'shell'],
+    ['CHEVRON CHURCH ROCK NM', 'chevron'],
+    ['STARBUCKS CHURCH ROCK NM', 'starbucks'],
+  ])('%s', (typed, merchantId) => {
+    expect(find(typed)).toMatchObject({ merchantId })
+    expect(find(typed).confidence).not.toBe('low')
+    expect(line(typed).merchantId).toBe(merchantId)
+  })
+
+  test('the card and rate are the store’s own', () => {
+    const wallet = WalletSchema.parse({
+      cards: [
+        { id: 'chase-sapphire-reserve' },
+        { id: 'bank-of-america-customized-cash-rewards' },
+      ],
+    })
+    const pick = (typed: string) =>
+      recommend(
+        catalog,
+        wallet,
+        purchase(typed, { amount: 100 }),
+        find(typed),
+        { today: TODAY },
+      ).decision
+    expect(pick('Costco gym equipment')).toMatchObject({
+      cardId: pick('Costco')?.cardId,
+      effectiveReturnPct: pick('Costco')?.effectiveReturnPct,
+      confidence: 'medium',
+    })
+  })
+
+  // No kind of business may do it, whatever is added to the list.
+  test('every kind of business, at one of each kind of such store', () => {
+    const words = catalog.perks?.purchase_words
+    const kinds = words?.other_business?.kinds.flatMap((k) => k.words) ?? []
+    const stores = [
+      ...(words?.extra_words?.goods_stores ?? []),
+      ...(words?.other_business?.also_kept ?? []),
+    ].flatMap((c) => catalog.merchants.seed.find((m) => m.category === c) ?? [])
+    expect(kinds.length).toBeGreaterThan(200)
+    expect(stores.length).toBeGreaterThan(12)
+    const lost = stores.flatMap((s) =>
+      kinds
+        .map((k) => `${s.name} ${k}`)
+        .filter((typed) => find(typed).source === 'none'),
+    )
+    expect(lost).toEqual([])
+  })
+})
+
 describe('a store and something bought there is still that store', () => {
   test.each([
     ['Best Buy coffee maker', 'best-buy'],
-    ['Best Buy furniture', 'best-buy'],
-    ['Best Buy laundry', 'best-buy'],
-    ['Best Buy air conditioning', 'best-buy'],
-    ['Best Buy insurance', 'best-buy'],
     ['Target church candles', 'target'],
     ['Target school supplies', 'target'],
     ['Walmart college dorm stuff', 'walmart'],
@@ -106,10 +169,9 @@ describe('a store and something bought there is still that store', () => {
     expect(find(typed)).toMatchObject({ merchantId, confidence: 'high' })
   })
 
-  test('goods never make it another store, and a kind of business still does', () => {
+  test('goods never make it another store', () => {
     expect(find('Delta travel bags').merchantId).toBe('delta')
     expect(find('Marriott coffee maker').merchantId).toBe('marriott')
-    expect(find('Apple Furniture').merchantId).toBeNull()
   })
 })
 
@@ -118,6 +180,17 @@ describe('a name that may be another business is likely, not sure', () => {
     ['Delta College', 'delta'],
     ['Shell University Hospital', 'shell'],
     ['Apple Market', 'apple-store'],
+    ['Apple Furniture', 'apple-store'],
+    ['Apple Valley Plumbing', 'apple-store'],
+    ['APPLE VALLEY PLUMBING 760-555-0100 CA', 'apple-store'],
+    ['Costco Family Dentistry', 'costco'],
+    ['Express Dry Cleaners', 'express'],
+    ['Gap Insurance', 'gap'],
+    ['Shell Beach Realty', 'shell'],
+    ['Shell Vacations Club', 'shell'],
+    ['Target Roofing LLC', 'target'],
+    ['Whole Foods Veterinary Clinic', 'whole-foods'],
+    ['Best Buy furniture', 'best-buy'],
     ['Shell Trading Company', 'shell'],
     ['Delta Faucet', 'delta'],
     ['Delta Electronics', 'delta'],
@@ -179,6 +252,8 @@ describe('words that only say where, how or what are still a sure answer', () =>
     ['TARGET GLENVIEW IL', 'target'],
     ['TARGET BAR HARBOR ME', 'target'],
     ['starbucks times square', 'starbucks'],
+    ['SHELL FOOD MART', 'shell'],
+    ['UPS FREIGHT', 'ups'],
     ['Starbucks Pike Place', 'starbucks'],
     ['Starbucks 123 Main St', 'starbucks'],
     ['Starbucks Old Church Rd', 'starbucks'],

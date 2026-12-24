@@ -3216,844 +3216,206 @@ purchase_words:
         - url: https://www.target.com/circlecard
           quote: 'Save at any in-store Starbucks location.'
   # Words after a store's name that name a kind of business: "Six Flags
-  # Dental" isn't Six Flags. `stores` are the kinds of store that have that
-  # business or sell its goods themselves ("Walmart Pharmacy" is Walmart); a
-  # store whose own name has the word always does. With `unsure`, the words
-  # are as often where a store is, so it stands, less surely. `places` are
-  # towns and stops with such a word in their name, `also` single stores that
-  # sell it though their kind doesn't, `streets` the words that
-  # make the one before them an address, and `sellers` the merchants that put
-  # another business's name after their own. Add a kind of business here,
-  # never one company's name: a company goes in data/merchants.
+  # Dental" isn't Six Flags. A store that sells goods (`goods_stores`, below)
+  # or `also_kept` can have nearly any counter or thing, so there such a word
+  # only makes the name likely; anywhere else it makes the name unknown, or
+  # with `unsure`, likely. It costs nothing at the `stores` that are that
+  # business or have it themselves, at a `counters` store for a kind marked
+  # `counter` ("Walmart Pharmacy"), or at a store with the word in its name.
+  # `streets` make the word before them an address, `towns` are such words
+  # that end a town's name before a state, and `sellers` put another
+  # business's name after their own. Add a kind of business here, never one
+  # company's name: a company goes in data/merchants.
   other_business:
+    counters: >-
+      superstore, warehouse_club, grocery, drugstore, online_retail,
+      military_base
+    also_kept: gas, liquor_store, shipping, software
     kinds:
+      # Never a store, a restaurant or a trip
+      - words: >-
+          funeral, funeral home, mortuary, cremation, cemetery, realty, realtor,
+          realtors, real estate, properties, property management, condominiums,
+          title company, law, law firm, law office, law offices, attorney,
+          attorneys, lawyers, legal services, bail bonds, notary, pawn, church,
+          churches, ministries, fellowship, synagogue, mosque,
+          chamber of commerce, historical society, fire department,
+          police department, water district, homeowners association, tattoo
       # Health
-      - words:
-          [
-            dental,
-            dental group,
-            dentist,
-            dentists,
-            dentistry,
-            orthodontics,
-            orthodontist,
-            orthodontists,
-            endodontics,
-            periodontics,
-            oral surgery,
-          ]
-        stores: [medical, insurance]
-      - words:
-          [
-            chiropractic,
-            chiropractor,
-            dermatology,
-            pediatrics,
-            podiatry,
-            cardiology,
-            physical therapy,
-            acupuncture,
-            psychiatry,
-            psychology,
-            counseling,
-            medical group,
-            family medicine,
-            surgery center,
-            home care,
-            home health,
-            hospice,
-            assisted living,
-            senior living,
-          ]
-        stores: [medical]
-      - words: [clinic, urgent care, medical supply]
-        stores:
-          [
-            medical,
-            pet_store,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words: [optometry, optical, eye care, eyecare, vision center]
-        stores:
-          [
-            medical,
-            department_store,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words:
-          [
-            veterinary,
-            veterinarian,
-            vet clinic,
-            animal hospital,
-            animal clinic,
-            pet hospital,
-            pet clinic,
-            kennel,
-            kennels,
-          ]
-        stores: [pet_store]
-      - words: [grooming, pet grooming]
-        stores: [pet_store, salons, superstore]
-      - words: [pharmacy, drug, drugs, drug store, apothecary]
-        stores:
-          [
-            insurance,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words: [funeral, funeral home, mortuary, cremation, cemetery]
-      # Trades and home services
-      - words:
-          [
-            plumbing,
-            plumber,
-            plumbers,
-            hvac,
-            heating and air,
-            heating and cooling,
-            electrician,
-            electricians,
-            roofing,
-            roofers,
-            landscaping,
-            lawn care,
-            tree service,
-            pest control,
-            exterminating,
-            painters,
-            remodeling,
-            construction,
-            contractors,
-            contracting,
-            builders,
-            excavating,
-            paving,
-            masonry,
-            drywall,
-            locksmith,
-            welding,
-            handyman,
-            janitorial,
-            cleaning service,
-            cleaning services,
-            carpet cleaning,
-            upholstery,
-            septic,
-            pool service,
-            pool supply,
-          ]
-        stores: [home_improvement]
-      - words: [electric, solar, heating, air conditioning]
-        also: [best-buy]
-        stores:
-          [
-            home_improvement,
-            utilities,
-            gas,
-            ev_charging,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words:
-          [
-            cleaning,
-            laundry,
-            painting,
-            concrete,
-            electrical,
-            fencing,
-            garage doors,
-            moving,
-          ]
-        also: [best-buy]
-        stores:
-          [
-            home_improvement,
-            gas,
-            travel.car_rental,
-            other,
-            travel.hotels,
-            travel.cruise,
-            travel.campgrounds,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words: [cleaning fee]
-        stores: [travel]
-      - words: [cleaners, dry cleaners, dry cleaning, laundromat]
-        stores: [grocery, travel.hotels, military_base]
-      - words: [movers]
-        stores: [travel.car_rental, other]
-      - words: [self storage, mini storage]
-      - words: [flooring, carpet, carpets, cabinets, hardware, lumber]
-        stores:
-          [
-            home_improvement,
-            furniture,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words: [rental, rentals]
-        stores:
-          [
-            travel,
-            transit,
-            home_improvement,
-            sporting_goods,
-            gas,
-            other,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      # Cars
-      - words:
-          [
-            auto body,
-            collision,
-            towing,
-            auto sales,
-            used cars,
-            transmission,
-            transmissions,
-            motors,
-          ]
-        stores: [travel.car_rental, insurance, membership_orgs, gas]
-      - words:
-          [
-            auto repair,
-            auto service,
-            auto care,
-            auto center,
-            auto glass,
-            auto parts,
-            tire,
-            tires,
-            car wash,
-          ]
-        stores:
-          [
-            gas,
-            convenience_store,
-            home_improvement,
-            membership_orgs,
-            other,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words: [limo, limousine]
-        stores: [travel, transit]
-      # Money, law and property
-      - words:
-          [
-            realty,
-            realtor,
-            realtors,
-            real estate,
-            properties,
-            property management,
-            condominiums,
-            title company,
-          ]
-      - words: [apartments, condo, condos]
-        also: [airbnb, vrbo, expedia, booking-com, hotels-com]
-      - words:
-          [
-            law,
-            law firm,
-            law office,
-            law offices,
-            attorney,
-            attorneys,
-            lawyers,
-            legal services,
-            bail bonds,
-            notary,
-          ]
-      - words:
-          [
-            credit union,
-            loans,
-            lending,
-            mortgage,
-            wealth management,
-            accounting,
-            bookkeeping,
-            cpa,
-            tax preparation,
-            tax service,
-            tax services,
-            payroll,
-            pawn,
-          ]
-        stores: [software, insurance, warehouse_club]
-      - words: [insurance]
-        also: [amazon, best-buy, kroger]
-        stores:
-          [
-            insurance,
-            membership_orgs,
-            warehouse_club,
-            superstore,
-            pet_store,
-            phone,
-            travel,
-            transit,
-            shipping,
-          ]
-      - words: [insurance agency]
-        stores: [insurance, membership_orgs, warehouse_club]
-      # Work for other businesses
-      - words:
-          [
-            consulting,
-            consultants,
-            staffing,
-            logistics,
-            trucking,
-            engineering,
-            architects,
-            manufacturing,
-            machine shop,
-            marketing,
-            photography,
-          ]
-        stores: [shipping, online_advertising, software]
-      - words: [print shop, printing]
-        stores:
-          [
-            office_supply,
-            shipping,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      # Community
-      - words: [church, churches, ministries, fellowship, synagogue, mosque]
-      - words:
-          [
-            elementary,
-            elementary school,
-            preschool,
-            daycare,
-            day care,
-            child care,
-            childcare,
-            montessori,
-            kindergarten,
-            driving school,
-            tutoring,
-            school district,
-          ]
-        stores: [education, fitness]
-      - words:
-          [
-            chamber of commerce,
-            historical society,
-            fire department,
-            police department,
-            water district,
-            homeowners association,
-          ]
-      # Places to stay and travel. A restaurant in a hotel often names it.
-      - words: [hotel, hotels, resort, resorts, casino]
-        stores:
-          [
-            travel,
-            entertainment,
-            dining,
-            pet_store,
-            department_store,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words:
-          [motel, inn, lodge, hostel, bed and breakfast, campground, rv park]
-        also: [airbnb, vrbo, expedia, booking-com, hotels-com]
-        stores:
-          [
-            travel.hotels,
-            travel.cruise,
-            travel.campgrounds,
-            entertainment,
-            sporting_goods,
-            military_base,
-          ]
-      - words:
-          [
-            vacations,
-            vacation club,
-            vacation rental,
-            vacation rentals,
-            timeshare,
-          ]
-        stores:
-          [
-            travel,
-            entertainment,
-            transit,
-            membership_orgs,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words: [travel, travel agency, tours]
-        stores:
-          [
-            travel,
-            transit,
-            entertainment,
-            gas,
-            membership_orgs,
-            sporting_goods,
-            department_store,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      # Looks and fitness
-      - words:
-          [
-            salon,
-            hair salon,
-            hair studio,
-            nail salon,
-            beauty salon,
-            nails,
-            barber,
-            barbers,
-            barbershop,
-            barber shop,
-            tanning,
-            waxing,
-            massage,
-            spa,
-          ]
-        stores:
-          [
-            salons,
-            cosmetics,
-            fitness,
-            department_store,
-            pet_store,
-            travel.hotels,
-            travel.cruise,
-            travel.campgrounds,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words: [tattoo]
-      - words: [yoga, pilates]
-        stores:
-          [
-            fitness,
-            travel.hotels,
-            clothing,
-            department_store,
-            sporting_goods,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words:
-          [
-            gym,
-            crossfit,
-            karate,
-            martial arts,
-            gymnastics,
-            dance studio,
-            dance academy,
-          ]
-        stores: [fitness, travel.hotels]
-      - words: [golf club, golf course, country club, bowling]
-        stores: [golf, entertainment, sporting_goods, travel.hotels]
+      - words: >-
+          dental, dental group, dentist, dentists, dentistry, orthodontics,
+          orthodontist, orthodontists, endodontics, periodontics, oral surgery,
+          chiropractic, chiropractor, dermatology, pediatrics, podiatry,
+          cardiology, physical therapy, acupuncture, psychiatry, psychology,
+          counseling, medical group, family medicine, surgery center, home care,
+          home health, hospice, assisted living, senior living
+        stores: medical, insurance
+      - words: >-
+          clinic, urgent care, medical supply, optometry, optical, eye care,
+          eyecare, vision center
+        stores: medical, department_store, pet_store
+        counter: true
+      - words: pharmacy, drug, drugs, drug store, apothecary
+        stores: insurance, pet_store
+        counter: true
+      - words: >-
+          veterinary, veterinarian, vet clinic, animal hospital, animal clinic,
+          pet hospital, pet clinic, kennel, kennels, grooming, pet grooming
+        stores: pet_store, salons
+      # Trades, homes and cars
+      - words: >-
+          plumbing, plumber, plumbers, hvac, heating and air,
+          heating and cooling, electrician, electricians, roofing, roofers,
+          landscaping, lawn care, tree service, pest control, exterminating,
+          painters, remodeling, construction, contractors, contracting,
+          builders, excavating, paving, masonry, drywall, locksmith, welding,
+          handyman, janitorial, cleaning service, cleaning services,
+          carpet cleaning, upholstery, septic, pool service, pool supply
+        stores: home_improvement
+      - words: electric, electrical, solar, heating, air conditioning
+        stores: home_improvement, utilities, gas, ev_charging
+        counter: true
+      - words: >-
+          cleaning, laundry, cleaners, dry cleaners, dry cleaning, laundromat
+        stores: >-
+          home_improvement, gas, other, travel.hotels, travel.cruise,
+          travel.campgrounds
+        counter: true
+      - words: cleaning fee
+        stores: travel
+      - words: >-
+          painting, concrete, fencing, garage doors, flooring, carpet, carpets,
+          cabinets, hardware, lumber
+        stores: home_improvement, furniture
+        counter: true
+      - words: moving, movers, self storage, mini storage
+        stores: home_improvement, shipping, other, travel.car_rental
+      - words: rental, rentals
+        stores: >-
+          home_improvement, sporting_goods, gas, other, travel, transit,
+          entertainment, movie_theaters
+        counter: true
+      - words: >-
+          auto repair, auto service, auto care, auto center, auto glass,
+          auto parts, tire, tires, car wash
+        stores: gas, convenience_store, home_improvement, other, membership_orgs
+        counter: true
+      - words: >-
+          auto body, collision, towing, auto sales, used cars, transmission,
+          transmissions, motors
+        stores: gas, insurance, membership_orgs, travel.car_rental
+      - words: limo, limousine
+        stores: travel, transit
+      # Money and work for other businesses
+      - words: >-
+          credit union, loans, lending, mortgage, wealth management, accounting,
+          bookkeeping, cpa, tax preparation, tax service, tax services, payroll,
+          consulting, consultants, staffing, logistics, trucking, engineering,
+          architects, manufacturing, machine shop, marketing, photography
+        stores: software, insurance, shipping, online_advertising
+      - words: insurance
+        stores: >-
+          insurance, membership_orgs, pet_store, phone, shipping, travel,
+          transit
+        counter: true
+      - words: insurance agency
+        stores: insurance, membership_orgs
+      - words: print shop, printing
+        stores: office_supply, shipping
+        counter: true
+      # Schools, looks and fitness
+      - words: >-
+          elementary, elementary school, preschool, daycare, day care,
+          child care, childcare, montessori, kindergarten, driving school,
+          tutoring, school district
+        stores: education, fitness
+      - words: >-
+          salon, hair salon, hair studio, nail salon, beauty salon, nails,
+          barber, barbers, barbershop, barber shop, tanning, waxing, massage,
+          spa
+        stores: >-
+          salons, cosmetics, fitness, department_store, pet_store,
+          travel.hotels, travel.cruise, travel.campgrounds
+        counter: true
+      - words: >-
+          gym, crossfit, yoga, pilates, karate, martial arts, gymnastics,
+          dance studio, dance academy
+        stores: fitness, clothing, sporting_goods, travel.hotels, travel.cruise
+      - words: golf club, golf course, country club, bowling
+        stores: golf, entertainment, sporting_goods, travel.hotels
+      # Places to stay and travel. A restaurant or a ride often names the hotel.
+      - words: hotel, hotels, resort, resorts, casino
+        stores: travel, entertainment, dining, transit, pet_store
+        counter: true
+      - words: >-
+          motel, inn, lodge, hostel, bed and breakfast, campground, rv park,
+          apartments, condo, condos
+        stores: entertainment, travel.hotels, travel.cruise, travel.campgrounds
+      - words: >-
+          vacations, vacation club, vacation rental, vacation rentals,
+          timeshare, travel, travel agency, tours
+        stores: travel, transit, entertainment, membership_orgs, sporting_goods
+        counter: true
       # Food and shops
-      - words: [restaurant, grill, pizza, burgers, sushi, catering]
-        stores:
-          [
-            dining,
-            bakery,
-            grocery,
-            superstore,
-            warehouse_club,
-            department_store,
-            furniture,
-            sporting_goods,
-            convenience_store,
-            gas,
-            drugstore,
-            travel.hotels,
-            travel.cruise,
-            travel.campgrounds,
-            entertainment,
-            movie_theaters,
-            fitness,
-            golf,
-            military_base,
-            online_retail,
-          ]
-      - words:
-          [
-            pizzeria,
-            taqueria,
-            ramen,
-            noodle house,
-            tea house,
-            chinese food,
-            bistro,
-            diner,
-            steakhouse,
-            bbq,
-            barbecue,
-            tavern,
-            pub,
-            saloon,
-            brewery,
-            brewing,
-            winery,
-            cantina,
-          ]
-        stores:
-          [
-            dining,
-            bakery,
-            grocery,
-            department_store,
-            sporting_goods,
-            entertainment,
-            movie_theaters,
-            golf,
-            military_base,
-            travel.hotels,
-            travel.cruise,
-            travel.campgrounds,
-          ]
-      - words: [cafe, coffee, donuts, bagels, deli, bakery, juice bar]
-        stores:
-          [
-            dining,
-            bakery,
-            grocery,
-            superstore,
-            warehouse_club,
-            department_store,
-            furniture,
-            sporting_goods,
-            convenience_store,
-            gas,
-            drugstore,
-            travel.hotels,
-            travel.cruise,
-            travel.campgrounds,
-            entertainment,
-            movie_theaters,
-            fitness,
-            golf,
-            military_base,
-            transit,
-            toy_store,
-            online_retail,
-            other,
-          ]
-      - words: [supermarket, supermarkets, supermercado, grocery, groceries]
-        stores:
-          [
-            convenience_store,
-            gas,
-            home_improvement,
-            furniture,
-            other,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words: [liquor, liquors, wine and spirits, spirits]
-        stores:
-          [
-            liquor_store,
-            convenience_store,
-            gas,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words: [smoke shop, vape, tobacco, dispensary, cannabis]
-        stores: [convenience_store, gas, liquor_store]
-      - words: [gas, gasoline, fuel, propane]
-        stores:
-          [
-            gas,
-            convenience_store,
-            home_improvement,
-            utilities,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words: [gas station]
-        stores:
-          [
-            gas,
-            convenience_store,
-            dining,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words: [feed store, florist, flowers, floral, nursery]
-        stores:
-          [
-            home_improvement,
-            other,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words: [jewelers, jewelry]
-        stores:
-          [
-            department_store,
-            clothing,
-            other,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words: [furniture, mattress, mattresses]
-        also: [best-buy]
-        stores:
-          [
-            furniture,
-            department_store,
-            clothing,
-            home_improvement,
-            office_supply,
-            other,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
+      - words: >-
+          restaurant, grill, pizza, burgers, sushi, ramen, bbq, barbecue,
+          catering, cafe, coffee, donuts, bagels, deli, bakery, juice bar
+        stores: >-
+          dining, bakery, department_store, furniture, sporting_goods, gas,
+          convenience_store, toy_store, other, fitness, golf, transit,
+          entertainment, movie_theaters, travel.hotels, travel.cruise,
+          travel.campgrounds
+        counter: true
+      - words: >-
+          pizzeria, taqueria, noodle house, tea house, chinese food, bistro,
+          diner, steakhouse, tavern, pub, saloon, brewery, brewing, winery,
+          cantina
+        stores: >-
+          dining, bakery, entertainment, movie_theaters, golf, travel.hotels,
+          travel.cruise, travel.campgrounds
+      - words: >-
+          supermarket, supermarkets, supermercado, grocery, groceries, liquor,
+          liquors, wine and spirits, spirits, gas, gasoline, fuel, propane
+        stores: >-
+          convenience_store, gas, liquor_store, home_improvement, utilities
+        counter: true
+      - words: smoke shop, vape, tobacco, dispensary, cannabis
+        stores: convenience_store, gas, liquor_store
+      - words: feed store, florist, flowers, floral, nursery
+        stores: home_improvement, other
+        counter: true
+      - words: jewelers, jewelry, furniture, mattress, mattresses
+        stores: >-
+          department_store, clothing, furniture, home_improvement,
+          office_supply, other
+        counter: true
       # Another business, or where the store is
-      - words: [auto]
+      - words: auto
+        stores: insurance, membership_orgs, gas, home_improvement, other
+        counter: true
         unsure: true
-        stores:
-          [
-            insurance,
-            membership_orgs,
-            gas,
-            home_improvement,
-            other,
-            superstore,
-            warehouse_club,
-            online_retail,
-          ]
-      - words:
-          [
-            hospital,
-            medical center,
-            university,
-            college,
-            school,
-            law school,
-            high school,
-            middle school,
-            academy,
-            museum,
-            theater,
-            theatre,
-            farm,
-            farms,
-            orchard,
-            bank,
-          ]
+      - words: market, gas station
+        stores: >-
+          gas, convenience_store, dining, bakery, department_store, furniture,
+          home_improvement, other, travel.hotels
+        counter: true
         unsure: true
-        stores:
-          [
-            membership_orgs,
-            education,
-            medical,
-            insurance,
-            movie_theaters,
-            dining,
-            entertainment,
-            travel.hotels,
-            travel.cruise,
-            travel.campgrounds,
-          ]
-      - words: [market]
+      - words: >-
+          hospital, medical center, university, college, school, law school,
+          high school, middle school, academy, museum, theater, theatre, farm,
+          farms, orchard, bank
+        stores: >-
+          education, medical, insurance, membership_orgs, dining, entertainment,
+          movie_theaters, travel.hotels, travel.cruise,
+          travel.campgrounds
         unsure: true
-        stores:
-          [
-            convenience_store,
-            gas,
-            dining,
-            bakery,
-            department_store,
-            home_improvement,
-            furniture,
-            travel.hotels,
-            other,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-      - words:
-          [
-            company,
-            group,
-            associates,
-            enterprises,
-            industries,
-            solutions,
-            technologies,
-            studios,
-            media,
-          ]
-        unsure: true
-        stores:
-          [
-            insurance,
-            utilities,
-            software,
-            streaming,
-            entertainment,
-            grocery,
-            superstore,
-            warehouse_club,
-            drugstore,
-            online_retail,
-            military_base,
-          ]
-    places:
-      [
-        church hill,
-        church point,
-        college park,
-        college point,
-        college station,
-        falls church,
-        gas city,
-        new market,
-        red bank,
-        red lodge,
-        state college,
-        theater district,
-        travel center,
-        travel plaza,
-      ]
-    streets:
-      [
-        st,
-        street,
-        ave,
-        avenue,
-        rd,
-        road,
-        blvd,
-        boulevard,
-        ln,
-        lane,
-        dr,
-        drive,
-        hwy,
-        highway,
-        pkwy,
-        parkway,
-      ]
-    sellers:
-      [
-        doordash,
-        uber-eats,
-        grubhub,
-        postmates,
-        caviar,
-        delivery-com,
-        instacart,
-        ticketmaster,
-        eventbrite,
-        axs,
-        ebay,
-        etsy,
-      ]
+    streets: >-
+      st, street, ave, avenue, rd, road, blvd, boulevard, ln, lane, dr, drive,
+      hwy, highway, pkwy, parkway
+    towns: church, spa, lodge, gas
+    sellers: >-
+      doordash, uber-eats, grubhub, postmates, caviar, delivery-com, instacart,
+      ticketmaster, eventbrite, axs, ebay, etsy
   # Words after a store's name that leave the answer sure. Any other word
   # makes it likely ("Shell Trophy"), never another store. `plain` are the
   # words statements and signs add anywhere. `departments` and `goods` count
@@ -4061,9 +3423,10 @@ purchase_words:
   # ("church candles"). After `stops` only where or why is said. A word from
   # `place_starts` before another, or `place_ends` after one, makes the two a
   # place ("Pike Place"), but the store's own name isn't half of one ("Shell
-  # Beach"). `cities` are whole names. A `located` kind of store has a name
-  # of its own at each address ("Hilton Bayfront"), so its words aren't
-  # judged, except `not_there`: places that start with the store's name.
+  # Beach"). `cities` are whole names; one that starts
+  # with the store's name ("Hilton Head") makes it likely. A `located` kind
+  # of store has a name of its own at each address ("Hilton Bayfront"), so
+  # its other words aren't judged.
   extra_words:
     plain: >-
       store, stores, shop, shops, shopping, outlet, outlets, factory,
@@ -4091,29 +3454,28 @@ purchase_words:
       awards, miles, points, rewards, baggage, bag fee, luggage, lounge, wifi,
       wi fi, internet, onboard, inflight, in flight, cargo, companion,
       companion fare, status, stay, stays, night, nights, room, rooms, suite,
-      suites, parking, garage, gift, gifts, gift card, gift cards, giftcard,
-      giftcards, egift, gift registry, registry, card, cards, card reload,
-      reload, wallet, cash, money, wrls, wireless, mobile, phone, prepaid,
-      device, devices, installment, installments, protection, protection plan,
-      warranty, rent a car, car, cars, fuel, fuel station, diesel, premium gas,
-      ev, charging, supercharger, pump, wash, air, vacuum, food court, court,
-      rack, marketplace, mktp, market place, mkt, digital, storage, cloud,
-      cloud storage, software, ads, donation, donations, foundation, tour,
-      event, events, concert, show, near me, nearby, today, yesterday, sun, mon,
-      tue, wed, thu, fri, sat, am, pm, neighborhood, city center, town center,
-      food mart, food store, mini mart, combo, meal, meals, dinner, lunch,
-      breakfast, brunch, snack, snacks, drink, drinks, coffee shop, dessert,
-      business, busn, enterprise, corporate, personal, individual, unlimited,
-      one, go, max, select, direct, live, theme park, water park,
-      theatre tickets, dine, dining, cinema, theaters, imax, concessions,
-      hypermarket, vacation, cruise, airways, airlines, air lines,
-      home internet, oil change, freight, ground, print, copy, mexican, italian,
-      chinese, japanese, thai, indian, seafood, balance, sky club, early bird,
-      business class, first class, economy, cabin, deposit, sailing, sailings,
-      voyage, ocean cruise, river cruise, tomorrow, reserve, same day,
-      subscribe and save, located, package, packages, mail, authorized retailer,
-      authorized dealer, centers, visitor center, corner store, coffee company,
-      roastery, daily shop
+      suites, gift, gifts, gift card, gift cards, giftcard, giftcards, egift,
+      gift registry, registry, card, cards, card reload, reload, wallet, cash,
+      money, wrls, mobile, phone, prepaid, device, devices, installment,
+      installments, protection, protection plan, warranty, rent a car, car,
+      cars, fuel station, diesel, premium gas, ev, charging, supercharger, pump,
+      wash, air, food court, court, rack, marketplace, mktp, market place, mkt,
+      digital, cloud, ads, donation, donations, foundation, tour, event, events,
+      concert, show, near me, nearby, today, yesterday, sun, mon, tue, wed, thu,
+      fri, sat, am, pm, neighborhood, city center, town center, combo, meal,
+      meals, dinner, lunch, breakfast, brunch, snack, snacks, drink, drinks,
+      coffee shop, dessert, business, busn, enterprise, corporate, personal,
+      individual, unlimited, one, go, max, select, direct, live, theme park,
+      water park, theatre tickets, dine, dining, imax, concessions, hypermarket,
+      vacation, cruise, airways, airlines, air lines, home internet, oil change,
+      ground, print, copy, mexican, italian, chinese, japanese, thai, indian,
+      seafood, balance, early bird, business class, first class, economy, cabin,
+      deposit, sailing, sailings, voyage, ocean cruise, river cruise, tomorrow,
+      reserve, same day, subscribe and save, located, package, packages, mail,
+      authorized retailer, authorized dealer, centers, visitor center,
+      corner store, coffee company, roastery, daily shop, sky club, cinema,
+      theaters, parking, garage, freight, storage, cloud storage, software,
+      wireless, food mart, food store, mini mart
     departments: >-
       tool, tools, equipment, parts, doors, windows, tile, tiles, gear, health,
       wellness, beauty, home, kids, kid, baby, men, mens, women, womens, girls,
@@ -4121,11 +3483,10 @@ purchase_words:
       garden center, photo, photos, photo center, tire center,
       hearing aid center, hearing center, money center, vision, music, video,
       videos, movies, movie, tv, games, game, book, books, ebook, party,
-      clearance, geek squad, equipment rental, tool rental, prescription,
-      prescriptions, wood, paint, plants, toys, shoes, clothing, jewelry,
-      appliances, produce, meat, fish, wine, beer, water, golf, brow bar,
-      minute clinic, bar, hot bar, care, ski rental, bike rental, gallery,
-      marketing services
+      clearance, equipment rental, tool rental, prescription, prescriptions,
+      wood, paint, plants, toys, clothing, appliances, produce, meat, fish,
+      wine, beer, water, golf, bar, hot bar, care, ski rental, bike rental,
+      gallery, marketing services, brow bar, geek squad, minute clinic
     goods: >-
       maker, machine, grinder, appliance, uniform, uniforms, clothes, shoe,
       sneakers, boots, socks, jeans, shirt, shirts, tshirt, dress, dresses,
@@ -4146,8 +3507,8 @@ purchase_words:
       phone case, case, cases, iphone, ipad, macbook, airpods, toy, puzzle,
       puzzles, doll, dolls, bike, bikes, bicycle, tent, tents, kayak, skis,
       grill cover, mat, mats, weights, treadmill, ball, balls, drill, saw,
-      hammer, screws, brush, brushes, lumber, plywood, faucet, faucets, toilet,
-      sink, door, window, blinds, plant, seeds, soil, mulch, mower, hose, pots,
+      hammer, screws, brush, brushes, plywood, faucet, faucets, toilet, sink,
+      door, window, blinds, plant, seeds, soil, mulch, mower, hose, pots,
       christmas tree, ornaments, costume, costumes, wrapping paper, stroller,
       car seat, crib, diapers, wipes, formula, dog food, cat food, cat litter,
       treats, leash, milk, eggs, bread, chicken, steak, cheese, fruit,
@@ -4159,31 +3520,13 @@ purchase_words:
       medical supplies, moving supplies, painting supplies, kitchen supplies,
       camping supplies, plumbing supplies, electrical supplies,
       laundry supplies, pool supplies, garden supplies, sewing supplies,
-      hair supplies, church supplies, collection, gift card, gift cards,
-      giftcard, giftcards, gas grill, charcoal grill, electric grill, stand,
-      polish, toothbrush, toothpaste
-    goods_stores:
-      [
-        superstore,
-        warehouse_club,
-        grocery,
-        department_store,
-        drugstore,
-        online_retail,
-        military_base,
-        electronics,
-        clothing,
-        furniture,
-        home_improvement,
-        sporting_goods,
-        office_supply,
-        toy_store,
-        pet_store,
-        cosmetics,
-        convenience_store,
-        other,
-        streaming,
-      ]
+      hair supplies, church supplies, collection, gas grill, charcoal grill,
+      electric grill, stand, polish, toothbrush, toothpaste, shoes
+    goods_stores: >-
+      superstore, warehouse_club, grocery, department_store, drugstore,
+      online_retail, military_base, electronics, clothing, furniture,
+      home_improvement, sporting_goods, office_supply, toy_store, pet_store,
+      cosmetics, convenience_store, streaming, other
     stops: >-
       in, at, inside, near, by, on, for, to, from, with, next to, through, via,
       abroad
@@ -4197,18 +3540,9 @@ purchase_words:
       gardens, shore, shores, coast, knob, head, junction, crossing, crossings,
       landing, township, place, commons, galleria, mills, promenade, pier,
       wharf, boardwalk, district, marketplace
-    located:
-      [
-        travel.hotels,
-        travel.campgrounds,
-        entertainment.amusement_parks,
-        movie_theaters,
-        membership_orgs,
-        military_base,
-        utilities,
-      ]
-    not_there: >-
-      hilton head
+    located: >-
+      travel.hotels, travel.campgrounds, entertainment, movie_theaters,
+      membership_orgs, military_base, utilities, transit.parking
     # Larger U.S. cities, and districts with stores of their own: names only,
     # typed from general knowledge, not copied from a list.
     cities: >-
@@ -4279,7 +3613,7 @@ purchase_words:
       cedar rapids, davenport, sioux city, iowa city, ames, council bluffs,
       salt lake city, provo, west valley city, west jordan, orem, ogden,
       st george, park city, sandy, lehi, moab, birmingham, montgomery,
-      huntsville, mobile, tuscaloosa, auburn, hoover, little rock, fort smith,
+      huntsville, tuscaloosa, auburn, hoover, little rock, fort smith,
       bentonville, rogers, hot springs, jonesboro, boise, meridian, nampa,
       idaho falls, coeur dalene, sun valley, sioux falls, rapid city, fargo,
       bismarck, grand forks, billings, missoula, bozeman, great falls, helena,
@@ -4290,8 +3624,9 @@ purchase_words:
       newport, manchester, nashua, dover, bangor, bar harbor, montpelier, stowe,
       freeport, jackson, gulfport, biloxi, hattiesburg, tupelo, oxford,
       anchorage, fairbanks, juneau, times square, union square, herald square,
-      penn station, grand central, soho, tribeca, midtown, uptown,
-      fishermans wharf, french quarter, the strip
+      penn station, grand central, soho, tribeca, fishermans wharf,
+      french quarter, the strip, church hill, church point, college park,
+      college point, gas city, new market, red lodge, hilton head
 
 local_currency:
   url: https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion

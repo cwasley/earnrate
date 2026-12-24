@@ -6,15 +6,13 @@ import { STATE_CODE, STATE_NAME } from './states.ts'
 export type Fit = 'store' | 'unsure' | 'other'
 
 type Kind = OtherBusiness['kinds'][number]
-type Lists = { other: OtherBusiness; extra: ExtraWords | undefined }
+type Lists = { other: OtherBusiness; extra: ExtraWords }
 type Words = {
   kinds: Map<string, Kind>
-  places: Set<string>
-  streets: Set<string>
-  sellers: Set<string>
   plain: Set<string>
   departments: Set<string>
   goods: Set<string>
+  cities: Set<string>
   stops: Set<string>
   starts: Set<string>
   ends: Set<string>
@@ -39,29 +37,27 @@ function wordsOf({ other, extra }: Lists): Words {
   const kinds = new Map(
     other.kinds.flatMap((k) => k.words.map((w) => [w, k] as const)),
   )
+  const { plain, departments, goods, cities, stops } = extra
   const words = {
     kinds,
-    places: new Set([...other.places, ...(extra?.cities ?? [])]),
-    streets: new Set(other.streets),
-    sellers: new Set(other.sellers),
-    plain: new Set(extra?.plain),
-    departments: new Set(extra?.departments),
-    goods: new Set(extra?.goods),
-    stops: new Set(extra?.stops),
-    starts: new Set(extra?.place_starts),
-    ends: new Set(extra?.place_ends),
-    longest: 0,
+    plain: new Set(plain),
+    departments: new Set(departments),
+    goods: new Set(goods),
+    cities: new Set(cities),
+    stops: new Set(stops),
+    starts: new Set(extra.place_starts),
+    ends: new Set(extra.place_ends),
+    longest: Math.max(
+      ...[
+        ...kinds.keys(),
+        ...plain,
+        ...departments,
+        ...goods,
+        ...cities,
+        ...stops,
+      ].map((w) => w.split(' ').length),
+    ),
   }
-  words.longest = Math.max(
-    ...[
-      ...kinds.keys(),
-      ...words.places,
-      ...words.plain,
-      ...words.departments,
-      ...words.goods,
-      ...words.stops,
-    ].map((w) => w.split(' ').length),
-  )
   indexes.set(other, words)
   return words
 }
@@ -83,35 +79,47 @@ export function longerName(
   { storeNamed, namesOf, ownWords, sells }: Known,
 ): Fit {
   const index = wordsOf(lists)
-  const { extra } = lists
-  if (index.sellers.has(store.id)) return 'store'
+  const { other, extra } = lists
+  if (other.sellers.includes(store.id)) return 'store'
   const said = rest.split(' ').map((w) => w.replace(/\.+$/, ''))
-  const number = said.findIndex((w) => STORE_NUMBER.test(w))
-  const before = number === -1 ? said : said.slice(0, number)
-  const stop = before.findIndex(
+  const end = said.findIndex(
     (w, i) =>
-      index.stops.has(w) || index.stops.has(before.slice(i, i + 2).join(' ')),
+      STORE_NUMBER.test(w) ||
+      index.stops.has(w) ||
+      index.stops.has(said.slice(i, i + 2).join(' ')),
   )
-  const words = stop === -1 ? before : before.slice(0, stop)
-  const phrase = (at: number, length: number) =>
-    words.slice(at, at + length).join(' ')
-  const has = (at: Merchant, { words: own, stores = [], also = [] }: Kind) =>
-    also.includes(at.id) ||
-    [at.category, ...(at.ambiguity?.may_code_as ?? [])].some((c) =>
-      within(c, stores),
-    ) ||
-    own.some((w) => namesOf(at).some((n) => ` ${n} `.includes(` ${w} `)))
+  const words = end === -1 ? said : said.slice(0, end)
+  const phrases = (at: number) =>
+    Array.from({ length: Math.min(index.longest, words.length - at) }, (_, n) =>
+      words.slice(at, at + n + 1).join(' '),
+    ).reverse()
   const named = [store]
   const sellsGoods = () =>
-    named.some((m) => within(m.category, extra?.goods_stores ?? []))
+    named.some((m) => within(m.category, extra.goods_stores))
+  const keeps = () =>
+    sellsGoods() || named.some((m) => within(m.category, other.also_kept))
+  // A store of any kind of travel has each kind of it.
+  const has = (m: Merchant, { words: own, stores = [], counter }: Kind) =>
+    (counter && within(m.category, other.counters)) ||
+    [m.category, ...(m.ambiguity?.may_code_as ?? [])].some(
+      (c) => within(c, stores) || stores.some((s) => within(s, [c])),
+    ) ||
+    own.some((w) => namesOf(m).some((n) => ` ${n} `.includes(` ${w} `)))
   // Things bought, right after a kind of business or one word on: "coffee
   // maker", "college dorm stuff".
   const goodsAt = (at: number) =>
-    [at, at + 1].some((from) =>
-      Array.from({ length: index.longest }, (_, n) => phrase(from, n + 1)).some(
-        (p) => index.goods.has(p),
-      ),
+    [at, at + 1].some((from) => phrases(from).some((p) => index.goods.has(p)))
+  const free = (text: string) =>
+    index.plain.has(text) ||
+    index.cities.has(text) ||
+    (index.departments.has(text) && sellsGoods()) ||
+    named.some(
+      (m) => (!text.includes(' ') && ownWords(m).has(text)) || sells(m, text),
     )
+  const endsInState = (at: number) =>
+    at === words.length - 1 && STATE_CODE.test(words[at] ?? '')
+  const isStreet = (at: number) => other.streets.includes(words[at] ?? '')
+
   let fit: Fit = 'store'
   const read = words.map(
     (w, i) =>
@@ -119,58 +127,41 @@ export function longerName(
       /[\d.]/.test(w) ||
       (w.length === 3 && /\d/.test(said[i + 1] ?? '')),
   )
-  const mark = (from: number, to: number) => {
-    for (let i = Math.max(from, 0); i < to; i++) read[i] = true
-  }
   for (let at = 0; at < words.length;) {
-    let length = Math.min(index.longest, words.length - at)
-    let kind: Kind | undefined
-    for (; length > 0; length--) {
-      const text = phrase(at, length)
-      kind = index.kinds.get(text)
-      if (kind) break
-      if (index.goods.has(text) && sellsGoods()) {
-        mark(0, at + length)
-        break
-      }
-      if (
-        index.places.has(text) ||
-        index.plain.has(text) ||
-        (index.departments.has(text) && sellsGoods()) ||
-        named.some(
-          (m) => (length === 1 && ownWords(m).has(text)) || sells(m, text),
-        )
-      ) {
-        mark(at, at + length)
-        break
-      }
-      const another = storeNamed(text)
-      if (another) {
-        named.push(another)
-        mark(at, at + length)
-        break
-      }
-    }
-    const start = at
-    at += Math.max(length, 1)
-    if (!kind) continue
-    mark(start, at)
-    const own = kind
-    if (index.streets.has(words[at] ?? '') || named.some((m) => has(m, own)))
+    const from = at
+    const text = phrases(at).find(
+      (p) =>
+        index.kinds.has(p) ||
+        (index.goods.has(p) && sellsGoods()) ||
+        free(p) ||
+        storeNamed(p),
+    )
+    at += text?.split(' ').length ?? 1
+    if (text === undefined) continue
+    const kind = index.kinds.get(text)
+    const goods = !kind && index.goods.has(text) && sellsGoods()
+    read.fill(true, goods ? 0 : from, at)
+    if (!kind) {
+      const another = goods || free(text) ? undefined : storeNamed(text)
+      if (another) named.push(another)
       continue
-    const goods = goodsAt(at)
-    if (goods && sellsGoods()) continue
-    if (own.unsure !== true && !goods) return 'other'
+    }
+    if (isStreet(at) || named.some((m) => has(m, kind))) continue
+    if (sellsGoods() && goodsAt(at)) continue
+    const town =
+      other.towns.includes(text) && (endsInState(at) || endsInState(at + 1))
+    if (!keeps() && !kind.unsure && !goodsAt(at) && !town) return 'other'
     fit = 'unsure'
   }
-  if (!extra || fit === 'unsure') return fit
+  if (fit === 'unsure') return fit
   if (
-    extra.not_there.some((p) => ` ${key} ${rest} `.startsWith(` ${p} `)) &&
-    !read.every(Boolean)
+    words.some((_, i) =>
+      index.cities.has([key, ...words.slice(0, i + 1)].join(' ')),
+    )
   )
     return 'unsure'
   if (within(store.category, extra.located)) return 'store'
-  readPlaces(words, read, index)
+  readPlaces(words, read, index, isStreet)
   return read.every(Boolean) ? 'store' : 'unsure'
 }
 
@@ -179,10 +170,11 @@ export function longerName(
 function readPlaces(
   words: string[],
   read: boolean[],
-  { streets, starts, ends }: Words,
+  { starts, ends }: Words,
+  isStreet: (at: number) => boolean,
 ) {
   words.forEach((word, i) => {
-    if (streets.has(word)) read.fill(true, Math.max(i - 2, 0), i + 1)
+    if (isStreet(i)) read.fill(true, Math.max(i - 2, 0), i + 1)
     else if (ends.has(word) && i > 0) read.fill(true, i - 1, i + 1)
     else if (starts.has(word) && i + 1 < words.length) read.fill(true, i, i + 2)
     else if (STATE_NAME.test(words.slice(i, i + 2).join(' ')))

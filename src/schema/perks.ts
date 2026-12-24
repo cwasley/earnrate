@@ -362,33 +362,33 @@ export const GiftCardTermSchema = z
 
 const NameWords = z.string().regex(/^[a-z0-9]+( [a-z0-9]+)*$/)
 
-// Words after a store's name that name a kind of business. A store in one of
-// `stores` (its category, or a parent of it) has that business itself;
-// anywhere else the name is another company's, or with `unsure`, may be.
-// `also` lists single stores that have it though their kind doesn't.
-// `places` have such a word in their own name, `streets` make the word before
-// them an address, and `sellers` are merchants that put another business's
-// name after their own.
+// Written as one string so data/perks.yaml stays short; a list already split
+// is taken as it is.
+const listOf = <T extends z.ZodType>(item: T) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' ? v.split(/,\s*/) : v),
+    z.array(item).min(1),
+  )
+const WordList = listOf(NameWords)
+const CategoryList = listOf(CategoryId)
+
+// Words after a store's name that name a kind of business. The comment in
+// data/perks.yaml says what each list does.
 export const OtherBusinessSchema = z.strictObject({
+  counters: CategoryList,
+  also_kept: CategoryList,
   kinds: z.array(
     z.strictObject({
-      words: z.array(NameWords).min(1),
-      stores: z.array(CategoryId).min(1).optional(),
-      also: z.array(KebabId).min(1).optional(),
+      words: WordList,
+      stores: CategoryList.optional(),
+      counter: z.literal(true).optional(),
       unsure: z.literal(true).optional(),
     }),
   ),
-  places: z.array(NameWords),
-  streets: z.array(NameWords),
-  sellers: z.array(KebabId),
+  streets: WordList,
+  towns: WordList,
+  sellers: listOf(KebabId),
 })
-
-// Written as one string so data/perks.yaml stays short; a parsed list, which
-// an iPhone app's bundle holds, is taken as it is.
-const WordList = z.preprocess(
-  (v) => (typeof v === 'string' ? v.split(/,\s*/) : v),
-  z.array(NameWords),
-)
 
 // Words after a store's name that leave the answer sure; any other makes it
 // likely. The comment in data/perks.yaml says what each list does.
@@ -396,12 +396,11 @@ export const ExtraWordsSchema = z.strictObject({
   plain: WordList,
   departments: WordList,
   goods: WordList,
-  goods_stores: z.array(CategoryId),
+  goods_stores: CategoryList,
   stops: WordList,
   place_starts: WordList,
   place_ends: WordList,
-  located: z.array(CategoryId),
-  not_there: WordList,
+  located: CategoryList,
   cities: WordList,
 })
 
@@ -433,7 +432,7 @@ export const PurchaseWordsSchema = z.strictObject({
       evidence: z.array(PerkEvidence).min(1),
     }),
   ),
-  // Optional: an iPhone app's stored bundle from before they existed has none.
+  // Optional: a bundle stored before they existed has none.
   other_business: OtherBusinessSchema.optional(),
   extra_words: ExtraWordsSchema.optional(),
 })

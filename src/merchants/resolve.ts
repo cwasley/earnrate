@@ -104,7 +104,7 @@ function fitOf(
   rest: string,
 ): Fit {
   const words = catalog.perks?.purchase_words
-  if (!words?.other_business) return 'store'
+  if (!words?.other_business || !words.extra_words) return 'store'
   const { overrides, seed } = catalog.merchants
   return longerName(
     { other: words.other_business, extra: words.extra_words },

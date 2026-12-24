@@ -688,7 +688,6 @@ test('purchase_words takes only what an issuer states, about real ids', async ()
   words.other_business?.kinds.push({
     words: ['dental'],
     stores: ['no-such-kind'],
-    also: ['no-such-place'],
   })
   words.other_business?.sellers.push('no-such-seller')
   words.extra_words?.located.push('no-such-spot')
@@ -702,9 +701,7 @@ test('purchase_words takes only what an issuer states, about real ids', async ()
       "perks purchase_words: 'starbucks' is a store's name",
       "perks purchase_words sold_in: unknown category 'no-such-category'",
       "perks purchase_words other_business: unknown category 'no-such-kind'",
-      "perks purchase_words other_business: 'dental' listed twice",
       "perks purchase_words other_business: unknown merchant 'no-such-seller'",
-      "perks purchase_words other_business: unknown merchant 'no-such-place'",
       "perks purchase_words extra_words: unknown category 'no-such-spot'",
     ]),
   )
