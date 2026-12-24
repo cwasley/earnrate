@@ -675,7 +675,7 @@ describe('the built static pages', () => {
     expect(html).toContain('<input id="filter-no-fx" type="checkbox" />')
     const marked = [
       ...html.matchAll(
-        /<li data-q="[^"]*"(?: data-by="[^"]*")?(?: data-also="[^"]*")? data-no-fx><a href="\/cards\/([^"]+)"/g,
+        /<li data-q="[^"]*"(?: data-by="[^"]*")?(?: data-also="[^"]*")?(?: data-name="[^"]*")? data-no-fx><a href="\/cards\/([^"]+)"/g,
       ),
     ].map((m) => m[1])
     expect(marked.sort()).toEqual(
@@ -691,15 +691,16 @@ describe('the built static pages', () => {
     const html = readFileSync(path.join(out, 'cards/index.html'), 'utf8')
     const rows = [
       ...html.matchAll(
-        /<li data-q="([^"]*)"(?: data-by="([^"]*)")?(?: data-also="([^"]*)")?[^>]*><a href="\/cards\/([^"]+)"/g,
+        /<li data-q="([^"]*)"(?: data-by="([^"]*)")?(?: data-also="([^"]*)")?(?: data-name="([^"]*)")?[^>]*><a href="\/cards\/([^"]+)"/g,
       ),
     ].map((m) => ({
-      id: m[4] ?? '',
+      id: m[5] ?? '',
       hidden: false,
       dataset: {
         q: unescape(m[1] ?? ''),
         ...(m[2] === undefined ? {} : { by: unescape(m[2]) }),
         ...(m[3] === undefined ? {} : { also: unescape(m[3]) }),
+        ...(m[4] === undefined ? {} : { name: unescape(m[4]) }),
       },
     }))
     expect(rows).toHaveLength(catalog.cards.length)

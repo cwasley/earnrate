@@ -3,18 +3,21 @@
 // card stays when every typed word is somewhere in its names or its
 // issuer's, and, once an issuer's name is typed in full, it's one that name
 // names (`cardMatchesTyped`). Its other names count only when no card's own
-// names match, so they never add to a search that already works. Node-free.
+// names match, so they never add to a search that already works, except that
+// typing exactly the name shown beside a card (`familiarName`) always finds
+// it, after the cards found by their own. Node-free.
 import {
   otherNames,
   otherNameTyped,
   ownNameTyped,
+  shownNameTyped,
   withoutFiller,
 } from './other-names.ts'
 import { NETWORK_NAMES } from './text.ts'
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 
-export { familiarName, plainNameWords } from './other-names.ts'
+export { familiarName, plainName, plainNameWords } from './other-names.ts'
 
 // The names people search for a card by: its full name and the short name
 // earnrate uses (a store card's is its full name), plus the issuer's own
@@ -232,13 +235,23 @@ export function cardMatchesTyped(
         ownNameTyped(catalog, card, typed) ||
           otherNameTyped(catalog, card, typed)?.all === true,
       )
-    : ownNamesMatch(
-        catalog,
-        card,
-        shortName,
-        step === 'own' ? typed : withoutFiller(typed),
-      )
+    : foundByOwn(catalog, card, shortName, typed, step) ||
+        shownNameTyped(catalog, card, typed)
 }
+
+const foundByOwn = (
+  catalog: Catalog,
+  card: Card,
+  shortName: (id: string) => string,
+  typed: string,
+  step: Exclude<Step, 'other'>,
+) =>
+  ownNamesMatch(
+    catalog,
+    card,
+    shortName,
+    step === 'own' ? typed : withoutFiller(typed),
+  )
 
 // How closely one of a card's names fits what was typed, for putting the
 // closest first in a narrowed list: the fewest words a name has that no
@@ -258,8 +271,12 @@ export function typedCloseness(names: string[], typed: string): number {
   )
 }
 
+// More than any name's words, so these sort after every closer card.
+const SHOWN_NAME_ONLY = 100
+
 // `typedCloseness` for a card, by its other names too when they're what the
-// search matched on.
+// search matched on. A card found only by the name shown beside its own goes
+// after the rest.
 export function cardCloseness(
   catalog: Catalog,
   card: Card,
@@ -268,12 +285,16 @@ export function cardCloseness(
 ): number {
   const { spoken, abbreviated } = cardNames(card, shortName)
   const own = [...spoken, ...abbreviated, shortName(card.id)]
-  return typedCloseness(
-    stepFor(catalog, shortName, typed) === 'other'
-      ? [...own, ...otherNames(catalog, card).map((n) => n.name)]
-      : own,
-    typed,
-  )
+  const step = stepFor(catalog, shortName, typed)
+  if (step === 'other')
+    return typedCloseness(
+      [...own, ...otherNames(catalog, card).map((n) => n.name)],
+      typed,
+    )
+  const last =
+    shownNameTyped(catalog, card, typed) &&
+    !foundByOwn(catalog, card, shortName, typed, step)
+  return typedCloseness(own, typed) + (last ? SHOWN_NAME_ONLY : 0)
 }
 
 // The list of every card: earnrate.dev's /cards/ and the app's Cards tab.

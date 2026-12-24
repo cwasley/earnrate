@@ -163,6 +163,51 @@ describe('the name shown beside a card’s own', () => {
   })
 })
 
+describe('typing exactly the name shown beside a card', () => {
+  const AMAZON = [
+    'amazon-store-card',
+    'usbank-amazon-business',
+    'usbank-amazon-prime-business',
+  ]
+
+  goldenTest('lists it after the cards their own names find', () => {
+    expect(ids('amazon', plain)).toEqual(AMAZON)
+    expect(ids('amazon')).toEqual([...AMAZON, 'chase-prime-visa'])
+    expect(search('Amazon').cards.at(-1)?.matched).toBe('for Amazon')
+    expect(search('American Airlines').cards.at(-1)?.matched).toBe(
+      'for American Airlines',
+    )
+    expect(ids('american airlines', plain)).toEqual(['citi-aadvantage-mileup'])
+    expect(ids('American Airlines')).toEqual([
+      'citi-aadvantage-mileup',
+      'citi-aadvantage-business',
+      'citi-aadvantage-executive',
+      'citi-aadvantage-globe',
+      'citi-aadvantage-platinum-select',
+    ])
+  })
+
+  goldenTest('in the lists too, the furthest from what was typed', () => {
+    expect(listed('amazon').sort()).toEqual(ids('amazon').sort())
+    expect(listed('american airlines').sort()).toEqual(
+      ids('american airlines').sort(),
+    )
+    const close = (id: string) => {
+      const card = catalog.cards.find((c) => c.id === id)
+      if (!card) throw new Error(id)
+      return cardCloseness(catalog, card, shortName, 'amazon')
+    }
+    expect(close('chase-prime-visa')).toBeGreaterThan(
+      Math.max(...listed('amazon', plain).map(close)),
+    )
+  })
+
+  goldenTest('and nothing short of the whole name does', () => {
+    for (const typed of ['amazo', 'amazon business', 'american'])
+      expect(ids(typed), typed).toEqual(ids(typed, plain))
+  })
+})
+
 describe('the closest first', () => {
   const closest = (typed: string) => {
     const by = catalog.cards
@@ -219,10 +264,12 @@ describe('what other names never change', () => {
     ),
   ]
 
-  test('a search by an other name that already finds cards by their own', () => {
-    for (const name of names)
+  test('the cards, or their order, that a search by an other name finds by their own', () => {
+    for (const name of names) {
+      const before = ids(name, plain)
       if (search(name, plain).exact && name !== 'Target RedCard')
-        expect(ids(name), name).toEqual(ids(name, plain))
+        expect(ids(name).slice(0, before.length), name).toEqual(before)
+    }
   })
 
   test('the search and the lists agree on every other name', () => {

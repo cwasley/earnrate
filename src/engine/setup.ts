@@ -25,6 +25,8 @@ import {
 import {
   isOtherNameWord,
   otherNameTyped,
+  shownNameSays,
+  shownNameTyped,
   tellingWord,
   withoutFiller,
 } from './other-names.ts'
@@ -508,7 +510,8 @@ export function cardInfo(
 // with the name in their own (`issuerMatcher`). Only when no card's own names
 // match does it read what was typed without filler ("card"), then by the
 // cards' other names (`other-names.ts`), so those never change a search that
-// works without them.
+// works without them, except that typing exactly the name shown beside a card
+// ("Amazon" for Prime Visa) lists it after the cards found.
 export function searchCards(
   catalog: Catalog,
   query: string,
@@ -576,8 +579,18 @@ export function searchCards(
       ? all
       : [...ofIssuer, ...all.filter((c) => byPhrase(c) === 'name')]
   }
+  const withReason = (card: Card, matched: string | undefined) => ({
+    ...cardInfo(catalog, card, wallet, today),
+    ...(matched === undefined ? {} : { matched }),
+  })
   const found = (cards: Card[], exact: boolean, named: boolean) => ({
-    cards: cards.map((c) => cardInfo(catalog, c, wallet, today)),
+    cards: [
+      ...cards.map((c) => cardInfo(catalog, c, wallet, today)),
+      ...catalog.cards
+        .filter((c) => !cards.includes(c) && shownNameTyped(catalog, c, query))
+        .sort(byShortestId)
+        .map((c) => withReason(c, shownNameSays(catalog, c, query))),
+    ],
     exact,
     named,
   })
@@ -589,10 +602,6 @@ export function searchCards(
   const kept = holding(wordsOf(withoutFiller(query)))
   if (kept.length > 0) return found(kept, true, false)
 
-  const withReason = (card: Card, matched: string | undefined) => ({
-    ...cardInfo(catalog, card, wallet, today),
-    ...(matched === undefined ? {} : { matched }),
-  })
   const starts = (word: string, typed: string) => word.startsWith(typed)
   for (const alike of [
     starts,

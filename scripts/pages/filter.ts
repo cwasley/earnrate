@@ -4,6 +4,8 @@
 import {
   cardIssuerPhrases,
   cardSearchWords,
+  familiarName,
+  plainName,
   plainNameWords,
   searchWords,
 } from '../../src/engine/card-search.ts'
@@ -47,7 +49,8 @@ export const cardSearchText = (
 // The issuer phrases that name a card's row (`cardIssuerPhrases`), as its
 // `data-by` attribute, and the words `data-q` lacks of its other names, and of
 // its own without marks ("kohls"), as `data-also`, which the script reads only
-// when no row has what was typed.
+// when no row has what was typed. `data-name` is the name shown beside the
+// card's own ("amazon"), which finds the row when it's exactly what was typed.
 export const cardIssuerAttr = (
   catalog: Catalog,
   card: Card,
@@ -57,7 +60,8 @@ export const cardIssuerAttr = (
   const also = plainNameWords(catalog, card)
     .filter((w) => !q.includes(w))
     .join(' ')
-  return ` data-by="${esc(cardIssuerPhrases(catalog, card, shortName).join('|'))}"${also === '' ? '' : ` data-also="${esc(also)}"`}`
+  const shown = familiarName(catalog, card.id)
+  return ` data-by="${esc(cardIssuerPhrases(catalog, card, shortName).join('|'))}"${also === '' ? '' : ` data-also="${esc(also)}"`}${shown === null ? '' : ` data-name="${esc(plainName(shown))}"`}`
 }
 
 // Shows the rows ([data-q]) holding every word typed and the groups
@@ -109,7 +113,9 @@ export const FILTER_SCRIPT = `(() => {
       return said.length > 0 && said.every((w) => el.dataset.q.includes(w) || also.includes(' ' + w)) && byIssuer(el, also)
     }
     const cards = rows.some((el) => el.dataset.by !== undefined)
-    const matches = !cards || rows.some(own(words)) ? own(words) : plain.length > 0 && rows.some(own(plain)) ? own(plain) : other
+    const whole = q.replace(/[.'\u2019]/g, '').split(/[^a-z0-9]+/).filter((w) => w !== '').join(' ')
+    const found = !cards || rows.some(own(words)) ? own(words) : plain.length > 0 && rows.some(own(plain)) ? own(plain) : other
+    const matches = (el) => found(el) || (whole !== '' && el.dataset.name === whole)
     const onlyNoFx = noFx !== null && noFx.checked
     const narrowed = q !== '' || onlyNoFx
     if (all) {

@@ -41,6 +41,8 @@ const wordsBetween = (text: string, between: RegExp): string[] =>
     .filter((w) => w !== '')
 
 const nameWords = (text: string) => wordsBetween(text, /[^a-z0-9]+/)
+// A name as words with marks and capitals dropped: "tj maxx".
+export const plainName = (text: string) => nameWords(text).join(' ')
 const hyphened = (text: string) => wordsBetween(text, /[^a-z0-9-]+/)
 
 // What was typed, less filler. Hyphens stay, so an id isn't read as words.
@@ -154,6 +156,21 @@ export function familiarName(catalog: Catalog, cardId: string): string | null {
     catalog.perks?.card_names?.cards.find((c) => c.id === cardId)?.shown ?? null
   )
 }
+
+// Whether what was typed is exactly the name a list shows beside the card's
+// own ("amazon", "tj maxx"), and why the card has it.
+export function shownNameTyped(
+  catalog: Catalog,
+  card: Card,
+  typed: string,
+): boolean {
+  const shown = familiarName(catalog, card.id)
+  return shown !== null && plainName(shown) === plainName(typed)
+}
+
+export const shownNameSays = (catalog: Catalog, card: Card, typed: string) =>
+  otherNames(catalog, card).find((n) => plainName(n.name) === plainName(typed))
+    ?.says ?? otherNameTyped(catalog, card, typed)?.name.says
 
 type Row = { own: string[]; others: { is: OtherName; words: string[] }[] }
 const rows = new WeakMap<Catalog, Map<string, Row>>()
