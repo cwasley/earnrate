@@ -777,6 +777,17 @@ function purchaseWordProblems(
   for (const c of words.sold_in.flatMap((s) => [...s.things, ...s.stores]))
     if (!catalog.categories.some((k) => k.id === c))
       problems.push(`perks purchase_words sold_in: unknown category '${c}'`)
+  const other = words.other_business
+  for (const c of other?.kinds.flatMap((k) => k.stores ?? []) ?? [])
+    if (!catalog.categories.some((k) => k.id === c))
+      problems.push(
+        `perks purchase_words other_business: unknown category '${c}'`,
+      )
+  const named = other?.kinds.flatMap((k) => k.words) ?? []
+  for (const w of new Set(named))
+    if (named.filter((n) => n === w).length > 1)
+      problems.push(`perks purchase_words other_business: '${w}' listed twice`)
+  stores('perks purchase_words other_business', other?.sellers ?? [])
   const seen = new Set<string>()
   for (const t of words.gift_cards.terms) {
     const key = [t.card, t.rule, t.credit, t.stores?.join()]

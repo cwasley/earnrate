@@ -360,11 +360,34 @@ export const GiftCardTermSchema = z
     "a credit's term names no rule and leaves nothing open",
   )
 
+const NameWords = z.string().regex(/^[a-z0-9]+( [a-z0-9]+)*$/)
+
+// Words after a store's name that name a kind of business. A store in one of
+// `stores` (its category, or a parent of it) has that business itself;
+// anywhere else the name is another company's, or with `unsure`, may be.
+// `places` have such a word in their own name, `streets` make the word before
+// them an address, and `sellers` are merchants that put another business's
+// name after their own.
+export const OtherBusinessSchema = z.strictObject({
+  kinds: z.array(
+    z.strictObject({
+      words: z.array(NameWords).min(1),
+      stores: z.array(CategoryId).min(1).optional(),
+      unsure: z.literal(true).optional(),
+    }),
+  ),
+  places: z.array(NameWords),
+  streets: z.array(NameWords),
+  sellers: z.array(KebabId),
+})
+
 // Words typed with a store that change what's bought or where, read by
 // src/merchants/said.ts. `gift_cards.note` is what an answer says when a
 // card's terms changed it. `sold_in`: "groceries at Target" is Target, not a
 // grocery store. `inside`: a store where a card's terms pay its own store's
 // rate because it's inside that one ("starbucks in target").
+// `other_business`: the words that make a longer name another business
+// ("Six Flags Dental"), read by src/merchants/longer-name.ts.
 export const PurchaseWordsSchema = z.strictObject({
   gift_cards: z.strictObject({
     words: z.array(z.string().regex(/^[a-z0-9]+( [a-z0-9]+)*$/)).min(1),
@@ -385,6 +408,8 @@ export const PurchaseWordsSchema = z.strictObject({
       evidence: z.array(PerkEvidence).min(1),
     }),
   ),
+  // Optional: an iPhone app's stored bundle from before it existed has none.
+  other_business: OtherBusinessSchema.optional(),
 })
 
 export const PerksFileSchema = z.strictObject({
@@ -428,6 +453,7 @@ export type UsOnlyCredit = z.output<typeof UsOnlyCreditSchema>
 export type PlainRuleNote = z.output<typeof PlainRuleNoteSchema>
 export type GiftCardTerm = z.output<typeof GiftCardTermSchema>
 export type PurchaseWords = z.output<typeof PurchaseWordsSchema>
+export type OtherBusiness = z.output<typeof OtherBusinessSchema>
 export type OfferDays = z.output<typeof OfferDaysSchema>
 export type Perks = z.output<typeof PerksFileSchema>
 

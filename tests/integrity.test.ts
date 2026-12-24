@@ -685,6 +685,11 @@ test('purchase_words takes only what an issuer states, about real ids', async ()
   })
   words.gift_cards.words.push('starbucks')
   words.sold_in[0]?.things.push('no-such-category')
+  words.other_business?.kinds.push({
+    words: ['dental'],
+    stores: ['no-such-kind'],
+  })
+  words.other_business?.sellers.push('no-such-seller')
   const where =
     'perks purchase_words gift cards sams-club-mastercard no-such-store'
   expect(catalogProblems(catalog)).toEqual(
@@ -694,6 +699,9 @@ test('purchase_words takes only what an issuer states, about real ids', async ()
       "perks purchase_words gift cards chase-sapphire-reserve no-such-credit: chase-sapphire-reserve has no credit 'no-such-credit'",
       "perks purchase_words: 'starbucks' is a store's name",
       "perks purchase_words sold_in: unknown category 'no-such-category'",
+      "perks purchase_words other_business: unknown category 'no-such-kind'",
+      "perks purchase_words other_business: 'dental' listed twice",
+      "perks purchase_words other_business: unknown merchant 'no-such-seller'",
     ]),
   )
 })
