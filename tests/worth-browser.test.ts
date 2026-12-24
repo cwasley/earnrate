@@ -90,7 +90,7 @@ async function open(
   return page
 }
 
-const focused = () => page.locator(':focus')
+const focused = () => page.evaluate('document.activeElement.textContent')
 
 describe('Next card', () => {
   test.each([390, 768, 1100, 1440])(
@@ -110,4 +110,13 @@ describe('Next card', () => {
       expect(shift).toBeLessThan(0.02)
     },
   )
+
+  test('Cancel under "Replace your amounts?" goes back to the amount tapped', async () => {
+    await open('/#spending', { [SPENDING]: OWN })
+    await page.locator('.spend-edit > summary').click()
+    await page.getByRole('button', { name: '$500 to $1,000' }).click()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    expect(await focused()).toBe('$500 to $1,000')
+    expect(await page.evaluate(`localStorage.getItem('${SPENDING}')`)).toBe(OWN)
+  })
 })

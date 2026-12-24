@@ -33,6 +33,7 @@ export function SpendingAsk({
   const [byCategory, setByCategory] = useState(false)
   const [replacing, setReplacing] = useState<SpendingRangeId | null>(null)
   const summary = useRef<HTMLElement>(null)
+  const asked = useRef<HTMLButtonElement>(null) // the amount being confirmed
   const pick = (range: SpendingRangeId) => {
     setReplacing(null)
     setByCategory(false)
@@ -56,7 +57,11 @@ export function SpendingAsk({
             class="chip"
             key={r.id}
             aria-pressed={picked === r.id}
-            onClick={() => (own ? setReplacing(r.id) : pick(r.id))}
+            onClick={(e) => {
+              asked.current = e.currentTarget
+              if (own) setReplacing(r.id)
+              else pick(r.id)
+            }}
           >
             {r.name}
           </button>
@@ -79,7 +84,14 @@ export function SpendingAsk({
           <button type="button" class="chip" onClick={() => pick(replacing)}>
             Replace
           </button>
-          <button type="button" class="chip" onClick={() => setReplacing(null)}>
+          <button
+            type="button"
+            class="chip"
+            onClick={() => {
+              setReplacing(null)
+              asked.current?.focus()
+            }}
+          >
             Cancel
           </button>
         </div>
