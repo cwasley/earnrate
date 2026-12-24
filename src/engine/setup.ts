@@ -60,6 +60,7 @@ import {
   shortDate,
   withArticle,
 } from './text.ts'
+import { cardLimits } from './card-pills.ts'
 import { QUICK_CARDS } from './quick-cards.ts'
 import { yearlyPointsLine } from './yearly-points.ts'
 
@@ -507,9 +508,10 @@ export function cardInfo(
 // Every word of the query has to match a word of the card's id, name or
 // issuer (as a prefix, or with a typo or two in a long word). With no full
 // match, the cards matching the most words come back instead. After an
-// exact name, the common cards come first (`QUICK_CARDS`), then the
-// shortest ids. An issuer's name typed in full keeps its cards, then those
-// with the name in their own (`issuerMatcher`). Only when no card's own names
+// exact name, the common cards come first (`QUICK_CARDS`), then those with
+// the fewest limits (`cardLimits`), then the shortest ids. An issuer's name
+// typed in full keeps its cards, then those with the name in their own
+// (`issuerMatcher`). Only when no card's own names
 // match does it read what was typed without filler ("card"), then by the
 // cards' other names (`other-names.ts`), so those never change a search that
 // works without them, except that typing exactly the name shown beside a card
@@ -568,10 +570,11 @@ export function searchCards(
     const i = QUICK_CARDS.indexOf(c.id)
     return i < 0 ? QUICK_CARDS.length : i
   }
-  const byShortestId = (a: Card, b: Card) =>
+  const byGeneral = (a: Card, b: Card) =>
     common(a) - common(b) ||
     Number(a.applications_closed !== undefined) -
       Number(b.applications_closed !== undefined) ||
+    cardLimits(catalog, a) - cardLimits(catalog, b) ||
     searchWords(a.id).length - searchWords(b.id).length ||
     a.id.localeCompare(b.id)
   const issuerTyped = typedIssuerPhrases(catalog, query)
@@ -587,7 +590,7 @@ export function searchCards(
       .filter((c) =>
         words.every((t) => matcher(catalog, c).matches(t) || inIssuer(c, t)),
       )
-      .sort(byShortestId)
+      .sort(byGeneral)
     const ofIssuer = all.filter((c) => byPhrase(c) === 'issuer')
     return ofIssuer.length === 0
       ? all
@@ -601,7 +604,7 @@ export function searchCards(
     const others = (typed: typeof shownNameTyped) =>
       catalog.cards
         .filter((c) => !cards.includes(c) && typed(catalog, c, query))
-        .sort(byShortestId)
+        .sort(byGeneral)
         .map((c) => withReason(c, shownNameSays(catalog, c, query)))
     return {
       cards: [
@@ -638,7 +641,7 @@ export function searchCards(
           .sort(
             (a, b) =>
               Number(b.name.former) - Number(a.name.former) ||
-              byShortestId(a.card, b.card),
+              byGeneral(a.card, b.card),
           )
           .map((o) => withReason(o.card, o.name.says)),
         exact: true,
@@ -669,7 +672,7 @@ export function searchCards(
         ? []
         : near
             .filter((n) => n.told && n.score === best)
-            .sort((a, b) => byShortestId(a.card, b.card))
+            .sort((a, b) => byGeneral(a.card, b.card))
             .slice(0, 5)
             .map((n) => withReason(n.card, n.says)),
     exact: false,

@@ -3,8 +3,13 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { membership } from './memberships.ts'
-import { NO_FEE_FILTER } from './next-card-text.ts'
-import { currencyName, listed, shortCardName, wholeDollars } from './text.ts'
+import {
+  NO_FEE_FILTER,
+  currencyName,
+  listed,
+  shortCardName,
+  wholeDollars,
+} from './text.ts'
 
 // What the pill's color stands for: `brand` is one airline's, hotel's or
 // cruise line's points, `travel` a bank's that move to them, `store` rewards
@@ -86,6 +91,13 @@ function programsOf(catalog: Catalog): Map<string, Program> {
 // airlines and hotels.
 export const currencyKind = (catalog: Catalog, currency: string): EarnKind =>
   programsOf(catalog).get(currency)?.kind ?? 'cash'
+
+// How many people a card is for, fewest limits first: one brand's rewards, a
+// business, a membership.
+export const cardLimits = (catalog: Catalog, card: Card): number =>
+  Number(['brand', 'store'].includes(earns(catalog, card).kind)) +
+  Number(card.business) +
+  Number(card.requires_membership !== undefined)
 
 function earns(catalog: Catalog, card: Card): CardPill {
   if (

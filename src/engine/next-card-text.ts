@@ -8,6 +8,7 @@ import {
   aheadText,
   CREDITS_APART,
   categoryPhrase,
+  NO_FEE_FILTER,
   listed,
   shortDate,
   wholeDollars,
@@ -21,7 +22,7 @@ export const REWARD_KINDS: { id: CardFilters['kind']; label: string }[] = [
   { id: 'cash', label: 'Cash back only' },
   { id: 'points', label: 'Points and miles only' },
 ]
-export const NO_FEE_FILTER = 'No annual fee'
+export { NO_FEE_FILTER }
 export const BUSINESS_FILTER = 'Business cards instead'
 export const SKIP_ISSUERS = 'Banks to leave out'
 

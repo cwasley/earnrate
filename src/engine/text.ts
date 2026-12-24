@@ -1448,6 +1448,9 @@ export const shortCardName = (name: string) =>
 export const pickerName = (name: string) =>
   name.replace(/^Bank of America\b/, 'BofA')
 
+// A card with none, on its pill and in Next card's filter.
+export const NO_FEE_FILTER = 'No annual fee'
+
 // Under suggested cards, for the banks the person chose to skip.
 export const skippedIssuersText = (
   catalog: Catalog,

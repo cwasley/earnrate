@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { catalogFile, loadCatalog } from '../../src/data/load.ts'
 import { parseCatalogFile } from '../../src/data/catalog-file.ts'
+import { cardLimits } from '../../src/engine/card-pills.ts'
 import {
   cardCloseness,
   cardMatchesTyped,
@@ -15,6 +16,8 @@ import { TODAY } from './fixtures.ts'
 const goldenTest = test
 const catalog = await loadCatalog()
 const plain = await loadCatalog()
+// Read before the names go: `card_names` also ties a currency to its brand.
+for (const card of plain.cards) cardLimits(plain, card)
 delete plain.perks?.card_names
 const { shortName } = cardText(catalog)
 
@@ -182,10 +185,10 @@ describe('typing exactly the name shown beside a card', () => {
     expect(ids('american airlines', plain)).toEqual(['citi-aadvantage-mileup'])
     expect(ids('American Airlines')).toEqual([
       'citi-aadvantage-mileup',
-      'citi-aadvantage-business',
       'citi-aadvantage-executive',
       'citi-aadvantage-globe',
       'citi-aadvantage-platinum-select',
+      'citi-aadvantage-business',
     ])
   })
 
