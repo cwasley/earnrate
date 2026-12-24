@@ -33,7 +33,13 @@ export type GeneratedPage = {
 
 export function pageContext(
   catalog: Catalog,
-  options: { today: string; dataVersion: string },
+  options: {
+    today: string
+    dataVersion: string
+    // The day a page passed the weekly check, for one that isn't a card's
+    // (checks/pages.json); null without a pass on its current quotes.
+    pageCheckedOn?: (url: string) => string | null
+  },
 ) {
   const todayWords = longDate(options.today)
   return {
@@ -43,6 +49,7 @@ export function pageContext(
     // "Nov 4, 2026": a page's "Updated" date, from its lastmod, in the
     // format the pages give every other date.
     dayWords: shortDate,
+    pageCheckedOn: options.pageCheckedOn ?? (() => null),
     thisQuarter: quarterYear(options.today),
     ...cardText(catalog, () => options.today),
     ...pageKit(catalog, { dataVersion: options.dataVersion, todayWords }),

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   DATA_DIR,
+  checksFile,
   loadCatalog,
   loadChanges,
   loadTaxPayments,
@@ -203,6 +204,13 @@ import {
 import { transferText } from '../src/engine/card-vs-card.ts'
 import { closedText } from '../src/engine/closed.ts'
 import {
+  loadPageStatus,
+  loadWeeklyPages,
+  pageCheckedOn,
+  pagesFileBeside,
+} from '../src/sources/pages.ts'
+import { pageKey } from '../src/sources/text.ts'
+import {
   countsTravelSites,
   type Simulation,
   spendLineFor,
@@ -221,7 +229,20 @@ const releases = await loadChanges()
 const taxPayments = await loadTaxPayments()
 const dataVersion = (await readFile(`${DATA_DIR}VERSION`, 'utf8')).trim()
 const today = process.env.EARNRATE_PAGES_TODAY ?? localToday()
-const ctx = pageContext(catalog, { today, dataVersion })
+const weeklyPages = await loadWeeklyPages()
+const checks = checksFile()
+const pageStatus = await loadPageStatus(
+  checks === null ? null : pagesFileBeside(checks),
+)
+const ctx = pageContext(catalog, {
+  today,
+  dataVersion,
+  pageCheckedOn: (url) =>
+    pageCheckedOn(
+      weeklyPages.find((p) => p.url === pageKey(url)),
+      pageStatus,
+    ),
+})
 const { thisQuarter, dayWords, art, layout } = ctx
 const { ruleWhat, ruleWhatRaw, ruleConditions, evidenceFor, quoteHtml } = ctx
 const { exclusionLine } = ctx

@@ -11,7 +11,7 @@ import { ROOT } from './helpers.ts'
 // fails here: route it through checked.ts instead.
 const ALLOWED: Record<string, { reads: number; why: string }> = {
   'src/engine/checked.ts': {
-    reads: 10,
+    reads: 9,
     why: 'the shared functions: a check counts only when later than the review, which they fall back to',
   },
   'src/schema/card.ts': { reads: 2, why: 'the fields themselves' },
@@ -21,11 +21,11 @@ const ALLOWED: Record<string, { reads: number; why: string }> = {
   },
   'src/engine/offers.ts': {
     reads: 4,
-    why: "OfferSummary.lastVerified, the offer's review, carried beside checked/checkedBy, and offerCheckedOn's import and re-export",
+    why: "OfferSummary.lastVerified, the offer's checked day under its older name, and offerCheckedOn's import and re-export",
   },
   'src/engine/wallet-summary.ts': {
     reads: 2,
-    why: "WalletSummary.lastVerified, the card's review, carried beside checked/checkedBy",
+    why: "WalletSummary.lastVerified, the card's checked day under its older name",
   },
   'src/mcp/schemas.ts': {
     reads: 2,
@@ -37,7 +37,7 @@ const ALLOWED: Record<string, { reads: number; why: string }> = {
   },
   'scripts/pages/welcome-offers.ts': {
     reads: 2,
-    why: "rowDate's review fallback, used only where offerChecked found no later check, and the review carried into the Checked that offerSeenText takes",
+    why: "rowDate's fallback, used only where offerChecked found no later check, and the day carried into the Checked that offerSeenText takes",
   },
   'src/format/wallet.ts': {
     reads: 1,
@@ -46,10 +46,6 @@ const ALLOWED: Record<string, { reads: number; why: string }> = {
   'scripts/smoke-checked.ts': {
     reads: 1,
     why: "the packed package's smoke test, building its expected line",
-  },
-  'scripts/pages/taxes.ts': {
-    reads: 1,
-    why: "the IRS processors' fee page, not a card: the source check's status file has no day for it",
   },
   'src/schema/tax-payments.ts': { reads: 1, why: 'the field itself' },
   'site/companies.html': {
