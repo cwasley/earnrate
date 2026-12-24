@@ -23,6 +23,15 @@ export const hashedNames = (text: string) => [
   ...new Set([...text.matchAll(HASHED)].map((m) => m[1] ?? '')),
 ]
 
+const TYPES: Record<string, RegExp> = {
+  js: /javascript/,
+  css: /^text\/css/,
+}
+// An error page answered with a 200 isn't a script, whatever its address says.
+const typeFits = (name: string, type: string) =>
+  TYPES[name.slice(name.lastIndexOf('.') + 1)]?.test(type) ??
+  !/^(text|application\/json)\b/.test(type)
+
 const addressOf = (file: string) =>
   `/${file
     .split(path.sep)
@@ -39,15 +48,23 @@ export async function keepOldAssets(options: {
   const { site, dir, retryMs = 1000 } = options
   const problems: string[] = []
 
-  // null when the site has no such file.
-  const get = async (address: string): Promise<Response | null> => {
+  // null when the site has no such file. The body is read here so a download
+  // cut short is tried again.
+  const get = async (
+    address: string,
+  ): Promise<{ type: string; body: Buffer } | null> => {
     for (let tried = 1; ; tried++) {
       let why: string
       try {
         const response = await fetch(`${site}${address}`, {
+          redirect: 'manual',
           signal: AbortSignal.timeout(20_000),
         })
-        if (response.ok) return response
+        if (response.ok)
+          return {
+            type: response.headers.get('content-type') ?? '',
+            body: Buffer.from(await response.arrayBuffer()),
+          }
         await response.body?.cancel()
         if (response.status === 404) return null
         why = `answered ${String(response.status)}`
@@ -81,7 +98,7 @@ export async function keepOldAssets(options: {
     pages.map((address) =>
       attempt(async () => {
         const page = await get(address)
-        for (const name of page ? hashedNames(await page.text()) : [])
+        for (const name of page ? hashedNames(page.body.toString('utf8')) : [])
           named.add(name)
       }),
     ),
@@ -102,11 +119,13 @@ export async function keepOldAssets(options: {
     await Promise.all(
       missing.map((name) =>
         attempt(async () => {
-          const response = await get(`/assets/${name}`)
-          if (!response) throw new Error(`/assets/${name}: answered 404`)
-          if (response.headers.get('content-type')?.includes('text/html'))
-            throw new Error(`/assets/${name}: answered with a page`)
-          const body = Buffer.from(await response.arrayBuffer())
+          const file = await get(`/assets/${name}`)
+          if (!file) throw new Error(`/assets/${name}: answered 404`)
+          const { type, body } = file
+          if (!typeFits(name, type))
+            throw new Error(
+              `/assets/${name}: answered with ${type || 'no type'}`,
+            )
           await writeFile(path.join(assets, name), body)
           kept.push(name)
           bytes += body.length

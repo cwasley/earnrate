@@ -23,7 +23,16 @@ let server: Server
 let site: string
 // The build the stub site serves, and answers it gives instead of a file.
 let live: string
-let answers: Record<string, { status: number; type?: string; body?: string }>
+let answers: Record<
+  string,
+  {
+    status: number
+    type?: string
+    body?: string
+    location?: string
+    cutShort?: number
+  }
+>
 let asked: string[]
 
 beforeEach(async () => {
@@ -35,9 +44,20 @@ beforeEach(async () => {
       const url = request.url ?? ''
       asked.push(url)
       const instead = answers[url]
-      if (instead) {
+      if (instead?.cutShort) {
+        instead.cutShort--
+        response.writeHead(200, {
+          'content-type': 'text/javascript',
+          'content-length': '1000',
+        })
+        response.write('half')
+        setTimeout(() => response.destroy(), 20)
+        return
+      }
+      if (instead && instead.cutShort === undefined) {
         response.writeHead(instead.status, {
           'content-type': instead.type ?? 'text/plain',
+          ...(instead.location ? { location: instead.location } : {}),
         })
         response.end(instead.body ?? '')
         return
@@ -150,13 +170,41 @@ test('a file that fails is named, a page sent in its place is not saved, and the
   expect(result.kept).toEqual(OLD.filter((n) => !/^(rate|yaml)/.test(n)))
   expect(result.problems.sort()).toEqual([
     '/assets/rate-AAAAAAAA.js: answered 503',
-    '/assets/yaml-AAAAAAAA.js: answered with a page',
+    '/assets/yaml-AAAAAAAA.js: answered with text/html',
   ])
   expect(asked.filter((a) => a === '/assets/rate-AAAAAAAA.js')).toHaveLength(3)
   expect(await readdir(path.join(dir, 'assets'))).not.toContain(
     'yaml-AAAAAAAA.js',
   )
   expect(keptLines(result).warning).toContain('answered 503')
+})
+
+test.each([
+  ['JSON', { status: 200, type: 'application/json', body: '{}' }],
+  ['plain text', { status: 200, type: 'text/plain', body: 'Try later' }],
+  ['a redirect', { status: 302, location: '/assets/app-AAAAAAAA.js' }],
+])('%s in a script’s place is not saved', async (_, answer) => {
+  live = await build('AAAAAAAA')
+  const dir = await build('BBBBBBBB')
+  answers['/assets/yaml-AAAAAAAA.js'] = answer
+  const result = await keep(dir)
+  expect(result.kept).toEqual(OLD.filter((n) => !n.startsWith('yaml')))
+  expect(result.problems).toHaveLength(1)
+  expect(result.problems[0]).toContain('/assets/yaml-AAAAAAAA.js: answered')
+})
+
+test('a download cut short is tried again, and named if it never finishes', async () => {
+  live = await build('AAAAAAAA')
+  answers['/assets/yaml-AAAAAAAA.js'] = { status: 200, cutShort: 2 }
+  expect(await keep(await build('BBBBBBBB'))).toMatchObject({
+    kept: OLD,
+    problems: [],
+  })
+  answers['/assets/yaml-AAAAAAAA.js'] = { status: 200, cutShort: 9 }
+  const { kept, problems } = await keep(await build('CCCCCCCC'))
+  expect(kept).toEqual(OLD.filter((n) => !n.startsWith('yaml')))
+  expect(problems).toHaveLength(1)
+  expect(problems[0]).toContain('/assets/yaml-AAAAAAAA.js: ')
 })
 
 test('a live site that is down, or names no built files, is a warning', async () => {
