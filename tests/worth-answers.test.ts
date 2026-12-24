@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { randomFrom, randomWallet } from '../scripts/offer-worth-sample.ts'
 import { WALLET_ENV_VAR } from '../src/brand.ts'
+import { monthlyOf } from '../src/cli/args.ts'
 import { run } from '../src/cli/run.ts'
 import { JsonWalletStore } from '../src/data/store.ts'
 import type { CardWorthAnswer } from '../src/engine/card-details.ts'
@@ -556,6 +557,12 @@ describe('the command line', () => {
   }
   const worthLine = (t: string) => /^ {4}is it worth it for you\?.*$/m.exec(t)
 
+  test('--monthly takes an amount written with or without commas', () => {
+    for (const amount of ['1500', '1,500', '$1,500', '1,500.50'])
+      expect(monthlyOf(amount), amount).toEqual({ range: '1000-to-2000' })
+    expect(monthlyOf('12,345')).toEqual({ range: 'over-4000' })
+  })
+
   test('offers, cards and simulate answer as the tools do', async () => {
     const { offers, search } = await hosted()
     const printed = await cli(['offers', '--monthly', '$1,500'])
@@ -596,6 +603,8 @@ describe('the command line', () => {
   test('a bad amount or credit is a usage error, and each help names its options', async () => {
     for (const argv of [
       ['offers', '--monthly', 'lots'],
+      ['offers', '--monthly', '1,5,0'],
+      ['offers', '--monthly', '1500,'],
       ['simulate', '--monthly', '0'],
       ['cards', 'amex-gold', '--monthly', '-5'],
       ['cards', 'amex-gold', '--would-use', 'lounge'],

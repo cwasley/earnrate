@@ -111,7 +111,7 @@ export function monthlyOf(
   text: string | undefined,
 ): { range: SpendingRangeId | null } | { problem: string } {
   if (text === undefined) return { range: null }
-  const monthly = /^\$?\d[\d,]*(\.\d+)?$/.test(text)
+  const monthly = /^\$?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(text)
     ? Number(text.replace(/[$,]/g, ''))
     : 0
   return monthly > 0
