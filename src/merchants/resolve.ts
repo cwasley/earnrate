@@ -54,21 +54,31 @@ type Found = { key: string; merchant: Merchant; unsure?: true }
 
 // Exact match first, then the longest known name the input starts with, so
 // "whole foods market santa monica" still finds Whole Foods, unless the
-// words after it make it another business ("six flags dental").
+// words after it make it another business ("six flags dental"): then it's no
+// store, not a shorter name's ("delta hotels dental" isn't Delta Air Lines).
 // When allowCruise is unset, only ambiguous cruise prefixes need a cue.
 function lookup(
   catalog: Catalog,
-  list: 'overrides' | 'seed',
   query: string,
   allowCruise?: boolean,
 ): Found | null {
-  const index = buildIndex(catalog.merchants[list])
+  const { overrides, seed } = catalog.merchants
+  for (const list of [overrides, seed]) {
+    const found = lookupIn(catalog, buildIndex(list), query, allowCruise)
+    if (found) return found === 'other' ? null : found
+  }
+  return null
+}
+
+function lookupIn(
+  catalog: Catalog,
+  index: Map<string, Merchant>,
+  query: string,
+  allowCruise?: boolean,
+): Found | 'other' | null {
   const exact = index.get(query)
   if (exact && (exact.category !== CRUISE || allowCruise !== false))
     return { key: query, merchant: exact }
-  // A store its longer name wasn't: "sonic drive in dental" isn't "sonic" with
-  // "in dental" after it either.
-  const refused = new Set<string>()
   // Each word-boundary prefix of the query, longest first: a key never ends
   // in a space, so these are the only keys it can start with.
   for (let end = query.lastIndexOf(' '); end > 0;) {
@@ -78,7 +88,6 @@ function lookup(
     const remainder = query.slice(end + 1)
     if (
       merchant &&
-      !refused.has(merchant.id) &&
       (merchant.category !== CRUISE ||
         (allowCruise ??
           (!AMBIGUOUS_CRUISE_NAMES.has(normalized) ||
@@ -88,9 +97,9 @@ function lookup(
             BOOKING_A_CRUISE.test(remainder))))
     ) {
       const fit = fitOf(catalog, merchant, key, remainder)
-      if (fit !== 'other')
-        return { key, merchant, ...(fit === 'unsure' && { unsure: true }) }
-      refused.add(merchant.id)
+      return fit === 'other'
+        ? fit
+        : { key, merchant, ...(fit === 'unsure' && { unsure: true }) }
     }
     end = query.lastIndexOf(' ', end - 1)
   }
@@ -433,10 +442,7 @@ function siteBooking(
   }
   const brandIn = (words: string) => {
     const thing = bookingThing(words)
-    const found = (
-      lookup(catalog, 'overrides', thing, allowCruise) ??
-      lookup(catalog, 'seed', thing, allowCruise)
-    )?.merchant
+    const found = lookup(catalog, thing, allowCruise)?.merchant
     return found?.kind === undefined &&
       !siteIds.has(found?.id ?? '') &&
       (kindIn.has(found?.category ?? '') || found?.category === TRAVEL)
@@ -506,9 +512,7 @@ function siteBooking(
   }
   if (best) return best.found
   if (through !== undefined) return { through }
-  const named =
-    lookup(catalog, 'overrides', bare, allowCruise) ??
-    lookup(catalog, 'seed', bare, allowCruise)
+  const named = lookup(catalog, bare, allowCruise)
   const agency = named && agencyNamed(withoutFinalPeriods(named.key))
   return agency && bare.length > named.key.length
     ? atAgency(agency, bare.slice(named.key.length + 1))
@@ -631,9 +635,7 @@ function onboardCruise(
           catalog.merchants.seed.find((m) => m.id === id))
     return merchant ? { key, merchant } : null
   }
-  const find = (words: string) =>
-    lookup(catalog, 'overrides', words, true) ??
-    lookup(catalog, 'seed', words, true)
+  const find = (words: string) => lookup(catalog, words, true)
   const before = normalizeMerchantName(input.slice(0, onboard.index))
   const after = normalizeMerchantName(
     input.slice(onboard.index + onboard[0].length),
@@ -725,8 +727,7 @@ function resolveQuery(
       : 'seed'
     return fromMerchant(catalog, booking, source, input, channel, false)
   }
-  const override = lookup(catalog, 'overrides', query, allowCruise)
-  const match = override ?? lookup(catalog, 'seed', query, allowCruise)
+  const match = lookup(catalog, query, allowCruise)
   const whole =
     match === null && Object.hasOwn(WHOLE_NAMES, query)
       ? findMerchant(catalog, WHOLE_NAMES[query] ?? '')
@@ -742,7 +743,9 @@ function resolveQuery(
     return { ...categoryResolution(catalog, 'government', channel), input }
   if (!found) return unknownPlace(input, channel)
 
-  const source = override ? 'override' : 'seed'
+  const source = catalog.merchants.overrides.includes(found)
+    ? 'override'
+    : 'seed'
   const storeGas = STORE_GAS_CATEGORY[found.category]
   const rest = query.slice(match.key.length).trim()
   if (storeGas && STORE_GAS_WORDS.test(rest)) {
@@ -1083,8 +1086,7 @@ export const knownStore = (
   words: string,
   whole = false,
 ): Found | null => {
-  if (!whole)
-    return lookup(catalog, 'overrides', words) ?? lookup(catalog, 'seed', words)
+  if (!whole) return lookup(catalog, words)
   const overrides = buildIndex(catalog.merchants.overrides)
   const seeds = buildIndex(catalog.merchants.seed)
   const merchant = overrides.get(words) ?? seeds.get(words)
@@ -1250,11 +1252,10 @@ function withoutLeadingWord(
   const dropped = typed.slice(lead[0].length).trim()
   const query = normalizeMerchantName(typed)
   const first = normalizeMerchantName(lead[1] ?? '')
-  const named = (['overrides', 'seed'] as const)
-    .map((list) => lookup(catalog, list, query))
-    .filter((found) => found !== null && found.key.length > first.length)
-  if (named.some((found) => found?.key === query)) return typed
-  return named.length > 0 &&
+  const named = lookup(catalog, query)
+  if (named?.key === query) return typed
+  return named !== null &&
+    named.key.length > first.length &&
     resolveMerchant(catalog, dropped, null).source === 'none'
     ? typed
     : dropped

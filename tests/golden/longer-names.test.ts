@@ -278,9 +278,50 @@ describe('words that only say where, how or what are still a sure answer', () =>
   })
 })
 
-test('a longer name refused for a store is refused for its shorter one', () => {
-  expect(find('Sonic Drive-In Dental').merchantId).toBeNull()
-  expect(find('Residence Inn by Marriott Dental').merchantId).toBeNull()
+describe('a longer name refused for a store is no other store', () => {
+  test.each([
+    'Sonic Drive-In Dental',
+    'Residence Inn by Marriott Dental',
+    'Delta Hotels by Marriott Dental',
+    "BJ's Restaurant grocery",
+  ])('%s', (typed) => {
+    expect(find(typed)).toMatchObject({ merchantId: null, source: 'none' })
+  })
+
+  test.each([
+    ['Alamo Drafthouse theater rental', 'alamo-drafthouse'],
+    ['Amazon Music yoga', 'amazon-music'],
+  ])('%s keeps its own store', (typed, merchantId) => {
+    expect(find(typed).merchantId).toBe(merchantId)
+  })
+
+  test('at every store whose name starts with another store’s', () => {
+    const named = (list: typeof catalog.merchants.seed) =>
+      list.flatMap((m) =>
+        [m.name, ...m.aliases].map(
+          (n) => [normalizeMerchantName(n), m] as const,
+        ),
+      )
+    const all = new Map([
+      ...named(catalog.merchants.seed),
+      ...named(catalog.merchants.overrides),
+    ])
+    const pairs = [...all].filter(([name, m]) =>
+      name.split(' ').some((_, i, words) => {
+        const shorter = all.get(words.slice(0, i).join(' '))
+        return shorter && shorter.id !== m.id
+      }),
+    )
+    expect(pairs.length).toBeGreaterThan(50)
+    const kinds = ['dental', 'grocery', 'rental', 'yoga', 'hotel', 'law firm']
+    const swapped = pairs.flatMap(([name, m]) =>
+      kinds
+        .map((k) => [`${name} ${k}`, find(`${name} ${k}`).merchantId] as const)
+        .filter(([, id]) => id !== null && id !== m.id)
+        .map(([typed, id]) => `${typed}: ${id ?? ''}`),
+    )
+    expect(swapped).toEqual([])
+  })
 })
 
 describe('a store with more words after its name is still that store', () => {
