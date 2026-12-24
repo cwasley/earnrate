@@ -15,11 +15,11 @@ applications_closed: 2026-07-23
 # agreement on Amex's Cardmember Agreements page. That page posts a new set
 # of agreements each quarter, with the quarter in the address.
 source_urls:
+  # Amex's list of the card's benefits, the nearest to a page of its own.
+  - https://global.americanexpress.com/card-benefits/view-all/amex-green
   - https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
   - https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-classic-green-card-09-30-2026.pdf
-  # Amex's list of the card's benefits, and its CLEAR+ page for the terms of
-  # the credit.
-  - https://global.americanexpress.com/card-benefits/view-all/amex-green
+  # The terms of its CLEAR+ credit.
   - https://www.americanexpress.com/en-us/travel/benefits/clear/
 base_rate: 1
 annual_fee: 150
