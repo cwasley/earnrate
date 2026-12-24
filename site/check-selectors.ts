@@ -204,12 +204,21 @@ const STEPS: Step[] = [
     url: '/cards/amex-gold',
     ready: '[data-worth]',
     act: async (page) => {
+      // The question shows only without amounts by category.
+      const own = SAVED['earnrate:spending']
+      await page.evaluate(() => {
+        localStorage.removeItem('earnrate:spending')
+      })
+      await page.reload()
       await page.locator('.worth-ranges label').nth(1).click()
       await page.locator('[data-worth] details:has(.worth-credits)').click({
         position: { x: 20, y: 20 },
       })
       await page.locator('[data-credit]').first().click()
       await page.waitForSelector('[data-credit][aria-pressed="true"]')
+      await page.evaluate((rows) => {
+        localStorage.setItem('earnrate:spending', rows)
+      }, own)
     },
   },
   {
