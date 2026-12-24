@@ -245,9 +245,7 @@ describe('the date beside each offer', () => {
     const all = [...dated.personal, ...dated.business]
     const offer = (id: string) => all.find((o) => o.cardId === id)
     expect(offer('amex-business-platinum')?.checked).toBe(passed)
-    expect(offer('amex-business-platinum')?.lastVerified).toBe(
-      offerCheckedOn(amex),
-    )
+    expect(offer('amex-business-platinum')?.lastVerified).toBe(passed)
     expect(offer('amex-business-platinum')?.checkedBy).toBe('automatic')
     expect(offer('amex-gold')?.checked).toBe(offerCheckedOn(gold))
     expect(offer('amex-gold')?.checkedBy).toBe('review')

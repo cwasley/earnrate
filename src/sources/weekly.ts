@@ -26,6 +26,10 @@ export function failedSources(
   report: SourcesReport,
   dependencies: ReadonlyMap<string, ReadonlySet<string>>,
 ): FailedSources {
+  // Pages opened by hand every week are in the to-do already (ways.ts).
+  const byHand = new Set(
+    report.unreachable.filter((p) => p.byHand).map((p) => p.url),
+  )
   const urls = new Set([
     ...report.unreachable.map((page) => page.url),
     ...report.checkedQuotes
@@ -39,12 +43,13 @@ export function failedSources(
   ])
   return Object.fromEntries(
     [...urls]
+      .filter((url) => !byHand.has(url))
       .sort()
       .map((url) => [url, [...(dependencies.get(url) ?? [])].sort()]),
   )
 }
 
-function monday(day: string): string {
+export function monday(day: string): string {
   const date = new Date(day)
   date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7))
   return date.toISOString().slice(0, 10)

@@ -3,7 +3,13 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { GUARDED_BUILDS, shownDatesProblem } from '../scripts/shown-dates.ts'
+import {
+  GUARD_PASSED,
+  GUARDED_BUILDS,
+  NO_PAGES_YET,
+  PAGES_WAITING,
+  shownDatesProblem,
+} from '../scripts/shown-dates.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { newestFullRun, staleCheckedDates } from '../src/engine/checked.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
@@ -142,6 +148,8 @@ describe('no shown date before the last weekly check', () => {
     const fetching = Object.entries(pkg.scripts)
       .filter(([, s]) => s.includes('scripts/fetch-checks.ts'))
       .map(([name]) => name)
+      // Prints the week's pages; it builds nothing.
+      .filter((name) => name !== 'check-todo')
     expect(fetching.length).toBeGreaterThan(0)
     for (const name of [...fetching, 'mcpb:pack'])
       expect(GUARDED_BUILDS.has(name), name).toBe(true)
@@ -212,11 +220,54 @@ describe('no shown date before the last weekly check', () => {
         '!!! EARNRATE_STALE_DATES=warn: building with dates older than the last weekly source check !!!',
       )
       expect(warned.stderr).toContain('- amex-gold: checked Dec 29, 2098')
+      const clean = path.join(dir, 'clean.json')
+      await writeFile(clean, JSON.stringify(checks))
+      const noPages = build({ EARNRATE_CHECKS: clean })
+      expect(noPages.status).toBe(0)
+      expect(noPages.stderr).toContain(NO_PAGES_YET)
+      await writeFile(
+        path.join(dir, 'pages.json'),
+        JSON.stringify({
+          version: 1,
+          pages: {
+            'https://example.com/': {
+              passed: '2099-01-05',
+              way: 'automatic',
+              hash: '0'.repeat(16),
+            },
+          },
+        }),
+      )
+      const waiting = build({ EARNRATE_CHECKS: clean })
+      expect(waiting.status).toBe(0)
+      expect(waiting.stderr).toContain(PAGES_WAITING)
+      expect(waiting.stdout).toContain(GUARD_PASSED)
+      await writeFile(
+        path.join(dir, 'pages.json'),
+        JSON.stringify({
+          version: 1,
+          pages: {
+            'https://example.com/': {
+              passed: '2099-01-05',
+              way: 'automatic',
+              hash: '0'.repeat(16),
+            },
+          },
+          waiting: {
+            'https://www.thankyou.com/pointsTransparency.htm': '2020-01-06',
+          },
+        }),
+      )
+      const pages = build({ EARNRATE_CHECKS: clean })
+      expect(pages.status).toBe(1)
+      expect(pages.stderr).toContain(
+        'page(s) the data cites have no passing check in the last 7 days:',
+      )
       const none = build({ EARNRATE_CHECKS: '' })
       expect(none.status).toBe(0)
       expect(none.stdout).toContain('the stale-date check is skipped')
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
-  })
+  }, 60_000)
 })

@@ -81,8 +81,25 @@ export async function readPdf(bytes: Uint8Array): Promise<LoadResult> {
   }
 }
 
+// An XML list (the ISO currency codes) as its values in order, a line per
+// closing tag's worth: "PANAMA US Dollar USD 840 2".
+export const isXml = (bytes: Uint8Array): boolean =>
+  /^\s*<\?xml\b/.test(
+    new TextDecoder().decode(bytes.subarray(0, 100)).replace(/^\uFEFF/, ''),
+  )
+export function readXml(bytes: Uint8Array): LoadResult {
+  const { text } = splitPage(
+    new TextDecoder().decode(bytes).replace(/(?=<)/g, ' '),
+  )
+  return {
+    ok: true,
+    load: { innerText: text, fullText: text, pageData: '' },
+    pdf: true,
+  }
+}
+
 // Fetched with the context's user agent, which names the checker.
-async function loadPdf(
+async function loadFile(
   context: BrowserContext,
   url: string,
 ): Promise<LoadResult> {
@@ -90,7 +107,8 @@ async function loadPdf(
     const response = await context.request.get(url, { timeout: 60_000 })
     if (response.status() >= 400)
       return { ok: false, reason: `HTTP ${String(response.status())}` }
-    return await readPdf(new Uint8Array(await response.body()))
+    const bytes = new Uint8Array(await response.body())
+    return isXml(bytes) ? readXml(bytes) : await readPdf(bytes)
   } catch (e) {
     return { ok: false, reason: firstLine(e) }
   }
@@ -181,7 +199,7 @@ async function load(
     const status = response?.status() ?? 0
     if (status >= 400) return { ok: false, reason: `HTTP ${String(status)}` }
     if (isPdf('', response?.headers()['content-type']))
-      return await loadPdf(context, url)
+      return await loadFile(context, url)
     await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {
       // Pages with long-polling never go idle; what has rendered is enough.
     })
@@ -231,7 +249,7 @@ async function load(
     return { ok: true, load: text }
   } catch (e) {
     const reason = firstLine(e)
-    return isPdf(reason) ? await loadPdf(context, url) : { ok: false, reason }
+    return isPdf(reason) ? await loadFile(context, url) : { ok: false, reason }
   } finally {
     await context.close()
   }
@@ -318,7 +336,7 @@ export async function fetchSnapshots(
       }
       if (result.ok) {
         loads.push(result.load)
-        // A PDF's text is the same whichever read fetched it.
+        // A file's text is the same whichever read fetched it.
         if (result.pdf === true) pdf = true
       } else failure = result.reason
     }

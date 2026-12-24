@@ -31,6 +31,7 @@
     "dist",
     "data",
     "!data/sources.lock.json",
+    "!data/page-quotes.yaml",
     "!data/CLAUDE.md",
     "checks/sources.json",
     "wallet.example.yaml"
@@ -39,6 +40,7 @@
     "earnrate": "node src/cli/bin.ts",
     "mcp": "node src/mcp/bin.ts",
     "check-sources": "node src/sources/bin.ts",
+    "check-todo": "node scripts/fetch-checks.ts && node src/sources/bin.ts --todo",
     "usage": "node scripts/usage.ts",
     "benchmark": "node scripts/benchmark/run.ts",
     "build": "rm -rf dist && tsc -p tsconfig.build.json",

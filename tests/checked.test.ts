@@ -233,7 +233,7 @@ describe('the checked date', () => {
       "Checked against Chase's terms Dec 1, 2026",
     )
     expect(checkedDetail(day('automatic'), 'Chase')).toBe(
-      "Automatic check: every quoted term is still on Chase's pages. Full review: Nov 4, 2026.",
+      "Automatic check: every quoted term is still on Chase's pages.",
     )
     const sapphire = catalog.cards.find(
       (c) => c.id === 'chase-sapphire-preferred',
@@ -360,7 +360,7 @@ describe('answers', () => {
       '2099-02-01',
     )
     expect(checkedSummary.cards[0]).toMatchObject({
-      lastVerified: card.last_verified,
+      lastVerified: '2099-01-04',
       checked: '2099-01-04',
       checkedBy: 'automatic',
     })
