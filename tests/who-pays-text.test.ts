@@ -604,3 +604,18 @@ test('cards that earn nothing on a purchase are said in a whole sentence', () =>
     'None of Friend’s cards earn on this.',
   ])
 })
+
+test('a side that earns nothing has no card, and the other side still pays', () => {
+  const { result, view } = compare(
+    'california dmv',
+    ['robinhood-gold-card'],
+    [active],
+  )
+  expect(result.outcome).toBe('undecided')
+  expect(view.rows.map((r) => r.owner)).toEqual(['Friend'])
+  expect(view.conditions).toContain('None of your cards earn on this.')
+  const coffee = compare('starbucks', ['caltech-efcu-platinum-mastercard'])
+  expect(coffee.result).toMatchObject({ outcome: 'other', delta: 1.6 })
+  expect(coffee.view.headline).toBe('Friend pays')
+  expect(coffee.view.rows).toHaveLength(1)
+})

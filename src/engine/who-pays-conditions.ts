@@ -68,6 +68,7 @@ export function ordinaryRecommendation(
     checkSettled: true,
     travelSites: bill.travelSites,
     today,
+    zeroPick: true,
   })
 }
 
@@ -258,7 +259,7 @@ function personalException(
   const { saved, today, local, other } = sides
   if (!saved || !local || !a.recommendation) return null
   const { merchant, travelSites } = bill
-  const options = { today, travelSites }
+  const options = { today, travelSites, zeroPick: true }
   const base = recommend(catalog, saved, bill.purchase, merchant, options)
   // Thresholds are private probes. Return only the action they change,
   // never a trial amount, a personal recommendation or a reward balance.

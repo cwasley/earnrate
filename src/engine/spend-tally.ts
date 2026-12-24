@@ -179,7 +179,7 @@ export function purchaseTally(
       payment,
     },
     merchant,
-    { credits: !afterCheckout, today: date },
+    { credits: !afterCheckout, today: date, zeroPick: true },
   )
   const own = ranked.find((r) => r.cardId === cardId)
   if (own?.earned == null) return tally

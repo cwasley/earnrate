@@ -170,9 +170,9 @@ export type Recommendation = {
   // `categoryNote` is that note.
   taxNet: TaxNet | null
   ranked: RankedCard[]
-  // Set, with no `decision`, when every ranked card earns rewards spendable
-  // only at another brand (and no welcome bonus or credit decides): said in
-  // the pick's place. The ranking then goes by what costs least, then by
+  // Set, with no `decision`, when no ranked card earns anything, or every
+  // one earns rewards spendable only at another brand (and no welcome bonus
+  // or credit decides): said in the pick's place. The ranking then goes by what costs least, then by
   // what the rewards are worth at their brand.
   noneSpendable?: string
   excluded: ExcludedCard[]

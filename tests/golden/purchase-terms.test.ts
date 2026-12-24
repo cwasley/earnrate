@@ -7,6 +7,7 @@ import {
 } from '../../src/engine/explore.ts'
 import { recommend } from '../../src/engine/recommend.ts'
 import { bookPurchase } from '../../src/engine/record.ts'
+import { formatRecommendation } from '../../src/format/recommendation.ts'
 import { analyzeStatement } from '../../src/import/analyze.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
@@ -84,7 +85,7 @@ describe('taxes and a welcome bonus that leaves them out', () => {
   const behind = { opened: '2026-11-20', spent: 0 }
 
   test('no bonus is promised on Bilt Palladium', () => {
-    expect(said('irs', [PALLADIUM])).toContain('costs more than it earns.')
+    expect(said('irs', [PALLADIUM])).toContain('lowest IRS card fee')
     expect(said('irs', [PALLADIUM])).not.toContain('welcome bonus')
     expect(said('irs', [UNLIMITED])).toContain(HELPS)
   })
@@ -484,5 +485,57 @@ describe('a phone company that takes money off for paying another way', () => {
     expect(answer('verizon store', [ACTIVE]).warnings).toEqual([])
     expect(said('t-mobile gift card', [ACTIVE])).not.toContain('AutoPay')
     expect(said('at&t internet', [ACTIVE])).not.toContain('AutoPay')
+  })
+})
+
+describe('no pick where none of the cards earns anything', () => {
+  const NONE = 'None of your cards earn on this.'
+  const ROBINHOOD = 'robinhood-gold-card'
+  const EAGLE = 'usaa-eagle-ascend'
+
+  test.each([
+    ['taxes', [ROBINHOOD, EAGLE]],
+    ['california dmv', [ROBINHOOD]],
+    ['target gift card', [GOLD, EAGLE]],
+    ['starbucks', ['caltech-efcu-platinum-mastercard', 'credit-one-secured']],
+  ])('%s', (typed, cards) => {
+    for (const amount of [100, null]) {
+      const a = answer(typed, cards, amount)
+      expect(a.decision).toBeNull()
+      expect(a.noneSpendable).toBe(NONE)
+      const text = formatRecommendation(
+        a,
+        purchase(typed, { amount }),
+        catalog,
+      )
+      expect(text).toContain(NONE)
+      expect(text).not.toMatch(/Use |nothing back|also earns 0%|the pick/)
+    }
+  })
+
+  test('taxes still say the fee, with no card to net it against', () => {
+    const fee = (amount: number | null) =>
+      answer('taxes', [EAGLE], amount).categoryNote
+    expect(fee(100)).toBe(
+      'The lowest IRS card fee is $2.50 on a payment this size.',
+    )
+    expect(fee(1000)).toBe('The lowest IRS card fee is 1.75% ($17.50).')
+    expect(fee(null)).toBe('The lowest IRS card fee is 1.75%.')
+  })
+
+  test('a card whose open welcome bonus counts the purchase stays the pick', () => {
+    const bonus = { opened: TODAY, spend: 500, by: '2027-03-01', dollars: 100 }
+    const a = answer('starbucks', [
+      'caltech-efcu-platinum-mastercard',
+      { id: 'credit-one-secured', bonus },
+    ])
+    expect(a.decision?.cardId).toBe('credit-one-secured')
+  })
+
+  test('one card that earns is still the pick', () => {
+    expect(answer('taxes', [ROBINHOOD, DOUBLE]).decision).toMatchObject({
+      cardId: DOUBLE,
+      effectiveReturnPct: 2,
+    })
   })
 })

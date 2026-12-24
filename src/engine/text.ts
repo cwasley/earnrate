@@ -705,28 +705,41 @@ export function autoPayText(
   return `${merchant.resolvedName} takes ${off} eligible plans each month for ${found.called} from ${found.from}. Another card can lose you more than it earns.`
 }
 
+type TaxFee = {
+  business: boolean
+  percent: number
+  fee: number | null
+  minimum: boolean
+}
+
+const lowestFeeWords = (p: TaxFee) =>
+  `lowest IRS ${p.business ? 'fee for business cards' : 'card fee'}`
+
+const feeCharged = (p: TaxFee) =>
+  p.fee === null
+    ? pct(p.percent)
+    : p.minimum
+      ? `${dollarsAndCents(p.fee)} on a payment this size`
+      : `${pct(p.percent)} (${dollarsAndCents(p.fee)})`
+
+// Under `NONE_EARN`, where there's no card to net the fee against.
+export const taxFeeOnlyText = (p: TaxFee) =>
+  `The ${lowestFeeWords(p)} is ${feeCharged(p)}.`
+
 // Under a tax payment's pick: what the card nets after the lowest fee an IRS
 // processor charges it. `fee` is dollars on this payment, or null with no
 // amount, when `net` is in percent. `minimum`: the fee is the processor's
 // dollar minimum, not its percent. `helpsBonus`: the payment could count
 // toward a welcome bonus the pick wasn't already made for. Under a
 // headline that says the net (`taxNetText`), `figure: false` leaves it out.
-export function taxFeeText(p: {
-  card: string
-  business: boolean
-  percent: number
-  fee: number | null
-  minimum: boolean
-  net: number
-  helpsBonus: boolean
-  figure?: boolean
-}): string {
-  const charged =
-    p.fee === null
-      ? pct(p.percent)
-      : p.minimum
-        ? `${dollarsAndCents(p.fee)} on a payment this size`
-        : `${pct(p.percent)} (${dollarsAndCents(p.fee)})`
+export function taxFeeText(
+  p: TaxFee & {
+    card: string
+    net: number
+    helpsBonus: boolean
+    figure?: boolean
+  },
+): string {
   const size =
     p.fee === null ? pct(Math.abs(p.net)) : dollarsAndCents(Math.abs(p.net))
   const ahead = p.net >= HALF_CENT
@@ -740,7 +753,7 @@ export function taxFeeText(p: {
     !ahead && p.helpsBonus
       ? ' It can still make sense when it gets you to a welcome bonus.'
       : ''
-  return `After the lowest IRS ${p.business ? 'fee for business cards' : 'card fee'}, ${charged}, ${p.card} ${outcome}.${welcome}`
+  return `After the ${lowestFeeWords(p)}, ${feeCharged(p)}, ${p.card} ${outcome}.${welcome}`
 }
 
 // A tax payment's headline in the pick's place: what the card nets after
@@ -775,8 +788,8 @@ export function feeYearResult(net: number, even: boolean): string {
     : `Costs about ${wholeDollars(-net)}`
 }
 
-export const taxFeeAssumption = (processor: string) =>
-  `Assumes a federal tax payment through ${processor}, the IRS processor that charges the least for this card. State and local tax offices set their own fees.`
+export const taxFeeAssumption = (processor: string, cards = 'this card') =>
+  `Assumes a federal tax payment through ${processor}, the IRS processor that charges the least for ${cards}. State and local tax offices set their own fees.`
 
 // Leads the links to a category's cards, after its note.
 export const CATEGORY_CARDS_LEAD = 'More on each card:'

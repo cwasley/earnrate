@@ -5,7 +5,13 @@
 import type { Catalog } from '../schema/catalog.ts'
 import type { TaxPayments } from '../schema/tax-payments.ts'
 import { bonusMerchantQualifies } from './bonus.ts'
-import { roundCents, taxFeeAssumption, taxFeeText, taxNetText } from './text.ts'
+import {
+  roundCents,
+  taxFeeAssumption,
+  taxFeeOnlyText,
+  taxFeeText,
+  taxNetText,
+} from './text.ts'
 
 export type CardKind = 'credit_card' | 'commercial_card'
 type Processor = TaxPayments['processors'][number]
@@ -70,6 +76,48 @@ export type TaxFeeLines = {
 }
 export type TaxNet = { headline: string; note: string }
 
+// The IRS processor charging the least on a tax payment, by percent with no
+// amount. Null for any other purchase, and where the fees aren't bundled.
+function lowestFee(
+  catalog: Catalog,
+  category: string,
+  business: boolean,
+  amount: number | null,
+) {
+  const tax = catalog.taxPayments
+  if (!tax || !isTaxPayment(category)) return null
+  const kind: CardKind = business ? 'commercial_card' : 'credit_card'
+  const paid = amount === null ? null : cheapestFee(tax, amount, kind)
+  const processor =
+    paid?.processor ??
+    tax.processors.reduce((low, p) =>
+      p[kind].percent < low[kind].percent ? p : low,
+    )
+  return { processor, paid, ...processor[kind] }
+}
+
+// A tax payment none of the person's cards earns on: the fee alone.
+export function taxFeeOnly(
+  catalog: Catalog,
+  category: string,
+  business: boolean,
+  amount: number | null,
+): { note: string; assumption: string } | null {
+  const lowest = lowestFee(catalog, category, business, amount)
+  if (!lowest) return null
+  const { processor, paid, percent, minimum } = lowest
+  const fee = paid?.fee ?? null
+  return {
+    note: taxFeeOnlyText({
+      business,
+      percent,
+      fee,
+      minimum: fee !== null && fee <= minimum,
+    }),
+    assumption: taxFeeAssumption(processor.name, 'your cards'),
+  }
+}
+
 // For a tax payment: the line that says what the answer's card nets after
 // the lowest fee an IRS processor charges it, and the assumption behind it.
 // A business card is counted at the commercial card fee, as the taxes page
@@ -84,17 +132,14 @@ export function taxFeeLines(
   gain: number | null,
   forBonus = false,
 ): TaxFeeLines | null {
-  const tax = catalog.taxPayments
-  if (!tax || !isTaxPayment(category)) return null
-  const kind: CardKind = card.business ? 'commercial_card' : 'credit_card'
-  const paid =
-    amount === null || gain === null ? null : cheapestFee(tax, amount, kind)
-  const processor =
-    paid?.processor ??
-    tax.processors.reduce((low, p) =>
-      p[kind].percent < low[kind].percent ? p : low,
-    )
-  const { percent, minimum } = processor[kind]
+  const lowest = lowestFee(
+    catalog,
+    category,
+    card.business,
+    gain === null ? null : amount,
+  )
+  if (!lowest) return null
+  const { processor, paid, percent, minimum } = lowest
   const net =
     paid !== null && gain !== null
       ? roundCents(gain - paid.fee)

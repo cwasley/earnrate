@@ -185,7 +185,12 @@ import {
   unpooledNotes,
   type PurchaseValuation,
 } from './valuation.ts'
-import { isTaxPayment, taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
+import {
+  isTaxPayment,
+  taxFeeLines,
+  taxFeeOnly,
+  taxPaidAtHome,
+} from './tax-payments.ts'
 import {
   assumedBooking,
   bookedThroughAssumptions,
@@ -386,7 +391,17 @@ export type RecommendOptions = {
   // Where a rental is driven when that isn't where it's paid for: a trip's
   // car is booked from the U.S., but its coverage has to hold there.
   coverCountry?: string
+  // Keeps the top card as the pick when no card earns anything, for callers
+  // that compare figures and say it their own way.
+  zeroPick?: boolean
 }
+
+// Nothing back from the card itself, before any foreign fee: no rate, credit
+// or spend bonus.
+const earnsNothing = (e: Entry) =>
+  e.effectiveReturnPct + e.fee <= EPSILON &&
+  e.creditPct === 0 &&
+  e.milestones.length === 0
 
 // How an answer counts travel sites: as the ranking (a kind of travel) or
 // as an option beside it (a named hotel, airline or rental company).
@@ -2060,12 +2075,8 @@ export function recommend(
         `${as}, ${displayName(alt)} ${earnsWords(alt.rateReturnPct)}${twin ? `, and so does ${displayName(twin)}` : ''}.`,
       )
     }
-    // A brand-only card worth nothing here isn't a pick to call the same.
-    const picked =
-      winner &&
-      !(
-        winner.valuation.onlyAt !== null && winner.effectiveReturnPct <= EPSILON
-      )
+    // A card worth nothing here isn't a pick to call the same.
+    const picked = winner && !earnsNothing(winner)
     warnings.push(
       picked && ifCounts.length === 0
         ? `${merchant.resolvedName} may count ${alternatives.join(' or ')} instead, and the pick is the same either way.`
@@ -2352,20 +2363,20 @@ export function recommend(
     entries.every(
       (e) => e.valuation.onlyAt !== null && e.effectiveReturnPct <= EPSILON,
     )
-  // Terms leave this kind of payment out, and any other card's rewards can't
-  // be spent here: none is the pick.
+  // No card earns anything here, and none has a welcome bonus this counts
+  // toward: none is the pick.
   const noneEarn =
-    merchant.cashLike !== undefined &&
-    !bonus &&
+    !leader &&
+    !open &&
+    !creditEntry &&
     !noneSpendable &&
     entries.length > 0 &&
-    entries.every(
-      (e) =>
-        !counted.includes(e) ||
-        (e.valuation.onlyAt !== null && e.effectiveReturnPct <= EPSILON),
-    )
+    entries.every(earnsNothing)
+  const noPick =
+    noneSpendable ||
+    (noneEarn && (options.zeroPick !== true || merchant.cashLike !== undefined))
   const chosen =
-    noneSpendable || noneEarn
+    noPick
       ? undefined
       : (leader ?? bonus?.entry ?? creditEntry ?? winner)
   const doubt =
@@ -2549,7 +2560,7 @@ export function recommend(
     entries.map((entry) => entry.card),
   )
   const taxFee =
-    chosen && top
+    chosen && top && !noneEarn
       ? taxFeeLines(
           catalog,
           merchant.category,
@@ -2566,6 +2577,15 @@ export function recommend(
                 (top.milestoneBonus?.dollars ?? 0) +
                 (top.credit?.dollars ?? 0),
           bonusResult !== null,
+        )
+      : null
+  const feeOnly =
+    noneEarn && winner
+      ? taxFeeOnly(
+          catalog,
+          merchant.category,
+          winner.card.business,
+          purchase.amount,
         )
       : null
   const leadCredit = leader?.credit
@@ -2743,7 +2763,7 @@ export function recommend(
           }
         : null,
     merchant,
-    categoryNote: taxFee?.net.note ?? note,
+    categoryNote: taxFee?.net.note ?? feeOnly?.note ?? note,
     taxNet: taxFee?.net ?? null,
     ranked,
     ...(noneSpendable || noneEarn
@@ -2762,6 +2782,7 @@ export function recommend(
       ...(checkout.assumption ? [checkout.assumption] : []),
       ...(siteCredit ? [siteCredit.assumption] : []),
       ...(taxFee ? [taxFee.assumption] : []),
+      ...(feeOnly ? [feeOnly.assumption] : []),
     ],
     warnings,
     notes,
