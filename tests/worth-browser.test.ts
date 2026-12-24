@@ -7,11 +7,14 @@ import { type Browser, chromium, type Page } from 'playwright'
 import { build } from 'vite'
 import { afterEach, beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
+import { FEE_CHECK_TITLE } from '../src/engine/fee-check.ts'
 import { cardWorthBasis, cardWorthView } from '../src/engine/offer-worth.ts'
-import { WORTH_CREDITS } from '../src/engine/offer-worth-text.ts'
+import { WORTH_CREDITS, WORTH_TITLE } from '../src/engine/offer-worth-text.ts'
 import { localToday } from '../src/engine/periods.ts'
 import { spendingAmounts } from '../src/engine/spending-range.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
+import { pageContext } from '../scripts/pages/context.ts'
+import { cardWorthSection } from '../scripts/pages/worth.ts'
 import { worthTilesHtml } from '../site/cards/worth-html.ts'
 import { ROOT } from './helpers.ts'
 
@@ -50,8 +53,24 @@ beforeAll(async () => {
     logLevel: 'error',
     build: { outDir: dist, emptyOutDir: true },
   })
+  await build({
+    configFile: path.join(ROOT, 'site', 'cards.config.ts'),
+    logLevel: 'error',
+    build: { outDir: dist },
+  })
+  const ctx = pageContext(catalog, { today: localToday(), dataVersion: 'test' })
+  const css = await readFile(path.join(ROOT, 'site/public/pages.css'), 'utf8')
   const server = createServer((req, res) => {
     const { pathname } = new URL(req.url ?? '/', 'http://localhost')
+    const card = catalog.cards.find((c) => pathname === `/cards/${c.id}`)
+    if (card) {
+      const room = '<div style="height: 1200px"></div>'
+      res.writeHead(200, { 'content-type': TYPES['.html'] ?? '' })
+      res.end(
+        `<!doctype html><html lang="en"><style>${css}</style><main>${room}${cardWorthSection(ctx, card)}${room}</main></html>`,
+      )
+      return
+    }
     const name =
       pathname === '/'
         ? 'index.html'
@@ -165,5 +184,20 @@ describe('/rate#fee= for a card not held', () => {
       credit,
     )
     expect(await tiles.innerHTML()).toBe(await drawn([credit]))
+  })
+})
+
+describe('a card page', () => {
+  test.each([
+    ["someone who doesn't hold the card", WORTH_TITLE, []],
+    ['a holder', FEE_CHECK_TITLE, ['amex-platinum']],
+  ])('#annual-fee opens on the section, for %s', async (_who, title, held) => {
+    await open('/cards/amex-platinum#annual-fee', {
+      [WALLET]: wallet(...held),
+    })
+    const heading = page.getByRole('heading', { name: title })
+    await expect
+      .poll(async () => Math.round((await heading.boundingBox())?.y ?? NaN))
+      .toBe(0)
   })
 })

@@ -40,7 +40,7 @@ import {
 } from '../../site/cards/worth-html.ts'
 import { whenVisitor } from './actions.ts'
 import type { PageContext } from './context.ts'
-import { feeWorthSection, yourCardsHref } from './fee-worth.ts'
+import { FEE_ANCHOR, feeWorthSection, yourCardsHref } from './fee-worth.ts'
 import { esc } from './site.ts'
 
 // What the page hands its script: one basis per amount, "typical" first.
@@ -187,15 +187,14 @@ export function worthSection(ctx: PageContext, card: Card): string {
 // The section a visitor sees: a card they hold keeps its yearly fee check,
 // and a card nobody can apply for shows only that.
 export function cardWorthSection(ctx: PageContext, card: Card): string {
-  const fee = feeWorthSection(ctx, card)
   const worth = worthSection(ctx, card)
-  if (worth === '') return fee
+  if (worth === '') return feeWorthSection(ctx, card)
   return whenVisitor(
     [
       { when: ['none', 'other'], html: worth },
-      { when: ['holds'], html: fee },
+      { when: ['holds'], html: feeWorthSection(ctx, card, false) },
     ],
     card.id,
-    'worth-it',
+    FEE_ANCHOR,
   )
 }

@@ -116,10 +116,22 @@ describe('a card page for a card the visitor does not have', () => {
 
   test('a held card keeps its yearly fee section, hidden until the wallet says so', () => {
     const html = cardWorthSection(ctx, cardOf('amex-gold'))
-    expect(html).toMatch(/<div data-when="holds" hidden><h2 id="annual-fee">/)
+    expect(html).toMatch(/<div data-when="holds" hidden><h2>Is the fee/)
     expect(html.indexOf('data-when="none other"')).toBeLessThan(
       html.indexOf('data-when="holds"'),
     )
+  })
+
+  test('#annual-fee is on every such page once, around what each visitor sees', () => {
+    for (const card of catalog.cards) {
+      const html = cardWorthSection(ctx, card)
+      if (html === '') continue
+      const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])
+      expect(ids.filter((id) => id === 'annual-fee')).toHaveLength(1)
+      expect(new Set(ids).size, card.id).toBe(ids.length)
+      if (worthData(ctx, card) !== null)
+        expect(html, card.id).toMatch(/^<div id="annual-fee" data-actions/)
+    }
   })
 
   test('a closed card, or one whose fee is not on file, gets no such answer', () => {
