@@ -2375,10 +2375,9 @@ export function recommend(
   const noPick =
     noneSpendable ||
     (noneEarn && (options.zeroPick !== true || merchant.cashLike !== undefined))
-  const chosen =
-    noPick
-      ? undefined
-      : (leader ?? bonus?.entry ?? creditEntry ?? winner)
+  const chosen = noPick
+    ? undefined
+    : (leader ?? bonus?.entry ?? creditEntry ?? winner)
   const doubt =
     winner &&
     chosen &&

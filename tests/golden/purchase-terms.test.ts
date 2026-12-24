@@ -503,11 +503,7 @@ describe('no pick where none of the cards earns anything', () => {
       const a = answer(typed, cards, amount)
       expect(a.decision).toBeNull()
       expect(a.noneSpendable).toBe(NONE)
-      const text = formatRecommendation(
-        a,
-        purchase(typed, { amount }),
-        catalog,
-      )
+      const text = formatRecommendation(a, purchase(typed, { amount }), catalog)
       expect(text).toContain(NONE)
       expect(text).not.toMatch(/Use |nothing back|also earns 0%|the pick/)
     }
