@@ -17,6 +17,10 @@ applications_closed: 2026-07-23
 source_urls:
   - https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
   - https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-classic-green-card-09-30-2026.pdf
+  # Amex's list of the card's benefits, and its CLEAR+ page for the terms of
+  # the credit.
+  - https://global.americanexpress.com/card-benefits/view-all/amex-green
+  - https://www.americanexpress.com/en-us/travel/benefits/clear/
 base_rate: 1
 annual_fee: 150
 foreign_transaction_fee: 0
@@ -34,6 +38,13 @@ rules:
     rate: 3
     exclude: { mccs: [5813] }
     note: Not at bars, nightclubs, cafeterias or convenience stores. A restaurant inside a hotel, casino or event venue may not count. Third-party delivery counts only in the U.S.
+credits:
+  - id: clear-plus
+    match: { merchants: [clear] }
+    amount: 219
+    period: calendar_year
+    subscription: true
+    note: 'An annual CLEAR+ membership.'
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
   - rule: base_rate
@@ -60,6 +71,12 @@ evidence:
   - rule: restaurants
     url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
     quote: 'purchases made through third-party food delivery services outside of the U.S.'
+  - rule: clear-plus
+    url: https://www.americanexpress.com/en-us/travel/benefits/clear/
+    quote: 'can earn up to $219 in statement credits per calendar year when their Classic Green'
+  - rule: clear-plus
+    url: https://global.americanexpress.com/card-benefits/view-all/amex-green
+    quote: 'Receive up to $219 per calendar year in statement credits, when you pay for a CLEAR+ Membership'
   - rule: annual_fee
     url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-classic-green-card-09-30-2026.pdf
     quote: 'Fees Annual Fee $150 Transaction Fees'
@@ -67,5 +84,4 @@ evidence:
     url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-classic-green-card-09-30-2026.pdf
     quote: 'Foreign Transaction: None. Penalty Fees'
 todo:
-  - No Amex page readable without signing in states the card's statement credits or other benefits, so none are recorded.
   - "Amex's Cardmember Agreements page posts each quarter's agreements at a new address: when this one stops loading, use the newest Classic Green Card agreement there."

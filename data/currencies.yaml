@@ -164,9 +164,11 @@
 - id: avios
   name: Avios
   value_cents: 1.0
-  note: British Airways, Aer Lingus and Iberia share Avios and publish no fixed cash value (Chase's program agreement says they "have no cash value"). 1.0¢ is a conservative default, as for the other airline programs.
+  range: [1.0, 1.35]
+  note: British Airways, Aer Lingus and Iberia share Avios and publish no fixed cash value (Chase's program agreement says they "have no cash value"). 1.0¢ is a conservative default, as for the other airline programs. 1.35¢ is TPG's December 2026 valuation.
   sources:
     - https://www.chase.com/bacard/rewardsagreement
+    - https://thepointsguy.com/loyalty-programs/monthly-valuations/
 
 - id: atmos-points
   name: Atmos Rewards points

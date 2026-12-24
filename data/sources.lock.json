@@ -3728,6 +3728,17 @@
         "e492992e11118920",
         "ebfb1947d8ef75f0"
       ]
+    },
+    "https://global.americanexpress.com/card-benefits/view-all/amex-green": {
+      "checked": "2026-12-24",
+      "lines": [
+        "86362f72e1369ca4",
+        "d97e08e50d79c056"
+      ]
+    },
+    "https://www.americanexpress.com/en-us/travel/benefits/clear/": {
+      "checked": "2026-12-24",
+      "lines": []
     }
   }
 }

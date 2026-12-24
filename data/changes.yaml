@@ -17,10 +17,15 @@
       summary: 'Ink Business Premier is new: 2.5% on single purchases of $5,000 or more, 5% through Chase Travel and 2% elsewhere, for $195 a year.'
     - cause: addition
       cards: [amex-green]
-      summary: 'The American Express Classic Green Card is new, for people who still have it: 3 points on travel, transit and at restaurants, for $150 a year. Amex no longer takes applications.'
+      summary: 'The American Express Classic Green Card is new, for people who still have it: 3 points on travel, transit and at restaurants, and up to $219 back on a CLEAR+ membership each year, for $150 a year. Amex no longer takes applications.'
     - cause: addition
       currencies: [avios]
       summary: Avios are new, counted at 1 cent each. British Airways, Aer Lingus and Iberia publish no fixed value.
+    - cause: quote
+      cards: [citi-custom-cash]
+      field: applications_closed
+      summary: The day Citi stopped taking applications for Custom Cash is now quoted from its page.
+      source: https://www.citi.com/credit-cards/citi-custom-cash-credit-card
     - cause: addition
       merchants: [level-airlines]
       summary: LEVEL, the airline, is a store earnrate didn't know.

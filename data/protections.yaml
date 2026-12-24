@@ -281,6 +281,17 @@ car_rental:
         quote: 'This product provides secondary coverage and does not include liability coverage.'
       - url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
         quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
+  - card: amex-green
+    coverage: secondary
+    not_in: [AU, IT, NZ]
+    note: 'Not for rentals in Australia, Italy or New Zealand.'
+    evidence:
+      - url: https://global.americanexpress.com/card-benefits/view-all/amex-green
+        quote: 'pay for the Entire Rental and decline the collision damage waiver (CDW) at the Rental Company counter'
+      - url: https://global.americanexpress.com/card-benefits/view-all/amex-green
+        quote: 'This product provides secondary coverage and does not include liability coverage.'
+      - url: https://global.americanexpress.com/card-benefits/view-all/amex-green
+        quote: 'Coverage is not available for vehicles rented in Australia, Italy, and New Zealand.'
   - card: amex-hilton-honors
     coverage: secondary
     not_in: [AU, IT, NZ]
