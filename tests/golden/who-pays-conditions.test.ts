@@ -368,6 +368,18 @@ test('tax comparisons preserve processor evidence, including business fees', () 
   expect(result.taxNet?.[0]).not.toEqual(result.taxNet?.[1])
 })
 
+test("money sent through PayPal is as sure as PayPal Cashback's terms", () => {
+  const sent = (other: string) =>
+    compare('send money', ['paypal-cashback-mastercard'], [other], {
+      amount: 100,
+      payment: 'paypal',
+    })
+  expect(sent('chase-freedom-unlimited')).toMatchObject({
+    confidence: 'medium',
+  })
+  expect(sent('sofi-unlimited-2')).toMatchObject({ confidence: 'low' })
+})
+
 test('guesses stay low, known foreign fees stay net and a displayed tie has no delta', () => {
   expect(compare('Unlisted cafe xyz', [savor], [active])).toMatchObject({
     ...uncertain,

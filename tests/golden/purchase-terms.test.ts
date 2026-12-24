@@ -477,6 +477,37 @@ describe('sending money, betting, money orders and crypto', () => {
     expect(paid('send money', UNLIMITED)?.rate).toBe(0)
   })
 
+  test("a rate the card's terms state for sending money isn't a guess", () => {
+    const asked = (ids: string[]) =>
+      recommend(
+        catalog,
+        wallet(ids),
+        {
+          ...purchase('send money', { amount: 100 }),
+          date: TODAY,
+          payment: 'paypal',
+        },
+        resolvePlace(catalog, 'send money', null),
+        { today: TODAY },
+      )
+    const stated = asked(['paypal-cashback-mastercard', UNSURE])
+    expect(stated.decision).toMatchObject({
+      cardId: 'paypal-cashback-mastercard',
+      confidence: 'high',
+    })
+    expect(stated.warnings).not.toContain(NOTE)
+    expect(
+      formatRecommendation(
+        stated,
+        purchase('send money', { amount: 100 }),
+        catalog,
+      ),
+    ).toContain('about $3.00. This is a sure answer.')
+    const unstated = asked([UNSURE])
+    expect(unstated.decision?.confidence).toBe('low')
+    expect(unstated.warnings).toContain(NOTE)
+  })
+
   test("money sent through Venmo earns 1% on Venmo's own card", () => {
     expect(
       answer('venmo', ['venmo-credit-card', 'paypal-cashback-mastercard'])

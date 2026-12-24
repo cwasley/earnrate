@@ -1166,7 +1166,7 @@ export const LIKELY_ANSWER = 'This is a likely answer, not a sure one.'
 // How sure an answer is, said as a sentence rather than a label.
 export function confidenceText(
   confidence: Confidence,
-  merchant: Pick<MerchantResolution, 'source' | 'resolvedName'> & {
+  merchant: Pick<MerchantResolution, 'source' | 'resolvedName' | 'cashLike'> & {
     merchantId?: string | null
   },
   catalog?: Pick<Catalog, 'travelSites'>,
@@ -1174,8 +1174,11 @@ export function confidenceText(
   if (confidence === 'low') return 'This is a guess.'
   if (confidence === 'medium') return LIKELY_ANSWER
   const name = nameInSentence(catalog, merchant)
-  // A kind of booking on a travel site has no name of its own to know.
-  return merchant.source === 'category' || name !== merchant.resolvedName
+  // A kind of booking on a travel site has no name of its own to know, nor
+  // does a kind of payment.
+  return merchant.source === 'category' ||
+    merchant.cashLike ||
+    name !== merchant.resolvedName
     ? 'This is a sure answer.'
     : `earnrate knows ${name}, so this is a sure answer.`
 }

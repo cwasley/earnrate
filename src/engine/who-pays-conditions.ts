@@ -492,7 +492,9 @@ export function comparisonConditions(
   const levels = rows.map((row) => row.recommendation?.decision?.confidence)
   const confidence = !levels.some(Boolean)
     ? null
-    : bill.merchant.confidence === 'low' || levels.includes('low')
+    : // A payment like sending money is only as sure as the card's own terms.
+      (bill.merchant.confidence === 'low' && !bill.merchant.cashLike) ||
+        levels.includes('low')
       ? 'low'
       : conditions.some((c) => c.kind !== 'cap') ||
           capBounds.some((r) => r.mayChangePayer !== false) ||

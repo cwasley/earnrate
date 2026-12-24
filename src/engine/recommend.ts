@@ -2395,6 +2395,13 @@ export function recommend(
   const chosen = noPick
     ? undefined
     : (leader ?? bonus?.entry ?? creditEntry ?? winner)
+  // The card's terms leave this kind of payment out but name this one way of
+  // making it, so its rate is no guess.
+  const termsPay =
+    merchant.cashLike !== undefined &&
+    chosen !== undefined &&
+    Boolean(chosen.evaluation.best.rule) &&
+    termsOut?.nothing.has(chosen.card.id) === true
   const doubt =
     winner &&
     chosen &&
@@ -2760,9 +2767,11 @@ export function recommend(
               heldWouldTake ? (passedAbroad?.entry ?? null) : null,
               ruleConfidence(
                 catalog,
-                (doubt || autoPay) && merchant.confidence === 'high'
-                  ? { ...merchant, confidence: 'medium' }
-                  : merchant,
+                termsPay
+                  ? { ...merchant, confidence: 'high' }
+                  : (doubt || autoPay) && merchant.confidence === 'high'
+                    ? { ...merchant, confidence: 'medium' }
+                    : merchant,
                 purchase.date,
                 chosen.card,
                 chosen.evaluation.best.rule,
@@ -2795,7 +2804,9 @@ export function recommend(
     // gift card itself out.
     warnings: noneEarn
       ? warnings.filter((w) => w !== unknownStoreWarning(merchant.input))
-      : warnings,
+      : termsPay
+        ? warnings.filter((w) => w !== cashNote)
+        : warnings,
     notes,
     sensitivity:
       leader ||
