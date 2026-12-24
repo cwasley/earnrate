@@ -5,6 +5,7 @@
 import type { Catalog } from '../schema/catalog.ts'
 import type { TaxPayments } from '../schema/tax-payments.ts'
 import { bonusMerchantQualifies } from './bonus.ts'
+import { isFederalTax, type Payment } from './federal-tax.ts'
 import {
   billerFeeText,
   cardFeeWarning,
@@ -13,7 +14,6 @@ import {
   taxFeeText,
   taxNetText,
 } from './text.ts'
-import type { MerchantResolution } from './types.ts'
 
 export type CardKind = 'credit_card' | 'commercial_card'
 type Processor = TaxPayments['processors'][number]
@@ -58,21 +58,6 @@ const TAXES = 'government.taxes'
 
 export const isTaxPayment = (category: string) =>
   category === TAXES || category.startsWith(`${TAXES}.`)
-
-type Payment = Pick<MerchantResolution, 'category' | 'input'>
-
-const NOT_FEDERAL = /\b(?:state|city|county|local|property|real estate)\b/i
-const FEDERAL = /\b(?:irs|federal|1040)\b/i
-const ANY_TAX =
-  /^(?:\W*\b(?:my|the|government|income|estimated|quarterly|back|tax(?:e?s)?|payments?|bills?)\b)+\W*$/i
-
-// A tax the IRS's processors collect, the only kind whose card fees are on
-// file. Plain "taxes" are taken as federal, which the answer says. Any other
-// name is a tax office of its own ("Franchise Tax Board", said to be taxes).
-export const isFederalTax = ({ category, input }: Payment) =>
-  isTaxPayment(category) &&
-  !NOT_FEDERAL.test(input) &&
-  (FEDERAL.test(input) || ANY_TAX.test(input))
 
 export const isOtherTax = (payment: Payment) =>
   isTaxPayment(payment.category) && !isFederalTax(payment)

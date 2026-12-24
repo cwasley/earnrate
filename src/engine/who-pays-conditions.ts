@@ -9,7 +9,8 @@ import {
   type AssessedRecommendation,
   type SettlementCondition,
 } from './settled.ts'
-import { isFederalTax, type TaxNet } from './tax-payments.ts'
+import { isFederalTax } from './federal-tax.ts'
+import type { TaxNet } from './tax-payments.ts'
 import { exactNum, roundCents } from './text.ts'
 import type { Confidence, RankedCard, Recommendation } from './types.ts'
 import type { WhoPaysBill, WhoPaysRow } from './who-pays.ts'

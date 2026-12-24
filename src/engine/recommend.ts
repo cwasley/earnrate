@@ -184,8 +184,8 @@ import {
   unpooledNotes,
   type PurchaseValuation,
 } from './valuation.ts'
+import { isFederalTax } from './federal-tax.ts'
 import {
-  isFederalTax,
   isOtherTax,
   isTaxPayment,
   taxFeeLines,

@@ -212,6 +212,8 @@ describe('taxes where the bank leaves them out', () => {
     'local taxes',
     'pay my local taxes',
     'local income tax',
+    'income tax in new york city',
+    'taxes in washington state',
   ])('%s gives the rate and a fee warning, never a net figure', (typed) => {
     for (const [card, pct] of [
       [DOUBLE, 2],
@@ -259,6 +261,8 @@ describe('taxes where the bank leaves them out', () => {
     ['California estimated taxes', false],
     ['IRS Form 1040', true],
     ['my quarterly estimated tax payment', true],
+    ['federal tax in new york', true],
+    ['irs payment in texas', true],
   ])('%s said to be a tax has the IRS fee: %s', (typed, federal) => {
     const a = recommend(
       catalog,
