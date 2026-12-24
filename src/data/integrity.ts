@@ -1427,11 +1427,6 @@ function cardPillsProblems(catalog: Catalog): string[] {
   const { cards } = catalog
   return [
     ...check(
-      'only_at',
-      pills.only_at.map((x) => x.currency),
-      cards.filter((c) => c.only_at).map((c) => c.currency),
-    ),
-    ...check(
       'rewards',
       pills.rewards.map((x) => x.currency),
       cards.map((c) => c.currency),

@@ -475,14 +475,12 @@ export const CardNamesSchema = z.strictObject({
 })
 
 // Words for the pills under a card's name (`src/engine/card-pills.ts`) where
-// the data's own names don't give them: `only_at`, the stores a store card
-// earning that currency works at, after "Only at"; `rewards`, a brand's
-// rewards that are neither one kind of store's nor plain points; `members`,
+// the data's own names don't give them: `rewards`, a brand's rewards that are
+// neither one kind of store's nor plain points; `members`,
 // who can have a card with that `requires_membership`, when "<its name>
 // members" doesn't say it.
 const PillText = z.string().min(1).max(28)
 export const CardPillsSchema = z.strictObject({
-  only_at: z.array(z.strictObject({ currency: CurrencyId, text: PillText })),
   rewards: z.array(z.strictObject({ currency: CurrencyId, text: PillText })),
   members: z.array(z.strictObject({ membership: KebabId, text: PillText })),
 })

@@ -90,10 +90,9 @@ function earns(catalog: Catalog, card: Card): CardPill {
   )
     return { kind: 'none', text: 'No rewards' }
   if (card.only_at) {
-    const { card_pills, brand_only } = catalog.perks ?? {}
     const at =
-      card_pills?.only_at.find((x) => x.currency === card.currency)?.text ??
-      brand_only?.find((b) => b.currency === card.currency)?.name ??
+      catalog.perks?.brand_only?.find((b) => b.currency === card.currency)
+        ?.name ??
       listed(
         card.only_at.map((id) => merchantOf(catalog, id)?.name ?? id),
         'or',

@@ -4,7 +4,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.24.1
 
-`data/perks.yaml` has a new section, `card_pills`: the words for the pills under a card's name on earnrate.dev, only where the data's own names don't give them ("Disney rewards", "Only at Gap Inc. stores", "Navy Federal members"). Everything else a pill says is worked out from the card. `card_names` now lists the brand of two cards that nothing else tied to one: Wyndham Rewards Earner and Norwegian Cruise Line World Mastercard. No rate, fee, offer or point value changed.
+`data/perks.yaml` has a new section, `card_pills`: the words for the pills under a card's name on earnrate.dev, only where the data's own names don't give them ("Disney rewards", "Navy Federal members"). Everything else a pill says is worked out from the card. `card_names` now lists the brand of two cards that nothing else tied to one: Wyndham Rewards Earner and Norwegian Cruise Line World Mastercard. No rate, fee, offer or point value changed.
 
 ## 2026.12.24
 

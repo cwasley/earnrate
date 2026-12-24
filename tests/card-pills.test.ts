@@ -144,12 +144,12 @@ test('a store card names where it works', () => {
     ),
   ).toEqual({
     'amazon-store-card': 'Only at Amazon',
-    'barclays-gap-encore-credit-card': 'Only at Gap Inc. stores',
+    'barclays-gap-encore-credit-card': 'Only at Gap',
     'capital-one-kohls-card': "Only at Kohl's",
     'mylowes-rewards-credit-card': "Only at Lowe's",
     'td-bank-nordstrom-credit-card': 'Only at Nordstrom',
     'td-bank-target-circle-card': 'Only at Target',
-    'tjx-rewards-credit-card': 'Only at TJX stores',
+    'tjx-rewards-credit-card': 'Only at TJX',
   })
 })
 
@@ -225,13 +225,11 @@ test("data/perks.yaml's card_pills name only what a card has, once", () => {
   const broken = structuredClone(catalog)
   const list = broken.perks?.card_pills
   if (!list) throw new Error('no card_pills')
-  list.only_at.push({ currency: 'MR', text: 'Amex' })
   list.rewards.push({ currency: 'disney-rewards-dollars', text: 'Disney' })
   list.members.push({ membership: 'amazon-prime', text: 'Prime members' })
   expect(
     catalogProblems(broken).filter((p) => p.startsWith('perks card_pills')),
   ).toEqual([
-    "perks card_pills only_at: no card has 'MR'",
     'perks card_pills rewards: disney-rewards-dollars is twice',
     "perks card_pills members: no card has 'amazon-prime'",
   ])
