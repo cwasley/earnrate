@@ -257,8 +257,8 @@ function applicability(
     cats.some((c) => categoryMatches(c, ctx.category))
   const key = termKey(card.id, rule.id)
   if (ctx.terms?.unpaid.has(key)) return 'no'
-  // PayPal Cashback's terms pay on money sent through PayPal, and nothing on
-  // money sent any other way.
+  // PayPal Cashback's terms pay on money sent to other PayPal users, and
+  // nothing on money sent any other way, such as Zelle.
   if (
     ctx.terms?.nothing.has(card.id) &&
     !(ctx.terms.sent && rule.requires?.payment !== undefined)

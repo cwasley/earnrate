@@ -389,14 +389,22 @@ describe('sending money, betting, money orders and crypto', () => {
   })
 
   test('money sent through PayPal itself earns 3% on PayPal Cashback', () => {
-    const paid = (typed: string, id = 'paypal-cashback-mastercard') =>
+    const asked = (typed: string, ids: string[]) =>
       recommend(
         catalog,
-        wallet([id]),
+        wallet(ids),
         { ...purchase(typed, { amount: 100 }), date: TODAY, payment: 'paypal' },
         resolvePlace(catalog, typed, null),
         { today: TODAY },
-      ).ranked[0]
+      )
+    const paid = (typed: string, id = 'paypal-cashback-mastercard') =>
+      asked(typed, [id]).ranked[0]
+    const both = ['citi-double-cash', 'paypal-cashback-mastercard']
+    expect(asked('send money', both).decision).toMatchObject({
+      cardId: 'paypal-cashback-mastercard',
+      effectiveReturnPct: 3,
+    })
+    expect(asked('zelle', both).decision).toBeNull()
     const sent = paid('send money')
     expect(sent).toMatchObject({ rate: 3, effectiveReturnPct: 3 })
     expect(sent?.nothingOn).toBeUndefined()
@@ -405,8 +413,19 @@ describe('sending money, betting, money orders and crypto', () => {
       termQuote(catalog, place, 'paypal-cashback-mastercard', rule)
     expect(quoted(sent?.matchedRule ?? null)).toBeNull()
     expect(quoted(null)?.quote).toContain('cash advances')
-    expect(paid('draftkings')?.rate).toBe(0)
-    expect(paid('lottery tickets')?.rate).toBe(0)
+    expect(paid('send money to a friend')?.rate).toBe(3)
+    for (const typed of [
+      'zelle',
+      'venmo',
+      'cash app',
+      'apple cash',
+      'western union',
+      'wire transfer',
+      'draftkings',
+      'lottery tickets',
+      'money order',
+    ])
+      expect(paid(typed)?.rate, typed).toBe(0)
     expect(paid('send money', UNLIMITED)?.rate).toBe(0)
   })
 

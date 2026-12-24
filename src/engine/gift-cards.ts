@@ -8,13 +8,13 @@ export type Sold = Pick<
   MerchantResolution,
   'merchantId' | 'giftCard' | 'cashLike'
 > &
-  Partial<Pick<MerchantResolution, 'channel'>>
+  Partial<Pick<MerchantResolution, 'channel' | 'input'>>
 
 // What cards' own terms say of a gift card, or of a payment many banks don't
 // count as a purchase (`cashLike`), which only leaves cards out whole.
 export type SaidTerms = {
   nothing: Set<string> // cards that earn nothing on it
-  sent: boolean // whether it's sending money
+  sent: boolean // sending money, with no service named
   unpaid: Set<string> // `termKey`s of the rates not paid on it
   // `termKey`s of the rates the words typed leave open, to what to know.
   open: Map<string, string>
@@ -23,6 +23,8 @@ export type SaidTerms = {
 
 export const termKey = (cardId: string, ruleId: string | null) =>
   `${cardId}/${ruleId ?? ''}`
+
+const SENDING = /^(send|sending|transfer) money( to .*)?$/i
 
 const termsOf = (catalog: Pick<Catalog, 'perks'>): GiftCardTerm[] =>
   catalog.perks?.purchase_words?.gift_cards.terms ?? []
@@ -61,7 +63,9 @@ export function saidTerms(
   if (!merchant.giftCard && !merchant.cashLike) return undefined
   const found: SaidTerms = {
     nothing: new Set(),
-    sent: merchant.cashLike?.kind === 'sending-money',
+    sent:
+      merchant.cashLike?.kind === 'sending-money' &&
+      SENDING.test(merchant.input?.trim() ?? ''),
     unpaid: new Set(),
     open: new Map(),
     credits: new Set(),
