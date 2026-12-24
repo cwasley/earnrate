@@ -4,8 +4,9 @@
 // file is removed and pages show review dates, as before. EARNRATE_CHECKS
 // set names another file (or none, when empty) instead of fetching. Run by a
 // build (GUARDED_BUILDS), it then fails when a card would show a date before
-// the last weekly check (scripts/shown-dates.ts), with that file too; with
-// EARNRATE_STALE_DATES=warn it prints the cards and builds anyway (CI, the
+// the last weekly check, or a page the data cites has none in 7 days
+// (scripts/shown-dates.ts), with that file too; with
+// EARNRATE_STALE_DATES=warn it prints them and builds anyway (CI, the
 // preview site, or an urgent fix).
 import { execFile } from 'node:child_process'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
@@ -13,10 +14,20 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { loadCatalog } from '../src/data/load.ts'
+import { localToday } from '../src/engine/periods.ts'
 import { SourceStatusSchema } from '../src/schema/checks.ts'
+import {
+  loadPageStatus,
+  loadWeeklyPages,
+  pagesFileBeside,
+  weeklyRunRecorded,
+  type PageStatus,
+} from '../src/sources/pages.ts'
 import {
   GUARD_PASSED,
   GUARDED_BUILDS,
+  NO_PAGES_YET,
+  pagesProblem,
   shownDatesProblem,
   STALE_BANNER,
   STALE_DATES_VAR,
@@ -26,14 +37,20 @@ import {
 const run = promisify(execFile)
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const FILE = path.join(ROOT, 'checks', 'sources.json')
+const PAGES = pagesFileBeside(FILE)
 const BRANCH = 'source-checks'
 const REF = `refs/remotes/origin/${BRANCH}`
 
 const guarded = GUARDED_BUILDS.has(process.env.npm_lifecycle_event ?? '')
 
-async function guard(): Promise<void> {
+async function guard(pages: PageStatus | undefined): Promise<void> {
   if (!guarded) return
-  const problem = shownDatesProblem(await loadCatalog())
+  if (!weeklyRunRecorded(pages)) console.warn(NO_PAGES_YET)
+  const problems = [
+    shownDatesProblem(await loadCatalog()),
+    pagesProblem(await loadWeeklyPages(), pages, localToday()),
+  ].filter((p) => p !== null)
+  const problem = problems.length === 0 ? null : problems.join('\n\n')
   if (problem === null) {
     console.log(GUARD_PASSED)
   } else if (process.env[STALE_DATES_VAR] === STALE_DATES_WARN) {
@@ -57,7 +74,7 @@ if (given === '') {
   )
 } else if (given !== undefined) {
   console.log(`EARNRATE_CHECKS names ${given}: using it for checked dates.`)
-  await guard()
+  await guard(await loadPageStatus(pagesFileBeside(path.resolve(given))))
 } else {
   const git = (...args: string[]) => run('git', args, { cwd: ROOT })
   const { stdout: heads } = await git('ls-remote', '--heads', 'origin', BRANCH)
@@ -74,6 +91,7 @@ if (given === '') {
       process.exit(1)
     }
     await rm(FILE, { force: true })
+    await rm(PAGES, { force: true })
     console.log(`No ${BRANCH} branch on origin yet: pages show review dates.`)
   } else {
     await git('fetch', '--quiet', 'origin', `+${BRANCH}:${REF}`)
@@ -84,6 +102,18 @@ if (given === '') {
     console.log(
       `Checked dates for ${String(Object.keys(status.cards).length)} cards from origin/${BRANCH}.`,
     )
-    await guard()
+    const { stdout: listed } = await git(
+      'ls-tree',
+      '--name-only',
+      REF,
+      'checks/pages.json',
+    )
+    if (listed.trim() === '') await rm(PAGES, { force: true })
+    else
+      await writeFile(
+        PAGES,
+        (await git('show', `${REF}:checks/pages.json`)).stdout,
+      )
+    await guard(await loadPageStatus(PAGES))
   }
 }
