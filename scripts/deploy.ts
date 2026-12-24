@@ -3,6 +3,9 @@
 // after a preflight: a clean tree, HEAD at origin/main, that commit's CI
 // green, and the check-date guard. Then the live check, and one summary.
 import { spawn } from 'node:child_process'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runningText } from '../src/mcp/running.ts'
 import { packageVersion } from '../src/version.ts'
@@ -44,6 +47,9 @@ export type DeployDeps = {
   env: Record<string, string | undefined>
   say: (line: string) => void
   versions: () => Promise<{ version: string; dataVersion: string }>
+  // Where a deploy command, whose output isn't captured, leaves warnings for
+  // the summary, one a line (scripts/keep-old-assets.ts).
+  notes: { file: string; read: () => Promise<string> }
 }
 
 class GitFailed extends Error {}
@@ -129,8 +135,10 @@ export async function deploy(argv: string[], deps: DeployDeps) {
   const { version, dataVersion } = await deps.versions()
   const deployed = await deployEach(args.workers, async (worker) => {
     say(`\nDeploying ${worker}: yarn ${worker}:deploy`)
-    return (await run('yarn', [`${worker}:deploy`], 'show')).code
+    const notes = { EARNRATE_DEPLOY_NOTES: deps.notes.file }
+    return (await run('yarn', [`${worker}:deploy`], 'show', notes)).code
   })
+  warnings.push(...(await deps.notes.read()).split('\n').filter(Boolean))
 
   let live: Live = 'remote not chosen'
   if (args.workers.includes('remote')) {
@@ -193,15 +201,23 @@ export const realRun: DeployDeps['run'] = (
     })
   })
 
-if (process.argv[1] === fileURLToPath(import.meta.url))
-  process.exitCode = await deploy(process.argv.slice(2), {
-    run: realRun,
-    env: process.env,
-    say: (line) => {
-      console.log(line)
-    },
-    versions: async () => ({
-      version: await packageVersion(),
-      dataVersion: await dataVersion(ROOT),
-    }),
-  })
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-deploy-'))
+  const file = path.join(dir, 'notes')
+  try {
+    process.exitCode = await deploy(process.argv.slice(2), {
+      run: realRun,
+      env: process.env,
+      say: (line) => {
+        console.log(line)
+      },
+      versions: async () => ({
+        version: await packageVersion(),
+        dataVersion: await dataVersion(ROOT),
+      }),
+      notes: { file, read: () => readFile(file, 'utf8').catch(() => '') },
+    })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}

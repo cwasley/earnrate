@@ -63,6 +63,7 @@ async function attempt(
   argv: string[],
   changes: Record<string, Ran> = {},
   env: Record<string, string> = {},
+  notes = '',
 ) {
   const world = { ...WORLD, ...changes }
   const calls: { line: string; how: string; env: Record<string, string> }[] = []
@@ -84,6 +85,7 @@ async function attempt(
     say: (line) => said.push(line),
     versions: () =>
       Promise.resolve({ version: '0.2.45', dataVersion: '2026.12.12.2' }),
+    notes: { file: '/tmp/notes', read: () => Promise.resolve(notes) },
   })
   const lines = calls.map((c) => c.line)
   return {
@@ -380,6 +382,15 @@ describe('yarn deploy, once the preflight passes', () => {
       workers: ['remote', 'site'],
       skipCi: false,
     })
+  })
+
+  test('repeats a warning the site deploy left in the summary', async () => {
+    const r = await attempt(['site'], {}, {}, 'OLD FILES NOT KEPT\n')
+    expect(r.code).toBe(0)
+    expect(r.calls.find((c) => c.line === 'yarn site:deploy')?.env).toEqual({
+      EARNRATE_DEPLOY_NOTES: '/tmp/notes',
+    })
+    expect(r.out).toContain('  warning     OLD FILES NOT KEPT')
   })
 
   test('--skip-ci never asks GitHub, and says loudly what it skipped', async () => {
