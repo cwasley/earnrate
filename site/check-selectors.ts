@@ -325,6 +325,15 @@ const STEPS: Step[] = [
       await page.waitForSelector('.bills-list .bills-card')
     },
   },
+  {
+    name: 'Cards for spending abroad, on your cards in a country',
+    url: '/abroad',
+    ready: '[data-answer] .row-link',
+    act: async (page) => {
+      await page.locator('.where label').first().click()
+      await page.waitForSelector('[data-answer] h3')
+    },
+  },
   // Last: tapping saves the answers, which Rate my wallet would then fold.
   {
     name: "a held card's Settings after tapping credits, All and None",

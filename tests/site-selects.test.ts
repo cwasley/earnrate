@@ -60,6 +60,7 @@ describe('every dropdown has the shared arrow', () => {
     ])
       if (
         /<select\b/.test(text) &&
+        !/\$\{SELECT_CSS\}/.test(text) &&
         !styled.some((dir) => file.startsWith(`${dir}/`))
       )
         bad.push(file)

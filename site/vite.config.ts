@@ -105,11 +105,17 @@ export default defineConfig({
         terms: `${import.meta.dirname}/terms.html`,
         companies: `${import.meta.dirname}/companies.html`,
         support: `${import.meta.dirname}/support.html`,
+        'abroad-cards': `${import.meta.dirname}/abroad/main.ts`,
       },
       // The card data in a file of its own: a code change leaves it, and
       // a data release the code, where the browser and sw.js already have
       // them.
       output: {
+        // /abroad is a static page and names this script itself.
+        entryFileNames: (chunk) =>
+          chunk.name === 'abroad-cards'
+            ? '[name].js'
+            : 'assets/[name]-[hash].js',
         codeSplitting: {
           groups: [{ name: 'catalog', test: /virtual:catalog/ }],
         },
