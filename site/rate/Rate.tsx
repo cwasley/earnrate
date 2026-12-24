@@ -49,6 +49,7 @@ import { pickName } from '../../src/engine/rule-text.ts'
 import { capitalize, listed, type Voice } from '../../src/engine/text.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
+import { CardLink, CardText } from '../app/CardLink.tsx'
 import { CreditPicks } from '../app/CreditPicks.tsx'
 import {
   cards,
@@ -371,7 +372,7 @@ function useParts(
 // "$1,716".
 const AMOUNT = /([−+-]?\$[\d,]+(?:\.\d+)?)/
 
-function Words({ text }: { text: string }) {
+function Words({ text, ids = [] }: { text: string; ids?: string[] }) {
   return (
     <>
       {text.split(AMOUNT).map((t, i) =>
@@ -380,7 +381,7 @@ function Words({ text }: { text: string }) {
             {t}
           </span>
         ) : (
-          t
+          <CardText text={t} ids={ids} key={i} />
         ),
       )}
     </>
@@ -414,16 +415,39 @@ function Comparison({
 }) {
   const [mine, , flat] = comparisonRows(start, best, shortName, voice)
   const top = best === null ? null : pairBeats(best) ? best.pair : best.single
-  const rows: (CompareRow & { key: string; note: string | null })[] = [
-    ...(mine ? [{ ...mine, key: 'mine', note: '' }] : []),
+  const rows: (CompareRow & {
+    key: string
+    note: string | null
+    ids: string[]
+  })[] = [
+    ...(mine
+      ? [
+          {
+            ...mine,
+            key: 'mine',
+            note: '',
+            ids: start.cards.map((c) => c.cardId),
+          },
+        ]
+      : []),
     {
       key: 'best',
       label: top?.cards.length === 1 ? 'Best one card' : 'Best two cards',
       value: top?.net ?? null,
       mine: false,
       note: best === null ? null : bestNote(catalog, start, best),
+      ids: top?.cards.map((c) => c.cardId) ?? [],
     },
-    ...(flat ? [{ ...flat, key: 'flat', note: flatNote(start) }] : []),
+    ...(flat
+      ? [
+          {
+            ...flat,
+            key: 'flat',
+            note: flatNote(start),
+            ids: start.flat ? [start.flat.cardId] : [],
+          },
+        ]
+      : []),
   ]
   const max = Math.max(0, ...rows.map((r) => r.value ?? 0))
   return (
@@ -445,7 +469,9 @@ function Comparison({
               r.value !== null && Math.round(r.value) < 0 ? '' : undefined
             }
           >
-            <span class="rate-label">{r.label}</span>
+            <span class="rate-label">
+              <CardText text={r.label} ids={r.ids} />
+            </span>
             {r.value === null ? (
               <>
                 <Bar value={0} max={0} />
@@ -466,7 +492,9 @@ function Comparison({
                 <Lines n={3} />
               </div>
             ) : r.note === '' ? null : (
-              <p class="rate-note muted small">{r.note}</p>
+              <p class="rate-note muted small">
+                <CardText text={r.note} ids={r.ids} />
+              </p>
             )}
           </div>
         ))}
@@ -546,8 +574,10 @@ function FeeCards({
         {noFee.map((s) => (
           <li class="rate-fee-plain" key={s.cardId}>
             <CardArt id={s.cardId} width={40} />
-            <span>
-              <strong>{shortName(s.cardId)}</strong>
+            <span class="card-tap">
+              <strong>
+                <CardLink id={s.cardId} />
+              </strong>
               <span class="muted small rate-fee-label">No annual fee</span>
             </span>
             <span class="rate-fee-amount">
@@ -565,8 +595,10 @@ function FeeHead({ id }: { id: string }) {
   return (
     <div class="rate-fee-head">
       <CardArt id={id} width={40} />
-      <span>
-        <strong>{shortName(id)}</strong>
+      <span class="card-tap">
+        <strong>
+          <CardLink id={id} />
+        </strong>
         <span class="muted small rate-fee-label">{feeLabel(id)}</span>
       </span>
     </div>
@@ -685,8 +717,11 @@ function Gaps({
             {(all ? gaps : gaps.slice(0, GAPS_SHOWN)).map((g) => (
               <li key={g.label}>
                 <CardArt id={g.bestCardId} width={32} />
-                <span>
-                  <Words text={gapText(catalog, withoutReminder(g), voice)} />
+                <span class="card-tap">
+                  <Words
+                    text={gapText(catalog, withoutReminder(g), voice)}
+                    ids={[g.bestCardId]}
+                  />
                   {g.bestReminder === undefined ? null : (
                     <span data-tone="site">{g.bestReminder}</span>
                   )}
@@ -965,9 +1000,9 @@ function Report({
       ) : null}
       <ul class="rate-cards" aria-label="The cards rated">
         {start.cards.map((c) => (
-          <li key={c.cardId}>
+          <li class="card-tap" key={c.cardId}>
             <CardArt id={c.cardId} width={28} />
-            <span>{shortestName(c.cardId)}</span>
+            <CardLink id={c.cardId} name={shortestName(c.cardId)} />
           </li>
         ))}
       </ul>
@@ -1511,6 +1546,29 @@ function Answers({
   )
 }
 
+// Amounts typed here belong to this page only, so they're kept in its own
+// step of the tab's history: Back from a card's page brings them back, and
+// only while the amounts they were typed over are the same.
+type Typed = { rows: string; over: string }
+
+const typedHere = () =>
+  (history.state as { typedSpending?: Typed } | null)?.typedSpending
+
+function typedOver(first: Row[]): Row[] {
+  const typed = typedHere()
+  return typed?.over === JSON.stringify(first)
+    ? (savedRows(typed.rows) ?? first)
+    : first
+}
+
+function keepTyped(rows: Row[], first: Row[]) {
+  const typedSpending: Typed = {
+    rows: JSON.stringify(rows),
+    over: JSON.stringify(first),
+  }
+  history.replaceState({ ...history.state, typedSpending }, '')
+}
+
 // The visitor's own wallet. Credit answers save to it; picks and amounts
 // changed here stay on the page. Amounts saved from Best setups in another
 // tab replace the page's.
@@ -1540,12 +1598,16 @@ function Rated({
       ? TYPICAL_MONTHLY_SPEND.map((t) => ({ ...t }))
       : rangeRows(range))
   const [firstRows, setFirstRows] = useState<Row[]>(() => rowsFrom(savedRows))
-  const [rows, setRows] = useState<Row[]>(firstRows)
+  const [rows, setTyped] = useState<Row[]>(() => typedOver(firstRows))
+  const setRows = (next: Row[]) => {
+    keepTyped(next, firstRows)
+    setTyped(next)
+  }
   useEffect(() => {
     const next = rowsFrom(savedRows)
     if (sameRows(next, firstRows)) return
     setFirstRows(next)
-    setRows(next)
+    setTyped(next)
   }, [savedRows, range])
   const [picks, setPicks] = useState<Record<string, Picks>>({})
   const [included, setIncluded] = useState(SHARE_SPENDING)
@@ -1852,9 +1914,9 @@ function CardFinder({
       <ul class="found">
         {found.map((c) => (
           <li key={c.id}>
-            <span class="found-name">
+            <span class="found-name card-tap">
               <CardArt id={c.id} width={32} />
-              <span>{shortName(c.id)}</span>
+              <CardLink id={c.id} />
             </span>
             {c.held ? (
               <span class="muted">Added</span>

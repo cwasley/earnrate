@@ -2,6 +2,7 @@ import { Fragment } from 'preact'
 import { catalog } from 'virtual:catalog'
 import type { ProtectionNote } from '../../src/engine/protections.ts'
 import { protectionLabel, protectionShown } from '../protection-text.ts'
+import { CardText } from './CardLink.tsx'
 import { shortName } from './format.ts'
 
 // Cell phone protection or rental car coverage under an answer: the kind
@@ -21,9 +22,14 @@ export function Protections({ notes }: { notes: ProtectionNote[] }) {
           p,
           shortName,
         )
+        const ids = p.cards.map((c) => c.cardId)
         return (
           <Fragment key={p.text}>
-            {above === null ? null : <p class="muted">{above}</p>}
+            {above === null ? null : (
+              <p class="muted">
+                <CardText text={above} ids={ids} />
+              </p>
+            )}
             <details class="protection">
               <summary>
                 <span>
@@ -33,11 +39,17 @@ export function Protections({ notes }: { notes: ProtectionNote[] }) {
                   <span class="protection-cards">{line}</span>
                 </span>
               </summary>
-              {how === null ? null : <p>{how}</p>}
+              {how === null ? null : (
+                <p>
+                  <CardText text={how} ids={ids} />
+                </p>
+              )}
               {items.length > 0 ? (
                 <ul>
                   {items.map((item) => (
-                    <li key={item.cardId}>{item.text}</li>
+                    <li key={item.cardId}>
+                      <CardText text={item.text} ids={[item.cardId]} />
+                    </li>
                   ))}
                 </ul>
               ) : null}

@@ -45,6 +45,7 @@ import { ABROAD_ROW } from './answer-page.ts'
 import { transferAsk } from './transfer-ask.ts'
 import { groupCredits } from './group-credits.ts'
 import { CardArt } from './CardArt.tsx'
+import { CardLink } from './CardLink.tsx'
 import { pastCardNote } from './card-history.ts'
 import { CardPicker } from './AddCards.tsx'
 import { CardSettings, hasFee, type CreditFocus } from './CardSettings.tsx'
@@ -205,10 +206,10 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
                       row.label
                     )}
                   </span>
-                  <span class="sheet-card">
+                  <span class="sheet-card card-tap">
                     {held ? <CardArt id={held.id} width={30} /> : null}
                     <span class="sheet-card-name">
-                      {held ? shortName(held.id) : 'None of your cards'}
+                      {held ? <CardLink id={held.id} /> : 'None of your cards'}
                       {sheetNote(row) ? (
                         <span class="row-note">{sheetNote(row)}</span>
                       ) : null}
@@ -488,8 +489,10 @@ function CardHistory({
               return (
                 <li key={`${p.id}-${String(i)}`} data-past={p.id}>
                   <div class="past-card-name">
-                    <CardArt id={p.id} width={32} />
-                    <span>{shortName(p.id)}</span>
+                    <span class="found-name card-tap">
+                      <CardArt id={p.id} width={32} />
+                      <CardLink id={p.id} />
+                    </span>
                     <button
                       type="button"
                       class="link"
@@ -827,13 +830,12 @@ function ThisQuarter({
                 data-kind={i.kind}
               >
                 <CardArt id={i.cardId} width={32} />
-                <span class="todo-text">
+                <span class="todo-text card-tap">
                   <strong>{i.row.title}</strong>
                   <span class="todo-meta">
                     <span>
-                      {i.row.amount === null
-                        ? i.row.card
-                        : `${i.row.card} · ${i.row.amount}`}
+                      <CardLink id={i.cardId} name={i.row.card} />
+                      {i.row.amount === null ? '' : ` · ${i.row.amount}`}
                     </span>
                     {i.row.when === null ? null : (
                       <span class="todo-when">{i.row.when}</span>
@@ -1544,9 +1546,9 @@ export function MyWallet({
         </p>
         <ul class="add-ask-cards">
           {asking.map((id) => (
-            <li key={id}>
+            <li class="card-tap" key={id}>
               <CardArt id={id} width={32} />
-              <span>{shortName(id)}</span>
+              <CardLink id={id} />
             </li>
           ))}
         </ul>

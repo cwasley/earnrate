@@ -259,3 +259,17 @@ summary b {
     grid-column: 1;
   }
 }
+
+.card-link {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.row strong .card-link,
+.picker li .card-link {
+  padding-block: 0.8rem;
+}
+.picker li {
+  padding-block: 0.7rem;
+}

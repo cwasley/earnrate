@@ -272,6 +272,7 @@
 }
 
 .best-name {
+  --art: 56px;
   font-weight: 600;
 }
 

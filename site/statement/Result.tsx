@@ -10,6 +10,7 @@ import {
 } from '../../src/engine/text.ts'
 import { cardValuation } from '../../src/engine/valuation.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
+import { CardLink, CardText } from '../app/CardLink.tsx'
 import { cards, shortName } from '../app/format.ts'
 import { TipThanks } from '../app/TipThanks.tsx'
 import { Bar, DataTable, useMore } from './charts.tsx'
@@ -70,6 +71,7 @@ export function Result({
     ...a.missed.map((m) => m.bestCardId),
   ])
   const byCard = gainByCard(a)
+  const linkOf = (id: string) => <CardLink id={id} name={nameOf(id)} />
   const picture = pictureText(a, shortName, values)
   return (
     <section class="panel arrive check-result" aria-labelledby="result-title">
@@ -92,9 +94,11 @@ export function Result({
       <div class="compare">
         <div class="compare-row">
           <span class="compare-label">
-            {one
-              ? `Earned on ${nameOf(one.cardId)}`
-              : 'Earned on the cards you used'}
+            {one ? (
+              <>Earned on {linkOf(one.cardId)}</>
+            ) : (
+              'Earned on the cards you used'
+            )}
           </span>
           <Bar value={a.earned} max={scale} tone="quiet" />
           <span class="compare-amount">{dollarsAndCents(a.earned)}</span>
@@ -120,7 +124,7 @@ export function Result({
           rows={a.byCard}
           keyOf={(t) => t.cardId}
           columns={[
-            { head: 'Card used', cell: (t) => nameOf(t.cardId) },
+            { head: 'Card used', cell: (t) => linkOf(t.cardId) },
             {
               head: 'Purchases',
               num: true,
@@ -146,7 +150,7 @@ export function Result({
             {byCard.map((g) => (
               <div class="compare-row" key={g.cardId}>
                 <span class="compare-label">
-                  {nameOf(g.cardId)}
+                  {linkOf(g.cardId)}
                   <span class="muted"> · {plural(g.stores, 'store')}</span>
                 </span>
                 <Bar value={g.gain} max={byCard[0]?.gain ?? 0} />
@@ -254,7 +258,7 @@ export function Result({
             keyOf={(n) => `${n.merchant}|${n.cardId}`}
             columns={[
               { head: 'Store', cell: (n) => n.merchant },
-              { head: 'Card', cell: (n) => nameOf(n.cardId) },
+              { head: 'Card', cell: (n) => linkOf(n.cardId) },
               {
                 head: 'Spent',
                 num: true,
@@ -331,11 +335,15 @@ function MissedTable({
                   {dollarsAndCents(m.spend)}
                 </td>
                 <td role="cell" class="used">
-                  {listed(m.usedCardIds.map(nameOf))}
+                  <CardText
+                    text={listed(m.usedCardIds.map(nameOf))}
+                    ids={m.usedCardIds}
+                    nameOf={nameOf}
+                  />
                   <span class="sub">{dollarsAndCents(m.earned)}</span>
                 </td>
                 <td role="cell" class="better">
-                  {nameOf(m.bestCardId)}
+                  <CardLink id={m.bestCardId} name={nameOf(m.bestCardId)} />
                   <span class="sub">{dollarsAndCents(m.best)}</span>
                 </td>
                 <td role="cell" class="gain-bar" aria-hidden="true">

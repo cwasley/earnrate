@@ -398,7 +398,7 @@ try {
               : 'no'
           })
           const allowed = new Set(
-            'reader privacy panel problem purchase suggestions chips picks picker picker-body products category category-question category-choice sr-only every result difference row notes card-art'.split(
+            'reader privacy panel problem purchase suggestions chips picks picker picker-body products category category-question category-choice sr-only every result difference row notes card-art card-link'.split(
               ' ',
             ),
           )

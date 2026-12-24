@@ -48,7 +48,8 @@
   margin: 14px 0 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  /* Rows far enough apart for each card's 44px tap area. */
+  gap: 17px 6px;
 }
 
 .rate-cards li {
@@ -66,7 +67,7 @@
   white-space: nowrap;
 }
 
-.rate-cards li span {
+.rate-cards li a {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -692,4 +693,13 @@ html[data-rate-hold] body {
 
 .rate-score-invite .row-buttons {
   margin: 10px 0 0;
+}
+
+.rate-fee-head .card-tap,
+.rate-fee-plain .card-tap {
+  --art: 50px;
+}
+
+.rate-gaps .card-tap {
+  --art: 42px;
 }

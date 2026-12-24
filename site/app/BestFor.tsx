@@ -16,13 +16,7 @@ import { siteCreditLines } from '../../src/engine/travel-sites.ts'
 import { walletProblems } from '../../src/data/integrity.ts'
 import type { MerchantResolution } from '../../src/engine/types.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
-import {
-  askWallet,
-  Assumes,
-  CardLink,
-  SiteOnly,
-  WalletAnswer,
-} from './WalletAnswer.tsx'
+import { askWallet, Assumes, SiteOnly, WalletAnswer } from './WalletAnswer.tsx'
 import {
   resolvePlace,
   withCallerCategory,
@@ -60,6 +54,7 @@ import { PayingHints, payingNote } from './PayingWith.tsx'
 import type { PaymentMethod } from '../../src/schema/card.ts'
 import type { Purchase } from './ThisPurchase.tsx'
 import { CardArt } from './CardArt.tsx'
+import { CardLink, CardText, MEMBER_CARDS } from './CardLink.tsx'
 import { track } from './track.ts'
 import { SearchInput } from './SearchInput.tsx'
 import { Suggestions } from './Suggestions.tsx'
@@ -184,7 +179,7 @@ function CardRow({
       <div class="result-top">
         <span class="rank">{rank}</span>
         <CardArt id={entry.cardId} />
-        <div class="result-name">
+        <div class="result-name card-tap">
           <strong>
             <CardLink id={entry.cardId} />
             {held ? <span data-yours="">Yours</span> : null}
@@ -268,7 +263,7 @@ function CreditRow({ pick }: { pick: CreditPick }) {
     <li class="result credit-pick">
       <div class="result-top">
         <CardArt id={pick.cardId} width={44} />
-        <div class="result-name">
+        <div class="result-name card-tap">
           <strong>
             <CardLink id={pick.cardId} />
           </strong>
@@ -341,8 +336,10 @@ function Example({
         {result.ranked.slice(0, EXAMPLE_ROWS).map((e) => (
           <li key={e.cardId}>
             <CardArt id={e.cardId} width={44} />
-            <span class="example-name">
-              <strong>{shortName(e.cardId)}</strong>
+            <span class="example-name card-tap">
+              <strong>
+                <CardLink id={e.cardId} />
+              </strong>
               <span class="muted">{feeLabel(e.cardId)}</span>
             </span>
             <span class="rate" data-cost={returnCostMark(e.effectiveReturnPct)}>
@@ -805,7 +802,7 @@ export function BestFor({
                   (e) => shortName(e.cardId),
                 ).map((m) => (
                   <p class="muted small" key={m}>
-                    {m}
+                    <CardText text={m} ids={MEMBER_CARDS} />
                   </p>
                 ))}
                 {result.perks.map((p) => (
@@ -844,7 +841,7 @@ function NamedCards({ ids }: { ids: string[] }) {
       {ids.map((id, i) => (
         <Fragment key={id}>
           {i === 0 ? '' : i === ids.length - 1 ? ' and ' : ', '}
-          <a href={`/cards/${id}`}>{shortName(id)}</a>
+          <CardLink id={id} />
         </Fragment>
       ))}
       .
