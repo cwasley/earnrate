@@ -66,6 +66,35 @@ test(
 )
 
 test(
+  'with no cards named, only a card with an offer today is tried',
+  () => {
+    const lines = typicalSpendLines(catalog)
+    const run = additionsRun(catalog, wallet, lines, { start: today })
+    const tried: string[] = []
+    const { offers, membersOnly, withoutOffer } = compareOffers(
+      catalog,
+      wallet,
+      filters,
+      today,
+      { lines, typical: true },
+      null,
+      {
+        current: run.current,
+        tried: (card) => {
+          tried.push(card.id)
+          return run.tried(card)
+        },
+      },
+    )
+    expect(withoutOffer.length).toBeGreaterThan(0)
+    expect(tried.toSorted()).toEqual(
+      [...offers, ...membersOnly].map((o) => o.cardId).toSorted(),
+    )
+  },
+  TIMEOUT,
+)
+
+test(
   'simulated additions are the same with a shared run and without one',
   () => {
     const lines = typicalSpendLines(catalog)

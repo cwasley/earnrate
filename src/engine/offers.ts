@@ -399,7 +399,13 @@ export function compareOffers(
         valuations: wallet.valuations,
         start: today,
       },
-      only === null ? undefined : (card) => only.includes(card.id),
+      // Of every card, only those the loop below lists: trying one is slow.
+      only === null
+        ? (card) =>
+            card.network !== 'store' &&
+            card.welcome_offer !== undefined &&
+            inEffect(card.welcome_offer, today)
+        : (card) => only.includes(card.id),
       run,
     )
     return { all: [...additions, ...membersOnly], direct }
