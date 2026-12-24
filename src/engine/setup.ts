@@ -25,6 +25,7 @@ import {
 import {
   isOtherNameWord,
   otherNameTyped,
+  shortFormTyped,
   shownNameSays,
   shownNameTyped,
   tellingWord,
@@ -511,7 +512,9 @@ export function cardInfo(
 // match does it read what was typed without filler ("card"), then by the
 // cards' other names (`other-names.ts`), so those never change a search that
 // works without them, except that typing exactly the name shown beside a card
-// ("Amazon" for Prime Visa) lists it after the cards found.
+// ("Amazon" for Prime Visa) lists it after the cards found, and typing exactly
+// its short form ("BA") lists it before them. Cards closed to applications
+// come after open ones, but for the common cards.
 export function searchCards(
   catalog: Catalog,
   query: string,
@@ -566,6 +569,8 @@ export function searchCards(
   }
   const byShortestId = (a: Card, b: Card) =>
     common(a) - common(b) ||
+    Number(a.applications_closed !== undefined) -
+      Number(b.applications_closed !== undefined) ||
     searchWords(a.id).length - searchWords(b.id).length ||
     a.id.localeCompare(b.id)
   const issuerTyped = typedIssuerPhrases(catalog, query)
@@ -583,17 +588,22 @@ export function searchCards(
     ...cardInfo(catalog, card, wallet, today),
     ...(matched === undefined ? {} : { matched }),
   })
-  const found = (cards: Card[], exact: boolean, named: boolean) => ({
-    cards: [
-      ...cards.map((c) => cardInfo(catalog, c, wallet, today)),
-      ...catalog.cards
-        .filter((c) => !cards.includes(c) && shownNameTyped(catalog, c, query))
+  const found = (cards: Card[], exact: boolean, named: boolean) => {
+    const others = (typed: typeof shownNameTyped) =>
+      catalog.cards
+        .filter((c) => !cards.includes(c) && typed(catalog, c, query))
         .sort(byShortestId)
-        .map((c) => withReason(c, shownNameSays(catalog, c, query))),
-    ],
-    exact,
-    named,
-  })
+        .map((c) => withReason(c, shownNameSays(catalog, c, query)))
+    return {
+      cards: [
+        ...others(shortFormTyped),
+        ...cards.map((c) => cardInfo(catalog, c, wallet, today)),
+        ...others(shownNameTyped),
+      ],
+      exact,
+      named,
+    }
+  }
   const full = holding(tokens)
   if (lead !== undefined)
     return found([lead, ...full.filter((c) => c !== lead)], true, true)

@@ -168,6 +168,36 @@ export function shownNameTyped(
   return shown !== null && plainName(shown) === plainName(typed)
 }
 
+// Whether what was typed is exactly one of the card's short forms, with or
+// without its network or filler ("ba", "ba visa", "ba card"). Two or three
+// letters start many cards' own names, so this alone puts the card first.
+export function shortFormTyped(
+  catalog: Catalog,
+  card: Card,
+  typed: string,
+): boolean {
+  return shortForms(catalog, card).includes(plainName(typed))
+}
+
+function shortForms(catalog: Catalog, card: Card): string[] {
+  const also =
+    catalog.perks?.card_names?.cards.find((c) => c.id === card.id)?.also ?? []
+  const network = plainName(NETWORK_NAMES[card.network] ?? card.network)
+  return also
+    .map(plainName)
+    .flatMap((n) => [n, `${n} ${network}`])
+    .flatMap((n) => [n, `${n} card`, `${n} credit card`])
+}
+
+// What finds a card when it's exactly what was typed, for a page's own script.
+export function exactNames(catalog: Catalog, card: Card): string[] {
+  const shown = familiarName(catalog, card.id)
+  return [
+    ...(shown === null ? [] : [plainName(shown)]),
+    ...shortForms(catalog, card),
+  ]
+}
+
 export const shownNameSays = (catalog: Catalog, card: Card, typed: string) =>
   otherNames(catalog, card).find((n) => plainName(n.name) === plainName(typed))
     ?.says ?? otherNameTyped(catalog, card, typed)?.name.says

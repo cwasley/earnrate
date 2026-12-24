@@ -5,11 +5,13 @@
 // names (`cardMatchesTyped`). Its other names count only when no card's own
 // names match, so they never add to a search that already works, except that
 // typing exactly the name shown beside a card (`familiarName`) always finds
-// it, after the cards found by their own. Node-free.
+// it, after the cards found by their own, and typing exactly its short form
+// ("BA") finds it first. Node-free.
 import {
   otherNames,
   otherNameTyped,
   ownNameTyped,
+  shortFormTyped,
   shownNameTyped,
   withoutFiller,
 } from './other-names.ts'
@@ -17,7 +19,12 @@ import { NETWORK_NAMES } from './text.ts'
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 
-export { familiarName, plainName, plainNameWords } from './other-names.ts'
+export {
+  exactNames,
+  familiarName,
+  plainName,
+  plainNameWords,
+} from './other-names.ts'
 
 // The names people search for a card by: its full name and the short name
 // earnrate uses (a store card's is its full name), plus the issuer's own
@@ -236,7 +243,8 @@ export function cardMatchesTyped(
           otherNameTyped(catalog, card, typed)?.all === true,
       )
     : foundByOwn(catalog, card, shortName, typed, step) ||
-        shownNameTyped(catalog, card, typed)
+        shownNameTyped(catalog, card, typed) ||
+        shortFormTyped(catalog, card, typed)
 }
 
 const foundByOwn = (
@@ -283,6 +291,7 @@ export function cardCloseness(
   shortName: (id: string) => string,
   typed: string,
 ): number {
+  if (shortFormTyped(catalog, card, typed)) return 0
   const { spoken, abbreviated } = cardNames(card, shortName)
   const own = [...spoken, ...abbreviated, shortName(card.id)]
   const step = stepFor(catalog, shortName, typed)

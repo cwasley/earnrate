@@ -73,6 +73,8 @@ describe('cards by their old and everyday names', () => {
     ],
     ['walmart card', ['onepay-cashrewards-mastercard']],
     ['csp', ['chase-sapphire-preferred']],
+    ['CIBP', ['chase-ink-business-preferred']],
+    ['chase ba', ['chase-british-airways']],
   ])('%s, in the search and in the lists', (typed, cards) => {
     expect(search(typed).exact).toBe(true)
     expect(ids(typed).sort()).toEqual([...cards].sort())
@@ -208,6 +210,24 @@ describe('typing exactly the name shown beside a card', () => {
   })
 })
 
+describe('typing exactly a card’s short form', () => {
+  goldenTest('puts it before the cards whose own names start that way', () => {
+    for (const typed of ['ba', 'BA', 'ba visa', 'BA card', 'ba visa card']) {
+      const [first, ...rest] = search(typed).cards
+      expect([first?.id, first?.matched], typed).toEqual([
+        'chase-british-airways',
+        'also called BA',
+      ])
+      expect(
+        rest.map((c) => c.id),
+        typed,
+      ).toEqual(ids(typed, plain))
+      expect(listed(typed), typed).toContain('chase-british-airways')
+    }
+    expect(ids('ban')).toEqual(ids('ban', plain))
+  })
+})
+
 describe('the closest first', () => {
   const closest = (typed: string) => {
     const by = catalog.cards
@@ -222,6 +242,7 @@ describe('the closest first', () => {
 
   goldenTest('counts another name typed', () => {
     expect(closest('amazon visa')).toEqual(['chase-prime-visa'])
+    expect(closest('ba visa')).toEqual(['chase-british-airways'])
     expect(closest('alaska card').sort()).toEqual(ATMOS)
     expect(closest('barclays aadvantage aviator red')).toEqual([
       'citi-aadvantage-platinum-select',
@@ -266,6 +287,7 @@ describe('what other names never change', () => {
 
   test('the cards, or their order, that a search by an other name finds by their own', () => {
     for (const name of names) {
+      if (name === 'BA') continue
       const before = ids(name, plain)
       if (search(name, plain).exact && name !== 'Target RedCard')
         expect(ids(name).slice(0, before.length), name).toEqual(before)

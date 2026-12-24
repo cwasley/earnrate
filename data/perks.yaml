@@ -3772,6 +3772,8 @@ card_names:
       of: [princess-cruises]
     - id: capital-one-venture-x
       also: [C1VX, VX]
+    - id: chase-british-airways
+      also: [BA]
     - id: chase-freedom-flex
       also: [CFF]
     - id: chase-freedom-unlimited
@@ -3779,9 +3781,7 @@ card_names:
     - id: chase-ink-business-cash
       also: [CIC]
     - id: chase-ink-business-preferred
-      also: [CIP]
-    - id: chase-ink-business-premier
-      also: [CIBP]
+      also: [CIP, CIBP]
     - id: chase-ink-business-unlimited
       also: [CIU]
     - id: chase-prime-visa

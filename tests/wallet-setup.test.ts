@@ -262,9 +262,15 @@ describe('searchCards', () => {
       'amex-platinum',
       'amex-blue-cash-everyday',
       'amex-blue-cash-preferred',
-      'amex-green',
       'amex-business-gold',
+      'amex-business-platinum',
     ])
+    // Closed to applications, so after every open Amex card.
+    expect(
+      ids('amex')
+        .filter((id) => id.startsWith('amex-'))
+        .at(-1),
+    ).toBe('amex-green')
     expect(ids('capital one').slice(0, 4)).toEqual([
       'capital-one-quicksilver',
       'capital-one-savor',

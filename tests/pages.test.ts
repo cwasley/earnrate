@@ -690,6 +690,19 @@ describe('the built static pages', () => {
     expect(html).toContain('href="/abroad"')
   })
 
+  test('a closed card gives the day applications ended only when its bank does', () => {
+    const page = (id: string) =>
+      readFileSync(path.join(out, `cards/${id}.html`), 'utf8')
+    expect(page('citi-custom-cash')).toContain(
+      ' Citi stopped taking applications for it on May 28, 2026; cardholders keep earning.',
+    )
+    expect(page('amex-green')).toContain(
+      ' American Express no longer takes applications for it; cardholders keep earning.',
+    )
+    expect(page('amex-green')).not.toContain('July 23')
+    expect(page('amex-green')).not.toContain('Jul 23')
+  })
+
   test("the card index's box keeps to an issuer once its name is typed in full", () => {
     const html = readFileSync(path.join(out, 'cards/index.html'), 'utf8')
     const rows = [
@@ -767,6 +780,8 @@ describe('the built static pages', () => {
     expect(shown('Credit One Wander')).toEqual(['credit-one-wander-amex'])
     expect(issuers('us bank')).toEqual(['usbank'])
     expect(issuers('U.S. Bank')).toEqual(['usbank'])
+    for (const query of ['ba', 'BA Visa', 'ba card'])
+      expect(shown(query)).toContain('chase-british-airways')
     for (const query of [
       'amex',
       'american express',
