@@ -1,6 +1,6 @@
 # earnrate for Claude
 
-Which credit card should I use? Ask before you pay. earnrate checks each card against the bank's own terms and explains its answer. With nothing set up it compares every card it knows; name your cards and it picks the best of yours; save them and it remembers the caps you've already spent and the bonus categories you've picked.
+Which credit card should I use? Ask before you pay. earnrate checks each card against the bank's own terms and explains its answer. With nothing set up it compares 150+ U.S. cards; name your cards and it picks the best of yours; save them and it remembers the caps you've already spent and the bonus categories you've picked.
 
 earnrate lists cards by product, like `amex-gold`, and never asks for card numbers, expiry dates, security codes or bank logins. There are no affiliate links: rankings depend only on the banks' terms and your own cards.
 
