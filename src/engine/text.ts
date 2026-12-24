@@ -712,6 +712,7 @@ export function autoPayText(
 // dollar minimum, not its percent. `helpsBonus`: the payment could count
 // toward a welcome bonus the pick wasn't already made for. Under a
 // headline that says the net (`taxNetText`), `figure: false` leaves it out.
+// `local`: a state's or county's tax, whose own fee isn't on file.
 export function taxFeeText(p: {
   card: string
   business: boolean
@@ -721,6 +722,7 @@ export function taxFeeText(p: {
   net: number
   helpsBonus: boolean
   figure?: boolean
+  local?: boolean
 }): string {
   const charged =
     p.fee === null
@@ -741,19 +743,38 @@ export function taxFeeText(p: {
     !ahead && p.helpsBonus
       ? ' It can still make sense when it gets you to a welcome bonus.'
       : ''
+  if (p.local) {
+    const kind = p.business ? 'fee for business cards' : 'card fee'
+    const after =
+      p.fee === null
+        ? `${pct(p.percent)} ${kind}`
+        : p.minimum
+          ? `${dollarsAndCents(p.fee)} ${kind}`
+          : `${pct(p.percent)} ${kind} (${dollarsAndCents(p.fee)})`
+    return `After a ${after}, ${p.card} ${outcome}.${welcome} Your tax office sets its own fee.`
+  }
   return `After the lowest IRS ${p.business ? 'fee for business cards' : 'card fee'}, ${charged}, ${p.card} ${outcome}.${welcome}`
 }
 
 // A tax payment's headline in the pick's place: what the card nets after
 // the lowest IRS card fee, in dollars on a payment or in percent without
-// one. Never a minus.
-export function taxNetText(net: number, inDollars: boolean): string {
+// one. Never a minus. `assumedFee`: the fee counted for a tax office whose own
+// isn't on file.
+export function taxNetText(
+  net: number,
+  inDollars: boolean,
+  assumedFee: string | null,
+): string {
+  const after =
+    assumedFee === null
+      ? 'after the IRS fee'
+      : `if the card fee is ${assumedFee}`
   const size = inDollars ? dollarsAndCents(Math.abs(net)) : pct(Math.abs(net))
   return net >= HALF_CENT
-    ? `Nets about ${size} after the IRS fee`
+    ? `Nets about ${size} ${after}`
     : net <= -HALF_CENT
-      ? `Costs about ${size} after the IRS fee`
-      : 'About breaks even after the IRS fee'
+      ? `Costs about ${size} ${after}`
+      : `About breaks even ${after}`
 }
 
 // Whether a fee card pays for itself, against the best no-fee card, a year.
@@ -778,6 +799,9 @@ export function feeYearResult(net: number, even: boolean): string {
 
 export const taxFeeAssumption = (processor: string) =>
   `Assumes a federal tax payment through ${processor}, the IRS processor that charges the least for this card. State and local tax offices set their own fees.`
+
+export const LOCAL_TAX_ASSUMPTION =
+  "Assumes the lowest IRS card fee, since earnrate doesn't have your tax office's."
 
 // Leads the links to a category's cards, after its note.
 export const CATEGORY_CARDS_LEAD = 'More on each card:'

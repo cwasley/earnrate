@@ -713,7 +713,7 @@ export function exploreCards(
   const taxFee = first
     ? taxFeeLines(
         catalog,
-        merchant.category,
+        merchant,
         {
           id: first.cardId,
           name: shortCardName(first.cardName),

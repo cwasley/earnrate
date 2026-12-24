@@ -195,6 +195,52 @@ describe('taxes where the bank leaves them out', () => {
   })
 
   test.each([
+    'state income tax',
+    'State taxes',
+    'property tax',
+    'real estate taxes',
+    'city tax',
+    'county taxes',
+  ])("%s never calls the card fee the IRS's", (typed) => {
+    const a = answer(typed, [DOUBLE], 1000)
+    expect(a.taxNet).toEqual({
+      headline: 'Nets about $2.50 if the card fee is 1.75%',
+      note: 'After a 1.75% card fee ($17.50), Citi Double Cash comes out ahead. Your tax office sets its own fee.',
+    })
+    expect(a.assumptions).toContain(
+      "Assumes the lowest IRS card fee, since earnrate doesn't have your tax office's.",
+    )
+    expect(a.assumptions.join(' ')).not.toContain('federal')
+    expect(answer(typed, [DOUBLE], null).taxNet).toEqual({
+      headline: 'Nets about 0.25% if the card fee is 1.75%',
+      note: 'After a 1.75% card fee, Citi Double Cash comes out ahead. Your tax office sets its own fee.',
+    })
+    expect(answer(typed, [DOUBLE], 100).taxNet).toEqual({
+      headline: 'Costs about $0.50 if the card fee is $2.50',
+      note: 'After a $2.50 card fee, Citi Double Cash costs more than it earns. It can still make sense when it gets you to a welcome bonus. Your tax office sets its own fee.',
+    })
+    expect(
+      answer(typed, ['chase-ink-business-unlimited'], 1000).taxNet?.note,
+    ).toContain('After a 2.89% fee for business cards ($28.90), Ink Business')
+    const all = exploreCards(
+      catalog,
+      { ...purchase(typed, { amount: 1000 }), category: null, payment: null },
+      { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+      resolvePlace(catalog, typed, null),
+    )
+    expect(all.categoryNote).not.toContain('IRS')
+  })
+
+  test.each(['irs', 'taxes', 'federal taxes', 'income tax', 'estimated tax'])(
+    '%s still says the IRS fee',
+    (typed) => {
+      expect(answer(typed, [DOUBLE], 1000).taxNet?.headline).toBe(
+        'Nets about $2.50 after the IRS fee',
+      )
+    },
+  )
+
+  test.each([
     'robinhood-gold-card',
     'usaa-cashback-rewards-plus',
     'usaa-eagle-adapt',

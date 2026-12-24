@@ -266,6 +266,14 @@ test('protection stays separate and tax notes keep the processor terms without c
   expect(view.spoken).toContain('Wells Fargo Active Cash')
 })
 
+test("a state's tax is never said to depend on IRS fees", () => {
+  const headline = (typed: string) =>
+    compare(typed, [active], ['capital-one-spark-cash-plus'], { amount: 1000 })
+      .view.headline
+  expect(headline('taxes')).toBe('Depends on IRS fees')
+  expect(headline('state income tax')).toBe('Depends on the card fee')
+})
+
 test('foreign costs, payment methods and booking restrictions survive speech', () => {
   for (const amount of [80, null]) {
     const { view } = compare('Chipotle', [active], [savor], {

@@ -2580,7 +2580,7 @@ export function recommend(
     chosen && top
       ? taxFeeLines(
           catalog,
-          merchant.category,
+          merchant,
           {
             id: chosen.card.id,
             name: displayName(chosen),

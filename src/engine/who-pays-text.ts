@@ -5,6 +5,7 @@ import { checkGuideText } from './protections.ts'
 import { supportingQuote } from './quotes.ts'
 import { pickName, ruleWhat } from './rule-text.ts'
 import type { SettlementCondition } from './settled.ts'
+import { isLocalTax } from './tax-payments.ts'
 import {
   ACCEPTANCE_UNCHECKED,
   CAP_ADJECTIVES,
@@ -313,7 +314,10 @@ function headline(result: WhoPaysResult, other: string) {
       )
         return 'Depends on the cap'
       if (result.personal?.mayChangePayer) return 'Depends on your cards'
-      if (result.taxNet?.some(Boolean)) return 'Depends on IRS fees'
+      if (result.taxNet?.some(Boolean))
+        return isLocalTax(result.rows[0].recommendation?.merchant.input ?? '')
+          ? 'Depends on the card fee'
+          : 'Depends on IRS fees'
       if (result.conditions.some((c) => c.kind === 'payment'))
         return 'Depends on checkout'
       return 'No clear winner'
