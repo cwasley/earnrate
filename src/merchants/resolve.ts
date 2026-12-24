@@ -4,7 +4,9 @@ import { Network } from '../schema/common.ts'
 import { stripProcessorPrefixes } from './descriptor.ts'
 import { longerName, type Fit } from './longer-name.ts'
 import { withSaid } from './said.ts'
+import { STATE_CODE, STATE_NAME } from './states.ts'
 import type { Merchant } from '../schema/merchant.ts'
+import type { PurchaseWords } from '../schema/perks.ts'
 
 // "Café" finds "cafe" and "Häagen-Dazs" "haagen dazs": accents are dropped.
 const unaccented = (s: string) =>
@@ -64,6 +66,9 @@ function lookup(
   const exact = index.get(query)
   if (exact && (exact.category !== CRUISE || allowCruise !== false))
     return { key: query, merchant: exact }
+  // A store its longer name wasn't: "sonic drive in dental" isn't "sonic" with
+  // "in dental" after it either.
+  const refused = new Set<string>()
   // Each word-boundary prefix of the query, longest first: a key never ends
   // in a space, so these are the only keys it can start with.
   for (let end = query.lastIndexOf(' '); end > 0;) {
@@ -73,6 +78,7 @@ function lookup(
     const remainder = query.slice(end + 1)
     if (
       merchant &&
+      !refused.has(merchant.id) &&
       (merchant.category !== CRUISE ||
         (allowCruise ??
           (!AMBIGUOUS_CRUISE_NAMES.has(normalized) ||
@@ -81,26 +87,82 @@ function lookup(
             CRUISE_BOOKING.test(remainder) ||
             BOOKING_A_CRUISE.test(remainder))))
     ) {
-      const fit = fitOf(catalog, merchant, remainder)
+      const fit = fitOf(catalog, merchant, key, remainder)
       if (fit !== 'other')
         return { key, merchant, ...(fit === 'unsure' && { unsure: true }) }
+      refused.add(merchant.id)
     }
     end = query.lastIndexOf(' ', end - 1)
   }
   return null
 }
 
-function fitOf(catalog: Catalog, store: Merchant, rest: string): Fit {
+function fitOf(
+  catalog: Catalog,
+  store: Merchant,
+  key: string,
+  rest: string,
+): Fit {
   const words = catalog.perks?.purchase_words
   if (!words?.other_business) return 'store'
   const { overrides, seed } = catalog.merchants
   return longerName(
     { other: words.other_business, extra: words.extra_words },
     store,
+    key,
     rest,
-    (text) => buildIndex(overrides).get(text) ?? buildIndex(seed).get(text),
-    (m) => [m.name, ...m.aliases].map(normalizeMerchantName),
+    {
+      storeNamed: (text) =>
+        buildIndex(overrides).get(text) ?? buildIndex(seed).get(text),
+      namesOf,
+      ownWords: (m) => ownWords(catalog, m),
+      sells: (m, text) => {
+        const category = findCategory(catalog, text)
+        return category !== null && sells(words, m, category)
+      },
+    },
   )
+}
+
+const namesOf = (m: Merchant) =>
+  [m.name, ...m.aliases].map(normalizeMerchantName)
+
+const inside = (category: string, parent: string) =>
+  category === parent || category.startsWith(`${parent}.`)
+
+const parentOf = (category: string) => category.split('.')[0]
+
+const sells = ({ sold_in }: PurchaseWords, store: Merchant, category: string) =>
+  [store.category, ...(store.ambiguity?.may_code_as ?? [])].some(
+    (c) =>
+      parentOf(c) === parentOf(category) ||
+      sold_in.some(
+        ({ things, stores }) =>
+          things.some((t) => inside(category, t)) &&
+          stores.some((s) => inside(c, s)),
+      ),
+  )
+
+const brandWords = new WeakMap<Catalog, Map<string, Set<string>>>()
+
+// Words of a store's other names, and of the cards, points, memberships and
+// credits named after it: "delta skymiles", "uber cash".
+function ownWords(catalog: Catalog, store: Merchant): Set<string> {
+  const known = brandWords.get(catalog) ?? new Map<string, Set<string>>()
+  brandWords.set(catalog, known)
+  const cached = known.get(store.id)
+  if (cached) return cached
+  const names = namesOf(store)
+  const branded = [
+    ...catalog.cards.flatMap((c) => [c.name, ...c.credits.map((k) => k.id)]),
+    ...catalog.currencies.map((c) => c.name),
+    ...catalog.memberships.map((m) => m.name),
+  ]
+    .map(normalizeMerchantName)
+    .filter((n) => names.some((own) => ` ${n} `.includes(` ${own} `)))
+  const words = new Set([...names, ...branded].flatMap((n) => n.split(' ')))
+  known.set(store.id, words)
+  return words
 }
 
 // Merchants known by an everyday word that, alone, means them: "Budget" is
@@ -972,11 +1034,6 @@ export const NEARBY = /\s+(?:near me|nearby|around here|close by)$/i
 const ABROAD_AT_END =
   /^(.+?)\s+(abroad|overseas|internationally|outside (?:of )?the u\.?s\.?)$/i
 const PLACE_AT_END = /^(.+?)\s+((?:in|at)\s+\S.*)$/i
-const STATE_NAME =
-  /^(?:alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming)$/i
-const STATE_CODE =
-  /^(?:al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)$/i
-
 function motorVehicleState(query: string): string | null {
   const state = /^(.+?) (?:dmv|department of motor vehicles)$/.exec(query)?.[1]
   return state !== undefined &&
@@ -1032,6 +1089,16 @@ export const knownStore = (
   const seeds = buildIndex(catalog.merchants.seed)
   const merchant = overrides.get(words) ?? seeds.get(words)
   return merchant ? { key: words, merchant } : null
+}
+
+// Whether other words after the store's name leave it only likely to be that
+// store, whatever else makes the answer unsure.
+export const likelyName = (
+  catalog: Catalog,
+  { input, merchantId }: MerchantResolution,
+): boolean => {
+  const found = knownStore(catalog, normalizeMerchantName(input))
+  return found?.unsure === true && found.merchant.id === merchantId
 }
 
 // What someone typed: a store earnrate knows, else a category word

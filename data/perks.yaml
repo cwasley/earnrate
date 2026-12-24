@@ -4054,9 +4054,78 @@ purchase_words:
         ebay,
         etsy,
       ]
-  # Words after a store's name that leave the answer sure. `goods` are things
-  # bought at `goods_stores`, whatever word is before them ("church candles").
+  # Words after a store's name that leave the answer sure. Any other word
+  # makes it likely ("Shell Trophy"), never another store. `plain` are the
+  # words statements and signs add anywhere. `departments` and `goods` count
+  # at `goods_stores` only, and goods vouch for the words before them too
+  # ("church candles"). After `stops` only where or why is said. A word from
+  # `place_starts` before another, or `place_ends` after one, makes the two a
+  # place ("Pike Place"), but the store's own name isn't half of one ("Shell
+  # Beach"). `cities` are whole names. A `located` kind of store has a name
+  # of its own at each address ("Hilton Bayfront"), so its words aren't
+  # judged, except `not_there`: places that start with the store's name.
   extra_words:
+    plain: >-
+      store, stores, shop, shops, shopping, outlet, outlets, factory,
+      factory outlet, factory store, company store, online, on line, app, web,
+      website, com, www, inc, llc, corp, co, ltd, us, usa, na, the, of, and, a,
+      new, my, more, supercenter, super, wholesale, whse, warehouse, club,
+      retail, brand, brands, boutique, flagship, location, branch, office,
+      counter, kiosk, center, centre, ctr, plaza, mall, downtown, uptown,
+      midtown, airport, terminal, concourse, gate, express, local, main, north,
+      south, east, west, central, international, intl, oil, service, services,
+      serv, stat, station, stations, stn, stop, truck, truck stop, travel plaza,
+      travel center, mart, food, foods, mini, drive, thru, drive thru, drive in,
+      dine in, carryout, takeout, take out, fresh, purchase, purchases, sale,
+      sales, pos, debit, credit, visa, mastercard, recurring, pending, auth,
+      payment, payments, pay, pmt, bill, billing, bills, invoice, autopay,
+      auto pay, myacct, account, acct, help, support, customer service,
+      membership, member, members, memberships, annual, monthly, yearly,
+      renewal, renew, dues, fee, fees, club fees, charge, charges, toll, tolls,
+      tax, tip, subscription, subscriptions, premium, plus, pro, basic, student,
+      family, family plan, plan, plans, bundle, trial, order, orders, delivery,
+      pickup, pick up, curbside, shipping, returns, return, refund, preorder,
+      reservation, reservations, booking, bookings, ticket, tickets, ticketing,
+      pass, passes, season pass, trip, trips, ride, rides, fare, fares, flight,
+      flights, airfare, seat, seats, seat upgrade, upgrade, upgrades, award,
+      awards, miles, points, rewards, baggage, bag fee, luggage, lounge, wifi,
+      wi fi, internet, onboard, inflight, in flight, cargo, companion,
+      companion fare, status, stay, stays, night, nights, room, rooms, suite,
+      suites, parking, garage, gift, gifts, gift card, gift cards, giftcard,
+      giftcards, egift, gift registry, registry, card, cards, card reload,
+      reload, wallet, cash, money, wrls, wireless, mobile, phone, prepaid,
+      device, devices, installment, installments, protection, protection plan,
+      warranty, rent a car, car, cars, fuel, fuel station, diesel, premium gas,
+      ev, charging, supercharger, pump, wash, air, vacuum, food court, court,
+      rack, marketplace, mktp, market place, mkt, digital, storage, cloud,
+      cloud storage, software, ads, donation, donations, foundation, tour,
+      event, events, concert, show, near me, nearby, today, yesterday, sun, mon,
+      tue, wed, thu, fri, sat, am, pm, neighborhood, city center, town center,
+      food mart, food store, mini mart, combo, meal, meals, dinner, lunch,
+      breakfast, brunch, snack, snacks, drink, drinks, coffee shop, dessert,
+      business, busn, enterprise, corporate, personal, individual, unlimited,
+      one, go, max, select, direct, live, theme park, water park,
+      theatre tickets, dine, dining, cinema, theaters, imax, concessions,
+      hypermarket, vacation, cruise, airways, airlines, air lines,
+      home internet, oil change, freight, ground, print, copy, mexican, italian,
+      chinese, japanese, thai, indian, seafood, balance, sky club, early bird,
+      business class, first class, economy, cabin, deposit, sailing, sailings,
+      voyage, ocean cruise, river cruise, tomorrow, reserve, same day,
+      subscribe and save, located, package, packages, mail, authorized retailer,
+      authorized dealer, centers, visitor center, corner store, coffee company,
+      roastery, daily shop
+    departments: >-
+      tool, tools, equipment, parts, doors, windows, tile, tiles, gear, health,
+      wellness, beauty, home, kids, kid, baby, men, mens, women, womens, girls,
+      boys, pets, pet, repair, repairs, installation, install, setup, garden,
+      garden center, photo, photos, photo center, tire center,
+      hearing aid center, hearing center, money center, vision, music, video,
+      videos, movies, movie, tv, games, game, book, books, ebook, party,
+      clearance, geek squad, equipment rental, tool rental, prescription,
+      prescriptions, wood, paint, plants, toys, shoes, clothing, jewelry,
+      appliances, produce, meat, fish, wine, beer, water, golf, brow bar,
+      minute clinic, bar, hot bar, care, ski rental, bike rental, gallery,
+      marketing services
     goods: >-
       maker, machine, grinder, appliance, uniform, uniforms, clothes, shoe,
       sneakers, boots, socks, jeans, shirt, shirts, tshirt, dress, dresses,
@@ -4115,6 +4184,114 @@ purchase_words:
         other,
         streaming,
       ]
+    stops: >-
+      in, at, inside, near, by, on, for, to, from, with, next to, through, via,
+      abroad
+    place_starts: >-
+      san, santa, los, las, el, la, le, fort, ft, port, mount, mt, saint, st,
+      north, south, east, west, upper, lower, lake, palm, cape, glen, new
+    place_ends: >-
+      city, town, beach, springs, heights, hill, hills, valley, harbor, harbour,
+      village, park, square, falls, lake, lakes, island, isle, grove, ridge,
+      creek, point, pointe, pt, bay, cove, river, bluff, bluffs, rock, woods,
+      gardens, shore, shores, coast, knob, head, junction, crossing, crossings,
+      landing, township, place, commons, galleria, mills, promenade, pier,
+      wharf, boardwalk, district, marketplace
+    located:
+      [
+        travel.hotels,
+        travel.campgrounds,
+        entertainment.amusement_parks,
+        movie_theaters,
+        membership_orgs,
+        military_base,
+        utilities,
+      ]
+    not_there: >-
+      hilton head
+    # Larger U.S. cities, and districts with stores of their own: names only,
+    # typed from general knowledge, not copied from a list.
+    cities: >-
+      new york, new york city, nyc, brooklyn, manhattan, queens, bronx,
+      staten island, harlem, long island, buffalo, rochester, syracuse, albany,
+      yonkers, white plains, ithaca, niagara falls, los angeles, san diego,
+      san jose, san francisco, fresno, sacramento, long beach, oakland,
+      bakersfield, anaheim, santa ana, riverside, stockton, irvine, chula vista,
+      fremont, san bernardino, modesto, fontana, moreno valley, glendale,
+      huntington beach, santa clarita, oceanside, rancho cucamonga, ontario,
+      garden grove, elk grove, corona, palmdale, salinas, pomona, hayward,
+      escondido, sunnyvale, torrance, pasadena, orange, fullerton, roseville,
+      visalia, santa clara, concord, thousand oaks, simi valley, vallejo,
+      berkeley, fairfield, richmond, antioch, carlsbad, downey, costa mesa,
+      temecula, ventura, burbank, daly city, san mateo, redwood city, palo alto,
+      mountain view, cupertino, santa monica, santa barbara, santa cruz,
+      santa rosa, napa, monterey, palm springs, newport beach, culver city,
+      hollywood, west hollywood, beverly hills, malibu, vacaville, walnut creek,
+      pleasanton, livermore, davis, chico, redding, san luis obispo, truckee,
+      chicago, aurora, naperville, joliet, rockford, springfield, peoria, elgin,
+      waukegan, champaign, evanston, schaumburg, skokie, oak park, oak brook,
+      houston, san antonio, dallas, austin, fort worth, el paso, arlington,
+      corpus christi, plano, laredo, lubbock, irving, garland, frisco, mckinney,
+      amarillo, grand prairie, brownsville, killeen, mesquite, mcallen, denton,
+      waco, carrollton, round rock, abilene, beaumont, odessa, midland, tyler,
+      galveston, sugar land, the woodlands, katy, college station, phoenix,
+      tucson, mesa, chandler, scottsdale, gilbert, tempe, surprise, goodyear,
+      flagstaff, yuma, sedona, prescott, philadelphia, pittsburgh, allentown,
+      erie, reading, scranton, bethlehem, lancaster, harrisburg, york,
+      king of prussia, state college, jacksonville, miami, tampa, orlando,
+      st petersburg, hialeah, port st lucie, tallahassee, cape coral,
+      fort lauderdale, pembroke pines, gainesville, miramar, coral springs,
+      clearwater, palm bay, west palm beach, lakeland, pompano beach,
+      boca raton, miami beach, daytona beach, fort myers, naples, sarasota,
+      kissimmee, pensacola, ocala, key west, melbourne, columbus, cleveland,
+      cincinnati, toledo, akron, dayton, canton, youngstown, dublin,
+      indianapolis, fort wayne, evansville, south bend, carmel, fishers,
+      bloomington, hammond, gary, lafayette, charlotte, raleigh, greensboro,
+      durham, winston salem, fayetteville, cary, wilmington, high point,
+      asheville, chapel hill, seattle, spokane, tacoma, vancouver, bellevue,
+      kent, everett, renton, federal way, yakima, kirkland, redmond, bellingham,
+      olympia, issaquah, denver, colorado springs, lakewood, thornton, arvada,
+      westminster, pueblo, boulder, fort collins, greeley, longmont, aspen,
+      vail, breckenridge, washington, washington dc, georgetown, nashville,
+      memphis, knoxville, chattanooga, clarksville, murfreesboro, franklin,
+      gatlinburg, pigeon forge, oklahoma city, tulsa, norman, broken arrow,
+      edmond, boston, worcester, cambridge, lowell, brockton, quincy, lynn,
+      new bedford, somerville, framingham, salem, plymouth, burlington,
+      portland, eugene, gresham, hillsboro, beaverton, bend, medford, corvallis,
+      las vegas, henderson, north las vegas, reno, sparks, carson city,
+      summerlin, detroit, grand rapids, warren, sterling heights, ann arbor,
+      lansing, flint, dearborn, livonia, troy, kalamazoo, louisville, lexington,
+      bowling green, owensboro, covington, baltimore, annapolis, bethesda,
+      rockville, silver spring, gaithersburg, towson, ocean city, hagerstown,
+      milwaukee, madison, green bay, kenosha, racine, appleton, albuquerque,
+      las cruces, rio rancho, santa fe, roswell, taos, kansas city, omaha,
+      lincoln, wichita, overland park, olathe, topeka, lawrence, st louis,
+      independence, columbia, st charles, branson, atlanta, augusta, savannah,
+      athens, macon, sandy springs, alpharetta, marietta, decatur, buckhead,
+      virginia beach, chesapeake, norfolk, newport news, alexandria, hampton,
+      roanoke, portsmouth, suffolk, lynchburg, charlottesville, williamsburg,
+      fairfax, reston, tysons, falls church, mclean, leesburg, fredericksburg,
+      new orleans, baton rouge, shreveport, metairie, lake charles, minneapolis,
+      st paul, duluth, edina, eden prairie, maple grove, mankato, honolulu,
+      waikiki, maui, kauai, hilo, kona, lahaina, newark, jersey city, paterson,
+      elizabeth, trenton, camden, hoboken, princeton, cherry hill,
+      atlantic city, paramus, red bank, morristown, edison, des moines,
+      cedar rapids, davenport, sioux city, iowa city, ames, council bluffs,
+      salt lake city, provo, west valley city, west jordan, orem, ogden,
+      st george, park city, sandy, lehi, moab, birmingham, montgomery,
+      huntsville, mobile, tuscaloosa, auburn, hoover, little rock, fort smith,
+      bentonville, rogers, hot springs, jonesboro, boise, meridian, nampa,
+      idaho falls, coeur dalene, sun valley, sioux falls, rapid city, fargo,
+      bismarck, grand forks, billings, missoula, bozeman, great falls, helena,
+      kalispell, cheyenne, casper, laramie, jackson hole, charleston,
+      myrtle beach, greenville, spartanburg, hilton head island, huntington,
+      morgantown, parkersburg, bridgeport, new haven, stamford, hartford,
+      waterbury, norwalk, danbury, greenwich, providence, warwick, cranston,
+      newport, manchester, nashua, dover, bangor, bar harbor, montpelier, stowe,
+      freeport, jackson, gulfport, biloxi, hattiesburg, tupelo, oxford,
+      anchorage, fairbanks, juneau, times square, union square, herald square,
+      penn station, grand central, soho, tribeca, midtown, uptown,
+      fishermans wharf, french quarter, the strip
 
 local_currency:
   url: https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion

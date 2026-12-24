@@ -792,7 +792,7 @@ function purchaseWordProblems(
     ...(other?.kinds.flatMap((k) => k.also ?? []) ?? []),
   ])
   const extra = words.extra_words
-  for (const c of extra?.goods_stores ?? [])
+  for (const c of [...(extra?.goods_stores ?? []), ...(extra?.located ?? [])])
     if (!catalog.categories.some((k) => k.id === c))
       problems.push(`perks purchase_words extra_words: unknown category '${c}'`)
   const seen = new Set<string>()

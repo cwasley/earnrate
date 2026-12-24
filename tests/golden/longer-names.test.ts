@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
 import { recommend } from '../../src/engine/recommend.ts'
+import { formatRecommendation } from '../../src/format/recommendation.ts'
 import { resolveLine } from '../../src/import/analyze.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
@@ -105,12 +106,10 @@ describe('a store and something bought there is still that store', () => {
     expect(find(typed)).toMatchObject({ merchantId, confidence: 'high' })
   })
 
-  test('a store that sells no goods is only likely', () => {
-    expect(find('Delta travel bags')).toMatchObject({ merchantId: 'delta' })
-    expect(find('Marriott coffee maker')).toMatchObject({
-      merchantId: 'marriott',
-    })
-    expect(find('Apple Furniture')).toMatchObject({ merchantId: null })
+  test('goods never make it another store, and a kind of business still does', () => {
+    expect(find('Delta travel bags').merchantId).toBe('delta')
+    expect(find('Marriott coffee maker').merchantId).toBe('marriott')
+    expect(find('Apple Furniture').merchantId).toBeNull()
   })
 })
 
@@ -120,9 +119,93 @@ describe('a name that may be another business is likely, not sure', () => {
     ['Shell University Hospital', 'shell'],
     ['Apple Market', 'apple-store'],
     ['Shell Trading Company', 'shell'],
+    ['Delta Faucet', 'delta'],
+    ['Delta Electronics', 'delta'],
+    ['Shell Beach', 'shell'],
+    ['Shell Trophy Shop', 'shell'],
+    ['Apple Valley', 'apple-store'],
+    ['Apple Rubber Products', 'apple-store'],
+    ['Target Drilling', 'target'],
+    ['Target Shooting Range', 'target'],
+    ['Southwest Orthopedics', 'southwest'],
+    ['United Tile', 'united'],
+    ['Subway Tile Showroom', 'subway'],
+    ['Hilton Head Bike Rentals', 'hilton'],
+    ['DELTA FAUCET CO', 'delta'],
+    ['Wawa Trophy Shop', 'wawa'],
   ])('%s', (typed, merchantId) => {
     expect(find(typed)).toMatchObject({ merchantId, confidence: 'medium' })
   })
+
+  const answer = (typed: string, card: string) =>
+    recommend(
+      catalog,
+      WalletSchema.parse({ cards: [{ id: card }] }),
+      purchase(typed, { amount: 100 }),
+      find(typed),
+      { today: TODAY },
+    )
+
+  test('the answer says likely, with the same card and rate', () => {
+    const store = answer('Shell', 'citi-costco-anywhere-visa')
+    const longer = answer('Shell Trophy Shop', 'citi-costco-anywhere-visa')
+    expect(store.decision?.confidence).toBe('high')
+    expect(longer.decision).toMatchObject({
+      cardId: store.decision?.cardId,
+      effectiveReturnPct: store.decision?.effectiveReturnPct,
+      confidence: 'medium',
+    })
+    expect(
+      formatRecommendation(
+        longer,
+        purchase('Shell Trophy Shop', { amount: 100 }),
+        catalog,
+      ),
+    ).toContain('This is a likely answer, not a sure one.')
+  })
+
+  test("a card whose issuer names the store doesn't make it sure", () => {
+    const card = 'bank-of-america-customized-cash-rewards'
+    expect(answer('Wawa', card).decision?.confidence).toBe('high')
+    expect(answer('Wawa Trophy Shop', card).decision?.confidence).toBe('medium')
+  })
+})
+
+describe('words that only say where, how or what are still a sure answer', () => {
+  test.each([
+    ['target brooklyn', 'target'],
+    ['target santa monica', 'target'],
+    ['Target Los Angeles California', 'target'],
+    ['TARGET GLENVIEW IL', 'target'],
+    ['TARGET BAR HARBOR ME', 'target'],
+    ['starbucks times square', 'starbucks'],
+    ['Starbucks Pike Place', 'starbucks'],
+    ['Starbucks 123 Main St', 'starbucks'],
+    ['Starbucks Old Church Rd', 'starbucks'],
+    ['Starbucks near the office', 'starbucks'],
+    ['WHOLEFDS LAX 10101', 'whole-foods'],
+    ['COSTCO *ANNUAL RENEWAL', 'costco'],
+    ['VERIZON WRLS MYACCT VE', 'verizon'],
+    ['NIKE COMPANY STORE', 'nike'],
+    ['UNITED WIFI ONBOARD', 'united'],
+    ['HERTZ TOLL CHARGE', 'hertz'],
+    ['Delta SkyMiles', 'delta'],
+    ['Delta Sky Club', 'delta'],
+    ['Chipotle Mexican Grill', 'chipotle'],
+    ['Costco Tire Center', 'costco'],
+    ['Staples Print & Marketing Services', 'staples'],
+    ['Hilton San Diego Bayfront', 'hilton'],
+    ['Six Flags Magic Mountain', 'six-flags'],
+  ])('%s', (typed, merchantId) => {
+    const store = find(typed)
+    expect(store).toMatchObject({ merchantId })
+    if (store.ambiguity === null) expect(store.confidence).toBe('high')
+  })
+})
+
+test('a longer name refused for a store is refused for its shorter one', () => {
+  expect(find('Sonic Drive-In Dental').merchantId).toBeNull()
+  expect(find('Residence Inn by Marriott Dental').merchantId).toBeNull()
 })
 
 describe('a store with more words after its name is still that store', () => {

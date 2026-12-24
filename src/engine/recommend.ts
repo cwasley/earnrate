@@ -13,6 +13,7 @@ import { supportingQuote } from './quotes.ts'
 import {
   byAmount,
   findMerchant,
+  likelyName,
   merchantFamily,
   resolveMerchant,
   resolveMerchantById,
@@ -2874,7 +2875,8 @@ export function ruleConfidence(
   if (
     confidence === 'medium' &&
     merchant.ambiguity !== null &&
-    namesAsItsCategory(rule, merchant, card)
+    namesAsItsCategory(rule, merchant, card) &&
+    !likelyName(catalog, merchant)
   )
     confidence = 'high'
   if (confidence === 'high') {

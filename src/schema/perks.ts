@@ -390,11 +390,19 @@ const WordList = z.preprocess(
   z.array(NameWords),
 )
 
-// Words after a store's name that leave the answer sure: `goods` bought at
-// `goods_stores`, with the words before them ("church candles").
+// Words after a store's name that leave the answer sure; any other makes it
+// likely. The comment in data/perks.yaml says what each list does.
 export const ExtraWordsSchema = z.strictObject({
+  plain: WordList,
+  departments: WordList,
   goods: WordList,
   goods_stores: z.array(CategoryId),
+  stops: WordList,
+  place_starts: WordList,
+  place_ends: WordList,
+  located: z.array(CategoryId),
+  not_there: WordList,
+  cities: WordList,
 })
 
 // Words typed with a store that change what's bought or where, read by
