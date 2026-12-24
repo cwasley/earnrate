@@ -1067,7 +1067,7 @@ export function Spending({
         </section>
       ) : null}
       <p>
-        <a href="/abroad">Trip planner</a>
+        <a href="/abroad">Spending abroad</a>
       </p>
     </div>
   )

@@ -139,7 +139,7 @@ function Plans({ detail }: { detail?: string | null }) {
           <ellipse cx="12" cy="12" rx="4" ry="10" />
           <path d="M3 8h18M2 12h20M3 16h18" />
         </svg>
-        <span>Trip planner{detail && <small>{detail}</small>}</span>
+        <span>Spending abroad{detail && <small>{detail}</small>}</span>
       </a>
       <a href="/bills" data-count="wallet-bills">
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
