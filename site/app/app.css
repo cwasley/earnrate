@@ -654,6 +654,14 @@ a.card-link,
   text-underline-offset: 3px;
 }
 
+/* Lists that read as a sheet or as chips; the whole row or chip is the
+   target. */
+.sheet-card a.card-link:not(:hover),
+.todo-meta a.card-link:not(:hover),
+.rate-cards a.card-link:not(:hover) {
+  text-decoration: none;
+}
+
 /* In a row, the link's tap area covers the card's art and name and is at
    least 44px high, without moving the row. `--art` is the width of art drawn
    outside the `.card-tap`, with its gap. */
