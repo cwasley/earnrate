@@ -1,7 +1,7 @@
 import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
-import { membershipText, placedAmong } from '../../src/engine/memberships.ts'
+import { membership, placedAmong } from '../../src/engine/memberships.ts'
 import {
   cardWorthBasis,
   cardWorthView,
@@ -410,11 +410,7 @@ function Yearly({
         </span>
       </button>
       {open === a.cardId ? (
-        <p class="muted">
-          {[beforeFeeText(a.extraRewards), ...membershipNeeded(a.cardId)].join(
-            ' ',
-          )}
-        </p>
+        <p class="muted">{beforeFeeText(a.extraRewards)}</p>
       ) : null}
       {open === a.cardId ? <AdditionCredits addition={a} /> : null}
       {open === a.cardId ? <AddLinks cardId={a.cardId} /> : null}
@@ -438,7 +434,7 @@ function Yearly({
       {focused.map((f) => (
         <Fragment key={f.cardId}>
           <p class="muted">
-            {needsText(f.cardId, whatIf.membersOnly)}
+            {needsText(f.cardId, whatIf.membersOnly, membershipFee(f.cardId))}
             {shortName(f.cardId)}{' '}
             {f.gain > 0
               ? 'would add this much, after its annual fee:'
@@ -465,13 +461,10 @@ function Yearly({
   )
 }
 
-// The membership's price, which the pill under the card's name leaves out.
-const membershipNeeded = (cardId: string) => {
-  const id = cards.get(cardId)?.requires_membership
-  return id === undefined ? [] : [`Needs ${membershipText(catalog, id)}.`]
-}
+const membershipFee = (cardId: string) =>
+  membership(catalog, cards.get(cardId)?.requires_membership ?? '')?.annual_fee
 
-// `fee`: dollars a year, where the amount shown counts it.
+// `fee`: the membership's dollars a year.
 const needsText = (
   cardId: string,
   membersOnly: { cardId: string }[],
