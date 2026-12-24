@@ -73,6 +73,7 @@ import {
   type SpendingSummary,
 } from './spending-range.ts'
 import {
+  activationClosed,
   CREDITS_APART,
   paidMembershipNeeds,
   roundCents,
@@ -88,6 +89,8 @@ const LEVELS: readonly RangeLevel[] = ['low', 'middle', 'top']
 // card; a different wallet, spending, date or `startingOut` needs a new one.
 export type WorthRuns = {
   against: WorthAgainst
+  // The middle amount as every other answer counts it (`openBonuses`).
+  asElsewhere: AdditionsRun
   // The middle amount with few groceries, few restaurants, or both. Null when
   // the person gave exact amounts, which already say how much goes on each.
   few: ((cut: readonly FoodLine[]) => AdditionsRun) | null
@@ -118,6 +121,21 @@ function besideWallet(
   }
 }
 
+// Someone who gets a card now can't earn a bonus whose activation has
+// closed, so a card not held is tried without it. Only these answers do this:
+// others rank a card as someone who activated in time earns with it.
+function openBonuses(catalog: Catalog, wallet: Wallet, today: string) {
+  const held = new Set(wallet.cards.map((c) => c.id))
+  const missed = new Set<string>()
+  const cards = catalog.cards.map((card) => {
+    const rules = card.rules.filter((r) => !activationClosed(r, today))
+    if (held.has(card.id) || rules.length === card.rules.length) return card
+    missed.add(card.id)
+    return { ...card, rules }
+  })
+  return { catalog: { ...catalog, cards }, missed }
+}
+
 export function worthRuns(
   catalog: Catalog,
   wallet: Wallet,
@@ -126,9 +144,22 @@ export function worthRuns(
   startingOut = false,
 ): WorthRuns {
   const beside = besideWallet(catalog, wallet, today, startingOut)
-  const run = ({ lines }: SpendingAmounts['middle']) =>
-    additionsRun(beside.catalog, beside.wallet, lines, { start: today })
-  const middle = run(spending.middle)
+  const open = openBonuses(beside.catalog, beside.wallet, today)
+  const runOn = (from: Catalog, { lines }: SpendingAmounts['middle']) =>
+    additionsRun(from, beside.wallet, lines, { start: today })
+  const run = (
+    amount: SpendingAmounts['middle'],
+    every = runOn(beside.catalog, amount),
+  ): AdditionsRun => {
+    if (open.missed.size === 0) return every
+    const now = runOn(open.catalog, amount)
+    return {
+      current: every.current,
+      tried: (card) => (open.missed.has(card.id) ? now : every).tried(card),
+    }
+  }
+  const asElsewhere = runOn(beside.catalog, spending.middle)
+  const middle = run(spending.middle, asElsewhere)
   const other = (level: RangeLevel) =>
     spending[level] === spending.middle ? middle : run(spending[level])
   const fewRuns = new Map<string, AdditionsRun>()
@@ -141,6 +172,7 @@ export function worthRuns(
   }
   return {
     against: beside.against,
+    asElsewhere,
     few: spending.kind === 'yours' ? null : few,
     low: other('low'),
     middle,

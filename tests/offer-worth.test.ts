@@ -32,6 +32,7 @@ import {
   spendingLead,
   spendingLine,
 } from '../src/engine/spending-range.ts'
+import { activationClosed } from '../src/engine/text.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
 
 const DATE = '2026-12-22'
@@ -166,12 +167,16 @@ describe('Next card', () => {
           ].map((o) => [o.cardId, o]),
         )
         const before = [...today.offers, ...today.membersOnly]
+        // A bonus nobody can still activate isn't counted: #67w.
+        const missed = catalog.cards
+          .filter((c) => c.rules.some((r) => activationClosed(r, DATE)))
+          .map((c) => c.id)
         expect(now.size).toBe(before.length)
         // The typical month's bonuses are tested at $2,000, not $1,990.
         const atTotal = (o: (typeof before)[number]) =>
           lines !== null || o.spend !== 2000 * o.months
         for (const o of before)
-          if (o.ineligible === null && atTotal(o))
+          if (o.ineligible === null && atTotal(o) && !missed.includes(o.cardId))
             expect(now.get(o.cardId)).toMatchObject({
               ...o,
               plan: lines === null ? yearsOf(o.plan) : o.plan,

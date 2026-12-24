@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
+import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
 import {
   cardWorthBasis,
   cardWorthView,
   worthOffers,
 } from '../src/engine/offer-worth.ts'
 import { compareOffers, historyOf } from '../src/engine/offers.ts'
-import { TYPICAL_MONTHLY_SPEND } from '../src/engine/simulate.ts'
+import {
+  simulateAdditions,
+  TYPICAL_MONTHLY_SPEND,
+} from '../src/engine/simulate.ts'
 import {
   SPENDING_RANGES,
   spendingAmounts,
@@ -199,15 +203,23 @@ describe("Next card's numbers are the engine's", () => {
         typical: rows !== own,
       })
       const { worth, whatIf } = answer({ rows, range: null }, PAIR)
-      expect(whatIf?.current.rewards).toBeGreaterThan(0)
+      expect(whatIf).toEqual(
+        simulateAdditions(catalog, PAIR, spending.middle.lines, {
+          filters: ALL_PERSONAL_CARDS,
+          memberships: [],
+          valuations: {},
+          start: TODAY,
+        }),
+      )
       let same = 0
       for (const o of [...worth.keep, ...worth.bonus, ...worth.leftOut]) {
         const was = before.offers.find((x) => x.cardId === o.cardId)
-        // The engine's three changes: windows in days, bonuses the bank
-        // likely won't give, and one that needs exactly the $2,000 a month
-        // typical spending is named as.
+        // The engine's four changes: windows in days, bonuses the bank
+        // likely won't give, one that needs exactly the $2,000 a month
+        // typical spending is named as, and activations that have closed.
         const exact = rows !== own && was?.spend === 2000 * (was?.months ?? 0)
         if (was?.days != null || was?.ineligible != null || exact) continue
+        if (o.cardId === 'chase-freedom-flex') continue
         expect(o.plan.twoYears, o.cardId).toBe(was?.plan?.twoYears)
         same++
       }

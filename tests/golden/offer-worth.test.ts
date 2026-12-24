@@ -123,9 +123,9 @@ describe('#67 is this card worth it for me', () => {
       expect(page('chase-freedom-flex', '500-to-1000')).toMatchObject({
         verdict: 'keep',
         title: 'Worth keeping',
-        amount: '+$288',
-        yearOne: '+$244',
-        yearAfter: '+$44',
+        amount: '+$271',
+        yearOne: '+$235',
+        yearAfter: '+$35',
         fees: 0,
       })
     },
@@ -354,6 +354,7 @@ describe('#67 is this card worth it for me', () => {
       )
       expect(plans.size).toBe(today.offers.length)
       for (const { cardId, plan } of today.offers) {
+        if (cardId === 'chase-freedom-flex') continue // #67w
         const bonus = cardId === 'amex-platinum' ? 1750 : 0
         expect(plans.get(cardId)).toMatchObject({
           yearTwo: plan?.yearTwo,
@@ -842,6 +843,68 @@ describe('#67 is this card worth it for me', () => {
         }),
       )
       expect(shopsThere).toMatchObject({ membershipLine: null, fees: 0 })
+    },
+  )
+
+  goldenTest(
+    '#67w a rotating bonus nobody can still activate counts only for someone who has the card',
+    () => {
+      const rotating = (deadline: string) =>
+        withCards([
+          made('rotating', {
+            welcome_offer: { dollars: 200, spend: 500, months: 3 },
+            caps: [
+              {
+                id: 'quarterly',
+                amount: 1500,
+                period: 'quarter',
+                then_rate: 1,
+                rotating: true,
+              },
+            ],
+            rules: [
+              {
+                id: 'q4-grocery',
+                match: { categories: ['grocery'] },
+                rate: 5,
+                cap: 'quarterly',
+                requires: { activation: true },
+                valid_from: '2026-10-01',
+                valid_to: '2026-12-31',
+                activate_by: deadline,
+              },
+            ],
+          }),
+          made('other', { base_rate: 3 }),
+        ])
+      const open = rotating('2026-12-31')
+      const closed = rotating('2026-12-14')
+      const listed = (from: Catalog) =>
+        next(quicksilver, '500-to-1000', FILTERS, from).bonus[0]?.plan.yearTwo
+      // December's $188 of groceries at 5% in place of 1.5%, both years.
+      expect(pageOf(open, quicksilver, 'rotating').twoYears).toBe(213)
+      expect(pageOf(closed, quicksilver, 'rotating').twoYears).toBe(200)
+      expect(listed(closed)).toBe(0)
+      expect(listed(open)).toBeCloseTo(6.6, 1)
+
+      const offers = (from: Catalog) =>
+        compareOffers(from, quicksilver, FILTERS, DATE).offers.map(
+          (o) => o.plan?.twoYears,
+        )
+      expect(offers(closed)).toEqual(offers(open))
+      const has: Wallet = {
+        ...quicksilver,
+        cards: [
+          ...quicksilver.cards,
+          { id: 'rotating', cap_usage: {}, activated: [] },
+        ],
+      }
+      expect(pageOf(closed, has, 'other').twoYears).toBe(
+        pageOf(open, has, 'other').twoYears,
+      )
+      expect(pageOf(closed, has, 'other').twoYears).toBeLessThan(
+        pageOf(closed, quicksilver, 'other').twoYears,
+      )
     },
   )
 })

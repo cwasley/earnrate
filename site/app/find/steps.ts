@@ -114,7 +114,7 @@ export function steps(catalog: Catalog, job: Job): (() => Part)[] {
                       start: today,
                     },
                     undefined,
-                    runs.middle,
+                    runs.asElsewhere,
                   )
                 : null,
             worth: worthOffers(catalog, wallet, offerFilters, today, spending, {
