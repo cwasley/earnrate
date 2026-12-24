@@ -172,8 +172,9 @@ export function taxFeeSection(ctx: PageContext, tax: TaxPayments): string {
         `<p>"${esc(quoteText(e.quote))}" <a href="${esc(e.url)}">irs.gov</a></p>`,
     )
     .join('')
+  const read = ctx.pageCheckedOn(processorLink(tax))
   return `<h2 id="fees">What the IRS's card processors charge</h2>
-      <p>The IRS takes cards only through these processors, and the fee goes to them. Their fees are from <a href="${esc(processorLink(tax))}">the IRS's card payment page</a>, read ${esc(ctx.dayWords(tax.last_verified))}.</p>
+      <p>The IRS takes cards only through these processors, and the fee goes to them. Their fees are from <a href="${esc(processorLink(tax))}">the IRS's card payment page</a>${read === null ? '' : `, read ${esc(ctx.dayWords(read))}`}.</p>
       <div class="table-box"><table class="compare"><thead><tr><th scope="col">Processor</th><th scope="col">Credit card</th><th scope="col">Debit card</th><th scope="col">Commercial card</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p>The fee on a credit card payment of:</p>
       <div class="table-box"><table class="compare"><thead><tr><th scope="col">Payment</th>${tax.processors.map((p) => `<th scope="col">${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${amounts}</tbody></table></div>

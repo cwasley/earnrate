@@ -87,6 +87,7 @@ export type OfferSummary = {
   // hold; null for a card they hold.
   plan: OfferPlan | null
   held: boolean
+  // The day to show: the last check's, or the review with no check on file.
   lastVerified: string
   // With the source check's dates (Catalog.checks): the day to show beside
   // the offer and how it was checked (offerChecked).
@@ -459,6 +460,8 @@ export function compareOffers(
       offer.points === undefined
         ? null
         : brandOnlyBrand(catalog, valuation.currency)
+    const checked =
+      catalog.checks === undefined ? null : offerChecked(card, catalog)
     const summary: OfferSummary = {
       cardId: card.id,
       cardName: card.name,
@@ -488,12 +491,10 @@ export function compareOffers(
       freeNights: year.nights,
       plan,
       held: held.has(card.id),
-      lastVerified: offerCheckedOn(card),
-      ...(catalog.checks === undefined
+      lastVerified: checked?.day ?? offerCheckedOn(card),
+      ...(checked === null
         ? {}
-        : (({ day, by }) => ({ checked: day, checkedBy: by }))(
-            offerChecked(card, catalog),
-          )),
+        : { checked: checked.day, checkedBy: checked.by }),
       verifiedBy: card.verified_by,
       offerHigh: offerHigh(catalog, card, today),
     }

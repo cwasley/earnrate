@@ -131,6 +131,7 @@ export type CardSummary = {
   currency: string // after pooling
   currencyName: string
   centsPerUnit: number
+  // The day to show: the last check's, or the review with no check on file.
   lastVerified: string
   // With the source check's dates (Catalog.checks): the day to show and how
   // it was checked (cardChecked).
@@ -723,7 +724,7 @@ export function walletSummary(
           ? 'cash back'
           : currencyLabel(catalog, valuation.currency),
       centsPerUnit: valuation.centsPerUnit,
-      lastVerified: card.last_verified,
+      lastVerified: checked.day,
       ...(catalog.checks === undefined
         ? {}
         : { checked: checked.day, checkedBy: checked.by }),

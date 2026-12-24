@@ -176,7 +176,7 @@ describe('the built static pages', () => {
     )
     const checked = page(outChecked, card.id)
     expect(checked).toContain(
-      `<details class="updated checked-on"><summary>Chase · Personal card · Checked ${day}</summary><p>Automatic check: every quoted term is still on Chase's pages. Full review: ${shortDate(card.last_verified)}.</p></details>`,
+      `<details class="updated checked-on"><summary>Chase · Personal card · Checked ${day}</summary><p>Automatic check: every quoted term is still on Chase's pages.</p></details>`,
     )
     const stale = page(outChecked, STALE)
     expect(stale).not.toContain('checked-on')
