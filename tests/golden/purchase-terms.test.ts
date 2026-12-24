@@ -5,6 +5,7 @@ import {
   exploreCards,
   membersOnlyLines,
 } from '../../src/engine/explore.ts'
+import { termQuote } from '../../src/engine/gift-cards.ts'
 import { recommend } from '../../src/engine/recommend.ts'
 import { bookPurchase } from '../../src/engine/record.ts'
 import { analyzeStatement } from '../../src/import/analyze.ts'
@@ -385,6 +386,28 @@ describe('sending money, betting, money orders and crypto', () => {
       .filter(([, typed]) => answer(typed, [id]).ranked[0]?.rate === 0)
       .map(([kind]) => kind)
     expect(nothing.sort()).toEqual([...kinds].sort())
+  })
+
+  test('money sent through PayPal itself earns 3% on PayPal Cashback', () => {
+    const paid = (typed: string, id = 'paypal-cashback-mastercard') =>
+      recommend(
+        catalog,
+        wallet([id]),
+        { ...purchase(typed, { amount: 100 }), date: TODAY, payment: 'paypal' },
+        resolvePlace(catalog, typed, null),
+        { today: TODAY },
+      ).ranked[0]
+    const sent = paid('send money')
+    expect(sent).toMatchObject({ rate: 3, effectiveReturnPct: 3 })
+    expect(sent?.nothingOn).toBeUndefined()
+    const place = resolvePlace(catalog, 'send money', null)
+    const quoted = (rule: string | null) =>
+      termQuote(catalog, place, 'paypal-cashback-mastercard', rule)
+    expect(quoted(sent?.matchedRule ?? null)).toBeNull()
+    expect(quoted(null)?.quote).toContain('cash advances')
+    expect(paid('draftkings')?.rate).toBe(0)
+    expect(paid('lottery tickets')?.rate).toBe(0)
+    expect(paid('send money', UNLIMITED)?.rate).toBe(0)
   })
 
   test("money sent through Venmo earns 1% on Venmo's own card", () => {

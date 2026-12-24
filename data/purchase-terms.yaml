@@ -1626,11 +1626,13 @@ credits_without_gift_cards:
     evidence:
       - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
         quote: 'Get up to $200 back as a statement credit each anniversary year when you book flights directly with JSX'
+        in_popup: true
   - card: chase-united-club-business
     credits: [renowned-hotels-credit]
     evidence:
       - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
         quote: 'Receive up to $200 back in statement credits each anniversary year on hotel accommodations'
+        in_popup: true
   - card: chase-united-explorer
     credits: [rideshare]
     evidence:

@@ -14,6 +14,7 @@ export type Sold = Pick<
 // count as a purchase (`cashLike`), which only leaves cards out whole.
 export type SaidTerms = {
   nothing: Set<string> // cards that earn nothing on it
+  sent: boolean // whether it's sending money
   unpaid: Set<string> // `termKey`s of the rates not paid on it
   // `termKey`s of the rates the words typed leave open, to what to know.
   open: Map<string, string>
@@ -60,6 +61,7 @@ export function saidTerms(
   if (!merchant.giftCard && !merchant.cashLike) return undefined
   const found: SaidTerms = {
     nothing: new Set(),
+    sent: merchant.cashLike?.kind === 'sending-money',
     unpaid: new Set(),
     open: new Map(),
     credits: new Set(),
@@ -124,7 +126,7 @@ export function termQuote(
       : merchant.inside?.cards.includes(cardId)
         ? catalog.perks?.purchase_words?.inside.find((i) => i.card === cardId)
         : undefined
-  const kind = merchant.cashLike?.kind
+  const kind = matchedRule === null ? merchant.cashLike?.kind : undefined
   const quote = (
     kind === undefined
       ? term
