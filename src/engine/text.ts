@@ -1419,14 +1419,20 @@ export const capSentence = (
 ) =>
   `Up to ${wholeDollars(cap.amount)} of ${of} ${CAP_PERIODS[cap.period]}${aside}, then ${then}`
 
-// "a Costco membership", "an Instacart credit", "an IHG card", "a Uber credit":
-// by sound, so a leading "you" or "won" takes "a" and a letter said with a
-// vowel sound ("an REI") takes "an".
+// "a Costco membership", "an Uber credit", "a United card", "an IHG card":
+// by sound. Capitals spelled aloud go by the letter's name ("an REI", "a U.S.
+// Bank"), those said as a word by the word ("a LEGO", "an UGG").
 export function withArticle(name: string): string {
-  const initialism = /^[A-Z][A-Z&.-]{1,5}(?![a-z])/.test(name)
-  const an = initialism
+  const [capitals] = /^[A-Z](?:[A-Z&.-]{1,5}(?![a-z])| )/.exec(name) ?? []
+  const spelled =
+    capitals !== undefined &&
+    !/^(UGG|[B-DF-HJ-NP-TV-Z]{1,2}([AEIOU]{1,2}[B-DF-HJ-NP-TV-Z]{1,2})+[AEIOU]?)$/.test(
+      capitals,
+    )
+  const an = spelled
     ? /^[AEFHILMNORSX]/.test(name)
-    : /^[aeiou]/i.test(name) && !/^(u[bnst]|u\.s\.|eu|one\b|once\b)/i.test(name)
+    : /^([aeiou]|x[^aeiouy])/i.test(name) &&
+      !/^(uni|us|ut|eu|one\b|once\b|onepay)/i.test(name)
   return `${an ? 'an' : 'a'} ${name}`
 }
 
