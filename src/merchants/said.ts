@@ -301,6 +301,48 @@ function thingAt(
   return found
 }
 
+// A payment many banks don't count as a purchase, typed by itself or with
+// what it's for: "venmo", "venmo to my landlord", "lottery tickets". With
+// anything else after the name it's another business.
+function cashLike(
+  catalog: Catalog,
+  found: MerchantResolution,
+  typed: string,
+): MerchantResolution | null {
+  const terms = catalog.purchaseTerms?.cash_like
+  if (!terms || (found.source !== 'none' && found.merchantId === null))
+    return null
+  const text = typed
+    .replace(LEAD, '')
+    .replace(NEARBY, '')
+    .replace(/^(\S+)\.com\b/, '$1')
+  for (const { id, what, plural, names, stores } of terms.kinds) {
+    const said = {
+      category: 'other',
+      confidence: 'low' as const,
+      cashLike: { kind: id, what, ...(plural && { plural }) },
+    }
+    if (found.merchantId !== null) {
+      if (stores.includes(found.merchantId)) return { ...found, ...said }
+      continue
+    }
+    const name = names.find((n) => {
+      const key = normalizeMerchantName(n)
+      if (!` ${text} `.startsWith(`${key} `, 1)) return false
+      const rest = text.slice(key.length).trim().split(' ')
+      const next = rest.findIndex((w) => !terms.after.includes(w))
+      return (
+        rest[0] === '' ||
+        next === -1 ||
+        /^(?:to|for|from|at|on|in|via|through)$/.test(rest[next] ?? '')
+      )
+    })
+    if (name !== undefined)
+      return { ...found, ...said, resolvedName: name, source: 'override' }
+  }
+  return null
+}
+
 // The page of a web address: "/gift-cards" on delta.com.
 const PAGE = /^(?:https?:\/\/)?[^\s/?#]+\.[a-z]{2,}[/?#](\S+)$/i
 
@@ -332,8 +374,10 @@ export function withSaid(
         }
   }
   const typed = normalizeMerchantName(text)
-  if (knownStore(catalog, typed, true)) return found
   const said = giftWords(words, typed)
+  const cash = said === undefined ? cashLike(catalog, found, typed) : null
+  if (cash) return cash
+  if (knownStore(catalog, typed, true)) return found
   if (said !== undefined)
     return soldGiftCard(catalog, words, typed, said, found, resolve)
   return found.merchantId === null

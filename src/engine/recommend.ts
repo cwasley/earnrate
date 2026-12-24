@@ -8,7 +8,7 @@ import {
   PAYPAL_ONLINE_ASSUMPTION,
 } from './checkout-channel.ts'
 import type { Exploration, ExploreEntry } from './explore.ts'
-import { giftCardTerms, termKey, termQuote } from './gift-cards.ts'
+import { termKey, termQuote } from './gift-cards.ts'
 import { supportingQuote } from './quotes.ts'
 import {
   byAmount,
@@ -22,7 +22,12 @@ import {
 import type { Card, Choice, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { behindPace, bonusStatus, type BonusStatus } from './bonus.ts'
+import {
+  behindPace,
+  bonusMerchantQualifies,
+  bonusStatus,
+  type BonusStatus,
+} from './bonus.ts'
 import { cardChecked } from './checked.ts'
 import { isUsTerritory } from './countries.ts'
 import {
@@ -85,7 +90,12 @@ import {
   balancePayText,
   balanceTradeText,
   bareRate,
+  autoPayText,
   billerFeeText,
+  cashLikeNote,
+  earnsNothingText,
+  lowerFirst,
+  NONE_EARN,
   bookedAsText,
   bookedDirectText,
   CAP_PERIODS,
@@ -923,7 +933,8 @@ function leftOutByTerms(
 ): { nothing: boolean; rule: Rule | null } | null {
   const { best } = entry.evaluation
   const nothing = best.rate <= EPSILON
-  if (!merchant.giftCard || (best.rule && !nothing)) return null
+  if (!(merchant.giftCard ?? merchant.cashLike) || (best.rule && !nothing))
+    return null
   const { terms, ...plain } = purchaseContext(
     catalog,
     wallet,
@@ -1011,7 +1022,11 @@ function reasoningFor(
   if (leftOut) {
     lines.push(
       leftOut.nothing || leftOut.rule === null
-        ? `Gift cards earn nothing: ${issuerName(catalog, card)} leaves them out.`
+        ? earnsNothingText(
+            merchant.cashLike?.what ?? 'Gift cards',
+            !merchant.cashLike || merchant.cashLike.plural === true,
+            issuerName(catalog, card),
+          )
         : `${standard}, its everyday rate${valued}. ${issuerName(catalog, card)} doesn't count gift cards for its ${bareRate(leftOut.rule.rate, card.currency)} ${rulePreposition(catalog, [leftOut.rule])} ${ruleWhat(catalog, leftOut.rule, card)}.`,
     )
   } else if (best.rule) {
@@ -1384,7 +1399,9 @@ function toRanked(
       creditSaid,
     ),
     warnings: warningsFor(catalog, entry, purchase, activationDate),
-    ...(leftOut?.nothing && { nothingOn: 'gift cards' }),
+    ...(leftOut?.nothing && {
+      nothingOn: lowerFirst(merchant.cashLike?.what ?? 'gift cards'),
+    }),
     ...(valuation.onlyAt === null
       ? {}
       : {
@@ -1978,6 +1995,8 @@ export function recommend(
   }
   const billerFee = billerFeeText(catalog, merchant.category)
   if (billerFee !== null) warnings.push(billerFee)
+  const cashNote = cashLikeNote(catalog, merchant)
+  if (cashNote !== null) warnings.push(cashNote)
 
   if (merchant.ambiguity) {
     const alternatives = merchant.ambiguity.mayCodeAs.map((c) =>
@@ -2186,9 +2205,10 @@ export function recommend(
   const feeFreeBest = first !== undefined && first.fee <= 0
   const feeHeld = (e: Entry) =>
     feeFreeBest && e.fee > 0 && e !== first && e !== winner
-  // A purchase the issuer pays nothing on doesn't count toward its bonus.
-  const nothing = giftCardTerms(catalog, merchant)?.nothing
-  const counted = entries.filter((e) => nothing?.has(e.card.id) !== true)
+  // Nor does a bonus that wouldn't count this purchase.
+  const counted = entries.filter((e) =>
+    bonusMerchantQualifies(catalog, e.card.id, merchant),
+  )
   const regular = bestOrdinary(entries)
   const bestDollars = regular ? ordinaryDollars(regular) : null
   const bonusCost = (entry: Entry, rate?: number) => {
@@ -2308,14 +2328,22 @@ export function recommend(
     entries.every(
       (e) => e.valuation.onlyAt !== null && e.effectiveReturnPct <= EPSILON,
     )
-  const chosen = noneSpendable
-    ? undefined
-    : (leader ?? bonus?.entry ?? creditEntry ?? winner)
+  // Every card's terms leave this kind of payment out: none is the pick.
+  const noneEarn =
+    merchant.cashLike !== undefined &&
+    entries.length > 0 &&
+    counted.length === 0
+  const chosen =
+    noneSpendable || noneEarn
+      ? undefined
+      : (leader ?? bonus?.entry ?? creditEntry ?? winner)
   const doubt =
     winner &&
     chosen &&
     giftCardDoubt(catalog, wallet, purchase, merchant, options, winner, chosen)
   if (doubt) warnings.push(doubt)
+  const autoPay = chosen ? autoPayText(catalog, merchant, chosen.card.id) : null
+  if (autoPay) warnings.push(autoPay)
   if (
     chosen &&
     resolved.accepts === null &&
@@ -2410,7 +2438,7 @@ export function recommend(
   // A tie among the top cards doesn't matter when a welcome bonus or a
   // credit decides.
   const tie =
-    leader || bonus || creditEntry || covered
+    leader || bonus || creditEntry || covered || noneEarn
       ? null
       : tieNote(entries, (tiedIds) =>
           winner
@@ -2492,6 +2520,7 @@ export function recommend(
           catalog,
           merchant.category,
           {
+            id: chosen.card.id,
             name: displayName(chosen),
             business: chosen.card.business,
             returnPct: top.effectiveReturnPct,
@@ -2669,7 +2698,7 @@ export function recommend(
               heldWouldTake ? (passedAbroad?.entry ?? null) : null,
               ruleConfidence(
                 catalog,
-                doubt && merchant.confidence === 'high'
+                (doubt || autoPay) && merchant.confidence === 'high'
                   ? { ...merchant, confidence: 'medium' }
                   : merchant,
                 purchase.date,
@@ -2683,7 +2712,9 @@ export function recommend(
     categoryNote: taxFee?.net.note ?? note,
     taxNet: taxFee?.net ?? null,
     ranked,
-    ...(noneSpendable ? { noneSpendable: NONE_SPENDABLE } : {}),
+    ...(noneSpendable || noneEarn
+      ? { noneSpendable: noneEarn ? NONE_EARN : NONE_SPENDABLE }
+      : {}),
     excluded,
     assumptions: [
       ...assumptionsFor(

@@ -3,6 +3,7 @@
 // them), followed by the hub's picker, so the reader taps in their own
 // budget. Every sentence about a purchase comes from the store, category or
 // card data.
+import { bonusMerchantQualifies } from '../../src/engine/bonus.ts'
 import { EPSILON } from '../../src/engine/compare.ts'
 import {
   ALL_PERSONAL_CARDS,
@@ -41,7 +42,11 @@ import {
   num,
   pct,
 } from '../../src/engine/text.ts'
-import { FROM_OPENING, openFirst } from '../../src/engine/welcome-offers.ts'
+import {
+  FROM_OPENING,
+  openFirst,
+  type RankedOffer,
+} from '../../src/engine/welcome-offers.ts'
 import type { TaxPayments } from '../../src/schema/tax-payments.ts'
 import type { GeneratedPage, PageContext } from './context.ts'
 import { quoteText } from './rules.ts'
@@ -266,12 +271,25 @@ function rankings(
 export function lifeEventPage(
   ctx: PageContext,
   event: LifeEvent,
-  offers: Offers,
+  every: Offers,
   links: EventLinks,
   lastmod: (cardIds: string[], ids: string[]) => string,
   tax: TaxPayments,
 ): GeneratedPage {
   const path = eventPath(event)
+  // A tax payment can't reach a bonus whose terms leave taxes out.
+  const reaches = (o: RankedOffer) =>
+    bonusMerchantQualifies(ctx.catalog, o.cardId, {
+      merchantId: null,
+      category: 'government.taxes',
+    })
+  const offers = event.taxes
+    ? {
+        ...every,
+        personal: every.personal.filter(reaches),
+        business: every.business.filter(reaches),
+      }
+    : every
   const { resolved, groups } = eventGroups(ctx.catalog, ctx.today, event)
   const [main] = [...groups].sort((a, b) => b.lines.length - a.lines.length)
   const everyday = main === undefined ? undefined : shown(ctx, main.personal)

@@ -6,6 +6,7 @@ import {
 } from '../engine/bonus.ts'
 import { HALF_CENT } from '../engine/compare.ts'
 import { capByKey, categoryMatches, usableAt } from '../engine/evaluate.ts'
+import { milestoneCounts } from '../engine/gift-cards.ts'
 import { milestoneProgress } from '../engine/milestones.ts'
 import { periodKey } from '../engine/periods.ts'
 import { recommend } from '../engine/recommend.ts'
@@ -164,7 +165,10 @@ export function resolveLine(
   }
   const cleaned = cleanDescriptor(line.description)
   const head = cleaned.split('*')[0]?.trim() ?? ''
-  const merchant = withCallerCategory(known, line.category, catalog)
+  const merchant = {
+    ...withCallerCategory(known, line.category, catalog),
+    ...giftCardLine(catalog, line.description),
+  }
   const name =
     known.source === 'none'
       ? (head || cleaned)
@@ -284,10 +288,15 @@ export function analyzeStatement(
 
   for (const entry of sorted) {
     const { cardId, line } = entry
+    const { name, merchant, known } = resolveLine(catalog, line)
     if (!alreadyRecorded(entry, 'milestone')) {
       const held = wallet.cards.find((c) => c.id === cardId)
       for (const m of milestones) {
-        if (m.cardId !== cardId) continue
+        if (
+          m.cardId !== cardId ||
+          !milestoneCounts(catalog, merchant, cardId, m.milestoneId)
+        )
+          continue
         const card = catalog.cards.find((c) => c.id === cardId)
         const milestone = card?.milestones.find((x) => x.id === m.milestoneId)
         if (
@@ -300,16 +309,12 @@ export function analyzeStatement(
         m.entries.push(entry)
       }
     }
-    const { name, merchant, known } = resolveLine(catalog, line)
     const progress = bonuses.get(cardId)
     if (
       progress &&
       (!progress.firstPurchase || (progress.after === 0 && line.amount > 0)) &&
       countsTowardBonus(progress, line.date) &&
-      bonusMerchantQualifies(catalog, cardId, {
-        ...merchant,
-        ...giftCardLine(catalog, line.description),
-      }) &&
+      bonusMerchantQualifies(catalog, cardId, merchant) &&
       !alreadyRecorded(entry, 'bonus')
     ) {
       progress.after = roundCents(Math.max(0, progress.after + line.amount))

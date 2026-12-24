@@ -2540,7 +2540,7 @@ payment_rule_notes:
     quote: Apple Pay and Google Pay with the card still earn the full rate; through PayPal or another third-party processor, or another contactless method, it's 1 point per dollar, so nothing extra.
   - card: td-bank-nordstrom-credit-card
     rule: nordstrom-rack
-    note_hash: e74822315fa7a025
+    note_hash: c7512d0e2f26ce43
     quote: Not through Apple Pay, PayPal or Afterpay
   - card: td-bank-nordstrom-visa
     rule: nordstrom
@@ -2548,7 +2548,7 @@ payment_rule_notes:
     quote: Apple Pay and Google Pay with the card still earn the full rate; through PayPal or another third-party processor, or another contactless method, it's 1 point per dollar, so nothing extra.
   - card: td-bank-nordstrom-visa
     rule: nordstrom-rack
-    note_hash: e74822315fa7a025
+    note_hash: c7512d0e2f26ce43
     quote: Not through Apple Pay, PayPal or Afterpay
   - card: td-bank-target-circle-card
     rule: target

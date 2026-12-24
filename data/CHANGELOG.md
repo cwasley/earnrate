@@ -2,6 +2,19 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.24.3
+
+A new file, `data/purchase-terms.yaml`, for what cards' own terms leave out. Every entry was read on the bank's own page on 2026-12-24, and Monday's source check reads them as `purchase-terms`. No earning rate changed.
+
+- Sending money (Venmo, Cash App, Zelle), betting (DraftKings, casinos, lottery tickets), money orders and crypto: 92 cards whose earning terms name one or more of them, each quoted. They show 0% there. A card whose terms say only "cash advances" or "cash equivalents", or whose page couldn't be read, isn't listed and keeps its everyday rate, as a guess.
+- Bilt Palladium's welcome bonus counts only "Everyday Spend", and [Bilt's terms](https://www.bilt.com/terms/bilt-card-offer-terms) leave tax payments out of it.
+- Ride, JSX, hotel stay, StubHub and Air Canada credits on ten Chase and Citi cards aren't offered on a gift card.
+- Gift cards don't count toward the yearly spend rewards of eleven American Express cards. The no-fee Hilton Honors card's $20,000 terms don't name gift cards, so they still count there.
+
+`data/bill-prices.yaml` has what phone companies take off for Auto Pay: [Verizon](https://www.verizon.com/support/auto-pay-faqs/) up to $10 a line from a bank account or its own Visa, [AT&T](https://www.att.com/legal/modal/idpassets/fragment/legal/prod/legalmodal/support/km-solution-ids/000/000102486.html) up to $10 a line from a bank account, a debit card or its own card, and [T-Mobile](https://www.t-mobile.com/support/account/autopay) an amount its page doesn't give.
+
+The Nordstrom cards' note on Nordstrom Rack says the 5% is an instant discount instead of points. It said "No points" under a rate in points.
+
 ## 2026.12.24
 
 Six more cards, bringing the catalog to 155. Each was read from its issuer's own pages on 2026-12-24.

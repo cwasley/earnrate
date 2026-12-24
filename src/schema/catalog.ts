@@ -13,6 +13,7 @@ import type { Merchant } from './merchant.ts'
 import type { Perks } from './perks.ts'
 import type { Port } from './ports.ts'
 import type { Protections } from './protections.ts'
+import type { PurchaseTerms } from './purchase-terms.ts'
 import type { TaxPayments } from './tax-payments.ts'
 import type { TravelSite } from './travel-sites.ts'
 
@@ -31,6 +32,10 @@ export type Catalog = {
   // Checkout credits and store perks from data/perks.yaml: built into the
   // engine, never in the catalog file the iPhone app downloads.
   perks?: Perks
+  // What cards' terms leave out (betting, sending money, a bonus's taxes)
+  // from data/purchase-terms.yaml, kept out of the app's catalog file the
+  // same way.
+  purchaseTerms?: PurchaseTerms
   // Cell phone and rental car protections from data/protections.yaml, kept
   // out of the app's catalog file the same way.
   protections?: Protections

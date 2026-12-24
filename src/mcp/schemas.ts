@@ -49,6 +49,13 @@ export const MerchantResolutionSchema = z.object({
       how: z.enum(['app', 'web']).optional(),
     })
     .optional(),
+  cashLike: z
+    .object({
+      kind: z.string(),
+      what: z.string(),
+      plural: z.literal(true).optional(),
+    })
+    .optional(),
   inside: z.object({ at: z.string(), cards: z.array(z.string()) }).optional(),
   bookedThrough: z
     .object({

@@ -336,6 +336,10 @@ export function walletHandlers(
         return fail(
           `earnrate doesn't recognize "${merchant}", so it can't tell which caps this purchase counts toward. Nothing was recorded. Call record_purchase again with category if you can tell what kind of business it is (a restaurant, a grocery store, a gas station), or ask the user. If nobody knows, category "other" records it toward a welcome bonus without touching any cap.`,
         )
+      if (resolved.merchant.cashLike && category === undefined)
+        return fail(
+          `Many cards don't count "${merchant}" as a purchase. Nothing was recorded. If it paid a business, call record_purchase again with that business's category; if the card's statement shows it as a purchase, with category "other".`,
+        )
       const { country: where } = placedPurchase(
         { country: (country ?? 'US').toUpperCase() },
         resolved.merchant,

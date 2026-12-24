@@ -4,7 +4,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { creditKind, type CreditKind } from './checkout.ts'
 import { categoryMatches, usableAt } from './evaluate.ts'
-import { giftCardTerms, termKey, type Sold } from './gift-cards.ts'
+import { saidTerms, termKey, type Sold } from './gift-cards.ts'
 import { inEffect, periodEnd, periodKey } from './periods.ts'
 import { creditLabel, creditName, creditTileLabel } from './rule-text.ts'
 import {
@@ -52,7 +52,7 @@ function paysOnGiftCard(
   credit: Credit,
   merchant: Sold,
 ): boolean {
-  const terms = giftCardTerms(catalog, merchant)
+  const terms = saidTerms(catalog, merchant)
   return !(
     credit.subscription === true ||
     creditKind(catalog, card, credit).checkout ||

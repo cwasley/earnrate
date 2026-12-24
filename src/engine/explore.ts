@@ -51,7 +51,9 @@ import {
   activationLine,
   amountUnknownText,
   capitalize,
+  autoPayText,
   billerFeeText,
+  cashLikeNote,
   bookedAsText,
   bookedDirectText,
   capSentence,
@@ -712,6 +714,7 @@ export function exploreCards(
         catalog,
         merchant.category,
         {
+          id: first.cardId,
           name: shortCardName(first.cardName),
           business:
             catalog.cards.find((c) => c.id === first.cardId)?.business === true,
@@ -1211,6 +1214,10 @@ function exploreWarnings(
   }
   const billerFee = billerFeeText(catalog, merchant.category)
   if (billerFee !== null) warnings.push(billerFee)
+  const cashNote = cashLikeNote(catalog, merchant)
+  if (cashNote !== null) warnings.push(cashNote)
+  const autoPay = autoPayText(catalog, merchant, null)
+  if (autoPay !== null) warnings.push(autoPay)
   if (merchant.ambiguity) {
     const alternatives = merchant.ambiguity.mayCodeAs.map((c) =>
       categoryAs(catalog, c),

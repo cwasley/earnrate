@@ -676,11 +676,34 @@ export function billerFeeText(catalog: Catalog, id: string): string | null {
   }
 }
 
+// A phone company's discount for paying another way, and who still gets it.
+// Null at any other store, on a gift card, and for a card that gets the
+// discount.
+export function autoPayText(
+  catalog: Pick<Catalog, 'billPrices'>,
+  merchant: Pick<
+    MerchantResolution,
+    'merchantId' | 'resolvedName' | 'giftCard'
+  >,
+  cardId: string | null,
+): string | null {
+  if (merchant.giftCard) return null
+  const found = catalog.billPrices?.auto_pay?.find(
+    (a) => a.merchant === merchant.merchantId,
+  )
+  if (!found || (cardId !== null && found.cards.includes(cardId))) return null
+  const off =
+    found.per_line === undefined
+      ? 'money off each line on'
+      : `up to ${wholeDollars(found.per_line)} a line off`
+  return `${merchant.resolvedName} takes ${off} eligible plans each month for ${found.called} from ${found.from}. Another card can lose you more than it earns.`
+}
+
 // Under a tax payment's pick: what the card nets after the lowest fee an IRS
 // processor charges it. `fee` is dollars on this payment, or null with no
 // amount, when `net` is in percent. `minimum`: the fee is the processor's
-// dollar minimum, not its percent. A pick already made for its welcome
-// bonus (`forBonus`) isn't told a bonus can make it worthwhile. Under a
+// dollar minimum, not its percent. `helpsBonus`: the payment could count
+// toward a welcome bonus the pick wasn't already made for. Under a
 // headline that says the net (`taxNetText`), `figure: false` leaves it out.
 export function taxFeeText(p: {
   card: string
@@ -689,7 +712,7 @@ export function taxFeeText(p: {
   fee: number | null
   minimum: boolean
   net: number
-  forBonus: boolean
+  helpsBonus: boolean
   figure?: boolean
 }): string {
   const charged =
@@ -708,9 +731,9 @@ export function taxFeeText(p: {
       ? `costs ${about}more than it earns`
       : 'about breaks even'
   const welcome =
-    ahead || p.forBonus
-      ? ''
-      : ' It can still make sense when it gets you to a welcome bonus.'
+    !ahead && p.helpsBonus
+      ? ' It can still make sense when it gets you to a welcome bonus.'
+      : ''
   return `After the lowest IRS ${p.business ? 'fee for business cards' : 'card fee'}, ${charged}, ${p.card} ${outcome}.${welcome}`
 }
 
@@ -805,6 +828,23 @@ export function brandOnlyPlace(
 
 // When every card in the answer earns rewards spendable only at another
 // brand: in the pick's place, with no pick.
+// Under an answer for a payment many banks don't count as a purchase.
+export const cashLikeNote = (
+  catalog: Pick<Catalog, 'purchaseTerms'>,
+  merchant: Pick<MerchantResolution, 'cashLike'>,
+): string | null =>
+  merchant.cashLike ? (catalog.purchaseTerms?.cash_like.note ?? null) : null
+
+// "Gift cards earn nothing: American Express leaves them out."
+export const earnsNothingText = (
+  what: string,
+  plural: boolean,
+  issuer: string,
+) =>
+  `${what} ${plural ? 'earn' : 'earns'} nothing: ${issuer} leaves ${plural ? 'them' : 'it'} out.`
+
+export const NONE_EARN = 'None of your cards earn on this.'
+
 export const NONE_SPENDABLE =
   'None of your cards earns rewards you can spend here.'
 

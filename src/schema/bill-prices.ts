@@ -19,6 +19,21 @@ export const BillPricesSchema = z.strictObject({
       }),
     )
     .min(1),
+  // A phone company's monthly discount for Auto Pay from a bank account,
+  // which a card loses unless it's one of `cards`. `per_line` is the most it
+  // takes off a line, in dollars, where its page says; `from` is what gets
+  // the discount, in words, whether or not earnrate has the card.
+  auto_pay: z
+    .array(
+      z.strictObject({
+        merchant: KebabId,
+        called: z.string().min(1),
+        per_line: z.number().positive().optional(),
+        from: z.string().min(1),
+        cards: z.array(KebabId).default([]),
+      }),
+    )
+    .optional(),
   evidence: z
     .array(
       z.strictObject({

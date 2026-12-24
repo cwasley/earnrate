@@ -21,6 +21,7 @@ import { MembershipsFileSchema } from '../schema/membership.ts'
 import { MerchantsFileSchema } from '../schema/merchant.ts'
 import { PlaceWordsSchema, type PlaceWords } from '../schema/place-words.ts'
 import { PerksFileSchema } from '../schema/perks.ts'
+import { PurchaseTermsSchema } from '../schema/purchase-terms.ts'
 import { PortsFileSchema } from '../schema/ports.ts'
 import { ProtectionsFileSchema } from '../schema/protections.ts'
 import { TravelSitesFileSchema } from '../schema/travel-sites.ts'
@@ -106,6 +107,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     overrides,
     releases,
     perks,
+    purchaseTerms,
     protections,
     travelSites,
     taxPayments,
@@ -128,6 +130,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     ),
     loadChanges(dir),
     readYaml(path.join(dir, 'perks.yaml'), PerksFileSchema),
+    readYaml(path.join(dir, 'purchase-terms.yaml'), PurchaseTermsSchema),
     readYaml(path.join(dir, 'protections.yaml'), ProtectionsFileSchema),
     readYaml(path.join(dir, 'travel-sites.yaml'), TravelSitesFileSchema),
     loadTaxPayments(dir),
@@ -152,6 +155,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
       releases,
     }),
     perks,
+    purchaseTerms,
     protections,
     travelSites,
     taxPayments,

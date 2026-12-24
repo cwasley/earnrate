@@ -170,7 +170,7 @@ export const TOP_PERK_KINDS: ReadonlySet<PerkKind> = new Set<PerkKind>([
 export const COUNTED_PERK_KINDS = ['checked-bag'] as const
 export type CountedPerkKind = (typeof COUNTED_PERK_KINDS)[number]
 
-const PerkEvidence = z.strictObject({
+export const PerkEvidence = z.strictObject({
   url: z.url(),
   quote: z.string().min(1),
   in_popup: z.literal(true).optional(),

@@ -48,6 +48,7 @@ describe("the iPhone app's card data download", () => {
       ports,
       costcoTravel,
       cruiseLines,
+      purchaseTerms,
       ...rest
     } = await loadCatalog()
     expect(parsed.catalog).toEqual({
@@ -69,6 +70,7 @@ describe("the iPhone app's card data download", () => {
     expect(ports?.length).toBeGreaterThan(0)
     expect(costcoTravel?.merchant).toBe('costco-travel')
     expect(cruiseLines?.length).toBeGreaterThan(0)
+    expect(purchaseTerms?.cash_like.terms.length).toBeGreaterThan(0)
   })
 
   test("leaves out quotes for a closing day, which installed apps' integrity rules refuse", () => {
@@ -117,6 +119,13 @@ describe("the iPhone app's card data download", () => {
   test('leaves out data/cruise-lines.yaml the same way', () => {
     expect(Object.keys(file.data)).not.toContain('cruiseLines')
     expect(JSON.stringify(file.data)).not.toMatch(/"billed_in"|"ship_currency"/)
+  })
+
+  test('leaves out data/purchase-terms.yaml the same way', () => {
+    expect(Object.keys(file.data)).not.toContain('purchaseTerms')
+    expect(JSON.stringify(file.data)).not.toMatch(
+      /"cash_like"|"bonus_leaves_out"/,
+    )
   })
 
   test("leaves out welcome offer end-date changes, which installed apps' engines word as an offer change", async () => {

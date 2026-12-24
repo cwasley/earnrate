@@ -2426,7 +2426,7 @@
       ]
     },
     "https://www.uber.com/us/en/u/uber-one/": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-24",
       "lines": [
         "0ebd63aff90deae6",
         "185d6927c4637856",
@@ -3739,6 +3739,20 @@
     "https://www.americanexpress.com/en-us/travel/benefits/clear/": {
       "checked": "2026-12-24",
       "lines": []
+    },
+    "https://www.verizon.com/support/auto-pay-faqs/": {
+      "checked": "2026-12-24",
+      "lines": []
+    },
+    "https://www.t-mobile.com/support/account/autopay": {
+      "checked": "2026-12-24",
+      "lines": []
+    },
+    "https://www.att.com/legal/modal/idpassets/fragment/legal/prod/legalmodal/support/km-solution-ids/000/000102486.html": {
+      "checked": "2026-12-24",
+      "lines": [
+        "b771bb06214c1ab9"
+      ]
     }
   }
 }

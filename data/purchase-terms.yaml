@@ -1,0 +1,1070 @@
+# What cards' own terms leave out: payments many banks don't count as a
+# purchase, kinds a welcome offer doesn't count, and credits and spend
+# milestones a gift card doesn't reach. The app never downloads this file.
+# Schema: src/schema/purchase-terms.ts.
+
+cash_like:
+  note: Many cards pay nothing on this, and some treat it as a cash advance with a fee. Check with your bank first.
+  # Names that can mean something else stay out: PayPal and Wise also pay
+  # stores, and Gemini and Underdog are other businesses too.
+  kinds:
+    - id: sending-money
+      what: Sending money
+      names:
+        [
+          Venmo,
+          Cash App,
+          Zelle,
+          Western Union,
+          MoneyGram,
+          Remitly,
+          Xoom,
+          Send money,
+          Sending money,
+          Money transfer,
+          Wire transfer,
+        ]
+    - id: betting
+      what: Betting
+      names:
+        [
+          DraftKings,
+          FanDuel,
+          BetMGM,
+          Caesars Sportsbook,
+          Bet365,
+          ESPN Bet,
+          Hard Rock Bet,
+          Sportsbook,
+          Sports betting,
+          Online betting,
+          Betting,
+          Gambling,
+          Casino,
+          Casino chips,
+          Lottery,
+          Lotto,
+          Powerball,
+          Mega Millions,
+          Scratch-offs,
+        ]
+      stores: [fanatics-sportsbook]
+    - id: money-orders
+      what: Money orders
+      plural: true
+      names: [Money order, Money orders]
+    - id: crypto
+      what: Crypto
+      names: [Coinbase, Crypto, Cryptocurrency, Bitcoin, Ethereum, Binance]
+  after:
+    [
+      payment,
+      payments,
+      transfer,
+      transfers,
+      app,
+      online,
+      deposit,
+      deposits,
+      bet,
+      bets,
+      ticket,
+      tickets,
+      sportsbook,
+      casino,
+      exchange,
+    ]
+  # Cards whose terms say these payments earn nothing, by the kinds each quote
+  # names. A card not listed keeps its rate, unsure.
+  # TODO: cards whose terms leave out "cash advances" or "cash equivalents"
+  # without naming these (Capital One, Discover, SoFi, Synchrony's, Citi's
+  # AAdvantage, Costco and Best Buy); Amex on betting, money orders and
+  # crypto; Bank of America's other cards and PNC, whose terms pages refuse a
+  # check; and the Amex Marriott cards, whose earning terms don't name them.
+  terms:
+    - card: amex-blue-business-cash
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/bluebusinesscash-credit-card/45094-9-0
+          quote: 'purchases of gift cards; person-to-person payments or purchases of other cash equivalents'
+          kinds: [sending-money]
+    - card: amex-blue-business-plus
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/bluebusinessplus-credit-card/45094-9-0
+          quote: 'purchases of gift cards; person-to-person payments or purchases of other cash equivalents'
+          kinds: [sending-money]
+    - card: amex-blue-cash-everyday
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-everyday-credit-card/25330-10-0
+          quote: 'purchases of other cash equivalents, gift cards, person-to-person transactions'
+          kinds: [sending-money]
+    - card: amex-blue-cash-preferred
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-preferred-credit-card/25330-10-0#offer-terms
+          quote: 'purchases of other cash equivalents, gift cards, person-to-person transactions'
+          kinds: [sending-money]
+    - card: amex-business-gold
+      evidence:
+        - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
+          quote: 'Cash advances and cash equivalents, including Gift Cards • Person-to-person transactions'
+          kinds: [sending-money]
+    - card: amex-business-platinum
+      evidence:
+        - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
+          quote: 'Cash advances and cash equivalents, including Gift Cards • Person-to-person transactions'
+          kinds: [sending-money]
+    - card: amex-delta-skymiles-blue
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-blue-american-express-card/25330-10-0#offer-terms
+          quote: 'purchases of gift cards, person-to-person transactions, purchases or reloading of prepaid cards'
+          kinds: [sending-money]
+    - card: amex-delta-skymiles-gold
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-gold-american-express-card/25330-10-0#offer-terms
+          quote: 'purchases of gift cards, person-to-person transactions, purchases or reloading of prepaid cards'
+          kinds: [sending-money]
+    - card: amex-delta-skymiles-gold-business
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+          quote: 'purchases of gift cards, person-to-person transactions, purchases or reloading of prepaid cards'
+          kinds: [sending-money]
+    - card: amex-delta-skymiles-platinum
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-platinum-american-express-card/25330-10-0#offer-terms
+          quote: 'purchases of gift cards, person-to-person transactions, purchases or reloading of prepaid cards'
+          kinds: [sending-money]
+    - card: amex-delta-skymiles-platinum-business
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
+          quote: 'purchases of gift cards, person-to-person transactions, purchases or reloading of prepaid cards'
+          kinds: [sending-money]
+    - card: amex-delta-skymiles-reserve
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-reserve-american-express-card/25330-10-0#offer-terms
+          quote: 'purchases of gift cards, person-to-person transactions, purchases or reloading of prepaid cards'
+          kinds: [sending-money]
+    - card: amex-delta-skymiles-reserve-business
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+          quote: 'purchases of gift cards, person-to-person transactions, purchases or reloading of prepaid cards'
+          kinds: [sending-money]
+    - card: amex-gold
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
+          quote: 'cash advances, person to person payments, purchases of gift cards, insurance fees'
+          kinds: [sending-money]
+    - card: amex-green
+      evidence:
+        - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
+          quote: 'Cash advances and cash equivalents, including Gift Cards • Person-to-person transactions'
+          kinds: [sending-money]
+    - card: amex-hilton-honors
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-credit-card/25330-10-0#offer-terms
+          quote: 'purchases of gift cards, person-to-person payments, or purchases of other cash equivalents'
+          kinds: [sending-money]
+    - card: amex-hilton-honors-aspire
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-aspire-credit-card/25330-10-0#offer-terms
+          quote: 'purchases of gift cards, person-to-person payments, or purchases of other cash equivalents'
+          kinds: [sending-money]
+    - card: amex-hilton-honors-business
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/hilton-honors-american-express-business-credit-card/45094-9-0#offer-terms
+          quote: 'purchases of gift cards, person-to-person payments, or purchases of other cash equivalents'
+          kinds: [sending-money]
+    - card: amex-hilton-honors-surpass
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-surpass-credit-card/25330-10-0#offer-terms
+          quote: 'purchases of gift cards, person-to-person payments, or purchases of other cash equivalents'
+          kinds: [sending-money]
+    - card: amex-platinum
+      evidence:
+        - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
+          quote: 'Cash advances and cash equivalents, including Gift Cards • Person-to-person transactions'
+          kinds: [sending-money]
+    - card: bank-of-america-atmos-rewards-summit
+      evidence:
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2
+          quote: 'Cash Equivalent (foreign currency, money orders, wire transfers, travelers checks'
+          kinds: [money-orders]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2
+          quote: 'or person-to-person money transfers, bets'
+          kinds: [sending-money]
+    - card: barclays-carnival-rewards-mastercard
+      evidence:
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+          quote: "money orders, traveler's checks, foreign currency, peer to peer payment app transactions and lottery tickets"
+          kinds: [money-orders]
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+          quote: 'peer to peer payment app transactions and lottery tickets), fees, interest charges and unauthorized/fraudulent purchases are not considered Net Purchases'
+          kinds: [sending-money, betting]
+    - card: barclays-jetblue-plus
+      evidence:
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+          quote: "money orders, traveler's checks, foreign currency, peer to peer payment app transactions and lottery tickets"
+          kinds: [money-orders]
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+          quote: 'peer to peer payment app transactions and lottery tickets), fees, interest charges and unauthorized/fraudulent purchases are not considered Net Purchases'
+          kinds: [sending-money, betting]
+    - card: barclays-princess-rewards-visa
+      evidence:
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250
+          quote: "money orders, traveler's checks, foreign currency, peer to peer payment app transactions and lottery tickets"
+          kinds: [money-orders]
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250
+          quote: 'peer to peer payment app transactions and lottery tickets), fees, interest charges and unauthorized/fraudulent purchases are not considered Net Purchases'
+          kinds: [sending-money, betting]
+    - card: barclays-wyndham-rewards-earner
+      evidence:
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
+          quote: "money orders, traveler's checks, foreign currency, peer to peer payment app transactions and lottery tickets"
+          kinds: [money-orders]
+        - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
+          quote: 'peer to peer payment app transactions and lottery tickets), fees, interest charges and unauthorized/fraudulent purchases are not considered Net Purchases'
+          kinds: [sending-money, betting]
+    - card: bilt-blue
+      evidence:
+        - url: https://www.bilt.com/terms/bilt-card-offer-terms
+          quote: 'person-to-person payments (such as Venmo, PayPal, Cash App, or Zelle), tax payments'
+          kinds: [sending-money]
+        - url: https://www.bilt.com/terms/bilt-card-offer-terms
+          quote: 'cryptocurrency or other digital currency purchases'
+          kinds: [crypto]
+        - url: https://www.bilt.com/terms/bilt-card-offer-terms
+          quote: 'lottery tickets, casino gaming chips, race track wagers or similar betting transactions'
+          kinds: [betting]
+        - url: https://www.bilt.com/terms/bilt-card-offer-terms
+          quote: 'travelers checks, money orders, wire transfers or similar cash-like transactions'
+          kinds: [money-orders]
+    - card: bilt-obsidian
+      evidence:
+        - url: https://www.bilt.com/terms/bilt-card-offer-terms
+          quote: 'person-to-person payments (such as Venmo, PayPal, Cash App, or Zelle), tax payments'
+          kinds: [sending-money]
+        - url: https://www.bilt.com/terms/bilt-card-offer-terms
+          quote: 'cryptocurrency or other digital currency purchases'
+          kinds: [crypto]
+        - url: https://www.bilt.com/terms/bilt-card-offer-terms
+          quote: 'lottery tickets, casino gaming chips, race track wagers or similar betting transactions'
+          kinds: [betting]
+        - url: https://www.bilt.com/terms/bilt-card-offer-terms
+          quote: 'travelers checks, money orders, wire transfers or similar cash-like transactions'
+          kinds: [money-orders]
+    - card: bilt-palladium
+      evidence:
+        - url: https://www.bilt.com/terms/bilt-card-offer-terms
+          quote: 'person-to-person payments (such as Venmo, PayPal, Cash App, or Zelle), tax payments'
+          kinds: [sending-money]
+        - url: https://www.bilt.com/terms/bilt-card-offer-terms
+          quote: 'cryptocurrency or other digital currency purchases'
+          kinds: [crypto]
+        - url: https://www.bilt.com/terms/bilt-card-offer-terms
+          quote: 'lottery tickets, casino gaming chips, race track wagers or similar betting transactions'
+          kinds: [betting]
+        - url: https://www.bilt.com/terms/bilt-card-offer-terms
+          quote: 'travelers checks, money orders, wire transfers or similar cash-like transactions'
+          kinds: [money-orders]
+    - card: bread-cashback-amex
+      evidence:
+        - url: https://d.comenity.net/breadcashback/common/Legal/RewardsTermsAndConditionsDisclosure.xhtml
+          quote: 'interest charges, cash equivalents, person to person'
+          kinds: [sending-money]
+        - url: https://d.comenity.net/legaldocs/breadcashback/legal-documents/cca
+          quote: 'lottery tickets, money orders, foreign currency, gift cards or similar items'
+          kinds: [betting, money-orders]
+        - url: https://d.comenity.net/breadcashback/common/Legal/RewardsTermsAndConditionsDisclosure.xhtml
+          quote: 'balance transfers, cash advances, transactions treated similar to cash advances'
+          kinds: [betting, money-orders]
+    - card: chase-aer-lingus
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-aeroplan
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-british-airways
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/avios/british-airways
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/travel-credit-cards/avios/british-airways
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/travel-credit-cards/avios/british-airways
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-disney-inspire-visa
+      evidence:
+        - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-disney-premier-visa
+      evidence:
+        - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-disney-visa
+      evidence:
+        - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-freedom-flex
+      evidence:
+        - url: https://www.chase.com/freedomflex/rewardsagreement
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://www.chase.com/freedomflex/rewardsagreement
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://www.chase.com/freedomflex/rewardsagreement
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-freedom-rise
+      evidence:
+        - url: https://www.chase.com/freedomrise/rewardsagreement
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://www.chase.com/freedomrise/rewardsagreement
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://www.chase.com/freedomrise/rewardsagreement
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-freedom-unlimited
+      evidence:
+        - url: https://www.chase.com/freedomunlimited/rewardsagreement
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://www.chase.com/freedomunlimited/rewardsagreement
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://www.chase.com/freedomunlimited/rewardsagreement
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-iberia
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-ihg-one-rewards
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-ihg-one-rewards-business
+      evidence:
+        - url: https://creditcards.chase.com/business-credit-cards/IHG/business
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/business-credit-cards/IHG/business
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/business-credit-cards/IHG/business
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-ihg-one-rewards-premier
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-ihg-one-rewards-premier-select
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-ink-business-cash
+      evidence:
+        - url: https://www.chase.com/inkbusinesscash/rewardsagreement
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://www.chase.com/inkbusinesscash/rewardsagreement
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://www.chase.com/inkbusinesscash/rewardsagreement
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-ink-business-preferred
+      evidence:
+        - url: https://www.chase.com/inkbusinesspreferred/rewardsagreement
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://www.chase.com/inkbusinesspreferred/rewardsagreement
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://www.chase.com/inkbusinesspreferred/rewardsagreement
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-ink-business-premier
+      evidence:
+        - url: https://www.chase.com/inkbusinesspremier/rewardsagreement
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://www.chase.com/inkbusinesspremier/rewardsagreement
+          quote: 'lottery tickets, casino gaming chips, race track'
+          kinds: [betting]
+        - url: https://www.chase.com/inkbusinesspremier/rewardsagreement
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-ink-business-unlimited
+      evidence:
+        - url: https://www.chase.com/inkbusinessunlimited/rewardsagreement
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://www.chase.com/inkbusinessunlimited/rewardsagreement
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://www.chase.com/inkbusinessunlimited/rewardsagreement
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-marriott-bonvoy-bold
+      evidence:
+        - url: https://www.chase.com/marriottboldcard/rewardsagreement
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://www.chase.com/marriottboldcard/rewardsagreement
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://www.chase.com/marriottboldcard/rewardsagreement
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-marriott-bonvoy-boundless
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-marriott-bonvoy-bountiful
+      evidence:
+        - url: https://www.chase.com/marriottbountifulcard/rewardsagreement
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://www.chase.com/marriottbountifulcard/rewardsagreement
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://www.chase.com/marriottbountifulcard/rewardsagreement
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-prime-visa
+      evidence:
+        - url: https://www.chase.com/amazon/rewardsagreement
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://www.chase.com/amazon/rewardsagreement
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://www.chase.com/amazon/rewardsagreement
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-sapphire-preferred
+      evidence:
+        - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-sapphire-reserve
+      evidence:
+        - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-southwest-performance-business
+      evidence:
+        - url: https://creditcards.chase.com/business-credit-cards/southwest/performance-business
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/business-credit-cards/southwest/performance-business
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/business-credit-cards/southwest/performance-business
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-southwest-plus
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/travel-credit-cards/southwest/plus
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-southwest-premier
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/travel-credit-cards/southwest/premier
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-southwest-premier-business
+      evidence:
+        - url: https://creditcards.chase.com/business-credit-cards/southwest/premier-business
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/business-credit-cards/southwest/premier-business
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/business-credit-cards/southwest/premier-business
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-southwest-priority
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/travel-credit-cards/southwest/priority
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-united-business
+      evidence:
+        - url: https://www.chase.com/unitedbusinesscard/rewardsagreement
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://www.chase.com/unitedbusinesscard/rewardsagreement
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://www.chase.com/unitedbusinesscard/rewardsagreement
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-united-club
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+          quote: 'lottery tickets, casino gaming chips, racetrack wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+          quote: "traveler's checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency"
+          kinds: [money-orders, crypto]
+    - card: chase-united-club-business
+      evidence:
+        - url: https://www.chase.com/unitedclubbusinesscard/rewardsagreement
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://www.chase.com/unitedclubbusinesscard/rewardsagreement
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting'
+          kinds: [betting]
+        - url: https://www.chase.com/unitedclubbusinesscard/rewardsagreement
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-united-explorer
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-united-gateway
+      evidence:
+        - url: https://www.chase.com/unitedgatewaycard/rewardsagreement
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://www.chase.com/unitedgatewaycard/rewardsagreement
+          quote: 'lottery tickets, casino gaming chips, race track wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://www.chase.com/unitedgatewaycard/rewardsagreement
+          quote: 'travelers checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency'
+          kinds: [money-orders, crypto]
+    - card: chase-united-quest
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+          quote: 'person-to-person money transfers'
+          kinds: [sending-money]
+        - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+          quote: 'lottery tickets, casino gaming chips, racetrack wagers, or similar offline and online betting transactions'
+          kinds: [betting]
+        - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+          quote: "traveler's checks, foreign currency, money orders, wire transfers, cryptocurrency, other similar digital or virtual currency"
+          kinds: [money-orders, crypto]
+    - card: chase-world-of-hyatt
+      evidence:
+        - url: https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card
+          quote: 'lottery tickets, casino gaming chips, race track wagers or similar betting transactions'
+          kinds: [betting]
+    - card: chase-world-of-hyatt-business
+      evidence:
+        - url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
+          quote: 'lottery tickets, casino gaming chips, race track wagers or similar betting transactions'
+          kinds: [betting]
+    - card: citi-custom-cash
+      evidence:
+        - url: https://www.thankyou.com/ccterms
+          quote: 'money orders, wire transfers and similar cash-like transactions'
+          kinds: [money-orders]
+        - url: https://www.thankyou.com/ccterms
+          quote: 'Lottery tickets, gaming chips and similar betting transactions'
+          kinds: [betting]
+    - card: citi-double-cash
+      evidence:
+        - url: https://www.thankyou.com/dcterms
+          quote: 'money orders, wire transfers (and similar cash-like transactions)'
+          kinds: [money-orders]
+        - url: https://www.thankyou.com/dcterms
+          quote: 'lottery tickets and gaming chips (and similar betting transactions)'
+          kinds: [betting]
+        - url: https://www.thankyou.com/dcterms
+          quote: 'loads or reloads of balances on gift cards or prepaid cards or cash equivalents, person-to- person payments'
+          kinds: [sending-money]
+    - card: citi-strata
+      evidence:
+        - url: https://online.citi.com/US/nga/cards/displayterms?app=UNSOL&HKOP=694a2bccaa4fab7c7710d9d9f1f36fbac5552a971559393761b722e87102c50f
+          quote: 'money orders, wire transfers (and similar cash-like transactions)'
+          kinds: [money-orders]
+        - url: https://online.citi.com/US/nga/cards/displayterms?app=UNSOL&HKOP=694a2bccaa4fab7c7710d9d9f1f36fbac5552a971559393761b722e87102c50f
+          quote: 'lottery tickets, gaming chips (and similar betting transactions) do not earn ThankYou Points'
+          kinds: [betting]
+    - card: citi-strata-elite
+      evidence:
+        - url: https://www.thankyou.com/terms
+          quote: 'money orders, wire transfers and similar cash-like transactions'
+          kinds: [money-orders]
+        - url: https://www.thankyou.com/terms
+          quote: 'Lottery tickets, gaming chips and similar betting transactions'
+          kinds: [betting]
+    - card: citi-strata-premier
+      evidence:
+        - url: https://www.thankyou.com/terms
+          quote: 'money orders, wire transfers and similar cash-like transactions'
+          kinds: [money-orders]
+        - url: https://www.thankyou.com/terms
+          quote: 'Lottery tickets, gaming chips and similar betting transactions'
+          kinds: [betting]
+    - card: fidelity-rewards-visa-signature
+      evidence:
+        - url: https://online1.elancard.com/pdap/terms?locationCode=24193&offerId=5W8QWVRP5M&sourceCode=88155&st=y
+          quote: 'money orders, foreign cash transactions, betting transactions, lottery tickets'
+          kinds: [betting, money-orders]
+    - card: navy-federal-cash-rewards
+      evidence:
+        - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
+          quote: 'cash-equivalent transactions such as gambling, purchases from securities brokers and dealers (including prediction markets), money orders'
+          kinds: [betting, money-orders]
+        - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
+          quote: 'person-to-person money transfers through third-party services'
+          kinds: [sending-money]
+    - card: navy-federal-cash-rewards-plus
+      evidence:
+        - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
+          quote: 'cash-equivalent transactions such as gambling, purchases from securities brokers and dealers (including prediction markets), money orders'
+          kinds: [betting, money-orders]
+        - url: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
+          quote: 'person-to-person money transfers through third-party services'
+          kinds: [sending-money]
+    - card: navy-federal-more-rewards-amex
+      evidence:
+        - url: https://www.navyfederal.org/loans-cards/credit-cards/more-rewards.html
+          quote: 'cash-equivalent transactions such as gambling, purchases from securities brokers and dealers (including prediction markets), money orders'
+          kinds: [betting, money-orders]
+        - url: https://www.navyfederal.org/loans-cards/credit-cards/more-rewards.html
+          quote: 'person-to-person money transfers through third-party services'
+          kinds: [sending-money]
+    - card: onepay-cashrewards-mastercard
+      evidence:
+        - url: https://www.onepay.com/legal/onepay-rewards-terms
+          quote: "transactions for cash substitutes (e.g. traveler's checks, foreign currency, money orders, or wire transfers)"
+          kinds: [money-orders]
+        - url: https://www.onepay.com/legal/onepay-rewards-terms
+          quote: 'lottery tickets, casino gaming chips, racetrack wagers or similar betting transactions'
+          kinds: [betting]
+    - card: robinhood-gold-card
+      evidence:
+        - url: https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/
+          quote: 'Money orders Wire transfers Lottery tickets and gaming chips (and similar betting transactions)'
+          kinds: [money-orders, betting]
+        - url: https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/
+          quote: 'prepaid cards, or other cash equivalents Person-to-person payments'
+          kinds: [sending-money]
+    - card: usaa-cashback-rewards-plus
+      evidence:
+        - url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+          quote: 'money orders, transfers or similar cash-like transactions'
+          kinds: [money-orders]
+        - url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+          quote: 'person-to-person money transfers through services such as Venmo®, PayPal® and Cash App®'
+          kinds: [sending-money]
+        - url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+          quote: 'lottery tickets, casino gaming, race track wagers, sports betting including online activity'
+          kinds: [betting]
+        - url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
+          quote: 'Purchases of gift cards or cryptocurrency'
+          kinds: [crypto]
+    - card: usaa-eagle-adapt
+      evidence:
+        - url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+          quote: 'money orders, transfers or similar cash-like transactions'
+          kinds: [money-orders]
+        - url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+          quote: 'person-to-person money transfers through services such as Venmo®, PayPal® and Cash App®'
+          kinds: [sending-money]
+        - url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+          quote: 'lottery tickets, casino gaming, race track wagers, sports betting including online activity'
+          kinds: [betting]
+        - url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+          quote: 'Purchases of gift cards or cryptocurrency'
+          kinds: [crypto]
+    - card: usaa-eagle-ascend
+      evidence:
+        - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+          quote: 'money orders, transfers or similar cash-like transactions'
+          kinds: [money-orders]
+        - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+          quote: 'person-to-person money transfers through services such as Venmo®, PayPal® and Cash App®'
+          kinds: [sending-money]
+        - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+          quote: 'lottery tickets, casino gaming, race track wagers, sports betting including online activity'
+          kinds: [betting]
+        - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+          quote: 'Purchases of gift cards or cryptocurrency'
+          kinds: [crypto]
+    - card: usaa-eagle-ascend-secured
+      evidence:
+        - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+          quote: 'money orders, transfers or similar cash-like transactions'
+          kinds: [money-orders]
+        - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+          quote: 'person-to-person money transfers through services such as Venmo®, PayPal® and Cash App®'
+          kinds: [sending-money]
+        - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+          quote: 'lottery tickets, casino gaming, race track wagers, sports betting including online activity'
+          kinds: [betting]
+        - url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+          quote: 'Purchases of gift cards or cryptocurrency'
+          kinds: [crypto]
+    - card: usaa-eagle-navigator
+      evidence:
+        - url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+          quote: 'money orders, transfers or similar cash-like transactions'
+          kinds: [money-orders]
+        - url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+          quote: 'person-to-person money transfers through services such as Venmo®, PayPal® and Cash App®'
+          kinds: [sending-money]
+        - url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+          quote: 'lottery tickets, casino gaming, race track wagers, sports betting including online activity'
+          kinds: [betting]
+        - url: https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/
+          quote: 'Purchases of gift cards or cryptocurrency'
+          kinds: [crypto]
+    - card: usaa-preferred-cash-rewards
+      evidence:
+        - url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+          quote: 'money orders, transfers or similar cash-like transactions'
+          kinds: [money-orders]
+        - url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+          quote: 'person-to-person money transfers through services such as Venmo®, PayPal® and Cash App®'
+          kinds: [sending-money]
+        - url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+          quote: 'lottery tickets, casino gaming, race track wagers, sports betting including online activity'
+          kinds: [betting]
+        - url: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+          quote: 'Purchases of gift cards or cryptocurrency'
+          kinds: [crypto]
+    - card: usbank-altitude-connect
+      evidence:
+        - url: https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=18569&offerId=8BB5BD89H1&sourceCode=88416&page=terms
+          quote: 'money orders, foreign cash transactions, betting transactions, and lottery tickets'
+          kinds: [betting, money-orders]
+    - card: usbank-altitude-go
+      evidence:
+        - url: https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=18569&offerId=HQWRM3D57Q&sourceCode=88268&page=terms
+          quote: 'money orders, foreign cash transactions, betting transactions, and lottery tickets'
+          kinds: [betting, money-orders]
+    - card: usbank-amazon-business
+      evidence:
+        - url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+          quote: 'money orders, foreign cash transactions, betting transactions, and lottery tickets'
+          kinds: [betting, money-orders]
+    - card: usbank-amazon-prime-business
+      evidence:
+        - url: https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S
+          quote: 'money orders, foreign cash transactions, betting transactions, and lottery tickets'
+          kinds: [betting, money-orders]
+    - card: usbank-cash-plus
+      evidence:
+        - url: https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=8069&offerId=WRH8D23H2R&sourceCode=88256&page=terms
+          quote: 'money orders, foreign cash transactions, betting transactions, and lottery tickets'
+          kinds: [betting, money-orders]
+    - card: usbank-smartly
+      evidence:
+        - url: https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=8069&offerId=36672BDX52&sourceCode=87869&page=terms
+          quote: 'money orders, foreign cash transactions, betting transactions, and lottery tickets'
+          kinds: [betting, money-orders]
+    - card: wells-fargo-active-cash
+      evidence:
+        - url: https://creditcards.wellsfargo.com/active-cash-credit-card/
+          quote: 'traveler’s checks, money orders, pre-paid gift cards, person-to-person money transfers, digital currencies (to the extent accepted)'
+          kinds: [sending-money, money-orders, crypto]
+        - url: https://creditcards.wellsfargo.com/active-cash-credit-card/
+          quote: 'bets or wagers transmitted over the internet, casino gaming chips, lottery tickets or off-track wagers'
+          kinds: [betting]
+    - card: wells-fargo-autograph
+      evidence:
+        - url: https://creditcards.wellsfargo.com/autograph-visa-credit-card/
+          quote: 'traveler’s checks, money orders, pre-paid gift cards, person-to-person money transfers, digital currencies (to the extent accepted)'
+          kinds: [sending-money, money-orders, crypto]
+        - url: https://creditcards.wellsfargo.com/autograph-visa-credit-card/
+          quote: 'bets or wagers transmitted over the internet, casino gaming chips, lottery tickets or off-track wagers'
+          kinds: [betting]
+    - card: wells-fargo-autograph-journey
+      evidence:
+        - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
+          quote: 'traveler’s checks, money orders, pre-paid gift cards, person-to-person money transfers, digital currencies (to the extent accepted)'
+          kinds: [sending-money, money-orders, crypto]
+        - url: https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/
+          quote: 'bets or wagers transmitted over the internet, casino gaming chips, lottery tickets or off-track wagers'
+          kinds: [betting]
+
+# Kinds of purchase a card's welcome offer doesn't count.
+bonus_leaves_out:
+  - card: bilt-palladium
+    categories:
+      - government.taxes
+    evidence:
+      - url: https://www.bilt.com/terms/bilt-card-offer-terms
+        quote: 'Only Everyday Spend, as defined in these Offer Terms, that are made on Your Card Account within 3 months'
+      - url: https://www.bilt.com/terms/bilt-card-offer-terms
+        quote: 'Everyday Spend" means Eligible Purchases made with your Bilt Card'
+      - url: https://www.bilt.com/terms/bilt-card-offer-terms
+        quote: 'person-to-person payments (such as Venmo, PayPal, Cash App, or Zelle), tax payments'
+
+# Matched credits a gift card can't use, beside data/perks.yaml's gift_cards
+# terms. A credit whose words say only "purchases" stays out.
+# TODO: Chase's Instacart credits, whose terms don't mention gift cards.
+credits_without_gift_cards:
+  - card: chase-aeroplan
+    credits: [air-canada-credit]
+    evidence:
+      - url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
+        quote: 'Purchases of gift cards; car rentals, hotel bookings, and other third-party partner products and services'
+  - card: chase-sapphire-preferred
+    credits: [chase-travel-hotels]
+    evidence:
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+        quote: 'when your card is used for hotel accommodation purchases made through Chase Travel'
+  - card: chase-sapphire-reserve
+    credits: [stubhub]
+    evidence:
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+        quote: 'purchases (excluding gift cards) made directly with StubHub and viagogo'
+  - card: chase-united-business
+    credits: [rideshare]
+    evidence:
+      - url: https://creditcards.chase.com/business-credit-cards/united/united-business-card
+        quote: 'when you pay for rideshare purchases using your'
+  - card: chase-united-business
+    credits: [jsx]
+    evidence:
+      - url: https://creditcards.chase.com/business-credit-cards/united/united-business-card
+        quote: 'Receive on flights purchased directly through JSX with your United'
+  - card: chase-united-club
+    credits: [rideshare]
+    evidence:
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+        quote: 'when you pay for rideshare purchases using your'
+  - card: chase-united-club
+    credits: [jsx]
+    evidence:
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+        quote: 'Get up to $200 back as a statement credit each anniversary year when you book flights directly with JSX'
+  - card: chase-united-club
+    credits: [renowned-hotels-credit]
+    evidence:
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-club
+        quote: 'Receive up to $200 back in statement credits each anniversary year on hotel accommodations'
+  - card: chase-united-club-business
+    credits: [rideshare]
+    evidence:
+      - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+        quote: 'when you pay for rideshare purchases using your'
+  - card: chase-united-club-business
+    credits: [jsx]
+    evidence:
+      - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+        quote: 'Get up to $200 back as a statement credit each anniversary year when you book flights directly with JSX'
+  - card: chase-united-club-business
+    credits: [renowned-hotels-credit]
+    evidence:
+      - url: https://creditcards.chase.com/business-credit-cards/united/united-club-business
+        quote: 'Receive up to $200 back in statement credits each anniversary year on hotel accommodations'
+  - card: chase-united-explorer
+    credits: [rideshare]
+    evidence:
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+        quote: 'when you pay for rideshare purchases using your'
+  - card: chase-united-explorer
+    credits: [jsx]
+    evidence:
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-explorer
+        quote: 'Get up to $100 back as a statement credit each anniversary year when you book flights directly with JSX'
+  - card: chase-united-quest
+    credits: [rideshare]
+    evidence:
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+        quote: 'when you pay for rideshare purchases using your'
+  - card: chase-united-quest
+    credits: [jsx]
+    evidence:
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+        quote: 'Get up to $150 back as a statement credit each anniversary year when you book flights directly with JSX'
+  - card: chase-united-quest
+    credits: [renowned-hotels-credit]
+    evidence:
+      - url: https://creditcards.chase.com/travel-credit-cards/united/united-quest
+        quote: 'Receive up to $150 back in statement credits each anniversary year on hotel accommodations'
+  - card: citi-strata-elite
+    credits: [hotel]
+    evidence:
+      - url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
+        quote: 'Once per calendar year, you can enjoy $300 off a single hotel stay of 2 nights or more'
+  - card: citi-strata-premier
+    credits: [annual-hotel-benefit]
+    evidence:
+      - url: https://www.citi.com/credit-cards/citi-strata-premier-credit-card
+        quote: 'Once per calendar year, enjoy $100 off a single hotel stay of $500 or more (excluding taxes and fees)'
+
+# Spend milestones whose own terms leave gift cards out. The $20,000 one on
+# amex-hilton-honors isn't here: its terms name prepaid cards, not gift cards.
+milestones_without_gift_cards:
+  - card: amex-delta-skymiles-gold
+    milestones: [flight-credit-10k]
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-gold-american-express-card/25330-10-0#offer-terms
+        quote: "purchases of traveler's checks, purchases of gift cards, person-to-person transactions, purchases or reloading of prepaid cards"
+  - card: amex-delta-skymiles-gold-business
+    milestones: [flight-credit-10k]
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
+        quote: "purchases of traveler's checks, purchases of gift cards, person-to-person transactions, purchases or reloading of prepaid cards"
+  - card: amex-delta-skymiles-reserve
+    milestones: [unlimited-sky-club-75k]
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-reserve-american-express-card/25330-10-0#offer-terms
+        quote: 'purchases of gift cards, person-to-person payments, or other cash equivalents'
+  - card: amex-delta-skymiles-reserve-business
+    milestones: [unlimited-sky-club-75k]
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
+        quote: 'purchases of gift cards, person-to-person payments, or other cash equivalents'
+  - card: amex-hilton-honors-aspire
+    milestones: [spend-30k, spend-60k]
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-aspire-credit-card/25330-10-0#offer-terms
+        quote: 'purchases of gift cards, person-to-person payments, or other cash equivalents'
+  - card: amex-hilton-honors-surpass
+    milestones: [spend-15k]
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-surpass-credit-card/25330-10-0#offer-terms
+        quote: 'purchases of gift cards, person-to-person payments, or other cash equivalents'
+  - card: amex-hilton-honors-surpass
+    milestones: [spend-40k]
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-surpass-credit-card/25330-10-0#offer-terms
+        quote: 'purchases of gift cards, person-to-person payments, or purchases of other cash equivalents'
+  - card: amex-hilton-honors-business
+    milestones: [spend-40k]
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/hilton-honors-american-express-business-credit-card/45094-9-0#offer-terms
+        quote: 'purchases of gift cards, person-to-person payments, or purchases of other cash equivalents'
+  - card: amex-marriott-bonvoy-bevy
+    milestones: [free-night-15k]
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0#offer-terms
+        quote: 'purchases of gift cards, person-to-person payments, or purchases of other cash equivalents'
+  - card: amex-marriott-bonvoy-brilliant
+    milestones: [earned-choice-60k]
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-brilliant-card/25330-10-0#offer-terms
+        quote: 'purchases of gift cards, person-to-person payments, or purchases of other cash equivalents'
+  - card: amex-marriott-bonvoy-business
+    milestones: [free-night-60k]
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/marriott-bonvoy-business-american-express-card/45094-9-0#offer-terms
+        quote: 'purchases of gift cards, person-to-person payments, or purchases of other cash equivalents'
+  - card: amex-platinum
+    milestones: [spend-75k]
+    evidence:
+      - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
+        quote: 'purchases of gift cards, person-to-person payments, or other cash equivalents'
