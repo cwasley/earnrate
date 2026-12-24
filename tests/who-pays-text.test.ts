@@ -634,3 +634,11 @@ test('a foreign fee that takes back all a card earns still shows the card and it
   expect(JSON.stringify(view)).toContain('3% foreign transaction fee')
   expect(JSON.stringify(view)).not.toContain('cards earn on this')
 })
+
+test("gift cards that neither side's cards earn on don't promise everyday rates", () => {
+  const { view } = compare('gift cards', ['amex-gold'], ['amex-gold'])
+  expect(view.conditions).toContain('None of your cards earn on this.')
+  expect(JSON.stringify(view)).not.toContain('everyday rates')
+  const { view: one } = compare('gift cards', ['amex-gold'])
+  expect(JSON.stringify(one)).toContain('Only everyday rates are shown.')
+})

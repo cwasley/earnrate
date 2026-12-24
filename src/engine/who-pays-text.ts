@@ -346,7 +346,14 @@ export function whoPaysView(
     : `${capitalize(result.resolutionConfidence)} confidence in the category match.`
   if (result.rows[0].status !== 'invalid-bill') {
     lines.add(`Purchase on ${shortDate(bill.purchase.date)}.`)
-    lines.add(sources[bill.merchant.source])
+    const neitherEarns = result.rows.every(
+      (r) => r.recommendation?.noneSpendable === NONE_EARN,
+    )
+    lines.add(
+      bill.merchant.source === 'none' && neitherEarns
+        ? 'No merchant match.'
+        : sources[bill.merchant.source],
+    )
     if (bill.purchase.payment)
       conditions.add(`Pay ${PAYMENT_PHRASES[bill.purchase.payment]}.`)
   }

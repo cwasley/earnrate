@@ -2791,7 +2791,11 @@ export function recommend(
       ...(siteCredit ? [siteCredit.assumption] : []),
       ...(taxFee ? [taxFee.assumption] : []),
     ],
-    warnings,
+    // Naming a kind of place changes nothing where the cards' terms leave the
+    // gift card itself out.
+    warnings: noneEarn
+      ? warnings.filter((w) => w !== unknownStoreWarning(merchant.input))
+      : warnings,
     notes,
     sensitivity:
       leader ||

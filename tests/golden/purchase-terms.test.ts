@@ -523,6 +523,23 @@ describe('no pick where none of the cards earns anything', () => {
     }
   })
 
+  test("where the cards' terms leave gift cards out, no kind of place would change it", () => {
+    for (const zeroPick of [false, true]) {
+      const a = recommend(
+        catalog,
+        wallet([GOLD]),
+        purchase('gift cards', { amount: 100 }),
+        resolvePlace(catalog, 'gift cards', null),
+        { today: TODAY, zeroPick },
+      )
+      expect(a.noneSpendable).toBe(NONE)
+      expect(a.warnings.join()).not.toMatch(/everyday rates|kind of place/)
+    }
+    expect(answer('gift cards', [GOLD, DOUBLE]).warnings.join()).toContain(
+      "each card's everyday rates",
+    )
+  })
+
   test('a card that earns 1% beside one that earns nothing is the pick', () => {
     const a = answer('draftkings', [UNLIMITED, GOLD])
     expect(a.decision).toMatchObject({ cardId: GOLD, effectiveReturnPct: 1 })
