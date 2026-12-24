@@ -1,6 +1,7 @@
 import {
   byAmount,
   categoryResolution,
+  likelyName,
   resolveMerchantById,
   resolvePlace,
 } from '../merchants/resolve.ts'
@@ -59,6 +60,7 @@ import {
   categoryScope,
   categoryUnranked,
   codesAs,
+  LIKELY_ANSWER,
   merchantCodeText,
   creditBack,
   creditThen,
@@ -1113,6 +1115,7 @@ function exploreAssumptions(
   ifLarger: Map<string, LargerUpgrade>,
 ): string[] {
   const assumptions: string[] = []
+  if (likelyName(catalog, merchant)) assumptions.push(LIKELY_ANSWER)
   if (merchant.source === 'category') {
     assumptions.push(categoryScope(catalog, merchant.category))
   } else if (merchant.source !== 'none') {

@@ -2,6 +2,15 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.23
+
+An answer for a store's name with other words after it is no longer always called sure. The store, card and rate stay the same. `purchase_words` in `data/perks.yaml` has a new section, `extra_words`: the words that leave the answer sure.
+
+- When the words don't fit the store ("Six Flags Dental", "Target Roofing") or earnrate can't place them ("Delta Faucet", "Shell Trophy Shop"), the answer says it's likely, not sure.
+- Statement words, store numbers, cities, streets, airport codes, departments, common goods and a store's own charges ("Hertz fuel charge") leave it sure.
+
+No rate, credit, offer or store changed.
+
 ## 2026.12.22.3
 
 392 stores earnrate took for unknown are now known by name and, for all but a few, by web address. An unknown store gets each card's everyday rate and a note that it's a guess, so a card's bonus there never showed. Each address was tried on December 22: most opened as the store's own site, about a hundred are the store's own name refusing an automated visit, and eight didn't answer (Revolve, Zenni Optical, QuickBooks, The Washington Post, Mandalay Bay, Luxor, New York-New York and The Cosmopolitan).
