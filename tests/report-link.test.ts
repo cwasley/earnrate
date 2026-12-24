@@ -56,7 +56,7 @@ function browser(answers: Written[] = []) {
       saved = l === null ? null : JSON.stringify(l)
     },
     current: (spending) =>
-      report === null ? null : spending ? `${report}+spend` : report,
+      report === null ? null : spending ? `${report}/c/m/v/spend` : report,
     score: (_spending, wait) =>
       Promise.resolve(wait || worked ? score : undefined),
     write: (link, r, scored, keepalive = false) => {
@@ -120,12 +120,14 @@ describe('your own report link', () => {
     const b = browser()
     const link = { id: newId(), key: newKey() }
     expect(await b.updater.make(link, true)).toBe('ok')
-    expect(b.writes).toEqual([{ link, report: 'R1+spend', keepalive: false }])
+    expect(b.writes).toEqual([
+      { link, report: 'R1/c/m/v/spend', keepalive: false },
+    ])
     expect(b.scores).toEqual([{ score: 88, rank: '4x' }])
     expect(JSON.parse(b.raw() ?? '')).toEqual({
       ...link,
       spending: true,
-      sent: 'R1+spend',
+      sent: 'R1/c/m/v/spend',
       scored: '88 4x',
     })
   })
@@ -307,7 +309,7 @@ describe('your own report link', () => {
     await b.updater.make({ id: newId(), key: newKey() }, false)
     b.updater.setSpending(true)
     await settle()
-    expect(b.writes.map((w) => w.report)).toEqual(['R1', 'R1+spend'])
+    expect(b.writes.map((w) => w.report)).toEqual(['R1', 'R1/c/m/v/spend'])
     expect(b.link()?.spending).toBe(true)
   })
 
