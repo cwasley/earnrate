@@ -7,7 +7,7 @@
 
 Standing at a register, I never knew which card to use. I wanted a ghost card: one card that always charges the best of my cards. The card networks won't allow one, so I built earnrate instead.
 
-Give earnrate a store, and it tells you which credit card earns the most there, from your own cards or from every card it knows, and why. Save your cards and it tracks your caps and the categories you picked. It values points at earnrate's defaults or at yours, and says what it assumed. People ask it directly, and AI agents can ask it before they pay. It never sees a card number.
+Give earnrate a store, and it tells you which credit card earns the most there, from your own cards or from the 150+ it knows, and why. Save your cards and it tracks your caps and the categories you picked. It values points at earnrate's defaults or at yours, and says what it assumed. People ask it directly, and AI agents can ask it before they pay. It never sees a card number.
 
 - Runs on your machine, in your browser at [earnrate.dev](https://earnrate.dev) (which you can add to your phone's Home Screen and use offline), in the [iPhone app](https://apps.apple.com/app/id6837844691), or in Claude and ChatGPT through the hosted server at `https://mcp.earnrate.dev`, with nothing to install. earnrate.dev, Claude and ChatGPT can share one wallet. No account and no affiliate links; the hosted server counts requests by tool name, nothing about what you ask. See the [privacy page](https://earnrate.dev/privacy).
 - U.S. cards and U.S. stores, for now.
@@ -230,12 +230,12 @@ On earnrate.dev, the [statement check](https://earnrate.dev/statement) runs the 
 
 ## Supported cards
 
-149 cards, each modeled from the issuer's own terms and checked weekly against them:
+150+ cards, each modeled from the issuer's own terms and checked weekly against them:
 
-- **American Express:** Gold, Platinum, Blue Cash Preferred, Blue Cash Everyday, Business Gold, Business Platinum, Blue Business Plus, Blue Business Cash
+- **American Express:** Gold, Platinum, Blue Cash Preferred, Blue Cash Everyday, Business Gold, Business Platinum, Blue Business Plus, Blue Business Cash, and Classic Green for people who still have it
 - **American Express airline and hotel:** Delta SkyMiles Blue, Gold, Platinum, Reserve, Gold Business, Platinum Business, Reserve Business; Hilton Honors, Surpass, Aspire, Business; Marriott Bonvoy Brilliant, Bevy, Business
-- **Chase:** Sapphire Preferred, Sapphire Reserve, Freedom Unlimited, Freedom Flex, Freedom Rise, Ink Business Cash, Ink Business Unlimited, Ink Business Preferred, Prime Visa, Disney Visa, Disney Premier Visa, Disney Inspire Visa
-- **Chase airline and hotel:** United Gateway, Explorer, Quest, Club, Business, Club Business; Southwest Plus, Premier, Priority, Premier Business, Performance Business; Aeroplan; IHG One Rewards, Premier, Premier Select, Business; World of Hyatt, World of Hyatt Business; Marriott Bonvoy Boundless, Bold
+- **Chase:** Sapphire Preferred, Sapphire Reserve, Freedom Unlimited, Freedom Flex, Freedom Rise, Ink Business Cash, Ink Business Unlimited, Ink Business Preferred, Ink Business Premier, Prime Visa, Disney Visa, Disney Premier Visa, Disney Inspire Visa
+- **Chase airline and hotel:** United Gateway, Explorer, Quest, Club, Business, Club Business; Southwest Plus, Premier, Priority, Premier Business, Performance Business; Aeroplan; British Airways, Aer Lingus, Iberia; IHG One Rewards, Premier, Premier Select, Business; World of Hyatt, World of Hyatt Business; Marriott Bonvoy Boundless, Bold, Bountiful
 - **Citi:** Strata Elite, Strata Premier, Strata, Double Cash, Custom Cash, My Best Buy Visa, Costco Anywhere Visa (personal and business); AAdvantage MileUp, Platinum Select, Globe, Executive, Business
 - **Capital One:** Venture X, Venture, VentureOne, Savor, Quicksilver, QuicksilverOne, Venture X Business, Spark Cash Plus, Spark Cash, Kohl's Card, Kohl's Rewards Visa, REI Co-op Mastercard
 - **Wells Fargo:** Active Cash, Autograph, Autograph Journey

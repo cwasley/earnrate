@@ -130,7 +130,6 @@ test('counts in the docs match the catalog and the tool lists', async () => {
   const flat = (text: string) => text.replace(/\s+/g, ' ')
   const catalog = await loadCatalog()
   const cards = `${String(catalog.cards.length)} cards`
-  expect(flat(await read('README.md'))).toContain(cards)
   const sample = await loadWallet(path.join(ROOT, 'wallet.example.yaml'))
   const home = renderLanding(
     await read('site/index.html'),
@@ -151,6 +150,32 @@ test('counts in the docs match the catalog and the tool lists', async () => {
   expect(await read('scripts/live-check.ts')).toContain(
     `tools.length === ${String(hosted)}`,
   )
+})
+
+test('the catalog has the 150+ cards the listings promise', async () => {
+  const { cards } = await loadCatalog()
+  for (const file of [
+    'README.md',
+    'package.json',
+    'server.json',
+    'mcpb/manifest.json',
+    'chatgpt/plugin.json',
+  ]) {
+    const text = await readFile(path.join(ROOT, file), 'utf8')
+    const claims = [
+      ...text.matchAll(/(\d+)\+ (?:U\.S\. )?(?:credit )?cards/g),
+    ].map((m) => Number(m[1]))
+    expect(claims, file).not.toEqual([])
+    for (const claim of claims)
+      expect(cards.length, file).toBeGreaterThanOrEqual(claim)
+  }
+})
+
+test('the MCP registry takes server.json’s description', async () => {
+  const { description } = JSON.parse(
+    await readFile(path.join(ROOT, 'server.json'), 'utf8'),
+  ) as { description: string }
+  expect(description.length).toBeLessThanOrEqual(100)
 })
 
 test("every home-page tile's sentence leads somewhere", async () => {
