@@ -433,6 +433,18 @@ describe('wallet setup commands', () => {
     expect(stdout).toMatch(/\[in wallet\]/)
   })
 
+  test('cards says why an old name found a card', async () => {
+    const { code, stdout } = await cli(['cards', 'alaska', 'card'])
+    expect(code).toBe(0)
+    expect(stdout).toContain(
+      'Atmos Rewards Ascent Visa Signature Credit Card (bank-of-america-atmos-rewards-ascent), formerly Alaska Airlines Visa: Visa',
+    )
+    expect(stdout).not.toContain('Closest')
+    const lacking = await cli(['cards', 'uber', 'card'])
+    expect(lacking.code).toBe(1)
+    expect(lacking.stderr).toContain('No card matches "uber card"')
+  })
+
   test('a store card names the stores it works at', async () => {
     const { stdout } = await cli(['cards', 'nordstrom'])
     expect(stdout).toMatch(/works only at Nordstrom or Nordstrom Rack/)

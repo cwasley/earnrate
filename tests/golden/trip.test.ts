@@ -246,8 +246,8 @@ describe('#59 the trip page', () => {
       expect(coverage(p, 'car_rental')?.text).toBe(
         '8 cards with primary coverage',
       )
-      expect(coverage(p, 'cell_phone')?.count).toBe(12)
-      expect(coverage(p, 'cell_phone')?.text).toBe('12 cards cover it')
+      expect(coverage(p, 'cell_phone')?.count).toBe(13)
+      expect(coverage(p, 'cell_phone')?.text).toBe('13 cards cover it')
     },
   )
 

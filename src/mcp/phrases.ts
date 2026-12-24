@@ -8,7 +8,6 @@ import {
   gainYearText,
   brandOnlyHeadline,
   rankedFigure,
-  twoYearText,
 } from '../engine/text.ts'
 import type { Recommendation } from '../engine/types.ts'
 
@@ -94,12 +93,3 @@ export const withGainText = <A extends { gain: number }>(a: A) => ({
   ...a,
   gainText: gainYearText(a.gain),
 })
-
-export const planYearText = (
-  plan: {
-    yearOne: number
-    yearTwo: number
-    twoYears: number
-  },
-  annualFee: number | null,
-) => capitalize(twoYearText(plan, annualFee))

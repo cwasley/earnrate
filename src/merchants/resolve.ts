@@ -92,6 +92,7 @@ function lookup(
 const WHOLE_NAMES: Record<string, string> = {
   'b&h': 'bh-photo',
   budget: 'budget',
+  iberia: 'iberia-airlines',
   national: 'national-car-rental',
   youtube: 'youtube-premium',
   'youtube.com': 'youtube-premium',

@@ -90,8 +90,8 @@ export function savedRows(raw: string | null): Row[] | null {
   }
 }
 
-// The card a card page's "Your cards" link asks about (`#fee=<id>`): one
-// with a fee section, or null.
+// The card a card page's "Your cards" link asks about (`#fee=<id>`): one a
+// person can open, or with a fee section, or null.
 export function feeCheckPart(
   catalog: Catalog,
   fragment: string,
@@ -106,7 +106,10 @@ export function feeCheckPart(
       return null
     }
     const card = catalog.cards.find((c) => c.id === id)
-    return card && hasFeeCheck(catalog, card) ? card.id : null
+    if (card === undefined) return null
+    const opens =
+      card.applications_closed === undefined && card.annual_fee !== undefined
+    return opens || hasFeeCheck(catalog, card) ? card.id : null
   }
   return null
 }

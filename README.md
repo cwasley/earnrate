@@ -7,7 +7,7 @@
 
 Standing at a register, I never knew which card to use. I wanted a ghost card: one card that always charges the best of my cards. The card networks won't allow one, so I built earnrate instead.
 
-Give earnrate a store, and it tells you which credit card earns the most there, from your own cards or from every card it knows, and why. Save your cards and it tracks your caps and the categories you picked. It values points at earnrate's defaults or at yours, and says what it assumed. People ask it directly, and AI agents can ask it before they pay. It never sees a card number.
+Give earnrate a store, and it tells you which credit card earns the most there, from your own cards or from the 150+ it knows, and why. Save your cards and it tracks your caps and the categories you picked. It values points at earnrate's defaults or at yours, and says what it assumed. People ask it directly, and AI agents can ask it before they pay. It never sees a card number.
 
 - Runs on your machine, in your browser at [earnrate.dev](https://earnrate.dev) (which you can add to your phone's Home Screen and use offline), in the [iPhone app](https://apps.apple.com/app/id6837844691), or in Claude and ChatGPT through the hosted server at `https://mcp.earnrate.dev`, with nothing to install. earnrate.dev, Claude and ChatGPT can share one wallet. No account and no affiliate links; the hosted server counts requests by tool name, nothing about what you ask. See the [privacy page](https://earnrate.dev/privacy).
 - U.S. cards and U.S. stores, for now.
@@ -201,14 +201,15 @@ earnrate simulate groceries=600 other=1000 --wallet   # what a new card would ad
 `best` ranks every card earnrate knows for a store or a category, each set up at its best (the right category pick, activated, cap unused), with its annual fee and what earning the rate takes. Rates that need a membership like Amazon Prime are listed separately unless you've saved it (`earnrate memberships amazon-prime`) or pass `--member amazon-prime`, and a card you can only get with a membership (Verizon Visa, Costco Anywhere) is named after the ranking, not in it, unless you've given that membership, hold the card, or are buying at the store that implies it (Costco, for Costco's). `simulate` spends your monthly amounts for a year, applying caps as they fill and reset, and ranks single cards and two-card pairs by rewards minus annual fees, naming cards that need a membership apart the same way (spending at Costco counts as Costco's). Both take `--no-fee`, `--cash` or `--points`, `--issuer`, `--business` and `--valuation`. Welcome bonuses are left out of both; for those:
 
 ```sh
-earnrate offers --cash
+earnrate offers --monthly 1500
+earnrate cards amex gold --monthly 1500 --would-use dining # is one card worth it?
 ```
 
-Ranks the cards you don't have by their first two years together, to answer "which card next?": what each adds to your cards at typical spending (it takes the purchases where it earns more than they do), plus its welcome bonus at your point values in year one if the minimum spend fits in the window with all your spending on it, less each year's annual fee. A card that needs a membership you haven't given is named after the ranking. Each card shows year one, year two, how many weeks of spending the minimum takes, and the bonus alone. Year one counts the card at its standard rates.
+Answers "which card next?" in two groups, Worth keeping and Just for the bonus, each ranked on its first two years: what a card adds to your cards (it takes the purchases where it earns more than they do), plus its welcome bonus at your point values, less its fees and any paid membership it needs that you don't have. When nothing is worth keeping, it says so. `--monthly` is about what goes on your cards a month, counted as one of five ranges and split like a typical household's; without it, typical spending. A bonus counts only if the low end of the range reaches its minimum spend. With no cards saved, cards are compared with a no-fee 2% card, or with having none (`--no-card-yet`). Statement credits and free nights aren't counted; `earnrate cards` counts the ones you name with `--would-use`. A card that needs a membership you haven't given is named after the groups. Rates are each card's standard ones.
 
 If you can't or won't get cards from an issuer (Chase, over its 5/24 rule), `earnrate skip-issuers chase` saves that, and next-card answers here, in "would another card help?" and in Claude or ChatGPT leave its cards out; `--skip-issuer chase` does it for one answer, and `--none` clears the list. earnrate never assumes an issuer's application rules, since they aren't published as terms it can quote.
 
-An offer the issuer rules out because of a card in your wallet (or one you name with `--cards`) is marked "likely not eligible" and listed last. `--points`, `--no-fee` and `--business` narrow it down. Each offer is the public one on the issuer's page, checked twice a week (the earning rules weekly), with the issuer's eligibility rules in its note and the highest public offer earnrate has recorded for the card since it started tracking it. Offers can differ by person and by how you apply, and it covers only the cards earnrate knows. There are no affiliate or apply links.
+A card the issuer likely won't open for you, because of a card you have (saved, or named with `--cards`) or had, is listed last as likely not eligible. One whose bonus it rules out keeps its place if it's worth keeping without it, and is listed as likely no bonus if not. `--points`, `--no-fee` and `--business` narrow it down. Each offer is the public one on the issuer's page, checked twice a week (the earning rules weekly), with the issuer's eligibility rules in its note and the highest public offer earnrate has recorded for the card since it started tracking it. Offers can differ by person and by how you apply, and it covers only the cards earnrate knows. There are no affiliate or apply links.
 
 ### Import a statement
 
@@ -230,12 +231,12 @@ On earnrate.dev, the [statement check](https://earnrate.dev/statement) runs the 
 
 ## Supported cards
 
-149 cards, each modeled from the issuer's own terms and checked weekly against them:
+150+ cards, each modeled from the issuer's own terms and checked weekly against them:
 
-- **American Express:** Gold, Platinum, Blue Cash Preferred, Blue Cash Everyday, Business Gold, Business Platinum, Blue Business Plus, Blue Business Cash
+- **American Express:** Gold, Platinum, Blue Cash Preferred, Blue Cash Everyday, Business Gold, Business Platinum, Blue Business Plus, Blue Business Cash, and Classic Green for people who still have it
 - **American Express airline and hotel:** Delta SkyMiles Blue, Gold, Platinum, Reserve, Gold Business, Platinum Business, Reserve Business; Hilton Honors, Surpass, Aspire, Business; Marriott Bonvoy Brilliant, Bevy, Business
-- **Chase:** Sapphire Preferred, Sapphire Reserve, Freedom Unlimited, Freedom Flex, Freedom Rise, Ink Business Cash, Ink Business Unlimited, Ink Business Preferred, Prime Visa, Disney Visa, Disney Premier Visa, Disney Inspire Visa
-- **Chase airline and hotel:** United Gateway, Explorer, Quest, Club, Business, Club Business; Southwest Plus, Premier, Priority, Premier Business, Performance Business; Aeroplan; IHG One Rewards, Premier, Premier Select, Business; World of Hyatt, World of Hyatt Business; Marriott Bonvoy Boundless, Bold
+- **Chase:** Sapphire Preferred, Sapphire Reserve, Freedom Unlimited, Freedom Flex, Freedom Rise, Ink Business Cash, Ink Business Unlimited, Ink Business Preferred, Ink Business Premier, Prime Visa, Disney Visa, Disney Premier Visa, Disney Inspire Visa
+- **Chase airline and hotel:** United Gateway, Explorer, Quest, Club, Business, Club Business; Southwest Plus, Premier, Priority, Premier Business, Performance Business; Aeroplan; British Airways, Aer Lingus, Iberia; IHG One Rewards, Premier, Premier Select, Business; World of Hyatt, World of Hyatt Business; Marriott Bonvoy Boundless, Bold, Bountiful
 - **Citi:** Strata Elite, Strata Premier, Strata, Double Cash, Custom Cash, My Best Buy Visa, Costco Anywhere Visa (personal and business); AAdvantage MileUp, Platinum Select, Globe, Executive, Business
 - **Capital One:** Venture X, Venture, VentureOne, Savor, Quicksilver, QuicksilverOne, Venture X Business, Spark Cash Plus, Spark Cash, Kohl's Card, Kohl's Rewards Visa, REI Co-op Mastercard
 - **Wells Fargo:** Active Cash, Autograph, Autograph Journey
@@ -277,7 +278,7 @@ Use the connector or the local extension, not both: each keeps its own wallet, a
 - `resolve_merchant`: how a store was identified
 - `list_wallet`: a to-do list for your cards right now, then your cards, caps left this period, chosen categories, statement credits left, welcome-bonus and spend-bonus progress and the point values you've set
 - `cheat_sheet`: the card to use for each everyday kind of purchase this quarter
-- `compare_welcome_offers`: the best public sign-up offers on cards you don't have
+- `compare_welcome_offers`: which card to get next, as worth keeping or just for the bonus, with each card's public sign-up offer
 - `record_purchase`: books a purchase against its cap, any open welcome bonus, the card's yearly spend bonuses and an enrolled statement credit in your wallet file, keeping your comments
 - `search_cards`, `add_card`, `update_card`, `remove_card`, `set_memberships` and `set_point_values`: set up the wallet in conversation, including what your points are worth (memberships and point values need no cards)
 - `set_card_history`: cards you used to have, so `compare_welcome_offers` can check each issuer's published repeat-bonus rule ("Not before March 2027")

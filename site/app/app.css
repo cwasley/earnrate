@@ -482,6 +482,10 @@ input::-webkit-list-button {
   margin-top: 14px;
 }
 
+html[data-android='added'] .install-hint {
+  display: none;
+}
+
 /* The iPhone app, offered above the cheat sheet like an App Store card. */
 .app-card {
   position: relative;
@@ -606,6 +610,12 @@ input::-webkit-list-button {
   text-decoration: none;
 }
 
+/* pages.css stretches a .row-link over its whole row; a button stays its
+   own size. */
+.row-buttons .row-link::after {
+  content: none;
+}
+
 .result-top {
   display: grid;
   grid-template-columns: auto minmax(min-content, 1fr) auto;
@@ -644,6 +654,67 @@ a.card-link,
   text-underline-offset: 3px;
 }
 
+/* Lists that read as a sheet or as chips; the whole row or chip is the
+   target. */
+.sheet-card a.card-link:not(:hover),
+.todo-meta a.card-link:not(:hover),
+.rate-cards a.card-link:not(:hover) {
+  text-decoration: none;
+}
+
+/* In a row, the link's tap area covers the card's art and name and is at
+   least 44px high, without moving the row. `--art` is the width of art drawn
+   outside the `.card-tap`, with its gap. */
+.card-tap {
+  position: relative;
+}
+
+.card-tap a.card-link::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: calc(-1 * var(--art, 0px));
+  height: max(100%, 44px);
+  transform: translateY(-50%);
+  border-radius: 6px;
+}
+
+.card-tap a.card-link:focus-visible {
+  outline: 0;
+}
+
+.card-tap a.card-link:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.result-name {
+  --art: 50px;
+}
+
+.credit-pick .result-name {
+  --art: 54px;
+}
+
+.example-name {
+  --art: 56px;
+}
+
+.todo-text {
+  --art: 44px;
+}
+
+/* In a sentence, padding makes room for a thumb and moves nothing. */
+.verdict a.card-link {
+  padding-block: 10px;
+}
+
+/* A row's own controls stay on top of the tap area above them. */
+.result > details {
+  position: relative;
+}
+
 .result-name .muted {
   font-size: 14px;
 }
@@ -679,6 +750,10 @@ a.card-link,
   .result-top .card-art svg {
     width: 30px;
     height: auto;
+  }
+
+  .result-top .result-name {
+    --art: 37px;
   }
 
   .result-top .art-pair .card-art + .card-art {
@@ -2240,6 +2315,11 @@ p.callout .link,
   margin: 12px 0 14px;
 }
 
+.app .whatif-view label {
+  text-align: center;
+  white-space: normal;
+}
+
 .app .skip-saved {
   margin: 12px 0 0;
   font-size: 15px;
@@ -2462,6 +2542,88 @@ p.callout .link,
 .spend-edit summary .basis {
   color: var(--muted);
   font-weight: 400;
+}
+
+/* The question about monthly spending, a panel of its own until it's
+   answered, then one line that opens to these choices. */
+.spend-edit[data-asking] {
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.spend-edit[data-asking] > summary {
+  padding-top: 0;
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.35;
+  list-style: none;
+}
+
+.spend-edit[data-asking] > summary::-webkit-details-marker {
+  display: none;
+}
+
+.app .spend-ranges .chip,
+.app .spend-first .chip,
+.app .spend-replace .chip {
+  min-height: 38px;
+  padding: 6px 14px;
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.app :is(.spend-ranges, .spend-first) .chip[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.app .spend-ranges .spend-by-category {
+  border-color: var(--line);
+  background: none;
+}
+
+.spend-replace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+.spend-edit > .panel {
+  margin-top: 14px;
+}
+
+.spend-first {
+  margin: 10px 0 12px;
+}
+
+.result .worth-basis {
+  font-weight: 600;
+}
+
+.result .worth-basis + p,
+.result .worth-after {
+  margin-top: 2px;
+}
+
+.result .worth-after {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.worth-after strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.worth-none p {
+  margin: 0;
 }
 
 /* Stand-ins for an answer not worked out yet, the size of a typical one: a
@@ -3321,25 +3483,20 @@ main[data-saved] .app-frame .frame-held-text {
   margin: 0 0 14px;
 }
 
-/* A new visitor's Best setups ranks the same cards every time: its first
-   rows' size, names wrapped on a phone and a first-year figure under the
-   rate. */
-main:not([data-saved]) .app-frame .result-list > li:nth-child(2) .result-top {
-  min-height: 54.8px;
+main[data-saved] .app-frame span.frame-held {
+  display: inline;
 }
 
-main:not([data-saved]) .app-frame .result.hero .result-top {
-  min-height: 59.6px;
+/* The question about monthly spending, or its one line once answered. */
+main[data-spends] .app-frame .frame-asking,
+main:not([data-spends]) .app-frame .frame-answered {
+  display: none;
 }
 
+/* A phone wraps most card names. */
 @media (max-width: 440px) {
-  main:not([data-saved]) .app-frame .result.hero .result-top {
-    min-height: 91.6px;
-  }
-
-  /* A phone wraps most card names in a wallet's ranking. */
-  main[data-saved] .app-frame .result-top {
-    min-height: 66.6px;
+  .app-frame [data-frame='spending'] .result-top {
+    min-height: 44px;
   }
 }
 

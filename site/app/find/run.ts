@@ -2,11 +2,23 @@
 // stays responsive while it runs. Without workers it runs on the page, one
 // part per task.
 import type { Catalog } from '../../../src/schema/catalog.ts'
-import { historyOf } from '../../../src/engine/offers.ts'
+import { catalog } from 'virtual:catalog'
+import {
+  matchesFilters,
+  type CardFilters,
+} from '../../../src/engine/explore.ts'
+import { historyOf, type OfferFilters } from '../../../src/engine/offers.ts'
 import type { Wallet } from '../../../src/schema/wallet.ts'
-import { engineOptions, type Saved, type Settings } from '../settings.ts'
-import { isTypicalRows, type Row } from '../spending-rows.ts'
-import { steps, type Job, type Part, type WorkerRequest } from './steps.ts'
+import { engineOptions, type Settings } from '../settings.ts'
+import type { SpendingBasis } from '../spending-range.ts'
+import { isTypicalRows } from '../spending-rows.ts'
+import {
+  NEW_PERSONAL_CARDS,
+  steps,
+  type Job,
+  type Part,
+  type WorkerRequest,
+} from './steps.ts'
 
 // Calls `onPart` as each part is ready; the function it returns stops the
 // job, and nothing more arrives.
@@ -56,32 +68,67 @@ export function runAnswer(
   }
 }
 
-// The job for these rows and settings, built the same way wherever it's
-// asked for, so an answer started before the tab opens is found again.
-// With `wallet`, the job is a new card for it rather than the best cards
-// from scratch.
+// The job for this spending and these settings, built the same way wherever
+// it's asked for, so an answer started before the tab opens is found again.
+// With `add`, the job is a new card beside `wallet` rather than the best
+// cards from scratch.
 export function jobFor(
-  rows: Row[],
+  { rows, range }: SpendingBasis,
   settings: Settings,
-  saved: Saved,
+  saved: Wallet,
   today: string,
-  wallet: Wallet | null = null, // a new card for it
-  held: Wallet | null = null, // from scratch, its cards held and had
+  add = false,
+  startingOut = false,
 ): Job {
-  const history = wallet ? null : historyOf(held)
+  const options = engineOptions(settings, saved)
+  const hasCards = saved.cards.length > 0
+  const history = add && hasCards ? null : historyOf(saved)
+  const kinds = {
+    kind: settings.kind,
+    business: settings.business,
+    noAnnualFee: settings.noFee,
+  }
   return {
     rows,
     typical: isTypicalRows(rows),
-    options: engineOptions(settings, saved),
-    offerFilters: {
-      kind: settings.kind,
-      business: settings.business,
-      noAnnualFee: settings.noFee,
-      includeHeld: true,
-    },
+    ...(range === null ? {} : { range }),
+    options,
+    offerFilters: !add
+      ? { ...kinds, includeHeld: true }
+      : hasCards
+        ? NEW_PERSONAL_CARDS
+        : { ...kinds, includeHeld: false, ...onlyFor(options.filters, saved) },
     today,
-    ...(wallet ? { wallet } : {}),
+    ...(add
+      ? {
+          wallet: hasCards
+            ? saved
+            : {
+                ...saved,
+                memberships: options.memberships,
+                valuations: options.valuations,
+              },
+        }
+      : {}),
     ...(history ? { history } : {}),
+    ...(add && !hasCards && startingOut ? { startingOut: true } : {}),
+  }
+}
+
+// The two filters an offer answer has no field for, as the cards they leave.
+function onlyFor(
+  filters: CardFilters,
+  saved: Wallet,
+): Pick<OfferFilters, 'only'> {
+  if (filters.issuer === null && filters.noForeignFee !== true) return {}
+  return {
+    only: catalog.cards
+      .filter(
+        (c) =>
+          matchesFilters(c, filters) &&
+          !(saved.skipped_issuers ?? []).includes(c.issuer),
+      )
+      .map((c) => c.id),
   }
 }
 

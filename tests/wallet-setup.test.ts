@@ -210,7 +210,7 @@ describe('searchCards', () => {
       Delta: 7,
       United: 6,
       Hilton: 4,
-      Marriott: 5,
+      Marriott: 6,
       Costco: 2,
       Kohls: 2,
     })
@@ -255,7 +255,7 @@ describe('searchCards', () => {
       'chase-freedom-flex',
       'chase-prime-visa',
       'chase-aeroplan',
-      'chase-disney-visa',
+      'chase-iberia',
     ])
     expect(ids('amex').slice(0, 6)).toEqual([
       'amex-gold',
@@ -265,6 +265,12 @@ describe('searchCards', () => {
       'amex-business-gold',
       'amex-business-platinum',
     ])
+    // Closed to applications, so after every open Amex card.
+    expect(
+      ids('amex')
+        .filter((id) => id.startsWith('amex-'))
+        .at(-1),
+    ).toBe('amex-green')
     expect(ids('capital one').slice(0, 4)).toEqual([
       'capital-one-quicksilver',
       'capital-one-savor',

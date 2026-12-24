@@ -6,6 +6,7 @@ import {
   membersOnlyLines,
   shownCategoryNote,
 } from '../../src/engine/explore.ts'
+import { CardLink, CardText, MEMBER_CARDS } from '../app/CardLink.tsx'
 import { cards, requirementLines, feeLabel } from '../app/format.ts'
 import { answerReason } from '../app/answer-page.ts'
 
@@ -44,7 +45,10 @@ function Every({
           />
           {every.credits.map((credit) => (
             <p key={credit.cardId + credit.creditId}>
-              <strong>{credit.cardName}</strong> · {credit.text}
+              <strong>
+                <CardLink id={credit.cardId} name={credit.cardName} newTab />
+              </strong>{' '}
+              · {credit.text}
             </p>
           ))}
           {!every.ranked.length && !categoryNote && (
@@ -58,7 +62,9 @@ function Every({
             const reason = card && answerReason(catalog, card, entry, today)
             return (
               <article class="row" key={entry.cardId}>
-                <strong>{entry.cardName}</strong>
+                <strong>
+                  <CardLink id={entry.cardId} name={entry.cardName} newTab />
+                </strong>
                 <b>
                   {rankedFigure(entry.effectiveReturnPct, entry.brandOnly)}
                   {entry.earned !== null && rowDollars(entry.earned)}
@@ -90,20 +96,29 @@ function Every({
           <details>
             <summary>How this is worked out</summary>
             <p>Purchase on {shortDate(today)}.</p>
+            <Lines lines={every.assumptions} />
+            {membersOnlyLines(catalog, every.membersOnly).map((line) => (
+              <p key={line}>
+                <CardText text={line} ids={MEMBER_CARDS} newTab />
+              </p>
+            ))}
+            {every.excluded.map((card) => (
+              <p key={card.cardId}>
+                <CardLink id={card.cardId} name={card.cardName} newTab />.{' '}
+                {card.reason}
+              </p>
+            ))}
             <Lines
               lines={[
-                ...every.assumptions,
-                ...membersOnlyLines(catalog, every.membersOnly),
-                ...every.excluded.map(
-                  (card) => card.cardName + '. ' + card.reason,
-                ),
                 ...every.perks.map((perk) => perk.text),
                 ...every.protections.map((note) => note.text),
               ]}
             />
             {every.ranked.slice(0, count).map((entry) => (
               <div key={entry.cardId}>
-                <strong>{entry.cardName}</strong>
+                <strong>
+                  <CardLink id={entry.cardId} name={entry.cardName} newTab />
+                </strong>
                 <Lines lines={entry.reasoning} />
                 {entry.evidence && <p>“{entry.evidence.quote}”</p>}
               </div>
@@ -116,7 +131,9 @@ function Every({
 }
 
 export function Compare({ result, today }: { result: Answer; today: string }) {
-  const { view, every } = result
+  const { view, every, picks } = result
+  // The view has a row for each side with a pick, in this order.
+  const ids = [picks.local, picks.other].filter((id) => id !== null)
   return (
     <>
       {view && (
@@ -128,10 +145,12 @@ export function Compare({ result, today }: { result: Answer; today: string }) {
           {view.difference && (
             <strong class="difference">{view.difference}</strong>
           )}
-          {view.rows.map((row) => (
+          {view.rows.map((row, i) => (
             <article class="row" key={row.owner}>
               <small>{row.owner}</small>
-              <strong>{row.product}</strong>
+              <strong>
+                <CardLink id={ids[i] ?? ''} name={row.product} newTab />
+              </strong>
               <b>{row.figure}</b>
               <div class="notes">
                 <p>{row.rule}</p>

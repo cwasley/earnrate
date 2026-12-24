@@ -1,0 +1,113 @@
+id: chase-marriott-bonvoy-bountiful
+name: Marriott Bonvoy Bountiful Credit Card
+short_name: Bonvoy Bountiful
+color: '#5b4636'
+issuer: chase
+network: visa
+currency: marriott-bonvoy
+last_verified: 2026-12-24
+verified_by: claude
+source_urls:
+  - https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+  - https://www.chase.com/personal/credit-cards/rewards-category-faq
+  - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61472.html
+  # The card's rewards program agreement (a PDF).
+  - https://www.chase.com/marriottbountifulcard/rewardsagreement
+base_rate: 2
+annual_fee: 250
+foreign_transaction_fee: 0
+welcome_offer:
+  points: 85000
+  spend: 4000
+  months: 3
+  not_with:
+    [
+      amex-marriott-bonvoy-business,
+      amex-marriott-bonvoy-brilliant,
+      amex-marriott-bonvoy-bevy,
+    ]
+  repeat:
+    after_months: 24
+    from: bonus
+    also:
+      - amex-marriott-bonvoy-business
+      - amex-marriott-bonvoy-brilliant
+      - amex-marriott-bonvoy-bevy
+  note: 'No end date given. Chase: "This credit card is not available to you if (1) you currently have this card or (2) you received a new Cardmember bonus for this card within the last 24 months." The bonus also isn''t available if you had a Marriott Bonvoy American Express card (Business, Brilliant, Bevy or the older Marriott Bonvoy and Starwood cards) in the last 30 days, were approved for one in the last 90 days, or got a new cardmember or upgrade bonus on one in the last 24 months.'
+rules:
+  - id: marriott-hotels
+    match: { merchants: [marriott] }
+    rate: 6
+    note: Card points only, at hotels participating in Marriott Bonvoy. Chase advertises "up to 18.5X total", which adds up to 10X base points and 2.5X Gold Elite bonus that Marriott posts for stays; those aren't card earnings.
+  - id: dining-grocery
+    match: { categories: [dining, grocery.supermarket] }
+    rate: 4
+    cap: { amount: 15000, period: calendar_year, then_rate: 2 }
+    note: "On the first $15,000 of combined purchases a year. Chase's year runs from account opening (then each later year) through the December statement date, close to a calendar year. Dining includes takeout and eligible delivery services. Chase's grocery stores exclude warehouse clubs, discount stores, drugstores and gas at grocery-store stations; delivery services count only if they code as a grocery store. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
+milestones:
+  - id: free-night-15k
+    spend: 15000
+    period: calendar_year
+    rewards:
+      - a Free Night Award (up to 50,000 points a night)
+    note: One a calendar year. Deposited within 12 weeks of the purchases that reach the total; it expires after 12 months.
+# Issuer text backing each rule; `yarn check-sources` checks it weekly.
+evidence:
+  - rule: base_rate
+    url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+    quote: "You'll earn 2 points for each $1 spent on all other purchases."
+  - rule: marriott-hotels
+    url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+    quote: 'You’ll earn 6 points for each $1 spent on qualifying purchases made at hotels participating in Marriott Bonvoy'
+  - rule: marriott-hotels
+    url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+    quote: 'You will only receive the accelerated earn of 6 points for each $1 spent from the credit card program.'
+  - rule: dining-grocery
+    url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+    quote: 'Earn 4X points for every $1 on the first $15,000 in combined purchases annually on grocery stores and dining.'
+  - rule: dining-grocery
+    url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+    quote: 'After $15,000 is spent on combined purchases in these categories annually, you go back to earning 2 points'
+  - rule: dining-grocery
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Delivery service merchants will be included if they classify as a grocery store merchant.'
+  - rule: dining-grocery
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Bakeries, caterers, meal kit delivery services, and gift card merchants are not included in the category.'
+  - rule: free-night-15k
+    url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+    quote: "you'll enjoy a Free Night Award every calendar year, after $15,000 in spend"
+  - rule: free-night-15k
+    url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+    quote: 'valid for a one night hotel stay at a property with a redemption level up to 50,000 points'
+  - rule: annual_fee
+    url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+    quote: 'ANNUAL FEE $250'
+  - rule: annual_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61472.html
+    quote: 'Annual Membership Fee $250'
+  - rule: foreign_transaction_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61472.html
+    quote: 'Foreign Transactions None Penalty Fees'
+  - rule: foreign_transaction_fee
+    url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+    quote: 'No foreign transaction fees'
+  - rule: welcome_offer
+    url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+    quote: 'Earn 85,000 Bonus Points after you spend $4,000 in purchases in your first 3 months from your account opening.'
+  - rule: not_with
+    url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+    quote: 'you currently have or had any of the following cards within the last 30 days'
+    in_collapsed: true
+  - rule: repeat
+    url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+    quote: 'you received a new Cardmember bonus for this card within the last 24 months'
+    in_collapsed: true
+  - rule: repeat
+    url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+    quote: 'received a new cardmember bonus or upgrade bonus for any of the following cards within the last 24 months'
+    in_collapsed: true
+todo:
+  - 1,000 bonus points per paid eligible stay booked directly with Marriott is per stay, not per dollar, so it isn't modeled.
+  - Automatic Gold Elite status and 15 Elite Night Credits each calendar year aren't modeled; they don't depend on spending.
+  - 'Not modeled: $10 off one non-restaurant DoorDash order a month (or a quarter, if DashPass was activated before September 2026) with DashPass on, through December 31, 2027.'

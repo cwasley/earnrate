@@ -196,3 +196,28 @@ test('an Executive member has the Costco membership cards need', () => {
     gas.ranked.find((e) => e.cardId === COSTCO)?.conditions.join(' '),
   ).not.toMatch(/membership/)
 })
+
+test("a Sam's Club Plus member has the Sam's Club membership its card needs", () => {
+  const card = catalog.cards.find((c) => c.id === 'sams-club-mastercard')
+  if (card?.requires_membership === undefined) throw new Error('no card')
+  const implied = catalog.memberships
+    .map((m) => [m.id, ...effectiveMemberships(catalog, [m.id], [])])
+    .filter((ids) => new Set(ids).size > 1)
+    .map((ids) => [...new Set(ids)].sort())
+  expect(implied).toEqual([
+    ['costco', 'costco-executive'],
+    ['sams-club', 'sams-club-plus'],
+  ])
+  const addition = (memberships: string[]) =>
+    simulateAdditions(
+      catalog,
+      WalletSchema.parse({ cards: [{ id: 'citi-double-cash' }], memberships }),
+      lines,
+      options(memberships),
+      (c) => c.id === card.id,
+    )
+  expect(addition([]).membersOnly).toHaveLength(1)
+  const [plus] = addition(['sams-club-plus']).additions
+  expect(plus?.cardId).toBe(card.id)
+  expect(plus?.simulation.membershipFees).toBe(0)
+})

@@ -9,6 +9,7 @@ import { offerHigh } from '../src/engine/offer-history.ts'
 import { JsonWalletStore } from '../src/data/store.ts'
 import {
   DETAILS_LEFT_OUT,
+  type CardWorthAnswer,
   type FeeCheckAnswer,
 } from '../src/engine/card-details.ts'
 import { loadWallet } from '../src/data/load.ts'
@@ -385,6 +386,27 @@ describe('tools', () => {
     expect(text(found)).toContain(
       `welcome offer history: ${expected?.text ?? ''}`,
     )
+  })
+
+  test('search_cards says why an old name found a card', async () => {
+    const client = await connect(await walletCopy())
+    const found = await client.callTool({
+      name: 'search_cards',
+      arguments: { query: 'alaska card' },
+    })
+    expect(
+      (
+        found.structuredContent as { cards: { id: string; matched?: string }[] }
+      ).cards.map((c) => [c.id, c.matched]),
+    ).toEqual([
+      ['bank-of-america-atmos-rewards-ascent', 'formerly Alaska Airlines Visa'],
+      [
+        'bank-of-america-atmos-rewards-business',
+        'formerly Alaska Airlines Visa Business',
+      ],
+      ['bank-of-america-atmos-rewards-summit', 'for Alaska Airlines'],
+    ])
+    expect(text(found)).toContain('formerly Alaska Airlines Visa')
   })
 
   test('best_card_for_purchase returns the decision and readable text', async () => {
@@ -1514,6 +1536,7 @@ describe('search_cards: is the annual fee worth it', () => {
       id: string
       earning: string[] | null
       feeWorth: FeeCheckAnswer | null
+      worth: CardWorthAnswer | null
     }[]
   }
   const search = async (wallet: string, query?: string) => {
@@ -1557,7 +1580,7 @@ describe('search_cards: is the annual fee worth it', () => {
     )
   }, 30_000)
 
-  test('a no-fee card gets its rates but no fee line', async () => {
+  test('a no-fee card they hold gets its rates but no fee line', async () => {
     const { text: answer, result } = await search(
       await walletCopy(),
       'double cash',
@@ -1569,14 +1592,17 @@ describe('search_cards: is the annual fee worth it', () => {
   }, 30_000)
 
   test('the saved point values count', async () => {
-    const { result } = await search(
+    const { text: answer, result } = await search(
       await walletCopy('valuations:\n  MR: 2\ncards: []\n'),
       'amex gold',
     )
-    expect(gold(result)?.feeWorth?.text).toContain(
-      'Amex Membership Rewards at 2¢ each, your saved value.',
+    const usual = await search(await walletCopy('cards: []\n'), 'amex gold')
+    expect(gold(result)?.worth?.twoYears).toBeGreaterThan(
+      gold(usual.result)?.worth?.twoYears ?? Infinity,
     )
-    expect(gold(result)?.feeWorth?.pointValueToCover).toBeNull()
+    expect(answer).toContain(
+      'point value: Amex Membership Rewards (MR) at 2¢ (your saved value)',
+    )
   }, 30_000)
 
   test('a search that finds many cards leaves the details out', async () => {

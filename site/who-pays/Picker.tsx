@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import { CardArt } from '../app/CardArt.tsx'
+import { CardLink } from '../app/CardLink.tsx'
 import { cards, shortestName } from '../app/format.ts'
 
 const products = [...catalog.cards].sort((a, b) => a.name.localeCompare(b.name))
@@ -53,7 +54,9 @@ export function Picker({
         {shared ? (
           <ul>
             {ids.map((id) => (
-              <li key={id}>{cards.get(id)?.name}</li>
+              <li key={id}>
+                <CardLink id={id} name={cards.get(id)?.name ?? id} newTab />
+              </li>
             ))}
           </ul>
         ) : (

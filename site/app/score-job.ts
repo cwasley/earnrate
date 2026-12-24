@@ -11,6 +11,10 @@ import {
   type ScoreRank,
   type ScratchBest,
 } from '../../src/engine/wallet-score.ts'
+import {
+  spendingAmounts,
+  type SpendingRangeId,
+} from '../../src/engine/spending-range.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { spendingLines } from '../rate/own-report.ts'
@@ -37,13 +41,22 @@ export type ScoreAnswer = {
 }
 
 // The spending /rate scores the person's own wallet on: their Best setups
-// rows, unless they took spending out of their report link.
+// rows, unless they took spending out of their report link. A range tapped
+// in Next card counts only with no rows of their own, and never for the
+// link's own score (`linkScoreJob`), since that score is sent with it.
 export function scoreSpending(
   catalog: Catalog,
   rows: Row[] | null,
   ownSpending: boolean,
+  range: SpendingRangeId | null = null,
 ): Spending {
-  const lines = ownSpending ? spendingLines(catalog, rows) : null
+  const own = spendingLines(catalog, rows)
+  if (own === null && range !== null)
+    return {
+      lines: spendingAmounts(catalog, { range }).middle.lines,
+      typical: false,
+    }
+  const lines = ownSpending ? own : null
   return lines === null
     ? { lines: typicalSpendLines(catalog), typical: true }
     : { lines, typical: false }
