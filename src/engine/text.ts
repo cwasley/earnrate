@@ -1352,6 +1352,11 @@ export const shortCardName = (name: string) =>
   name
     .replace(/^American Express /, 'Amex ')
     .replace(/^The (.+) Card from American Express$/, 'Amex $1')
+    // The airline's own name is all that would be left.
+    .replace(
+      /^(Aer Lingus|British Airways|Iberia) Visa Signature Card$/,
+      '$1 Visa',
+    )
     // "Card" is part of Apple Card's name, not a suffix, and without it
     // "United Club" reads as the airline's lounge.
     .replace(
