@@ -333,6 +333,34 @@ describe("the iPhone app's card data download", () => {
     }
   })
 
+  test('a catalog the site does not have yet is never cached as missing', async () => {
+    const cached = 'public, max-age=31536000, immutable'
+    const ask = async (status: number) => {
+      const response = await worker.fetch(
+        new Request(
+          `https://earnrate.dev/app/catalog/${file.version}.full.json`,
+        ),
+        {
+          ASSETS: {
+            fetch: () =>
+              Promise.resolve(
+                new Response(status === 304 ? null : 'body', {
+                  status,
+                  headers: { 'cache-control': cached, etag: '"a"' },
+                }),
+              ),
+          },
+        },
+      )
+      expect(response.status).toBe(status)
+      expect(response.headers.get('etag')).toBe('"a"')
+      return response.headers.get('cache-control')
+    }
+    expect(await ask(404)).toBe('no-store')
+    expect(await ask(200)).toBe(cached)
+    expect(await ask(304)).toBe(cached)
+  })
+
   test('yarn site:build writes it and its version to /app/, cached briefly', async () => {
     const out = await mkdtemp(path.join(tmpdir(), 'earnrate-app-'))
     const news = path.join(out, 'no-news.yaml')
