@@ -532,6 +532,42 @@ describe('sending money, betting, money orders and crypto', () => {
   })
 })
 
+describe('a rate for paying another way', () => {
+  const paying = (typed: string) =>
+    exploreCards(
+      catalog,
+      {
+        merchant: typed,
+        category: null,
+        amount: 100,
+        channel: null,
+        date: TODAY,
+      },
+      {
+        valuations: {},
+        memberships: [],
+        filters: ALL_PERSONAL_CARDS,
+        today: TODAY,
+      },
+      resolvePlace(catalog, typed, null),
+    )
+
+  test.each(['coinbase', 'crypto', 'venmo', 'draftkings', 'lottery', 'zelle'])(
+    '%s never names one',
+    (typed) => {
+      const a = paying(typed)
+      expect(a.ifPaying).toEqual([])
+      expect(a.assumptions.join(' ')).not.toContain('PayPal Cashback')
+    },
+  )
+
+  test('a store still does', () => {
+    expect(paying('ebay').ifPaying.map((p) => p.cardId)).toContain(
+      'paypal-cashback-mastercard',
+    )
+  })
+})
+
 describe('a phone company that takes money off for paying another way', () => {
   test.each([
     [
