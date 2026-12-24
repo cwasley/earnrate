@@ -201,6 +201,29 @@ describe('Next card', () => {
   )
 })
 
+describe('adding cards', () => {
+  test('Bank of America reads BofA, and in full to a screen reader', async () => {
+    await open('/#wallet', { [WALLET]: wallet('amex-gold') })
+    await page.getByRole('button', { name: 'Add a card' }).first().click()
+    const full = 'Bank of America Customized Cash Rewards'
+    const tile = page.getByRole('button', { name: full, exact: true })
+    expect(await tile.locator('.quick-name > [aria-hidden]').innerText()).toBe(
+      'BofA Customized Cash Rewards',
+    )
+    for (const typed of ['bank of america', 'boa', 'bofa']) {
+      await page.locator('#card-search').fill(typed)
+      await page
+        .locator('.found')
+        .getByRole('link', { name: full, exact: true })
+        .waitFor()
+      const shown = await page
+        .locator('.found li .muted > [aria-hidden]')
+        .allInnerTexts()
+      expect(shown, typed).toContain('BofA')
+    }
+  })
+})
+
 describe('/rate#fee= for a card not held', () => {
   test('a credit ticked by keyboard keeps the focus, on the tiles a card page draws', async () => {
     const id = 'amex-platinum'

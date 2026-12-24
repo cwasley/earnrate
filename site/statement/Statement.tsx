@@ -19,9 +19,10 @@ import {
 } from '../../src/import/year.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
-import { CardLink, CardText } from '../app/CardLink.tsx'
+import { CardLink, CardText, PickerLink } from '../app/CardLink.tsx'
 import { cards, issuerName, shortName } from '../app/format.ts'
 import { QUICK_CARDS } from '../../src/engine/quick-cards.ts'
+import { PickerName } from '../app/PickerName.tsx'
 import { QuickCards } from '../app/QuickCards.tsx'
 import { loadWallet } from '../app/saved-wallet.ts'
 import { SearchInput } from '../app/SearchInput.tsx'
@@ -641,8 +642,11 @@ function CardFinder({
             <span class="found-name card-tap">
               <CardArt id={c.id} width={32} />
               <span>
-                <CardLink newTab id={c.id} />
-                <span class="muted"> · {issuerName(c.issuer)}</span>
+                <PickerLink newTab id={c.id} />
+                <span class="muted">
+                  {' '}
+                  · <PickerName name={issuerName(c.issuer)} />
+                </span>
               </span>
             </span>
             {taken.includes(c.id) && action === 'Add' ? (

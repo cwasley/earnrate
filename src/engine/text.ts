@@ -1365,6 +1365,11 @@ export const shortCardName = (name: string) =>
     )
     .replace(/ Card by /, ' by ')
 
+// A card's short name, or a bank's, where cards are picked and room is tight:
+// "BofA Customized Cash Rewards".
+export const pickerName = (name: string) =>
+  name.replace(/^Bank of America\b/, 'BofA')
+
 // "Amex Platinum's", "Capital One Savor Rewards'", and "Kohl's" as it is.
 export const possessive = (name: string) =>
   /['’]s$/.test(name) ? name : name.endsWith('s') ? `${name}'` : `${name}'s`

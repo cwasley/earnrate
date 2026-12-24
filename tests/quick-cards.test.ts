@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { QUICK_CARDS } from '../src/engine/quick-cards.ts'
+import { searchCards } from '../src/engine/setup.ts'
+import { pickerName, shortCardName } from '../src/engine/text.ts'
 
 describe("My wallet's tap-to-add cards", () => {
   test('every one is a personal card earnrate knows, listed once', async () => {
@@ -17,4 +19,24 @@ describe("My wallet's tap-to-add cards", () => {
     expect(QUICK_CARDS.length).toBeGreaterThanOrEqual(12)
     expect(QUICK_CARDS.length).toBeLessThanOrEqual(18)
   })
+})
+
+test('Bank of America is BofA where cards are picked, and every way of typing it finds its cards', async () => {
+  const catalog = await loadCatalog()
+  const named = catalog.cards.filter((c) =>
+    c.name.startsWith('Bank of America'),
+  )
+  expect(named.map((c) => pickerName(shortCardName(c.name))).sort()).toEqual([
+    'BofA Customized Cash Rewards',
+    'BofA Premium Rewards',
+    'BofA Travel Rewards',
+    'BofA Unlimited Cash Rewards',
+  ])
+  expect(pickerName('Bank of America')).toBe('BofA')
+  expect(pickerName('Chase')).toBe('Chase')
+  for (const typed of ['bank of america', 'boa', 'bofa'])
+    expect(
+      searchCards(catalog, typed, null, '2026-12-24').cards.map((c) => c.id),
+      typed,
+    ).toEqual(expect.arrayContaining(named.map((c) => c.id)))
 })
