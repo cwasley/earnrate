@@ -119,7 +119,7 @@ export function YearRecap({
         {top && topId ? (
           <div class="compare-row">
             <span class="compare-label">
-              <CardLink id={topId} name={nameOf(topId)} />
+              <CardLink newTab id={topId} name={nameOf(topId)} />
               <span class="sub">
                 Best single card ·{' '}
                 {feeText({ annualFee: topFee, firstYearFee: null })}
@@ -176,6 +176,7 @@ export function YearRecap({
                 <span class="sub">
                   {dollarsAndCents(purchase.amount)} on{' '}
                   <CardLink
+                    newTab
                     id={purchase.cardId}
                     name={nameOf(purchase.cardId)}
                   />

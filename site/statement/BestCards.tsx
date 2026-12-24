@@ -104,7 +104,7 @@ export function BestCards({
           const id = r.cardIds[0] ?? ''
           return row(
             r,
-            <CardLink id={id} />,
+            <CardLink newTab id={id} />,
             capitalize(
               feeText({
                 annualFee: cards.get(id)?.annual_fee ?? null,
@@ -121,8 +121,8 @@ export function BestCards({
             {row(
               best.pair,
               <>
-                <CardLink id={best.pair.cardIds[0] ?? ''} /> +{' '}
-                <CardLink id={best.pair.cardIds[1] ?? ''} />
+                <CardLink newTab id={best.pair.cardIds[0] ?? ''} /> +{' '}
+                <CardLink newTab id={best.pair.cardIds[1] ?? ''} />
               </>,
               best.pair.annualFees === 0
                 ? 'No annual fees'
@@ -133,7 +133,7 @@ export function BestCards({
       ) : null}
       {members.map((line) => (
         <p class="muted small" key={line}>
-          <CardText text={line} ids={MEMBER_CARDS} />
+          <CardText newTab text={line} ids={MEMBER_CARDS} />
         </p>
       ))}
     </section>

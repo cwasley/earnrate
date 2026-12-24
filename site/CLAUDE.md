@@ -18,7 +18,7 @@ The root `CLAUDE.md`'s hard rules apply here too. The static pages built by `scr
 ## Cards link to their pages
 
 - A card shown anywhere on the site has a way to its page: its name is a `CardLink` (`site/app/CardLink.tsx`), a sentence that names cards goes through `CardText`, and `card-tap` stretches the link's tap area over the art and name, at least 44px high. A row that opens in place, or a card's Settings, has "See card details" inside instead. Never a link in a button or the reverse, and the link carries only the card's id. Buttons that pick a card are the exception. `tests/card-links-browser.test.ts` walks the pages and fails on a card with no way.
-- `/who-pays` opens card pages in a new tab, since leaving it clears the bill. `/rate` keeps amounts typed there in its own history entry, so Back brings them back.
+- `/who-pays` and `/statement` open card pages in a new tab, since leaving them can clear the bill or the file. `/rate` keeps amounts typed there in its own history entry, so Back brings them back.
 
 ## What the iPhone app reads
 

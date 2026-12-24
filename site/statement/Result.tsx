@@ -71,7 +71,7 @@ export function Result({
     ...a.missed.map((m) => m.bestCardId),
   ])
   const byCard = gainByCard(a)
-  const linkOf = (id: string) => <CardLink id={id} name={nameOf(id)} />
+  const linkOf = (id: string) => <CardLink newTab id={id} name={nameOf(id)} />
   const picture = pictureText(a, shortName, values)
   return (
     <section class="panel arrive check-result" aria-labelledby="result-title">
@@ -336,6 +336,7 @@ function MissedTable({
                 </td>
                 <td role="cell" class="used">
                   <CardText
+                    newTab
                     text={listed(m.usedCardIds.map(nameOf))}
                     ids={m.usedCardIds}
                     nameOf={nameOf}
@@ -343,7 +344,11 @@ function MissedTable({
                   <span class="sub">{dollarsAndCents(m.earned)}</span>
                 </td>
                 <td role="cell" class="better">
-                  <CardLink id={m.bestCardId} name={nameOf(m.bestCardId)} />
+                  <CardLink
+                    newTab
+                    id={m.bestCardId}
+                    name={nameOf(m.bestCardId)}
+                  />
                   <span class="sub">{dollarsAndCents(m.best)}</span>
                 </td>
                 <td role="cell" class="gain-bar" aria-hidden="true">

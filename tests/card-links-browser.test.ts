@@ -222,6 +222,15 @@ async function problems(opened: string[] = []): Promise<string[]> {
 
 const linkTo = (id: string) => page.locator(`a[href="/cards/${id}"]:visible`)
 
+async function allInNewTabs(moreThan: number) {
+  const links = page.locator('a[href^="/cards/"]:not([href="/cards/"])')
+  expect(await links.count()).toBeGreaterThan(moreThan)
+  for (const a of await links.all()) {
+    expect(await a.getAttribute('target')).toBe('_blank')
+    expect(await a.getAttribute('rel')).toBe('noopener noreferrer')
+  }
+}
+
 describe('no card is shown without a way to its page', () => {
   test('At a store, before a search', async () => {
     await open('/')
@@ -331,7 +340,7 @@ describe('no card is shown without a way to its page', () => {
     expect(await problems()).toEqual([])
   })
 
-  test('a statement', async () => {
+  test('a statement, in a new tab, since leaving can lose the file', async () => {
     await open('/statement', SAVED)
     await page.locator('input[type=file]').setInputFiles([
       {
@@ -340,12 +349,17 @@ describe('no card is shown without a way to its page', () => {
         buffer: Buffer.from(AMEX_CSV),
       },
     ])
+    await page.locator('fieldset.which input').first().fill('gold')
+    await linkTo('amex-gold').first().waitFor()
+    await allInNewTabs(0)
+    await page.locator('fieldset.which input').first().fill('')
     await page
       .locator('fieldset.which')
       .getByRole('button', { name: 'Amex Gold', exact: true })
       .click()
     await page.locator('#best-title').waitFor()
     expect(await problems()).toEqual([])
+    await allInNewTabs(1)
   })
 
   test('Who pays?, in a new tab, since leaving clears the bill and both lists', async () => {
@@ -355,12 +369,7 @@ describe('no card is shown without a way to its page', () => {
     await page.getByRole('button', { name: 'Dining', exact: true }).click()
     await page.locator('.every summary').first().click()
     expect(await problems()).toEqual([])
-    const links = page.locator('a[href^="/cards/"]')
-    expect(await links.count()).toBeGreaterThan(3)
-    for (const a of await links.all()) {
-      expect(await a.getAttribute('target')).toBe('_blank')
-      expect(await a.getAttribute('rel')).toBe('noopener noreferrer')
-    }
+    await allInNewTabs(3)
   })
 })
 

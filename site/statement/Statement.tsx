@@ -271,6 +271,7 @@ export function StatementCheck() {
         <p class="muted small">
           Compared with the {plural(saved.cards.length, 'card')} in My wallet:{' '}
           <CardText
+            newTab
             text={listed(saved.cards.map((c) => nameOf(c.id)))}
             ids={saved.cards.map((c) => c.id)}
             nameOf={nameOf}
@@ -468,7 +469,7 @@ function FilePanel({
           {file.cardId === null ? (
             `${issuer} activity`
           ) : (
-            <CardLink id={file.cardId} name={nameOf(file.cardId)} />
+            <CardLink newTab id={file.cardId} name={nameOf(file.cardId)} />
           )}
         </strong>
         <span class="muted small file-name">
@@ -640,7 +641,7 @@ function CardFinder({
             <span class="found-name card-tap">
               <CardArt id={c.id} width={32} />
               <span>
-                <CardLink id={c.id} />
+                <CardLink newTab id={c.id} />
                 <span class="muted"> · {issuerName(c.issuer)}</span>
               </span>
             </span>
