@@ -35,7 +35,7 @@ import { catalog, closeClients, serve, walletCopy } from './mcp-helpers.ts'
 import { ANY_OFFER } from './offer-answer-helpers.ts'
 
 // Whether a card is worth it, as Claude, ChatGPT and the command line answer
-// it, against the engine the website and the app answer from.
+// it, against the engine the website answers from.
 
 afterEach(closeClients)
 
