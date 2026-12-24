@@ -7,9 +7,8 @@ import { loadCatalog } from '../src/data/load.ts'
 import { JsonWalletStore } from '../src/data/store.ts'
 import { setValuationsText } from '../src/data/wallet-edit.ts'
 import { currencyChanges, withValuations } from '../src/engine/wallet-change.ts'
-import { compareOffers } from '../src/engine/offers.ts'
 import { walletSummary } from '../src/engine/wallet-summary.ts'
-import { formatOffers } from '../src/format/offers.ts'
+import { offersText } from './offer-answer-helpers.ts'
 import { formatWalletSummary } from '../src/format/wallet.ts'
 import { walletYaml } from '../src/format/wallet-yaml.ts'
 import { WALLET_VERSION, WalletSchema } from '../src/schema/wallet.ts'
@@ -118,17 +117,11 @@ test('a redemption choice in the wallet reads as one, not as a set value', () =>
   )
 })
 
-test('offers ruled out by a held card stay in view past the top ten', () => {
+test('offers ruled out by a held card stay in view whatever each group shows', () => {
   const holder = WalletSchema.parse({ cards: [{ id: 'amex-platinum' }] })
-  const comparison = compareOffers(
-    catalog,
-    holder,
-    { kind: 'any', noAnnualFee: false, business: false, includeHeld: false },
-    '2026-11-01',
-  )
-  const text = formatOffers(comparison, (id) => id, false)
+  const text = offersText(catalog, holder, {}, '2026-11-01', 1)
   expect(text).toMatch(
-    /more left out as likely not eligible for you: American Express Gold Card/,
+    /\nLikely not eligible:\n(?: {2}.+\n)* {2}American Express Gold Card: .*Likely not eligible: you hold The Platinum Card/,
   )
 })
 

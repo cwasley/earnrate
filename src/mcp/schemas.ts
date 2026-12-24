@@ -673,12 +673,32 @@ export const OfferComparisonSchema = z.object({
             .describe(
               'Below zero when it costs. `yearText` gives these figures in words, with no minus sign.',
             ),
-          // The three as the answer's text says them: "About $1,690 ahead
-          // over the first two years ($1,290 the first year, then $394 a
-          // year)".
+          // As the answer's text says them: "+$409 over two years. Then
+          // about even.", or a named card's whole answer.
           yearText: z.string().optional(),
         })
         .nullable(),
+      // Worth keeping, just for the bonus, or neither (null). Absent on a
+      // card they hold, as the rest of these are.
+      group: z.enum(['keep', 'bonus']).nullable().optional(),
+      then: z.string().optional(), // "Then about even"
+      bonusCounted: z.boolean().optional(),
+      // Months of spending the minimum takes; null when it isn't counted.
+      bonusMonths: z
+        .object({ from: z.number(), to: z.number() })
+        .nullable()
+        .optional(),
+      bonusLine: z.string().nullable().optional(),
+      feeLine: z.string().nullable().optional(),
+      // The bank likely won't open the card for this person.
+      refused: z
+        .object({
+          text: z.string(),
+          cardIds: z.array(z.string()),
+          from: z.string().nullable(), // YYYY-MM its wait ends
+        })
+        .nullable()
+        .optional(),
       held: z.boolean(),
       lastVerified: z.string(),
       // The hosted server only: the day to show (a source-check pass later
@@ -702,6 +722,27 @@ export const OfferComparisonSchema = z.object({
   ),
   withoutOffer: z.array(z.string()),
   typical: z.boolean(),
+  // Dollars a month: rewards count at `middle`, a bonus only if `low`
+  // reaches it.
+  spending: z
+    .object({
+      kind: z.enum(['yours', 'range', 'typical']),
+      range: z.string().nullable(), // "$500 to $1,000"
+      low: z.number(),
+      middle: z.number(),
+      top: z.number(),
+    })
+    .optional(),
+  // What each card is compared with: the user's cards, a no-fee card at
+  // `rate` percent, or no card.
+  against: z
+    .object({
+      kind: z.enum(['cards', 'baseline', 'nothing']),
+      rate: z.number().optional(),
+    })
+    .optional(),
+  // Said in place of the first group when nothing is worth keeping.
+  none: z.object({ title: z.string(), line: z.string() }).nullable().optional(),
   notes: z.array(z.string()),
 })
 
