@@ -8,6 +8,7 @@
 import type { MarkedCard } from '../../src/engine/credit-marks.ts'
 import type { Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
+import type { WalletCard } from '../../src/schema/wallet.ts'
 import {
   FEE_CHECK_COMPARED,
   FEE_CHECK_COUNTED,
@@ -55,6 +56,9 @@ export type HeldFeeData = {
     range: SpendingRangeId | null
     note: string | null // "$500 to $1,000 a month"
     basis: FeeCheckBasis
+    // "What's counted" once the holder has valued a free night that has no
+    // point cap; null for a card without one.
+    valued: string[] | null
   }[]
 }
 
@@ -67,28 +71,37 @@ export function heldFeeData(
   const heavy = (VALUATION_PROFILES['points-heavy'] as Record<string, number>)[
     currency
   ]
+  const uncapped = card.free_nights.some((n) => n.points === undefined)
+  const night_values = Object.fromEntries(
+    card.free_nights.map((n) => [n.id, 1]),
+  )
   const years: HeldFeeData['years'] = []
   for (const own of [undefined, ...(heavy === undefined ? [] : [heavy])])
     for (const range of [null, ...SPENDING_RANGES.map((r) => r.id)]) {
       const valuations = own === undefined ? {} : { [currency]: own }
       const amounts = spendingAmounts(catalog, { range })
-      const basis = feeCheckBasis(catalog, card, today, {
-        wallet: {
-          valuations,
-          memberships: [],
-          cards: [{ id: card.id, cap_usage: {}, activated: [] }],
-        },
-        spending:
-          range === null
-            ? null
-            : { lines: amounts.middle.lines, typical: false },
-      })
+      const yearOf = (more: Pick<WalletCard, 'night_values'>) =>
+        feeCheckBasis(catalog, card, today, {
+          wallet: {
+            valuations,
+            memberships: [],
+            cards: [{ id: card.id, cap_usage: {}, activated: [], ...more }],
+          },
+          spending:
+            range === null
+              ? null
+              : { lines: amounts.middle.lines, typical: false },
+        })
+      const basis = yearOf({})
       if (basis === null) return null
       years.push({
         cents: currencyValuation(catalog, { valuations }, currency)
           .centsPerUnit,
         range,
         note: range === null ? null : spendingLine(amounts),
+        valued: uncapped
+          ? (yearOf({ night_values })?.counted.baseline ?? null)
+          : null,
         basis: {
           ...basis,
           // An amount tapped takes the place of Less, Typical and More, and

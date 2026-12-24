@@ -1,7 +1,8 @@
 // The report a saved wallet makes, as /rate reads it and as its owner's
 // short link carries it: the wallet's cards with their saved picks and
 // credit answers, memberships and point values, and Best setups' amounts
-// when the owner puts spending in the link. Picks the wallet doesn't set are
+// when the owner puts spending in the link. What a free night is worth to its
+// owner counts on /rate and stays out of the link. Picks the wallet doesn't set are
 // left for whoever opens the link to assume, as /rate does.
 import type { Picks } from '../../src/engine/explore.ts'
 import {
@@ -14,7 +15,7 @@ import type { ReportInput } from '../../src/engine/wallet-report.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { isTypicalRows, type Row } from '../app/spending-rows.ts'
-import { heldMarks } from './answers.ts'
+import { heldMarks, heldNights } from './answers.ts'
 import { encodeReport } from './link.ts'
 
 type Card = Catalog['cards'][number]
@@ -33,7 +34,8 @@ function validPicks(card: Card, picks: Picks | undefined): Picks {
 }
 
 // A saved wallet as a report reads it: the cards earnrate lists, their
-// picks and credit answers, memberships and the point values it sets.
+// picks, credit answers and free night values, memberships and the point
+// values it sets.
 export function walletReportInput(
   catalog: Catalog,
   wallet: Wallet,
@@ -43,12 +45,14 @@ export function walletReportInput(
       const card = catalog.cards.find((c) => c.id === h.id)
       if (!card) return []
       const m = heldMarks(card, h)
+      const nights = heldNights(card, h)
       return [
         {
           id: h.id,
           picks: validPicks(card, h.chosen?.picks),
           ...(m.used.length > 0 ? { used: m.used } : {}),
           ...(m.skipped.length > 0 ? { skipped: m.skipped } : {}),
+          ...(Object.keys(nights).length > 0 ? { nights } : {}),
         },
       ]
     }),

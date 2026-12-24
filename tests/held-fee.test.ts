@@ -16,10 +16,12 @@ import { reportWallet } from '../src/engine/wallet-report.ts'
 import type { Card } from '../src/schema/card.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
 import { heldFeeData } from '../scripts/pages/fee-worth.ts'
+import { normalizeWallet } from '../site/app/saved-wallet.ts'
 import { heldFee, type SavedHere } from '../site/cards/held-fee.ts'
 import { walletReportInput } from '../site/rate/own-report.ts'
 
 const TODAY = '2026-12-24'
+const ASPIRE = 'amex-hilton-honors-aspire'
 const catalog = await loadCatalog()
 const feeCards = catalog.cards.flatMap((card) => {
   const data = heldFeeData(catalog, card, TODAY)
@@ -38,6 +40,8 @@ const idsOf = (card: Card) => [
   ...card.credits.map((c) => c.id),
   ...card.free_nights.map((n) => n.id),
 ]
+const nightsAt = (card: Card, dollars: number) =>
+  Object.fromEntries(card.free_nights.map((n) => [n.id, dollars]))
 const HEAVY = { ...VALUATION_PROFILES['points-heavy'] }
 
 type Held = Record<string, unknown>
@@ -81,6 +85,30 @@ const wallets: [string, (card: Card) => { held: Held; rest?: object }][] = [
         valuations: HEAVY,
         memberships: catalog.memberships.map((m) => m.id),
       },
+    }),
+  ],
+  [
+    "every credit used, a free night at the person's own value",
+    (c) => ({ held: { enrolled: idsOf(c), night_values: nightsAt(c, 600) } }),
+  ],
+  [
+    'a free night given a value and never marked, as older wallets have it',
+    (c) => ({ held: { night_values: nightsAt(c, 425.5) } }),
+  ],
+  [
+    "a free night with a value, then marked as one they don't use",
+    (c) => ({
+      held: {
+        skipped_credits: c.free_nights.map((n) => n.id),
+        night_values: nightsAt(c, 600),
+      },
+    }),
+  ],
+  [
+    'a free night worth less than its points, with transferred points',
+    (c) => ({
+      held: { enrolled: idsOf(c), night_values: nightsAt(c, 40) },
+      rest: { valuations: HEAVY },
     }),
   ],
 ]
@@ -169,6 +197,8 @@ describe("a held card's fee section on its own page", () => {
                 v.breakEven,
                 v.credits,
                 v.rows,
+                // A tapped amount has no Less and More on the page to explain.
+                level === undefined ? [] : v.counted,
               ])
             }
             const page = said(mine.basis)
@@ -196,6 +226,43 @@ describe("a held card's fee section on its own page", () => {
       'Counting its $424 in credits, it would be $308 ahead.',
     ])
     expect(result(idsOf(card))).toEqual(['$308 ahead', null])
+  })
+
+  test("a Hilton Aspire's free night at $600 counts on both pages", () => {
+    const found = feeCards.find((x) => x.card.id === ASPIRE)
+    if (found === undefined) throw new Error(ASPIRE)
+    const { card, data } = found
+    const results = (held: Held) => {
+      const wallet = walletOf(card, { held })
+      const mine = heldFee(data, saved(wallet))
+      if (mine.kind !== 'year') throw new Error(mine.kind)
+      const engine = feeCheckBasis(catalog, card, TODAY, { wallet })
+      if (engine === null) throw new Error(ASPIRE)
+      return [mine.basis, rateBasis(card, wallet, null), engine].map(
+        (b) => feeCheckView(b).result,
+      )
+    }
+    const all = { enrolled: ['anniversary-night'] }
+    expect(results(all)).toEqual(['$484 short', '$484 short', '$484 short'])
+    expect(
+      results({ ...all, night_values: { 'anniversary-night': 600 } }),
+    ).toEqual(['$116 ahead', '$116 ahead', '$116 ahead'])
+  })
+
+  test("a free night's value that can't be read is left out, as /rate leaves it", () => {
+    const found = feeCards.find((x) => x.card.id === ASPIRE)
+    if (found === undefined) throw new Error(ASPIRE)
+    for (const dollars of ['600', null, 0, -5]) {
+      const raw = {
+        cards: [{ id: ASPIRE, night_values: { 'anniversary-night': dollars } }],
+      }
+      const mine = heldFee(found.data, saved(raw))
+      const read = normalizeWallet(raw)
+      if (mine.kind !== 'year' || read === null) throw new Error(ASPIRE)
+      expect(feeCheckView(mine.basis).credits).toEqual(
+        feeCheckView(rateBasis(found.card, read, null)).credits,
+      )
+    }
   })
 
   test("amounts by category, or a point value of the person's own, go to /rate for the figure", () => {

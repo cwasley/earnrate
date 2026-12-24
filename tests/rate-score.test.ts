@@ -11,6 +11,7 @@ import {
   type WalletScore,
 } from '../src/engine/wallet-score.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
 import { walletReportInput } from '../site/rate/own-report.ts'
 import {
   ownScoreInput,
@@ -150,6 +151,28 @@ describe('the score on /rate', () => {
       expect(page?.raise).toEqual(engine?.raise)
     }
   }, 120_000)
+
+  test("the report and the score count a free night at its owner's value", () => {
+    const id = 'amex-hilton-honors-aspire'
+    const nets = (more: object) => {
+      const wallet = WalletSchema.parse({
+        cards: [{ id, enrolled: ['anniversary-night'], ...more }],
+      })
+      const { start, job } = pageJob(
+        walletReportInput(catalog, wallet),
+        walletScoreInput(catalog, wallet, SCORE_TODAY),
+        typical(catalog),
+      )
+      return [start.net, scorePart(job)?.net ?? NaN]
+    }
+    const [report = NaN, score = NaN] = nets({})
+    expect(score).toBeCloseTo(report)
+    const [reportAt = NaN, scoreAt = NaN] = nets({
+      night_values: { 'anniversary-night': 600 },
+    })
+    expect(reportAt - report).toBeCloseTo(600)
+    expect(scoreAt - score).toBeCloseTo(600)
+  }, 60_000)
 
   test('picks changed on the page count; stale ones from the wallet stay out', () => {
     const scored = answered(catalog, base, 'none')

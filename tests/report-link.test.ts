@@ -432,6 +432,29 @@ describe("your link's report", () => {
     ])
   })
 
+  test('what a free night is worth to its owner stays out of it', () => {
+    const id = 'amex-hilton-honors-aspire'
+    const valued = updateInWallet(
+      catalog,
+      wallet(id),
+      { id, nightValues: { 'anniversary-night': 612 } },
+      TODAY,
+    )
+    const marked = updateInWallet(
+      catalog,
+      wallet(id),
+      { id, enrolled: ['anniversary-night'] },
+      TODAY,
+    )
+    if (!valued.ok || !marked.ok) throw new Error(id)
+    expect(walletReportInput(catalog, valued.wallet).cards[0]?.nights).toEqual({
+      'anniversary-night': 612,
+    })
+    expect(ownReport(catalog, valued.wallet, null, true)).toBe(
+      ownReport(catalog, marked.wallet, null, true),
+    )
+  })
+
   test('spending goes in only when ticked, and only when it is the person’s own', () => {
     const w = wallet('amex-gold')
     const rows = [

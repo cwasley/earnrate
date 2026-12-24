@@ -360,14 +360,25 @@ describe('a card page', () => {
       null,
     ],
     ['an amount tapped', {}, { [RANGE]: '"over-4000"' }, null],
+    [
+      'a free night at $600',
+      {
+        id: 'amex-hilton-honors-aspire',
+        enrolled: ['anniversary-night'],
+        night_values: { 'anniversary-night': 600 },
+      },
+      {},
+      '$116 ahead',
+    ],
   ])(
     'a holder reads what /rate says there: %s',
     async (_name, held, more, result) => {
+      const { id } = { id: 'amex-gold', ...held }
       const at = {
         [WALLET]: JSON.stringify({
           valuations: {},
           memberships: [],
-          cards: [{ id: 'amex-gold', cap_usage: {}, activated: [], ...held }],
+          cards: [{ id, cap_usage: {}, activated: [], ...held }],
         }),
         ...more,
       }
@@ -385,7 +396,7 @@ describe('a card page', () => {
         await page.context().close()
         return all
       }
-      const onPage = await said('/cards/amex-gold')
+      const onPage = await said(`/cards/${id}`)
       expect(onPage).toEqual(await said('/rate'))
       if (result !== null) expect(onPage[1]?.[0]).toContain(result)
     },

@@ -23,6 +23,7 @@ import { settledMarks, type Marks } from '../../src/engine/credit-marks.ts'
 export {
   changedMarks,
   heldMarks,
+  heldNights,
   noneChange,
   settledMarks,
   tapChange,
