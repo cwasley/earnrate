@@ -3,6 +3,19 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.24.4'
+  date: 2026-12-24
+  changes:
+    - cause: addition
+      categories: [other]
+      summary: Sending money, betting, lottery tickets, money orders and crypto now show 0% on 35 more cards whose terms leave them out, and 14 American Express cards already at 0% on sending money show it on betting and money orders too.
+    - cause: correction
+      categories: [other]
+      summary: Apple Cash counts as sending money, not as a purchase at the Apple Store, and casinos such as Hard Rock Casino and Hollywood Casino count as betting.
+    - cause: addition
+      categories: [government.taxes]
+      summary: '"State income tax", "federal income tax", "back taxes" and other plain ways to say it now find taxes.'
+
 - version: '2026.12.24.3'
   date: 2026-12-24
   changes:

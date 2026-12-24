@@ -2370,7 +2370,7 @@ export function recommend(
     merchant.cashLike !== undefined &&
     entries.every(
       (e) =>
-        !counted.includes(e) ||
+        (!counted.includes(e) && e.evaluation.best.rate <= EPSILON) ||
         (e.valuation.onlyAt !== null && e.effectiveReturnPct <= EPSILON),
     )
   const termsOut = saidTerms(catalog, merchant)
