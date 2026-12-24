@@ -145,7 +145,7 @@ function linesAt(
 
 // Up to five cards held and three closed. Seven in ten have their bonus
 // posted in the last five years, so many waits are still running.
-function randomWallet(
+export function randomWallet(
   catalog: Catalog,
   random: () => number,
   today: string,
