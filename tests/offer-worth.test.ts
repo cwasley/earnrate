@@ -8,7 +8,7 @@ import {
   notWorthText,
   thenText,
   worthSentence,
-  type WorthVerdict,
+  type WorthMerit,
 } from '../src/engine/offer-worth-text.ts'
 import {
   cardWorthBasis,
@@ -473,8 +473,8 @@ describe('the words', () => {
 
   test('no answer has a minus', () => {
     const spending = spendingAmounts(catalog)
-    const verdicts: WorthVerdict[] = ['keep', 'bonus', 'even', 'credits', 'not']
-    for (const verdict of verdicts)
+    const merits: WorthMerit[] = ['keep', 'bonus', 'even', 'credits', 'not']
+    for (const merit of merits)
       for (const n of [-900, -30, 0, 30])
         for (const against of [
           { kind: 'cards' },
@@ -483,12 +483,12 @@ describe('the words', () => {
         ] as const)
           expect(
             worthSentence({
-              verdict,
+              merit,
               name: 'Test Card',
               spending,
               against,
               // Only these two titles come without an amount ahead.
-              twoYears: verdict === 'credits' || verdict === 'not' ? n : 30,
+              twoYears: merit === 'credits' || merit === 'not' ? n : 30,
               yearOne: n,
               yearTwo: n,
               needed: 40,

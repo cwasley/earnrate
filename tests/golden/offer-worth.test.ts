@@ -454,7 +454,7 @@ describe('#67 is this card worth it for me', () => {
       expect(r.unlikely).toMatchObject([
         {
           cardId: 'not-available',
-          group: 'keep',
+          group: 'unlikely',
           plan: { twoYears: 90 },
           refused: { cardIds: ['capital-one-quicksilver'], from: null },
         },
@@ -566,7 +566,7 @@ describe('#67 is this card worth it for me', () => {
   )
 
   goldenTest(
-    "#67q a card closed after a recent bonus is apart when the bank won't open it again yet, with the month it could, and its page says so",
+    "#67q a card closed after a recent bonus is apart when the bank won't open it again yet, with the month it could, and its page leads with that",
     () => {
       const card = (id: string, note: string) =>
         made(id, {
@@ -602,16 +602,25 @@ describe('#67 is this card worth it for me', () => {
       expect(recent.unlikely).toMatchObject([
         {
           cardId: 'whole-card',
-          group: 'keep',
+          group: 'unlikely',
+          then: 'Then +$45 a year',
           refused: { cardIds: ['whole-card'], from: '2028-03' },
         },
       ])
       const line = "test likely won't open this card again before March 2028."
       const view = pageOf(from, wallet('2026-03'), 'whole-card')
-      expect(view).toMatchObject({ refusedLine: line, bonusLine: UNLIKELY })
-      expect(view.sentence.endsWith(` each year after. ${line}`)).toBe(true)
+      expect(view).toMatchObject({
+        verdict: 'unlikely',
+        title: 'Likely not eligible',
+        refusedLine: line,
+        amount: '+$90',
+        bonusLine: UNLIKELY,
+      })
+      expect(view.sentence).toMatch(/^Likely not eligible\. test likely/)
+      expect(view.sentence).toContain(`${line} If you spend`)
+      expect(view.sentence).not.toContain('Worth keeping')
       const other = pageOf(from, wallet('2026-03'), 'only-bonus')
-      expect(other.refusedLine).toBeNull()
+      expect(other).toMatchObject({ verdict: 'keep', refusedLine: null })
       expect(other.sentence.endsWith(UNLIKELY)).toBe(true)
 
       const over = next(wallet('2024-03'), '500-to-1000', FILTERS, from)

@@ -37,6 +37,7 @@ import {
   worthSentence,
   yearEndText,
   type WorthAgainst,
+  type WorthMerit,
   type WorthVerdict,
 } from './offer-worth-text.ts'
 import {
@@ -273,7 +274,9 @@ const feeLineOf = (years: Years[], few: () => FewFood | null) => {
 export type WorthOffer = Omit<OfferSummary, 'plan'> & {
   // At the middle amount, with the bonus only if the low one reaches it.
   plan: OfferPlan
-  group: 'keep' | 'bonus' | null // null: left out of the list
+  // `unlikely` whenever `refused` is set on a card worth a group; null: left
+  // out of the list.
+  group: 'keep' | 'bonus' | 'unlikely' | null
   bonusCounted: boolean
   bonusMonths: { from: number; to: number } | null
   // Why its bonus isn't counted, or how long the bonus takes.
@@ -281,7 +284,8 @@ export type WorthOffer = Omit<OfferSummary, 'plan'> & {
   // "With few groceries and restaurants, it may not cover its fee." Show it in
   // place of a `bonusLine` that only says how long, never as well.
   feeLine: string | null
-  // Set when the bank likely won't open the card for this person.
+  // Set when the bank likely won't open the card for this person. A bank
+  // that would open it and only rules out the bonus is `ineligible` alone.
   refused: CardRefusal | null
   then: string // "Then about even"
 }
@@ -292,8 +296,9 @@ export type WorthComparison = {
   // the bank likely won't give this person isn't counted in any of them.
   keep: WorthOffer[]
   bonus: WorthOffer[]
-  // Worth a group, but the bank likely won't open the card for this person
-  // (`refused` says why): shown last, never as the first pick.
+  // Worth a group, but the bank likely won't open the card for this person:
+  // shown last, under VERDICT_TITLES.unlikely, each led by `refused`, and
+  // never as the first pick.
   unlikely: WorthOffer[]
   leftOut: WorthOffer[]
   // Cards that need a membership the person hasn't given, valued for a member.
@@ -362,12 +367,14 @@ export function worthOffers(
     if (found === null) return []
     const { card, bonus, at } = found
     const plan = at('middle')
-    const group = groupOf(
+    const worth = groupOf(
       plan,
       () => [at('low'), at('top')],
       bonus.counted ? bonus.value : 0,
     )
     const refused = cardRefusal(catalog, who, o.cardId, today)
+    const group: WorthOffer['group'] =
+      worth !== null && refused !== null ? 'unlikely' : worth
     return [
       {
         ...o,
@@ -381,20 +388,21 @@ export function worthOffers(
             ? null
             : feeLineOf(LEVELS.map(at), () => fewFood(runs, card)),
         refused,
-        then: thenText(group === 'keep', plan.yearTwo),
+        then: thenText(worth === 'keep', plan.yearTwo),
       },
     ]
   }
   const all: WorthOffer[] = comparison.offers.flatMap((o) => worthOf(o))
   all.sort(worthOrder)
-  const likely = all.filter((o) => o.refused === null)
   const pick = (group: WorthOffer['group']) =>
-    likely.filter((o) => o.group === group)
+    all.filter((o) => o.group === group)
   const keep = pick('keep')
-  const best = likely.reduce<WorthOffer | null>(
-    (a, b) => (a === null || b.plan.yearTwo > a.plan.yearTwo ? b : a),
-    null,
-  )
+  const best = all
+    .filter((o) => o.refused === null)
+    .reduce<WorthOffer | null>(
+      (a, b) => (a === null || b.plan.yearTwo > a.plan.yearTwo ? b : a),
+      null,
+    )
   // Whether its yearly amount stays at zero or above across the range.
   const holds = (o: WorthOffer) => {
     const at = plansFor(o)?.at
@@ -411,8 +419,8 @@ export function worthOffers(
     against,
     keep,
     bonus: pick('bonus'),
-    unlikely: all.filter((o) => o.refused !== null && o.group !== null),
-    leftOut: all.filter((o) => o.group === null),
+    unlikely: pick('unlikely'),
+    leftOut: pick(null),
     membersOnly: comparison.membersOnly
       .flatMap((o) => worthOf(o))
       .sort(worthOrder),
@@ -615,7 +623,8 @@ export type CardWorthView = {
   // "With few groceries and restaurants, it may not cover its fee." Already in
   // `detail` and `sentence`, in place of a note.
   feeLine: string | null
-  // "Chase likely won't open this card again before March 2028."
+  // "Chase likely won't open this card again before March 2028." Set with the
+  // `unlikely` verdict and no other: show it first, right under the title.
   refusedLine: string | null
   credits: {
     summary: string // "3 of 11 · $900/yr"
@@ -655,7 +664,7 @@ export function cardWorthView(
   const now = withCredits(chosen)
   const { yearOne, yearTwo, twoYears } = now.middle
   const counted = b.bonus?.counted === true ? b.bonus.value : 0
-  const verdict: WorthVerdict =
+  const merit: WorthMerit =
     groupOf(now.middle, () => [now.low, now.top], counted) ??
     (isAhead(twoYears)
       ? 'even'
@@ -665,14 +674,12 @@ export function cardWorthView(
   // Two years' worth, since a night or a credit that ends isn't the same both
   // years. Half a dollar under the line still rounds up to it (isAhead).
   const needed =
-    verdict === 'credits'
-      ? Math.ceil(ABOUT_EVEN_DOLLARS - 0.5 - twoYears)
-      : null
+    merit === 'credits' ? Math.ceil(ABOUT_EVEN_DOLLARS - 0.5 - twoYears) : null
   // The end of the range, if any, where the amount shown doesn't hold.
   const end: RangeLevel = now.top.twoYears < now.low.twoYears ? 'top' : 'low'
   const after: RangeLevel = now.top.yearTwo < now.low.yearTwo ? 'top' : 'low'
   const evenDetail =
-    verdict !== 'even'
+    merit !== 'even'
       ? null
       : !isAhead(now[end].twoYears)
         ? rangeEndText(b.spending[end].monthly, now[end].twoYears)
@@ -681,8 +688,8 @@ export function cardWorthView(
           : null
   const { few } = b
   const feeLine =
-    verdict === 'credits' ||
-    verdict === 'not' ||
+    merit === 'credits' ||
+    merit === 'not' ||
     evenDetail !== null ||
     b.refused !== null ||
     few === null
@@ -708,17 +715,16 @@ export function cardWorthView(
     },
     { kind: 'credits', label: 'Credits', value: now.credits },
   ]
+  const verdict = b.refused === null ? merit : 'unlikely'
   return {
     verdict,
     title: VERDICT_TITLES[verdict],
     amount:
-      verdict === 'credits' || verdict === 'not'
-        ? null
-        : signedDollars(twoYears),
+      merit === 'credits' || merit === 'not' ? null : signedDollars(twoYears),
     detail:
       needed !== null
         ? creditsNeededText(needed, chosen.length > 0)
-        : verdict === 'not'
+        : merit === 'not'
           ? notWorthText(twoYears)
           : (evenDetail ?? feeLine),
     twoYears: total,
@@ -753,7 +759,7 @@ export function cardWorthView(
             })),
           },
     sentence: worthSentence({
-      verdict,
+      merit,
       name: b.name,
       spending: b.spending,
       against: b.against,

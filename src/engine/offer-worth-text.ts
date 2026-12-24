@@ -9,7 +9,11 @@ import {
 } from './spending-range.ts'
 import { listed, pct, wholeDollars } from './text.ts'
 
-export type WorthVerdict = 'keep' | 'bonus' | 'even' | 'credits' | 'not'
+// What a card is worth to someone who gets it.
+export type WorthMerit = 'keep' | 'bonus' | 'even' | 'credits' | 'not'
+// `unlikely`: the bank likely won't open it for this person, whatever it's
+// worth.
+export type WorthVerdict = WorthMerit | 'unlikely'
 
 // What a card is counted next to: the person's cards, a no-fee card at
 // `fee_baseline`'s rate, or no card at all.
@@ -24,6 +28,7 @@ export const VERDICT_TITLES: Record<WorthVerdict, string> = {
   even: 'About even',
   credits: 'Only if you use its credits',
   not: 'Not worth it for you',
+  unlikely: 'Likely not eligible',
 }
 
 export const WORTH_TITLE = 'Is it worth it for you?'
@@ -187,7 +192,7 @@ const inYear = (n: number, when: string) =>
 
 // The answer in words, for chats and the command line.
 export function worthSentence(p: {
-  verdict: WorthVerdict
+  merit: WorthMerit
   name: string // "Amex Blue Cash Preferred"
   spending: SpendingSummary
   against: WorthAgainst
@@ -199,20 +204,20 @@ export function worthSentence(p: {
   // Where the amount doesn't hold, or fewFoodText.
   detail: string | null
   bonusUnlikely: boolean
-  refused: string | null // the bank likely won't open the card at all
+  // The bank likely won't open the card at all: said first, as the verdict.
+  refused: string | null
 }): string {
-  const last =
-    p.refused !== null
-      ? ` ${p.refused}`
-      : p.bonusUnlikely
-        ? ` ${BONUS_UNLIKELY}`
-        : ''
-  const lead = `${VERDICT_TITLES[p.verdict]}. ${spendingLead(p.spending)}, `
+  const last = p.refused === null && p.bonusUnlikely ? ` ${BONUS_UNLIKELY}` : ''
+  const lead = `${
+    p.refused === null
+      ? `${VERDICT_TITLES[p.merit]}.`
+      : `${VERDICT_TITLES.unlikely}. ${p.refused}`
+  } ${spendingLead(p.spending)}, `
   const beside = againstText(p.against)
   const next = beside === null ? '' : ` ${beside}`
-  if (p.verdict === 'credits')
+  if (p.merit === 'credits')
     return `${lead}the ${p.name} pays off${next} only if you'd use about ${wholeDollars(p.needed ?? 0)} ${p.ticked ? 'more ' : ''}of its credits over two years.${last}`
-  if (p.verdict === 'not')
+  if (p.merit === 'not')
     return `${lead}the ${p.name} ${
       Math.round(p.twoYears) < 0
         ? `comes out about ${wholeDollars(-p.twoYears)} short${next} over two years`
