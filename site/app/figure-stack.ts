@@ -1,7 +1,8 @@
 // A row's figure ("Costs $1,790/2 yrs") stays on one line beside the card's
 // name, and the name wraps between words. Where that would squeeze the name
 // past three lines, the row gets `data-stack` and app.css puts the figure
-// under the name instead.
+// under the name instead, as it does where the figure would wrap the card's
+// pills.
 
 import { lineCount, MAX_NAME_LINES } from './name-lines.ts'
 
@@ -50,10 +51,27 @@ function rowParts(row: HTMLElement) {
   return { name, text, font: strong, figure, lines: MAX_NAME_LINES }
 }
 
+// How wide a name's pills (CardPills.tsx) are on one line, 0 without any.
+function pillsWidth(name: HTMLElement): number {
+  const list = name.querySelector<HTMLElement>(':scope > .card-pills')
+  const pills = list?.querySelectorAll<HTMLElement>('.card-pill')
+  const first = pills?.[0]
+  const measure = first ? measurer(first) : null
+  if (!list || !pills || !first || !measure) return 0
+  const style = getComputedStyle(first)
+  const sides = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+  const gap = parseFloat(getComputedStyle(list).columnGap) || 0
+  return [...pills].reduce(
+    (sum, p) => sum + measure(p.textContent) + sides + gap,
+    -gap,
+  )
+}
+
 // Whether the row's figure goes under its name: when the name would take
-// more lines beside it than it may, or a word of the name wouldn't fit. The
-// room beside the figure is worked out from the name's left edge, the same
-// in either layout, so a row never flips back and forth.
+// more lines beside it than it may, a word of the name wouldn't fit, or the
+// card's pills would wrap. The room beside the figure is worked out from the
+// name's left edge, the same in either layout, so a row never flips back and
+// forth.
 function stacks(row: HTMLElement): boolean {
   const parts = rowParts(row)
   if (!parts) return false
@@ -71,6 +89,7 @@ function stacks(row: HTMLElement): boolean {
   const words = parts.text.split(/\s+/).filter((w) => w !== '')
   return (
     words.some((w) => measure(w) > beside) ||
+    pillsWidth(name) > beside ||
     lineCount(words, beside, measure) > parts.lines
   )
 }

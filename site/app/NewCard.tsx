@@ -1,7 +1,7 @@
 import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
-import { placedAmong } from '../../src/engine/memberships.ts'
+import { membershipText, placedAmong } from '../../src/engine/memberships.ts'
 import {
   cardWorthBasis,
   cardWorthView,
@@ -45,7 +45,6 @@ import {
 import {
   HOW_RANKED,
   offerAsOfText,
-  shortFeeText,
   showMoreText,
   signedDollars,
   SKIP_ISSUERS,
@@ -57,11 +56,11 @@ import type { Wallet } from '../../src/schema/wallet.ts'
 import { followingOwnLink } from './add-from-link.ts'
 import { CardArt } from './CardArt.tsx'
 import { CardText, MEMBER_CARDS } from './CardLink.tsx'
+import { CardPills } from './CardPills.tsx'
 import { MonthAskField } from './MonthAsk.tsx'
 import type { Additions } from './find/steps.ts'
 import {
   cards,
-  feeLabel,
   issuerName,
   issuers,
   membershipName,
@@ -218,7 +217,6 @@ function OfferRow({
   locked: boolean
   onChange: (op: LocalOp) => void
 }) {
-  const card = cards.get(o.cardId)
   const terms = offerShortTerms(o, currencyName(catalog, o.currency))
   // A card the bank likely won't open has no place in the ranking.
   const rank = o.refused === null ? place : null
@@ -236,6 +234,7 @@ function OfferRow({
         <CardArt id={o.cardId} />
         <span class="result-name">
           <strong>{shortName(o.cardId)}</strong>
+          <CardPills id={o.cardId} />
         </span>
         <span class="rate" data-cost={costMark(o.plan.twoYears)}>
           {signedDollars(o.plan.twoYears)}
@@ -247,7 +246,6 @@ function OfferRow({
       <p>{[`${terms}.`, ...offerLines(o)].join(' ')}</p>
       <p class="worth-after">
         <strong>{o.then}</strong>
-        {card ? ` · ${shortFeeText(card)}` : ''}
       </p>
       {o.eligibilityNote ? (
         <p class="muted">
@@ -333,9 +331,9 @@ function FocusCard({
           <CardArt id={cardId} />
           <span class="result-name">
             <strong>{shortName(cardId)}</strong>
+            <CardPills id={cardId} />
             <span class="muted">
-              {view === null ? '' : `${view.title} · `}
-              {feeLabel(cardId, { membership: false })}
+              {view === null ? 'Annual fee not on file' : view.title}
             </span>
           </span>
           {view === null || view.amount === null ? null : (
@@ -404,7 +402,7 @@ function Yearly({
         <CardArt id={a.cardId} />
         <span class="result-name">
           <strong>{shortName(a.cardId)}</strong>
-          <span class="muted">{feeLabel(a.cardId)}</span>
+          <CardPills id={a.cardId} />
         </span>
         <span class="rate" data-cost={costMark(a.gain)}>
           {signedDollars(a.gain)}
@@ -412,7 +410,11 @@ function Yearly({
         </span>
       </button>
       {open === a.cardId ? (
-        <p class="muted">{beforeFeeText(a.extraRewards)}</p>
+        <p class="muted">
+          {[beforeFeeText(a.extraRewards), ...membershipNeeded(a.cardId)].join(
+            ' ',
+          )}
+        </p>
       ) : null}
       {open === a.cardId ? <AdditionCredits addition={a} /> : null}
       {open === a.cardId ? <AddLinks cardId={a.cardId} /> : null}
@@ -461,6 +463,12 @@ function Yearly({
       ) : null}
     </>
   )
+}
+
+// The membership's price, which the pill under the card's name leaves out.
+const membershipNeeded = (cardId: string) => {
+  const id = cards.get(cardId)?.requires_membership
+  return id === undefined ? [] : [`Needs ${membershipText(catalog, id)}.`]
 }
 
 // `fee`: dollars a year, where the amount shown counts it.
