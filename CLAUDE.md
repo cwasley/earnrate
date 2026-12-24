@@ -47,7 +47,7 @@ Each area's rules sit in a `CLAUDE.md` in its folder, which Claude Code loads wh
 
 ## Releasing
 
-The steps are in `scripts/CLAUDE.md` (Releasing): `yarn check:no-minus`, the version in four files, a GitHub release that stages the npm package for Collin's 2FA approval, the registry workflow, then `yarn deploy remote`. Nothing is live until he approves. A data release (any change under `data/`) also needs the site, the hosted server and the pass signer redeployed: see `data/CLAUDE.md`.
+The steps are in `scripts/CLAUDE.md` (Releasing): `yarn check:no-minus`, the version in four files, the commit's Mac bundle run green, a GitHub release that stages the npm package for Collin's 2FA approval, the registry workflow, then `yarn deploy remote`. Nothing is live until he approves. A data release (any change under `data/`) also needs the site, the hosted server and the pass signer redeployed: see `data/CLAUDE.md`.
 
 ## Working agreement
 
