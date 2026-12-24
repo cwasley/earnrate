@@ -6,9 +6,8 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { TaxPayments } from '../schema/tax-payments.ts'
 import { bonusMerchantQualifies } from './bonus.ts'
 import {
-  dollarsAndCents,
-  LOCAL_TAX_ASSUMPTION,
-  pct,
+  billerFeeText,
+  cardFeeWarning,
   roundCents,
   taxFeeAssumption,
   taxFeeText,
@@ -60,11 +59,32 @@ const TAXES = 'government.taxes'
 export const isTaxPayment = (category: string) =>
   category === TAXES || category.startsWith(`${TAXES}.`)
 
-// Words for a tax no IRS processor collects. Any other tax is taken as
-// federal, the only kind whose card fees are on file.
-const NOT_FEDERAL = /\b(state|city|county|property|real estate)\b/i
+type Payment = Pick<MerchantResolution, 'category' | 'input'>
 
-export const isLocalTax = (input: string) => NOT_FEDERAL.test(input)
+const NOT_FEDERAL = /\b(?:state|city|county|local|property|real estate)\b/i
+const FEDERAL = /\b(?:irs|federal|1040)\b/i
+const ANY_TAX =
+  /^(?:\W*\b(?:my|the|government|income|estimated|quarterly|back|tax(?:e?s)?|payments?|bills?)\b)+\W*$/i
+
+// A tax the IRS's processors collect, the only kind whose card fees are on
+// file. Plain "taxes" are taken as federal, which the answer says. Any other
+// name is a tax office of its own ("Franchise Tax Board", said to be taxes).
+export const isFederalTax = ({ category, input }: Payment) =>
+  isTaxPayment(category) &&
+  !NOT_FEDERAL.test(input) &&
+  (FEDERAL.test(input) || ANY_TAX.test(input))
+
+export const isOtherTax = (payment: Payment) =>
+  isTaxPayment(payment.category) && !isFederalTax(payment)
+
+// The warning where a biller may add a card fee that isn't on file.
+export const unknownFeeText = (
+  catalog: Catalog,
+  payment: Payment,
+): string | null =>
+  isOtherTax(payment)
+    ? cardFeeWarning('Tax offices')
+    : billerFeeText(catalog, payment.category)
 
 // The IRS processors are in the U.S., so a tax payment made from abroad
 // charges no foreign transaction fee.
@@ -85,24 +105,22 @@ export type TaxFeeLines = {
 }
 export type TaxNet = { headline: string; note: string }
 
-// For a tax payment: the line that says what the answer's card nets after
-// the lowest fee an IRS processor charges it, and the assumption behind it.
-// A business card is counted at the commercial card fee, as the taxes page
-// counts business offers. `gain` is what the card brings in on `amount`;
+// For a federal tax payment: the line that says what the answer's card nets
+// after the lowest fee an IRS processor charges it, and the assumption behind
+// it. A business card is counted at the commercial card fee, as the taxes
+// page counts business offers. `gain` is what the card brings in on `amount`;
 // without both, the line is in percent. Null for any other purchase, and
-// where the fees aren't bundled. A state's or county's own fee isn't on file,
-// so its lines give the same figure as an example, never as the fee.
+// where the fees aren't bundled.
 export function taxFeeLines(
   catalog: Catalog,
-  { category, input }: Pick<MerchantResolution, 'category' | 'input'>,
+  payment: Payment,
   card: { id: string; name: string; business: boolean; returnPct: number },
   amount: number | null,
   gain: number | null,
   forBonus = false,
 ): TaxFeeLines | null {
   const tax = catalog.taxPayments
-  if (!tax || !isTaxPayment(category)) return null
-  const local = isLocalTax(input)
+  if (!tax || !isFederalTax(payment)) return null
   const kind: CardKind = card.business ? 'commercial_card' : 'credit_card'
   const paid =
     amount === null || gain === null ? null : cheapestFee(tax, amount, kind)
@@ -116,15 +134,13 @@ export function taxFeeLines(
     paid !== null && gain !== null
       ? roundCents(gain - paid.fee)
       : card.returnPct - percent
-  const minimumPaid = paid !== null && paid.fee <= minimum
-  const charged = minimumPaid ? dollarsAndCents(paid.fee) : pct(percent)
   const text = (figure: boolean) =>
     taxFeeText({
       card: card.name,
       business: card.business,
       percent,
       fee: paid?.fee ?? null,
-      minimum: minimumPaid,
+      minimum: paid !== null && paid.fee <= minimum,
       net,
       // Nothing to say of a bonus the payment is already for, or on a card
       // whose terms leave taxes out.
@@ -133,18 +149,14 @@ export function taxFeeLines(
         card.returnPct > 0 &&
         bonusMerchantQualifies(catalog, card.id, {
           merchantId: null,
-          category,
+          category: payment.category,
         }),
       figure,
-      local,
     })
   return {
     note: text(true),
-    net: {
-      headline: taxNetText(net, paid !== null, local ? charged : null),
-      note: text(false),
-    },
-    assumption: local ? LOCAL_TAX_ASSUMPTION : taxFeeAssumption(processor.name),
+    net: { headline: taxNetText(net, paid !== null), note: text(false) },
+    assumption: taxFeeAssumption(processor.name),
   }
 }
 

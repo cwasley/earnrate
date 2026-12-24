@@ -52,7 +52,6 @@ import {
   amountUnknownText,
   capitalize,
   autoPayText,
-  billerFeeText,
   cashLikeNote,
   bookedAsText,
   bookedDirectText,
@@ -107,7 +106,13 @@ import {
 } from './travel-sites.ts'
 import { termQuote } from './gift-cards.ts'
 import { supportingQuote } from './quotes.ts'
-import { taxFeeLines, taxPaidAtHome, type TaxNet } from './tax-payments.ts'
+import {
+  isOtherTax,
+  taxFeeLines,
+  taxPaidAtHome,
+  unknownFeeText,
+  type TaxNet,
+} from './tax-payments.ts'
 
 export type CardFilters = {
   kind: 'any' | 'cash' | 'points'
@@ -244,7 +249,7 @@ export type Exploration = {
   filtered: boolean
   merchant: MerchantResolution
   categoryNote: string | null
-  // A tax payment's headline for a pick and its note without the figure,
+  // A federal tax's headline for a pick and its note without the figure,
   // for a surface that shows the first card as a pick; `categoryNote` keeps
   // the figure for a ranking alone.
   taxNet: TaxNet | null
@@ -730,7 +735,10 @@ export function exploreCards(
     merchant,
     filtered: narrowsCards(options.filters),
     categoryNote:
-      taxFee?.note ?? categoryNote(catalog, merchant.category, open),
+      taxFee?.note ??
+      (isOtherTax(merchant)
+        ? null
+        : categoryNote(catalog, merchant.category, open)),
     taxNet: taxFee?.net ?? null,
     credits: creditPicks(catalog, merchant, open, query.date, purchase.country),
     perks: storePerks(catalog, merchant, open, query.date),
@@ -1216,7 +1224,7 @@ function exploreWarnings(
   if (merchant.source === 'none') {
     warnings.push(unknownStoreExploreWarning(merchant.input))
   }
-  const billerFee = billerFeeText(catalog, merchant.category)
+  const billerFee = unknownFeeText(catalog, merchant)
   if (billerFee !== null) warnings.push(billerFee)
   const cashNote = cashLikeNote(catalog, merchant)
   if (cashNote !== null) warnings.push(cashNote)

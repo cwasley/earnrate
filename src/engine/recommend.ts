@@ -91,7 +91,6 @@ import {
   balanceTradeText,
   bareRate,
   autoPayText,
-  billerFeeText,
   cashLikeNote,
   earnsNothingText,
   lowerFirst,
@@ -185,7 +184,14 @@ import {
   unpooledNotes,
   type PurchaseValuation,
 } from './valuation.ts'
-import { isTaxPayment, taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
+import {
+  isFederalTax,
+  isOtherTax,
+  isTaxPayment,
+  taxFeeLines,
+  taxPaidAtHome,
+  unknownFeeText,
+} from './tax-payments.ts'
 import {
   assumedBooking,
   bookedThroughAssumptions,
@@ -2028,7 +2034,7 @@ export function recommend(
       `"${merchant.input}" isn't in earnrate's store list, so its category is Claude's guess (${merchant.inference.model}${saved}). Check how it codes on your statement.`,
     )
   }
-  const billerFee = billerFeeText(catalog, merchant.category)
+  const billerFee = unknownFeeText(catalog, merchant)
   if (billerFee !== null) warnings.push(billerFee)
   const cashNote = cashLikeNote(catalog, merchant)
   if (cashNote !== null) warnings.push(cashNote)
@@ -2374,7 +2380,7 @@ export function recommend(
         (e.valuation.onlyAt !== null && e.effectiveReturnPct <= EPSILON),
     )
   const termsOut = saidTerms(catalog, merchant)
-  // No card earns anything: none is the pick. A tax payment's answer is its
+  // No card earns anything: none is the pick. A federal tax's answer is its
   // fee, an unknown store's kind may yet earn (unless the cards' terms leave
   // the gift card itself out), and a purchase that counts toward an open
   // welcome bonus is worth making on that card.
@@ -2386,7 +2392,7 @@ export function recommend(
       (!leader &&
         !open &&
         !creditEntry &&
-        !isTaxPayment(merchant.category) &&
+        !isFederalTax(merchant) &&
         (merchant.source !== 'none' ||
           entries.every((e) => termsOut?.nothing.has(e.card.id))) &&
         entries.every(earnsNothing)))
@@ -2578,11 +2584,13 @@ export function recommend(
     ...[activateFirst, pickFirst].flatMap((l) => (l ? [l.text] : [])),
   )
 
-  const note = categoryNote(
-    catalog,
-    merchant.category,
-    entries.map((entry) => entry.card),
-  )
+  const note = isOtherTax(merchant)
+    ? null
+    : categoryNote(
+        catalog,
+        merchant.category,
+        entries.map((entry) => entry.card),
+      )
   const taxFee =
     chosen && top
       ? taxFeeLines(

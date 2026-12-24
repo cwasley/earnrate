@@ -5,13 +5,18 @@ import {
   ALL_PERSONAL_CARDS,
   exploreCards,
   membersOnlyLines,
+  shownCategoryNote,
 } from '../../src/engine/explore.ts'
 import { termQuote } from '../../src/engine/gift-cards.ts'
 import { recommend } from '../../src/engine/recommend.ts'
 import { bookPurchase } from '../../src/engine/record.ts'
+import { NONE_EARN } from '../../src/engine/text.ts'
 import { formatRecommendation } from '../../src/format/recommendation.ts'
 import { analyzeStatement } from '../../src/import/analyze.ts'
-import { resolvePlace } from '../../src/merchants/resolve.ts'
+import {
+  resolvePlace,
+  withCallerCategory,
+} from '../../src/merchants/resolve.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
 import { purchase, TODAY } from './fixtures.ts'
 
@@ -194,6 +199,9 @@ describe('taxes where the bank leaves them out', () => {
     expect(a.taxNet?.headline).toBe('Nets about $2.50 after the IRS fee')
   })
 
+  const TAX_OFFICES =
+    'Tax offices may charge a fee to pay by card, and it can be more than the card earns.'
+
   test.each([
     'state income tax',
     'State taxes',
@@ -201,34 +209,71 @@ describe('taxes where the bank leaves them out', () => {
     'real estate taxes',
     'city tax',
     'county taxes',
-  ])("%s never calls the card fee the IRS's", (typed) => {
-    const a = answer(typed, [DOUBLE], 1000)
-    expect(a.taxNet).toEqual({
-      headline: 'Nets about $2.50 if the card fee is 1.75%',
-      note: 'After a 1.75% card fee ($17.50), Citi Double Cash comes out ahead. Your tax office sets its own fee.',
-    })
-    expect(a.assumptions).toContain(
-      "Assumes the lowest IRS card fee, since earnrate doesn't have your tax office's.",
-    )
-    expect(a.assumptions.join(' ')).not.toContain('federal')
-    expect(answer(typed, [DOUBLE], null).taxNet).toEqual({
-      headline: 'Nets about 0.25% if the card fee is 1.75%',
-      note: 'After a 1.75% card fee, Citi Double Cash comes out ahead. Your tax office sets its own fee.',
-    })
-    expect(answer(typed, [DOUBLE], 100).taxNet).toEqual({
-      headline: 'Costs about $0.50 if the card fee is $2.50',
-      note: 'After a $2.50 card fee, Citi Double Cash costs more than it earns. It can still make sense when it gets you to a welcome bonus. Your tax office sets its own fee.',
-    })
-    expect(
-      answer(typed, ['chase-ink-business-unlimited'], 1000).taxNet?.note,
-    ).toContain('After a 2.89% fee for business cards ($28.90), Ink Business')
+    'local taxes',
+    'pay my local taxes',
+    'local income tax',
+  ])('%s gives the rate and a fee warning, never a net figure', (typed) => {
+    for (const [card, pct] of [
+      [DOUBLE, 2],
+      ['chase-sapphire-preferred', 1],
+      ['chase-ink-business-unlimited', 1.5],
+    ] as const)
+      for (const amount of [null, 100, 1000]) {
+        const a = answer(typed, [card], amount)
+        expect(a.decision).toMatchObject({
+          cardId: card,
+          effectiveReturnPct: pct,
+        })
+        expect(a.taxNet).toBeNull()
+        expect(a.categoryNote).toBeNull()
+        expect(a.warnings).toEqual([TAX_OFFICES])
+        expect(a.assumptions.join(' ')).not.toMatch(/IRS|federal|1\.75|2\.89/)
+      }
     const all = exploreCards(
       catalog,
       { ...purchase(typed, { amount: 1000 }), category: null, payment: null },
       { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
       resolvePlace(catalog, typed, null),
     )
-    expect(all.categoryNote).not.toContain('IRS')
+    expect(all.taxNet).toBeNull()
+    expect(shownCategoryNote(catalog, all, all.ranked)).toBeNull()
+    expect(all.warnings).toEqual([TAX_OFFICES])
+    expect(all.assumptions.join(' ')).not.toMatch(/IRS|federal/)
+  })
+
+  test("a state's tax no card earns on has no pick, as at the DMV", () => {
+    for (const typed of ['state income tax', 'California DMV']) {
+      const a = answer(typed, ['robinhood-gold-card'], 1000)
+      expect(a.decision).toBeNull()
+      expect(a.noneSpendable).toBe(NONE_EARN)
+      expect(a.warnings).toHaveLength(1)
+    }
+    expect(answer('irs', ['robinhood-gold-card'], 1000).taxNet?.headline).toBe(
+      'Costs about $17.50 after the IRS fee',
+    )
+  })
+
+  test.each([
+    ['Franchise Tax Board', false],
+    ['dmv', false],
+    ['California estimated taxes', false],
+    ['IRS Form 1040', true],
+    ['my quarterly estimated tax payment', true],
+  ])('%s said to be a tax has the IRS fee: %s', (typed, federal) => {
+    const a = recommend(
+      catalog,
+      WalletSchema.parse({ cards: [{ id: DOUBLE }] }),
+      purchase(typed, { amount: 1000 }),
+      withCallerCategory(
+        resolvePlace(catalog, typed, null),
+        'government.taxes',
+        catalog,
+      ),
+    )
+    expect(a.taxNet?.headline ?? null).toBe(
+      federal ? 'Nets about $2.50 after the IRS fee' : null,
+    )
+    expect(a.warnings.includes(TAX_OFFICES)).toBe(!federal)
   })
 
   test.each(['irs', 'taxes', 'federal taxes', 'income tax', 'estimated tax'])(

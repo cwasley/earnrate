@@ -161,11 +161,11 @@ export type Recommendation = {
     confidence: Confidence
   } | null
   merchant: MerchantResolution
-  // The category's note, or for a tax payment what the pick nets after the
+  // The category's note, or for a federal tax what the pick nets after the
   // lowest IRS processor fee. Every surface shows it with the pick, before
   // the ranking; with no ranking (rent) it's the whole answer.
   categoryNote: string | null
-  // A tax payment's headline in the pick's figure's place ("Nets about
+  // A federal tax's headline in the pick's figure's place ("Nets about
   // $12.50 after the IRS fee"), and its note without the figure: then
   // `categoryNote` is that note.
   taxNet: TaxNet | null

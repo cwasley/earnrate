@@ -9,7 +9,7 @@ import {
   type AssessedRecommendation,
   type SettlementCondition,
 } from './settled.ts'
-import { isTaxPayment, type TaxNet } from './tax-payments.ts'
+import { isFederalTax, type TaxNet } from './tax-payments.ts'
 import { exactNum, roundCents } from './text.ts'
 import type { Confidence, RankedCard, Recommendation } from './types.ts'
 import type { WhoPaysBill, WhoPaysRow } from './who-pays.ts'
@@ -333,7 +333,7 @@ export function comparisonConditions(
         comparePicks(upper, lower, amount).outcome !== 'either'
   }
   const personal = personalException(catalog, bill, sides, a, b)
-  const tax = isTaxPayment(bill.merchant.category)
+  const tax = isFederalTax(bill.merchant)
   // A cap is taken to have room unless tracked spending says otherwise, and
   // another point value only adds a note, so neither holds the verdict back.
   const ready = (row: WhoPaysRow) =>
