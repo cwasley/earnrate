@@ -56,6 +56,30 @@ export function weeklySources(raw: Catalog): {
         evidence,
       })
   }
+  const terms = catalog.purchaseTerms
+  fromQuotes('purchase-terms', [
+    ...(terms?.cash_like.terms ?? []).flatMap((t) =>
+      t.evidence.map(({ kinds, ...e }) => ({
+        ...e,
+        rule: `${t.card}.${kinds.join('+')}`,
+      })),
+    ),
+    ...(terms?.bonus_leaves_out ?? []).flatMap((t) =>
+      t.evidence.map((e) => ({ ...e, rule: `${t.card}.welcome_offer` })),
+    ),
+    ...(terms?.credits_without_gift_cards ?? []).flatMap((t) =>
+      t.evidence.map((e) => ({
+        ...e,
+        rule: `${t.card}.${t.credits.join('+')}`,
+      })),
+    ),
+    ...(terms?.milestones_without_gift_cards ?? []).flatMap((t) =>
+      t.evidence.map((e) => ({
+        ...e,
+        rule: `${t.card}.${t.milestones.join('+')}`,
+      })),
+    ),
+  ])
   fromQuotes('country-currencies', catalog.countryCurrencies?.evidence ?? [])
   fromQuotes(
     'ports',
@@ -162,7 +186,11 @@ function references(file: string, data: unknown): Reference[] {
     }
     if (value === null || typeof value !== 'object') return
     const record = value as Record<string, unknown>
-    const card = typeof record.card === 'string' ? record.card : owner
+    // purchase-terms.yaml is a source of its own, not its cards'.
+    const card =
+      typeof record.card === 'string' && file !== 'purchase-terms.yaml'
+        ? record.card
+        : owner
     for (const [key, item] of Object.entries(record)) {
       const next = [...fields, key]
       if (['source_urls', 'source_url', 'sources', 'source'].includes(key)) {

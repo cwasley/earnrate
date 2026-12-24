@@ -185,7 +185,8 @@ function rootMap(text: string) {
 }
 
 // A wallet with no cards yet, for memberships or point values saved first.
-export const EMPTY_WALLET_TEXT = `${NEW_WALLET}version: ${String(WALLET_VERSION)}\ncards: []\n`
+const EMPTY_WALLET_BODY = `version: ${String(WALLET_VERSION)}\ncards: []\n`
+export const EMPTY_WALLET_TEXT = `${NEW_WALLET}${EMPTY_WALLET_BODY}`
 
 function findCard(text: string, cardId: string) {
   const { cards } = cardsSeq(text)
@@ -667,6 +668,10 @@ export async function readWalletText(
   const read = await readText(file)
   const text = read === null || read.trim() === '' ? null : read
   if (text === null) return { text, wallet: null }
+  // Only comments: they stay, over a wallet with no cards yet.
+  const doc = parseDocument(text)
+  if (doc.errors.length === 0 && doc.contents === null)
+    return { text: `${text.trimEnd()}\n${EMPTY_WALLET_BODY}`, wallet: null }
   try {
     return { text, wallet: parseWalletText(text) }
   } catch (e) {

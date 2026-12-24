@@ -21,6 +21,7 @@ import {
   tracksUse,
   type CreditState,
 } from './credits.ts'
+import { milestoneCounts } from './gift-cards.ts'
 import { milestoneProgress } from './milestones.ts'
 import type { Period } from './periods.ts'
 import { roundCents, shortCardName } from './text.ts'
@@ -192,18 +193,21 @@ export type MilestoneBooking = {
   started: boolean // nothing was tracked toward it before this purchase
 }
 
-// Every purchase on a card counts toward each of its spend milestones. None
-// for a cardmember-year milestone on a card with no anniversary.
+// Every purchase on a card counts toward each of its spend milestones, but
+// what the bank's terms leave out. None for a cardmember-year milestone on a
+// card with no anniversary.
 function milestoneBookings(
   catalog: Catalog,
   wallet: Wallet,
   purchase: RecordedPurchase,
+  merchant: MerchantResolution,
 ): MilestoneBooking[] {
   const held = wallet.cards.find((c) => c.id === purchase.cardId)
   const card = catalog.cards.find((c) => c.id === purchase.cardId)
   if (!held || !card) return []
   return milestoneProgress(card, held, purchase.date).flatMap((p) =>
-    p.period === null
+    p.period === null ||
+    !milestoneCounts(catalog, merchant, card.id, p.milestone.id)
       ? []
       : [
           {
@@ -434,7 +438,9 @@ export function bookPurchase(
   const bonus =
     charged.amount > 0 ? bonusBooking(catalog, wallet, charged, merchant) : null
   const allMilestones =
-    charged.amount > 0 ? milestoneBookings(catalog, wallet, charged) : []
+    charged.amount > 0
+      ? milestoneBookings(catalog, wallet, charged, merchant)
+      : []
   const heldOf = (id: string) => wallet.cards.find((c) => c.id === id)
   const capStored =
     anyCap === null

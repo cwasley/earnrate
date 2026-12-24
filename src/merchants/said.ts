@@ -301,6 +301,79 @@ function thingAt(
   return found
 }
 
+// A payment many banks don't count as a purchase, typed by itself or with
+// what it's for: "venmo", "venmo to my landlord", "lottery tickets". With
+// anything else after the name it's another business. A store found in the
+// same words doesn't change what's paid: "espn bet", "usps money order".
+function cashLike(
+  catalog: Catalog,
+  found: MerchantResolution,
+  typed: string,
+): MerchantResolution | null {
+  const terms = catalog.purchaseTerms?.cash_like
+  if (!terms || (found.source !== 'none' && found.merchantId === null))
+    return null
+  const whole = typed.replace(NEARBY, '')
+  const text = whole.replace(LEAD, '').replace(/^(\S+)\.com\b/, '$1')
+  const isStore = knownStore(catalog, typed, true) !== null
+  // Whether only words that leave the name's meaning follow it.
+  const follows = (rest: string, place: boolean) => {
+    const next = rest.split(' ').find((w) => !terms.after.includes(w))
+    return (
+      rest === '' ||
+      next === undefined ||
+      (place && /^(?:to|for|from|at|on|in|via|through)$/.test(next))
+    )
+  }
+  for (const kind of terms.kinds) {
+    const said = {
+      category: 'other',
+      confidence: 'low' as const,
+      cashLike: {
+        kind: kind.id,
+        what: kind.what,
+        ...(kind.plural && { plural: kind.plural }),
+      },
+    }
+    if (found.merchantId !== null && kind.stores.includes(found.merchantId))
+      return { ...found, ...said }
+    if (isStore) continue
+    const name = kind.names.find((n) => {
+      const key = normalizeMerchantName(n)
+      const sold = kind.at_stores.includes(n)
+      if (` ${text} `.startsWith(` ${key} `))
+        return follows(
+          text.slice(key.length).trim(),
+          found.merchantId === null || sold,
+        )
+      const at = sold ? ` ${whole} `.indexOf(` ${key} `) : -1
+      return (
+        at > 0 &&
+        follows(whole.slice(at + key.length).trim(), false) &&
+        storeFirst(catalog, whole.slice(0, at).trim())?.rest === ''
+      )
+    })
+    if (name !== undefined)
+      return {
+        ...found,
+        ...said,
+        merchantId: null,
+        resolvedName: name,
+        likelyMcc: null,
+        accepts: null,
+        ambiguity: null,
+        // A store's own, unless the words typed say how it's paid.
+        channel:
+          found.merchantId === null || found.channelWords
+            ? found.channel
+            : null,
+        bookedVia: [],
+        source: 'override',
+      }
+  }
+  return null
+}
+
 // The page of a web address: "/gift-cards" on delta.com.
 const PAGE = /^(?:https?:\/\/)?[^\s/?#]+\.[a-z]{2,}[/?#](\S+)$/i
 
@@ -332,8 +405,10 @@ export function withSaid(
         }
   }
   const typed = normalizeMerchantName(text)
-  if (knownStore(catalog, typed, true)) return found
   const said = giftWords(words, typed)
+  const cash = said === undefined ? cashLike(catalog, found, typed) : null
+  if (cash) return cash
+  if (knownStore(catalog, typed, true)) return found
   if (said !== undefined)
     return soldGiftCard(catalog, words, typed, said, found, resolve)
   return found.merchantId === null

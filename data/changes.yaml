@@ -3,6 +3,109 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.24.3'
+  date: 2026-12-24
+  changes:
+    - cause: addition
+      categories: [other]
+      summary: Sending money, betting, lottery tickets, money orders and crypto now show 0% on 92 cards whose terms leave them out. Other cards keep their everyday rate, as a guess, and the answer says to check with the bank first.
+    - cause: addition
+      merchants: [verizon, t-mobile, att]
+      summary: A Verizon, T-Mobile or AT&T bill now says what the company takes off for Auto Pay from a bank account, which paying with another card can lose.
+    - cause: correction
+      categories: [government.taxes]
+      summary: Tax payments don't count toward Bilt Palladium's welcome bonus, so a tax answer no longer suggests it.
+      source: https://www.bilt.com/terms/bilt-card-offer-terms
+    - cause: correction
+      categories: [government.taxes]
+      summary: Tax payments don't count toward a welcome bonus on USAA's six cards, so a tax answer no longer suggests one.
+      source: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+    - cause: correction
+      card: robinhood-gold-card
+      field: rules.government
+      summary: Robinhood Gold Card earns nothing on government services, as Robinhood's rewards page says. DMV and court fees had counted at 3%.
+      source: https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/
+    - cause: correction
+      cards:
+        [
+          chase-united-explorer,
+          chase-united-quest,
+          chase-united-club,
+          chase-united-business,
+          chase-united-club-business,
+          chase-sapphire-reserve,
+          chase-sapphire-preferred,
+          chase-aeroplan,
+          citi-strata-elite,
+          citi-strata-premier,
+        ]
+      field: credits
+      summary: Credits for rides, JSX flights, hotel stays, StubHub and Air Canada aren't offered on a gift card.
+    - cause: correction
+      cards:
+        [
+          amex-platinum,
+          amex-delta-skymiles-gold,
+          amex-delta-skymiles-gold-business,
+          amex-delta-skymiles-reserve,
+          amex-delta-skymiles-reserve-business,
+          amex-hilton-honors-aspire,
+          amex-hilton-honors-business,
+          amex-hilton-honors-surpass,
+          amex-marriott-bonvoy-bevy,
+          amex-marriott-bonvoy-brilliant,
+          amex-marriott-bonvoy-business,
+        ]
+      field: milestones
+      summary: Gift cards no longer count toward these cards' yearly spend rewards, as American Express's terms say.
+    - cause: correction
+      card: robinhood-gold-card
+      field: rules.taxes
+      summary: Robinhood Gold Card earns nothing on tax payments, as Robinhood's rewards page says. The IRS and property tax had counted at 3%.
+      source: https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/
+    - cause: correction
+      cards:
+        [
+          usaa-cashback-rewards-plus,
+          usaa-eagle-adapt,
+          usaa-eagle-ascend,
+          usaa-eagle-ascend-secured,
+          usaa-eagle-navigator,
+          usaa-preferred-cash-rewards,
+        ]
+      field: rules.taxes
+      summary: USAA's six cards earn nothing on tax payments, as their reward program terms say. The IRS and property tax had counted at each card's everyday rate.
+      source: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+    - cause: correction
+      cards:
+        [
+          usaa-cashback-rewards-plus,
+          usaa-eagle-adapt,
+          usaa-eagle-ascend,
+          usaa-eagle-ascend-secured,
+          usaa-eagle-navigator,
+          usaa-preferred-cash-rewards,
+        ]
+      summary: These cards earn nothing on gift cards, as USAA's reward program terms say. A store's gift card counted as any other purchase there.
+      source: https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/
+    - cause: correction
+      cards:
+        [
+          navy-federal-cash-rewards,
+          navy-federal-cash-rewards-plus,
+          navy-federal-more-rewards-amex,
+        ]
+      summary: These cards earn nothing on gift cards, as Navy Federal's card pages say. A store's gift card counted as any other purchase there.
+      source: https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html
+    - cause: addition
+      categories: [government.taxes]
+      field: aliases
+      summary: '"Property taxes" finds taxes, as "property tax" does.'
+    - cause: wording
+      cards: [td-bank-nordstrom-credit-card, td-bank-nordstrom-visa]
+      field: rules.nordstrom-rack.note
+      summary: The Nordstrom Rack note says the 5% is an instant discount instead of points. The rate is unchanged.
+
 - version: '2026.12.24.2'
   date: 2026-12-24
   changes:

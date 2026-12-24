@@ -3,15 +3,52 @@
 # page states one price; one with several plans and no single price
 # (Peloton) stays out, and its bill asks for an amount.
 # Schema: src/schema/bill-prices.ts.
+# auto_pay is what a phone company takes off for paying another way, which a
+# card can lose.
 
-last_verified: 2026-12-07
+last_verified: 2026-12-24
 verified_by: claude
 source_urls:
   - https://www.uber.com/us/en/u/uber-one/
+  - https://www.verizon.com/support/auto-pay-faqs/
+  - https://www.t-mobile.com/support/account/autopay
+  - https://www.att.com/legal/modal/idpassets/fragment/legal/prod/legalmodal/support/km-solution-ids/000/000102486.html
 prices:
   - merchant: uber-one
     monthly: 9.99
+auto_pay:
+  - merchant: verizon
+    called: Auto Pay
+    per_line: 10
+    from: a bank account or its own Visa
+    cards: [verizon-visa-card]
+  - merchant: t-mobile
+    called: AutoPay
+    from: a bank account, a debit card or its own Visa
+  # Its own card is Citi's AT&T Points Plus, which earnrate doesn't have.
+  - merchant: att
+    called: AutoPay
+    per_line: 10
+    from: a bank account, a debit card or its own card
 evidence:
   - rule: uber-one
     url: https://www.uber.com/us/en/u/uber-one/
     quote: 'Sign up for just $9.99/month.'
+  - rule: verizon
+    url: https://www.verizon.com/support/auto-pay-faqs/
+    quote: 'Up to $10 monthly per-line discount on eligible mobile phone plans.'
+  - rule: verizon
+    url: https://www.verizon.com/support/auto-pay-faqs/
+    quote: 'You must use a bank account or Verizon Visa Card as your Auto Pay payment method.'
+  - rule: t-mobile
+    url: https://www.t-mobile.com/support/account/autopay
+    quote: 'Payment method must be a linked bank account (Pay by Bank), the T-Mobile Visa®, or debit card.'
+  - rule: t-mobile
+    url: https://www.t-mobile.com/support/account/autopay
+    quote: 'You may also get a monthly discount per line on qualifying plans when AutoPay (with an eligible payment method) is active'
+  - rule: att
+    url: https://www.att.com/legal/modal/idpassets/fragment/legal/prod/legalmodal/support/km-solution-ids/000/000102486.html
+    quote: '$10 a month per phone line discount if enrolled in both paperless billing and AutoPay with a bank account'
+  - rule: att
+    url: https://www.att.com/legal/modal/idpassets/fragment/legal/prod/legalmodal/support/km-solution-ids/000/000102486.html
+    quote: 'No discount if enrolled in AutoPay with any other credit card.'

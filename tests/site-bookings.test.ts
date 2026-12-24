@@ -89,9 +89,7 @@ describe('a booking on a card travel site, in everyday words', () => {
     )
     const out = formatRecommendation(rec, purchase, catalog)
     expect(out).toContain('5% back, about $5.00')
-    expect(out).toContain(
-      'earnrate knows activity through Capital One Travel, so this is a sure answer.',
-    )
+    expect(out).toContain('This is a sure answer.')
     expect(out).toContain(
       'Assumes activity through Capital One Travel counts as travel.',
     )

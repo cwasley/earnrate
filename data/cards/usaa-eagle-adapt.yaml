@@ -67,6 +67,9 @@ rules:
     rate: 3
     cap: eligible-categories
     note: Airlines, hotels, timeshares, vacation rentals, cruise lines, travel agencies and travel sites (including the USAA Rewards Center), car, boat, RV, truck and trailer rentals, and campgrounds. Shares the $3,000 quarterly cap.
+  - id: taxes
+    match: { categories: [government.taxes] }
+    rate: 0
 todo:
   - "Welcome offer not recorded: $200 after $1,000 of purchases by March 31, 2027, a fixed date rather than a window from account opening, which earnrate can't hold yet."
   - 'Cable and satellite TV count as live entertainment, but earnrate files them with internet service (TV and internet service), so that category is left out of the rule.'
@@ -110,6 +113,12 @@ evidence:
   - rule: dining
     url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
     quote: 'you will continue to earn 1% “cash back” on any subsequent Qualifying Purchases made in the Eligible Spend Categories'
+  - rule: taxes
+    url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+    quote: 'betting transactions), tax payments, finance charges, Fees of any kind'
+  - rule: taxes
+    url: https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/
+    quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
   - rule: annual_fee
     url: https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/rates-and-fees/
     quote: 'Annual Fee None Transaction Fees'

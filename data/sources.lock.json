@@ -1697,13 +1697,12 @@
       ]
     },
     "https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-24",
       "lines": [
         "1ab8ea8dfc75a207",
         "25d6190b792b92b4",
         "2b3a1fe9322cf2cf",
         "5ca98443a8110235",
-        "66097919e24872e9",
         "6cd12d81fbc894ea",
         "6fbf501f00763dd6",
         "adf5daef5ecf83d7",
@@ -1713,15 +1712,15 @@
       ]
     },
     "https://www.navyfederal.org/loans-cards/credit-cards/faqs.html": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-24",
       "lines": []
     },
     "https://www.navyfederal.org/membership/eligibility.html": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-24",
       "lines": []
     },
     "https://www.navyfederal.org/loans-cards/credit-cards/more-rewards.html": {
-      "checked": "2026-11-05",
+      "checked": "2026-12-24",
       "lines": [
         "0ff527829c8b6064",
         "34cb972413e31759",
@@ -2251,24 +2250,23 @@
       ]
     },
     "https://robinhood.com/creditcard/": {
-      "checked": "2026-12-12",
+      "checked": "2026-12-24",
       "lines": []
     },
     "https://api.robinhood.com/creditcard/legal/interest-fees": {
-      "checked": "2026-12-12",
+      "checked": "2026-12-24",
       "lines": [
         "95365c0337d5cac5"
       ]
     },
     "https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/": {
-      "checked": "2026-12-12",
+      "checked": "2026-12-24",
       "lines": [
         "26be203d99e9de80",
         "34441f9be1395560",
         "5c26fccd9fa1b92a",
         "6ab4cc0a33c56836",
         "7dc22d1708251aab",
-        "82ca34414207fbbb",
         "a3f1db5952c9705e",
         "b4e482637e4ffeac",
         "ed96ade47c646828",
@@ -2276,7 +2274,7 @@
       ]
     },
     "https://robinhood.com/us/en/support/articles/robinhood-gold-card-waitlist/": {
-      "checked": "2026-12-12",
+      "checked": "2026-12-24",
       "lines": [
         "2349e65e36abc3bf",
         "4835ddcd8df524f9",
@@ -2286,7 +2284,7 @@
       ]
     },
     "https://robinhood.com/us/en/support/articles/robinhood-gold-card-faq/": {
-      "checked": "2026-12-12",
+      "checked": "2026-12-24",
       "lines": [
         "0d854f16aeb1f870"
       ]
@@ -2426,7 +2424,7 @@
       ]
     },
     "https://www.uber.com/us/en/u/uber-one/": {
-      "checked": "2026-12-07",
+      "checked": "2026-12-24",
       "lines": [
         "0ebd63aff90deae6",
         "185d6927c4637856",
@@ -2859,7 +2857,7 @@
       ]
     },
     "https://www.usaa.com/banking/credit-cards-public/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "027ffab3917144ba",
         "89e0ce634caede4d",
@@ -2871,20 +2869,20 @@
       ]
     },
     "https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "86f5fad57afea3e8",
         "d59011770be72f14"
       ]
     },
     "https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/rates-and-fees/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "91d0b033681e7d96"
       ]
     },
     "https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "0f3be8c8a122a5e8",
         "16fe77e3f9686d2e",
@@ -2900,17 +2898,17 @@
       ]
     },
     "https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": []
     },
     "https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/rates-and-fees/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "91d0b033681e7d96"
       ]
     },
     "https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "0ddd567172c3f1b8",
         "57866d3197208588",
@@ -2920,64 +2918,64 @@
       ]
     },
     "https://www.usaa.com/banking/credit-cards-public/build-credit/secured-american-express/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": []
     },
     "https://www.usaa.com/banking/credit-cards-public/build-credit/secured-american-express/rates-and-fees/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "91d0b033681e7d96"
       ]
     },
     "https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "8e4d7cf521c0a0ea",
         "966aff9812fd833c"
       ]
     },
     "https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": []
     },
     "https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/rates-and-fees/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "91d0b033681e7d96"
       ]
     },
     "https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "715d4303093f4148"
       ]
     },
     "https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/rates-and-fees/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "91d0b033681e7d96"
       ]
     },
     "https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "313f548114a8f6d8"
       ]
     },
     "https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "2a38234ae61d1ba5"
       ]
     },
     "https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/rates-and-fees/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "91d0b033681e7d96"
       ]
     },
     "https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "6f4ae631cb1f3e70",
         "8fa31a9964d1447f",
@@ -3739,6 +3737,20 @@
     "https://www.americanexpress.com/en-us/travel/benefits/clear/": {
       "checked": "2026-12-24",
       "lines": []
+    },
+    "https://www.verizon.com/support/auto-pay-faqs/": {
+      "checked": "2026-12-24",
+      "lines": []
+    },
+    "https://www.t-mobile.com/support/account/autopay": {
+      "checked": "2026-12-24",
+      "lines": []
+    },
+    "https://www.att.com/legal/modal/idpassets/fragment/legal/prod/legalmodal/support/km-solution-ids/000/000102486.html": {
+      "checked": "2026-12-24",
+      "lines": [
+        "b771bb06214c1ab9"
+      ]
     }
   }
 }

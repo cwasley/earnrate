@@ -45,6 +45,9 @@ rules:
     exclude: { categories: [entertainment.attractions] }
     rate: 2
     note: 2% on every purchase in whichever eligible category had the most spend that calendar month, with no cap. The categories are dining; gas and EV charging; grocery stores (not warehouse clubs); drugstores, cosmetic stores, fitness clubs, country clubs and private golf; home improvement and furnishings; live entertainment, pay TV and streaming; transit; and travel.
+  - id: taxes
+    match: { categories: [government.taxes] }
+    rate: 0
 todo:
   - 'A one-time statement credit of up to $98 for a yearly Walmart+ membership bought online by May 31, 2027 is not modeled: it pays once, not every year.'
   - 'Cable and satellite TV count as live entertainment, but earnrate files them with internet service (TV and internet service), so that category is left out of the option.'
@@ -85,6 +88,12 @@ evidence:
   - rule: top-category
     url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
     quote: 'third party travel websites (including the USAA Rewards Center), car rental agencies'
+  - rule: taxes
+    url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+    quote: 'betting transactions), tax payments, finance charges, Fees of any kind'
+  - rule: taxes
+    url: https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/
+    quote: 'Qualifying Purchases do not include: Balance Transfers, Cash Advances'
   - rule: annual_fee
     url: https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/rates-and-fees/
     quote: 'Annual Fee None Transaction Fees'

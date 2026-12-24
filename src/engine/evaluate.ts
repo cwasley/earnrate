@@ -3,7 +3,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { merchantFamily, settledChannel } from '../merchants/resolve.ts'
-import { giftCardTerms, termKey, type GiftCardTerms } from './gift-cards.ts'
+import { saidTerms, termKey, type SaidTerms } from './gift-cards.ts'
 import { EPSILON } from './compare.ts'
 import { isUsTerritory } from './countries.ts'
 import {
@@ -26,7 +26,7 @@ export type PurchaseContext = {
   amount: number | null
   memberships: Set<string>
   payment: PaymentMethod | null
-  terms?: GiftCardTerms // what cards' own terms say, for a gift card
+  terms?: SaidTerms // what cards' own terms say of what was typed
   inside?: MerchantResolution['inside']
 }
 
@@ -50,7 +50,7 @@ export function purchaseContext(
     category,
     paymentChannel(merchant.channel, payment),
   )
-  const terms = giftCardTerms(catalog, { ...merchant, channel })
+  const terms = saidTerms(catalog, { ...merchant, channel })
   return {
     category,
     merchantIds: merchantFamily(catalog, merchant.merchantId),

@@ -489,7 +489,7 @@ describe('tools', () => {
         merchantId: 'costco',
         accepts: null,
       })
-      expect(text(result)).toContain('Card acceptance unchecked here.')
+      expect(text(result)).toContain('Check which cards it takes.')
       expect(text(result)).not.toMatch(/Takes only|Takes all/)
     }
   })
@@ -1157,6 +1157,44 @@ describe('category words', () => {
     })
     expect(text(result)).not.toMatch(/doesn't recognize/)
   })
+
+  test('sending money is recorded only once its kind is given', async () => {
+    const client = await connect(await walletCopy())
+    const record = async (more: Record<string, string>) =>
+      client.callTool({
+        name: 'record_purchase',
+        arguments: {
+          merchant: 'venmo',
+          cardId: 'amex-gold',
+          amount: 50,
+          ...more,
+        },
+      })
+    const plain = await record({})
+    expect(plain.isError).toBe(true)
+    expect(text(plain)).toContain('Nothing was recorded.')
+    expect((await record({ category: 'dining' })).isError).not.toBe(true)
+  })
+
+  test.each(['venmo', 'casino', 'fanatics sportsbook'])(
+    '%s counts toward an open bonus once its kind is given',
+    async (merchant) => {
+      const client = await connect(await walletCopy())
+      const id = 'chase-sapphire-preferred'
+      await client.callTool({
+        name: 'update_card',
+        arguments: { cardId: id, bonus: { opened: '2026-10-01', spent: 0 } },
+      })
+      const result = await client.callTool({
+        name: 'record_purchase',
+        arguments: { merchant, cardId: id, amount: 50, category: 'other' },
+      })
+      expect(result.structuredContent).toMatchObject({
+        recorded: true,
+        bonus: { after: 50 },
+      })
+    },
+  )
 
   test('work like stores in best_cards_for', async () => {
     const client = await connect(await walletCopy())

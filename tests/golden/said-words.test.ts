@@ -101,7 +101,6 @@ describe('words that change nothing leave the answer as it was', () => {
     'costco membership',
     'planet fitness membership',
     'target and walmart',
-    'walmart money order',
     'home depot tool rental',
     'home depot garden center',
     'best buy geek squad',

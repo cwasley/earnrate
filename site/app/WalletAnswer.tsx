@@ -16,6 +16,7 @@ import {
   NONE_OF_YOURS,
   shopperAssumptions,
   shortDate,
+  onlyCosts,
   USE_CARD,
   verdictDetail,
 } from '../../src/engine/text.ts'
@@ -162,6 +163,7 @@ export function WalletAnswer({
   const balanceLine = rec.balance && !lead ? rec.balance.text : null
   // Opened for this answer only: the next search folds again.
   const [allFor, setAllFor] = useState<Recommendation | null>(null)
+  const costs = onlyCosts(rec)
   if (noteOnly(rec))
     return (
       <div class="answer">
@@ -197,17 +199,17 @@ export function WalletAnswer({
         </p>
       ) : decided && held ? (
         <p class="verdict">
-          {USE_CARD}{' '}
+          {costs ? null : `${USE_CARD} `}
           <strong>
             <CardLink id={held.id} />
           </strong>
           {rec.bonus ? ` ${FOR_WELCOME_BONUS}` : ''}
           {rec.taxNet
-            ? `: ${lowerFirst(rec.taxNet.headline)}.`
+            ? `${costs ? '' : ':'} ${lowerFirst(rec.taxNet.headline)}.`
             : brandHeadline
               ? `: ${brandHeadline}.`
               : cost === null
-                ? `: ${verdictDetail(
+                ? `${costs ? '' : ':'} ${verdictDetail(
                     decided.effectiveReturnPct,
                     top?.earned ?? null,
                     top?.credit ?? null,

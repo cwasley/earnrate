@@ -4,6 +4,7 @@
 // once that fee is paid on its minimum (the site's taxes page). Node-free.
 import type { Catalog } from '../schema/catalog.ts'
 import type { TaxPayments } from '../schema/tax-payments.ts'
+import { bonusMerchantQualifies } from './bonus.ts'
 import { roundCents, taxFeeAssumption, taxFeeText, taxNetText } from './text.ts'
 
 export type CardKind = 'credit_card' | 'commercial_card'
@@ -78,7 +79,7 @@ export type TaxNet = { headline: string; note: string }
 export function taxFeeLines(
   catalog: Catalog,
   category: string,
-  card: { name: string; business: boolean; returnPct: number },
+  card: { id: string; name: string; business: boolean; returnPct: number },
   amount: number | null,
   gain: number | null,
   forBonus = false,
@@ -106,7 +107,15 @@ export function taxFeeLines(
       fee: paid?.fee ?? null,
       minimum: paid !== null && paid.fee <= minimum,
       net,
-      forBonus,
+      // Nothing to say of a bonus the payment is already for, or on a card
+      // whose terms leave taxes out.
+      helpsBonus:
+        !forBonus &&
+        card.returnPct > 0 &&
+        bonusMerchantQualifies(catalog, card.id, {
+          merchantId: null,
+          category,
+        }),
       figure,
     })
   return {

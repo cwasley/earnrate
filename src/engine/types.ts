@@ -51,6 +51,9 @@ export type MerchantResolution = {
   // whose (`of`), whether it's the store's own, and how it's bought when
   // that's typed.
   giftCard?: { words: string; of: string; own: boolean; how?: 'app' | 'web' }
+  // A payment many banks don't count as a purchase ("venmo", "lottery"): the
+  // kind, in data/purchase-terms.yaml, and its name to start a sentence.
+  cashLike?: { kind: string; what: string; plural?: true }
   // The store this one is inside ("starbucks in target"), and the cards whose
   // terms pay that store's rate here.
   inside?: { at: string; cards: string[] }

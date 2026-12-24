@@ -51,7 +51,9 @@ import {
   activationLine,
   amountUnknownText,
   capitalize,
+  autoPayText,
   billerFeeText,
+  cashLikeNote,
   bookedAsText,
   bookedDirectText,
   capSentence,
@@ -712,6 +714,7 @@ export function exploreCards(
         catalog,
         merchant.category,
         {
+          id: first.cardId,
           name: shortCardName(first.cardName),
           business:
             catalog.cards.find((c) => c.id === first.cardId)?.business === true,
@@ -958,7 +961,8 @@ export function shownCategoryNote(
     : categoryNote(catalog, result.merchant.category, shown)
 }
 
-// "With a Verizon wireless or Fios account, Verizon Visa Card earns 4%."
+// "With a Verizon wireless or Fios account, Verizon Visa Card earns 4%." A
+// card that earns nothing here, or less, isn't worth joining for.
 export function membersOnlyLines(
   catalog: Catalog,
   entries: ExploreEntry[],
@@ -966,10 +970,12 @@ export function membersOnlyLines(
 ): string[] {
   return ifMemberLines(
     catalog,
-    entries.map((e) => ({
-      membership: e.needsMembership ?? '',
-      text: `${name(e)} earns ${pct(e.effectiveReturnPct)}`,
-    })),
+    entries
+      .filter((e) => e.effectiveReturnPct > 0)
+      .map((e) => ({
+        membership: e.needsMembership ?? '',
+        text: `${name(e)} earns ${pct(e.effectiveReturnPct)}`,
+      })),
   )
 }
 
@@ -1211,6 +1217,10 @@ function exploreWarnings(
   }
   const billerFee = billerFeeText(catalog, merchant.category)
   if (billerFee !== null) warnings.push(billerFee)
+  const cashNote = cashLikeNote(catalog, merchant)
+  if (cashNote !== null) warnings.push(cashNote)
+  const autoPay = autoPayText(catalog, merchant, null)
+  if (autoPay !== null) warnings.push(autoPay)
   if (merchant.ambiguity) {
     const alternatives = merchant.ambiguity.mayCodeAs.map((c) =>
       categoryAs(catalog, c),

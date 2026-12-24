@@ -2,10 +2,17 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { GiftCardTerm } from '../schema/perks.ts'
 import type { MerchantResolution } from './types.ts'
 
-export type Sold = Pick<MerchantResolution, 'merchantId' | 'giftCard'> &
+type Terms = Pick<Catalog, 'perks' | 'purchaseTerms'>
+
+export type Sold = Pick<
+  MerchantResolution,
+  'merchantId' | 'giftCard' | 'cashLike'
+> &
   Partial<Pick<MerchantResolution, 'channel'>>
 
-export type GiftCardTerms = {
+// What cards' own terms say of a gift card, or of a payment many banks don't
+// count as a purchase (`cashLike`), which only leaves cards out whole.
+export type SaidTerms = {
   nothing: Set<string> // cards that earn nothing on it
   unpaid: Set<string> // `termKey`s of the rates not paid on it
   // `termKey`s of the rates the words typed leave open, to what to know.
@@ -40,12 +47,18 @@ function covers(
     : null
 }
 
-export function giftCardTerms(
-  catalog: Pick<Catalog, 'perks'>,
+const cashLikeTerms = (catalog: Terms, kind: string) =>
+  (catalog.purchaseTerms?.cash_like.terms ?? []).flatMap((t) => {
+    const evidence = t.evidence.filter((e) => e.kinds.includes(kind))
+    return evidence.length > 0 ? [{ card: t.card, evidence }] : []
+  })
+
+export function saidTerms(
+  catalog: Terms,
   merchant: Sold,
-): GiftCardTerms | undefined {
-  if (!merchant.giftCard) return undefined
-  const found: GiftCardTerms = {
+): SaidTerms | undefined {
+  if (!merchant.giftCard && !merchant.cashLike) return undefined
+  const found: SaidTerms = {
     nothing: new Set(),
     unpaid: new Set(),
     open: new Map(),
@@ -60,21 +73,41 @@ export function giftCardTerms(
     else if (t.rule === undefined) found.nothing.add(t.card)
     else found.unpaid.add(key)
   }
+  if (merchant.giftCard)
+    for (const c of catalog.purchaseTerms?.credits_without_gift_cards ?? [])
+      for (const id of c.credits) found.credits.add(termKey(c.card, id))
+  if (merchant.cashLike)
+    for (const t of cashLikeTerms(catalog, merchant.cashLike.kind))
+      found.nothing.add(t.card)
   return found
 }
 
-// Cards that earn nothing on a gift card don't count it toward their welcome
-// bonus either.
+// Cards that earn nothing on a purchase because of what it is don't count it
+// toward their welcome bonus either.
 export const earnsNothingOn = (
-  catalog: Pick<Catalog, 'perks'>,
+  catalog: Terms,
   merchant: Sold,
   cardId: string,
-): boolean => giftCardTerms(catalog, merchant)?.nothing.has(cardId) === true
+): boolean => saidTerms(catalog, merchant)?.nothing.has(cardId) === true
+
+// Whether a gift card counts toward a card's spend milestone.
+export const milestoneCounts = (
+  catalog: Terms,
+  merchant: Sold,
+  cardId: string,
+  milestoneId: string,
+): boolean =>
+  merchant.cashLike
+    ? !earnsNothingOn(catalog, merchant, cardId)
+    : !merchant.giftCard ||
+      !(catalog.purchaseTerms?.milestones_without_gift_cards ?? []).some(
+        (m) => m.card === cardId && m.milestones.includes(milestoneId),
+      )
 
 // The issuer's words behind what a card earns because of what was typed: a
 // gift card its terms leave out, or its rate at a store inside its own.
 export function termQuote(
-  catalog: Pick<Catalog, 'perks'>,
+  catalog: Terms,
   merchant: Sold & Pick<MerchantResolution, 'inside'>,
   cardId: string,
   matchedRule: string | null,
@@ -91,6 +124,11 @@ export function termQuote(
       : merchant.inside?.cards.includes(cardId)
         ? catalog.perks?.purchase_words?.inside.find((i) => i.card === cardId)
         : undefined
-  const quote = term?.evidence[0]
+  const kind = merchant.cashLike?.kind
+  const quote = (
+    kind === undefined
+      ? term
+      : cashLikeTerms(catalog, kind).find((t) => t.card === cardId)
+  )?.evidence[0]
   return quote ? { quote: quote.quote, url: quote.url } : null
 }

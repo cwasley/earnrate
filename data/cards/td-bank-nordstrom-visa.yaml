@@ -37,7 +37,7 @@ rules:
     match: { merchants: [nordstrom-rack] }
     exclude: { payment: [apple-pay, paypal] }
     rate: 5
-    note: No points at Nordstrom Rack. Instead an instant 5% discount in Rack stores and on NordstromRack.com, counted here as 5 points per dollar because a point is worth 1¢ in Notes. Not through Apple Pay, PayPal or Afterpay, and not on gift cards.
+    note: An instant 5% discount in Rack stores and on NordstromRack.com instead of points, counted here as 5 points per dollar because a point is worth 1¢ in Notes. Not through Apple Pay, PayPal or Afterpay, and not on gift cards.
   - id: nordstrom-rack-no-points
     match: { merchants: [nordstrom-rack] }
     rate: 0
