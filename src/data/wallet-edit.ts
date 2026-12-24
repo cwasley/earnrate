@@ -657,7 +657,7 @@ async function readText(file: string): Promise<string | null> {
     return await readFile(file, 'utf8')
   } catch (e) {
     if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return null
-    throw e
+    throw new Error(unreadableWalletText(file, e), { cause: e })
   }
 }
 

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 import { z } from 'zod'
 import { CONFIG_DIR, WALLET_ENV_VAR } from '../brand.ts'
+import { fileProblem } from './file-problem.ts'
 import { ApplePoiSchema, type ApplePoi } from '../schema/apple-poi.ts'
 import { CardSchema, type Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -269,8 +270,12 @@ export async function loadWallet(file = walletPath()): Promise<Wallet> {
   return parseWalletText(await readFile(file, 'utf8'))
 }
 
-export const unreadableWalletText = (where: string, e: unknown) =>
-  `The wallet file at ${where} can't be read: ${e instanceof Error ? e.message : String(e)}. Fix it in a text editor, or move it aside to start a new one.`
+export function unreadableWalletText(where: string, e: unknown): string {
+  const problem = fileProblem(e)
+  return problem === null
+    ? `The wallet file at ${where} can't be read: ${e instanceof Error ? e.message : String(e)}. Fix it in a text editor, or move it aside to start a new one.`
+    : `The wallet file at ${where} can't be read: ${problem}.`
+}
 
 export function parseWalletText(text: string): Wallet {
   let raw: unknown

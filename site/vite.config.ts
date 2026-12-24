@@ -91,6 +91,7 @@ export default defineConfig({
         bills: `${import.meta.dirname}/bills.html`,
         sheet: `${import.meta.dirname}/sheet.html`,
         move: `${import.meta.dirname}/move.html`,
+        'sample-deals': `${import.meta.dirname}/sample-deals.html`,
         privacy: `${import.meta.dirname}/privacy.html`,
         terms: `${import.meta.dirname}/terms.html`,
         companies: `${import.meta.dirname}/companies.html`,

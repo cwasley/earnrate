@@ -51,7 +51,7 @@ type ParsedArgs =
 // Shared by every subcommand, so each flag means the same thing everywhere.
 // A string result is the error to show.
 
-const LOOKS_LIKE_AMOUNT = /^\$?[\d,]*\.?\d+$/
+const LOOKS_LIKE_AMOUNT = /^\$?[\d,]*\.?\d+(e[+-]?\d+)?$/i
 const AMOUNT = /^\$?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/
 
 function parseAmount(text: string): number | string {

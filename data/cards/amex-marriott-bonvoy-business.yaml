@@ -36,6 +36,7 @@ rules:
     note: Gasoline at U.S. gas stations.
   - id: us-wireless
     match: { categories: [phone] }
+    exclude: { merchants: [google-fi-wireless] }
     rate: 4
     geography: us_only
     note: Wireless phone service bought directly from a U.S. provider. Not Google Fi.

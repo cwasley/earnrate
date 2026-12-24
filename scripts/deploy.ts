@@ -159,7 +159,12 @@ export async function deploy(argv: string[], deps: DeployDeps) {
   return succeeded(summary) ? 0 : 1
 }
 
-const realRun: DeployDeps['run'] = (command, args, how = 'capture', env = {}) =>
+export const realRun: DeployDeps['run'] = (
+  command,
+  args,
+  how = 'capture',
+  env = {},
+) =>
   new Promise((resolve) => {
     const child = spawn(command, args, {
       cwd: ROOT,

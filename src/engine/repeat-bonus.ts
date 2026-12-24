@@ -7,14 +7,16 @@ import { listed, monthYear, possessive, shortCardName } from './text.ts'
 // issuer's published repeat rule (`welcome_offer.repeat`) and the cards
 // they hold or have had. Months only, YYYY-MM. Missing or approximate
 // months never rule the person out: those come back as `needs-date` or
-// `likely`, with a note, and the month that would settle it in `ask`.
+// `likely`, with a note, and the month that would settle it in `ask`. A
+// known wait still running does, whatever other month is missing.
 export type BonusEligibility = {
   state:
     'eligible' | 'likely' | 'once-used' | 'not-yet' | 'needs-date' | 'unstated'
   // The month the wait ends, when it's known.
   from: string | null
   // `from` is only the earliest the wait can end: the clock started from
-  // the month the spend was reached, and the bonus posts then or later.
+  // the month the spend was reached, and the bonus posts then or later, or
+  // another month is missing.
   earliest: boolean
   // Null when eligible.
   text: string | null
@@ -169,26 +171,39 @@ export function bonusEligibility(
               : `Not before ${monthWords(from)}: ${issuer} ${because}${after}`,
             ask: null,
           }
+  // `last` is the latest month known, which `lead` introduces. The missing
+  // one can only make the wait longer, so `last` still holds until its own
+  // wait is over.
   const needs = (
     counts: string,
     ask: string,
     r: Record,
     field: MonthAsk['field'],
-  ): BonusEligibility => ({
-    state: 'needs-date',
-    from: null,
-    earliest: false,
-    text: `${issuer} ${counts}. Tell earnrate ${ask} to get a date.`,
-    ask: askFor(r, field),
-  })
+    last: string | null,
+    lead: string,
+  ): BonusEligibility => {
+    const from = last === null ? null : addMonthsTo(last, wait)
+    if (last === null || from === null || from < thisMonth)
+      return {
+        state: 'needs-date',
+        from: null,
+        earliest: false,
+        text: `${issuer} ${counts}. Tell earnrate ${ask} to get a date.`,
+        ask: askFor(r, field),
+      }
+    const sure = from === thisMonth ? ` Tell earnrate ${ask} to be sure.` : ''
+    return {
+      ...result(from, counts, `${lead} ${monthWords(last)} or later.${sure}`),
+      earliest: true,
+      ask: askFor(r, field),
+    }
+  }
 
   switch (repeat.from) {
     case 'bonus': {
       const counts = `counts ${String(wait)} months from your last bonus on ${scope}`
       const paid = had.filter((r) => r.received !== false)
       const unknown = paid.find((r) => r.received === null && r.met === null)
-      if (unknown)
-        return needs(counts, 'when yours posted', unknown, 'bonus_received')
       const received = latest(
         paid.flatMap((r) =>
           typeof r.received === 'string' ? [r.received] : [],
@@ -196,6 +211,15 @@ export function bonusEligibility(
       )
       const metOnly = paid.filter((r) => r.received === null && r.met)
       const met = latest(metOnly.map((r) => r.met as string))
+      if (unknown)
+        return needs(
+          counts,
+          'when yours posted',
+          unknown,
+          'bonus_received',
+          latest([received, met].filter((m) => m !== null)),
+          '. Yours posted in',
+        )
       if (received === null && met === null) return plain('eligible', null)
       if (met === null || (received !== null && received >= met))
         return result(
@@ -230,12 +254,20 @@ export function bonusEligibility(
     case 'opened': {
       const counts = `counts ${String(wait)} months from when you opened ${scope}`
       const unknown = had.find((r) => r.opened === null)
-      if (unknown) return needs(counts, 'when you opened it', unknown, 'opened')
-      const last = latest(had.map((r) => r.opened as string)) as string
+      const last = latest(had.flatMap((r) => r.opened ?? []))
+      if (unknown)
+        return needs(
+          counts,
+          'when you opened it',
+          unknown,
+          'opened',
+          last,
+          ', in',
+        )
       return result(
-        addMonthsTo(last, wait),
+        addMonthsTo(last as string, wait),
         counts,
-        `, in ${monthWords(last)}.`,
+        `, in ${monthWords(last as string)}.`,
       )
     }
     case 'held': {
@@ -246,12 +278,20 @@ export function bonusEligibility(
         )
       const counts = `counts ${String(wait)} months from when you last had ${scope}`
       const unknown = had.find((r) => r.closed === null)
-      if (unknown) return needs(counts, 'when you closed it', unknown, 'closed')
-      const last = latest(had.map((r) => r.closed as string)) as string
+      const last = latest(had.flatMap((r) => r.closed ?? []))
+      if (unknown)
+        return needs(
+          counts,
+          'when you closed it',
+          unknown,
+          'closed',
+          last,
+          ', in',
+        )
       return result(
-        addMonthsTo(last, wait),
+        addMonthsTo(last as string, wait),
         counts,
-        `, in ${monthWords(last)}.`,
+        `, in ${monthWords(last as string)}.`,
       )
     }
   }

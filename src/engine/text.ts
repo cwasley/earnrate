@@ -1193,7 +1193,7 @@ export const NETWORK_NAMES: Record<string, string> = {
   store: 'store card',
 }
 
-export const ACCEPTANCE_UNCHECKED = 'Networks unchecked.'
+export const ACCEPTANCE_UNCHECKED = 'Card acceptance unchecked here.'
 
 export const TERRITORY_FEES =
   'In U.S. territories, foreign fees are counted in case a bank charges them.'

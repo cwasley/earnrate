@@ -331,6 +331,33 @@ describe('analyzeStatement', () => {
     ])
   })
 
+  test.each([
+    ['amex-gold', 40],
+    ['chase-sapphire-preferred', 115],
+  ])(
+    "a line that says it's a gift card counts toward %s's bonus as its terms say",
+    async (cardId, after) => {
+      const wallet = WalletSchema.parse({
+        cards: [{ id: cardId, bonus: { opened: '2026-09-01' } }],
+      })
+      const { lines } = parseStatement(
+        [
+          HEADER,
+          row('10/02/2026', 'TARGET GIFT CARD 800-544-2943', '50.00', ''),
+          row('10/03/2026', 'STARBUCKS EGIFT', '25.00', ''),
+          row('10/04/2026', 'TARGET #1234', '40.00', ''),
+        ].join('\r\n'),
+      )
+      const result = analyzeStatement(
+        await loadCatalog(),
+        wallet,
+        lines.map((line) => ({ cardId, line })),
+        TODAY,
+      )
+      expect(result.bonuses[0]?.after).toBe(after)
+    },
+  )
+
   async function analyze() {
     const { wallet } = await setup()
     return analyzeStatement(
@@ -650,7 +677,48 @@ describe('earnrate import', () => {
       wallet,
     )
     expect(code).toBe(1)
-    expect(stderr).toMatch(/Couldn't read .*nope\.csv: ENOENT/)
+    expect(stderr).toBe(
+      `Couldn't read ${path.join(dir, 'nope.csv')}: no such file or folder.\n`,
+    )
+  })
+
+  test('says so when the statement is a folder', async () => {
+    const { dir, wallet } = await setup()
+    const { code, stderr } = await cli([dir, '--card', 'amex-gold'], wallet)
+    expect(code).toBe(1)
+    expect(stderr).toBe(`Couldn't read ${dir}: it's a folder, not a file.\n`)
+  })
+
+  test.each([
+    ['only a header', ''],
+    ['rows it cannot read', 'someday,,lots,\n'],
+  ])('says no purchases were found in %s', async (_, rows) => {
+    const { dir, wallet, csv } = await setup()
+    const empty = path.join(dir, 'empty.csv')
+    await writeFile(empty, `Date,Description,Amount,Category\n${rows}`)
+    const found = `No purchases found in ${empty}.\n`
+    expect(
+      await cli([empty, '--card', 'amex-gold', '--apply'], wallet),
+    ).toEqual({
+      code: 0,
+      stdout: `${found}Nothing was written.\n`,
+      stderr: '',
+    })
+    const both = await cli([empty, csv, '--card', 'amex-gold'], wallet)
+    const alone = await cli([csv, '--card', 'amex-gold'], wallet)
+    expect(both.stdout).toBe(`${found}${alone.stdout}`)
+  })
+
+  test('says so when a statement has only refunds', async () => {
+    const { wallet, csv } = await setup(
+      `Date,Description,Amount,Category\n${TODAY.replace(/(\d+)-(\d+)-(\d+)/, '$2/$3/$1')},WHOLE FOODS,-20.00,Groceries\n`,
+    )
+    const { code, stdout } = await cli([csv, '--card', 'amex-gold'], wallet)
+    expect(code).toBe(0)
+    expect(stdout).toMatch(
+      /^No purchases found, only \$20\.00 in refunds and credits\.\n/,
+    )
+    expect(stdout).not.toMatch(/Earned on|earnrate's picks/)
   })
 
   test('refuses to run on a ledger it cannot read', async () => {

@@ -14,6 +14,7 @@ import {
 } from '../engine/wallet-change.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet } from '../schema/wallet.ts'
+import { fileProblem } from './file-problem.ts'
 import { loadWallet } from './load.ts'
 import {
   emptyWallet,
@@ -72,7 +73,8 @@ export class FileWalletStore implements WalletStore {
       return await loadWallet(this.where)
     } catch (e) {
       if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return null
-      throw e
+      const problem = fileProblem(e)
+      throw problem === null ? e : new Error(problem, { cause: e })
     }
   }
 

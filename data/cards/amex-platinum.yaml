@@ -10,6 +10,8 @@ offer_checked: 2026-12-05
 source_urls:
   - https://www.americanexpress.com/us/credit-cards/card/platinum/
   - https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
+  # Membership Rewards terms: what earns no points on any card in the program.
+  - https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
 base_rate: 1
 annual_fee: 895
 foreign_transaction_fee: 0

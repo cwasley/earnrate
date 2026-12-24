@@ -276,7 +276,9 @@ describe('personal welcome offers', () => {
           : { ...personal, ...edit },
       )
       const bonus = { opened: '2026-10-01', ...edit }
-      expect(updateInWallet(none, added, { id, bonus }, today).ok).toBe(false)
+      expect(updateInWallet(none, added, { id, bonus }, today).ok).toBe(
+        'spent' in edit,
+      )
     },
   )
 
@@ -330,17 +332,15 @@ describe('personal welcome offers', () => {
     expect(stopped.cards[0]?.bonus_received).toBe(false)
   })
 
-  test('a changed opening day takes fresh defaults unless given personal terms, keeping progress', () => {
+  test('a changed opening day keeps personal terms unless given new ones, keeping progress', () => {
     const date = '2026-10-31'
-    const legacy = saved(
+    const moved = saved(
       updateInWallet(source, wallet, { id, bonus: { opened: date } }, today),
     )
-    expect(legacy.cards[0]?.bonus).toStrictEqual({
+    expect(moved.cards[0]?.bonus).toStrictEqual({
+      ...personal,
       opened: date,
-      spent: personal.spent,
-      spend: published.spend,
-      by: '2027-01-31',
-      points: published.points,
+      by: '2027-02-15',
     })
     const bonus = { ...terms, opened: date, dollars: 155 }
     const edited = saved(

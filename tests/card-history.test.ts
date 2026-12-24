@@ -231,6 +231,50 @@ describe('repeat-bonus review fixes', () => {
     expect(text).not.toMatch(/likely not eligible for you: .*Freedom Unlimited/)
   })
 
+  test("a known wait still rules an offer out when another card's month is missing", () => {
+    const at = (past_cards: object[], id: string) =>
+      compareOffers(
+        catalog,
+        WalletSchema.parse({ past_cards }),
+        filters,
+        TODAY,
+      ).offers.find((o) => o.cardId === id)
+    const priority = at(
+      [
+        { id: 'chase-southwest-plus', bonus_received: '2026-03' },
+        { id: 'chase-southwest-premier', closed: '2019-06' },
+      ],
+      'chase-southwest-priority',
+    )
+    expect(priority?.ineligible).toMatch(/^Not before March 2028: /)
+    expect(priority).toMatchObject({
+      eligibleFrom: '2028-03',
+      eligibilityNote: null,
+    })
+    // A personal card whose rule counts business cards too.
+    const bold = at(
+      [
+        { id: 'chase-marriott-bonvoy-boundless' },
+        { id: 'amex-marriott-bonvoy-business', bonus_received: '2026-03' },
+      ],
+      'chase-marriott-bonvoy-bold',
+    )
+    expect(bold?.ineligible).toMatch(/^Not before March 2028: /)
+    // Southwest's personal rule leaves its business cards out.
+    expect(
+      at(
+        [
+          {
+            id: 'chase-southwest-performance-business',
+            bonus_received: '2026-03',
+          },
+          { id: 'chase-southwest-premier' },
+        ],
+        'chase-southwest-priority',
+      ),
+    ).toMatchObject({ ineligible: null, eligibleFrom: null })
+  })
+
   test('a held card compared again is checked against its own rule', () => {
     const holds = WalletSchema.parse({
       cards: [{ id: 'chase-sapphire-preferred' }],

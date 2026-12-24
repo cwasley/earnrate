@@ -150,6 +150,14 @@ function ciRuns(stdout: string): CiRun[] | null {
     : null
 }
 
+// The commit's newest run, undefined when it has none and null when gh's
+// answer isn't a list of runs.
+export function newestRun(stdout: string): CiRun | null | undefined {
+  const runs = ciRuns(stdout)
+  if (runs === null) return null
+  return runs.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+}
+
 const SKIP_HINT =
   'Only for an urgent fix, --skip-ci deploys without this check.'
 
@@ -170,12 +178,9 @@ export function ciCheck(gh: Ran, sha: string): Check {
         : `gh couldn't read CI for ${short}: ${firstLine(gh.stderr) || `exit ${String(gh.code)}`}`,
     )
   }
-  const runs = ciRuns(gh.stdout)
-  if (runs === null)
+  const latest = newestRun(gh.stdout)
+  if (latest === null)
     return stop(`gh's answer about CI for ${short} wasn't a list of runs.`)
-  const latest = runs.toSorted((a, b) =>
-    b.createdAt.localeCompare(a.createdAt),
-  )[0]
   if (latest === undefined)
     return stop(
       `No CI run for ${short} yet. A push to main starts one; wait for it. ${SKIP_HINT}`,
