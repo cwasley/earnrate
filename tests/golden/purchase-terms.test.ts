@@ -707,8 +707,11 @@ describe('no pick where none of the cards earns anything', () => {
   })
 
   test('a card that earns 1% beside one that earns nothing is the pick', () => {
-    const a = answer('draftkings', [UNLIMITED, GOLD])
-    expect(a.decision).toMatchObject({ cardId: GOLD, effectiveReturnPct: 1 })
+    const a = answer('draftkings', [UNLIMITED, 'amex-business-gold'])
+    expect(a.decision).toMatchObject({
+      cardId: 'amex-business-gold',
+      effectiveReturnPct: 1,
+    })
     expect(a.noneSpendable).toBeUndefined()
   })
 
