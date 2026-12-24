@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
-import { recommend } from '../../src/engine/recommend.ts'
+import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
+import { answerWording, recommend } from '../../src/engine/recommend.ts'
+import { formatExploration } from '../../src/format/explore.ts'
 import { formatRecommendation } from '../../src/format/recommendation.ts'
 import { resolveLine } from '../../src/import/analyze.ts'
 import {
@@ -241,6 +243,38 @@ describe('a name that may be another business is likely, not sure', () => {
     const card = 'bank-of-america-customized-cash-rewards'
     expect(answer('Wawa', card).decision?.confidence).toBe('high')
     expect(answer('Wawa Trophy Shop', card).decision?.confidence).toBe('medium')
+  })
+
+  describe('with every card ranked', () => {
+    const LIKELY = 'This is a likely answer, not a sure one.'
+    const explore = (merchant: string) =>
+      exploreCards(
+        catalog,
+        { merchant, category: null, amount: 100, channel: null, date: TODAY },
+        { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+      )
+
+    test('says likely once, under the title, with the same cards', () => {
+      const store = explore('Shell')
+      const longer = explore('Shell Trophy Shop')
+      const text = formatExploration(longer, catalog, false)
+      expect(text.startsWith(`Best cards for Shell\n${LIKELY}\n`)).toBe(true)
+      expect(text.split(LIKELY)).toHaveLength(2)
+      expect(longer.assumptions[0]).toBe(LIKELY)
+      expect(
+        longer.ranked.map((e) => [e.cardId, e.effectiveReturnPct]),
+      ).toEqual(store.ranked.map((e) => [e.cardId, e.effectiveReturnPct]))
+      const { details } = answerWording(catalog, longer)
+      expect(details.confidence).toBe(LIKELY)
+      expect(details.assumptions).not.toContain(LIKELY)
+    })
+
+    test.each(['Shell', 'Booking.com', 'groceries', 'Zorvix Labs'])(
+      '%s says nothing of it',
+      (typed) => {
+        expect(explore(typed).assumptions).not.toContain(LIKELY)
+      },
+    )
   })
 })
 
