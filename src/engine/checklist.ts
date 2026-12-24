@@ -18,6 +18,7 @@ import {
   CAP_PERIODS,
   capitalize,
   choiceName,
+  pickCalled,
   FREE_NIGHT_NAME,
   listedFew,
   nearDate,
@@ -391,14 +392,14 @@ export function checklistRows(
           rates.flatMap((r) => (r.withYour === null ? [] : r.withYour)),
         ),
       ]
-      const which = listed(rates.map((r) => r.rate))
+      const which = pickCalled(listed(rates.map((r) => r.rate)))
       items.push({
         kind: 'pick',
         cardId: card.id,
-        text: `${possessive(name)} ${which} pick${tiers.length === 0 ? '' : `, ${listed(tiers)},`} is assumed to be ${listed(assumed.flatMap((c) => (c.default ?? []).map((o) => optionName(catalog, card, c.id, o))))}; set it if ${assumed.every((c) => c.automatic) ? 'you expect another to have the most spending' : 'you picked something else'}.${changeNote === undefined ? '' : ` ${changeNote.months} is the only month it can be changed.`}`,
+        text: `${possessive(name)} ${which}${tiers.length === 0 ? '' : `, ${listed(tiers)},`} is assumed to be ${listed(assumed.flatMap((c) => (c.default ?? []).map((o) => optionName(catalog, card, c.id, o))))}; set it if ${assumed.every((c) => c.automatic) ? 'you expect another to have the most spending' : 'you picked something else'}.${changeNote === undefined ? '' : ` ${changeNote.months} is the only month it can be changed.`}`,
         due: null,
         row: row(
-          `Check ${which} pick`,
+          `Check ${which}`,
           assumed.every((c) => c.automatic) ? 'Set' : 'Pick',
           null,
           `assumed ${listed(assumed.flatMap((c) => (c.default ?? []).map((o) => optionName(catalog, card, c.id, o))))}`,

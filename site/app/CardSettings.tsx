@@ -26,6 +26,7 @@ import { cardInfo } from '../../src/engine/setup.ts'
 import {
   capitalize,
   choiceName,
+  pickCalled,
   CREDIT_THIS_PERIOD,
   FREE_NIGHT_NAME,
 } from '../../src/engine/text.ts'
@@ -279,7 +280,7 @@ export function CardSettings({
             <div
               class="chips"
               role={one ? 'radiogroup' : 'group'}
-              aria-label={`${choiceName(choice.id)} picks`}
+              aria-label={pickCalled(choiceName(choice.id), 2)}
             >
               {choice.options.map((option) => {
                 const on = chosen.includes(option)

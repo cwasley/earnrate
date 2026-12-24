@@ -40,6 +40,7 @@ import {
 } from './checkout.ts'
 import {
   choicePhrase,
+  pickCalled,
   type IdGroup,
   currencyLabel,
   currencyName,
@@ -575,13 +576,13 @@ export function searchCards(
     a.id.localeCompare(b.id)
   const issuerTyped = typedIssuerPhrases(catalog, query)
   const byPhrase = (card: Card) => matcher(catalog, card).byPhrase(issuerTyped)
-  const holding = (words: string[]) => {
   // The bank's name typed in full counts for its cards, whose own names may
   // leave part of it out ("PNC Bank").
   const inIssuer = (card: Card, word: string) =>
     issuerTyped.some(
       (p) => p.issuer === card.issuer && p.phrase.includes(` ${word} `),
     )
+  const holding = (words: string[]) => {
     const all = catalog.cards
       .filter((c) =>
         words.every((t) => matcher(catalog, c).matches(t) || inIssuer(c, t)),
@@ -703,7 +704,7 @@ export function setupNotes(
       optionList(ids.map((o) => pickName(catalog, card, choice.id, o)))
     const options = named(Object.keys(choice.options))
     const { rate, withYour } = pickRate(catalog, card, choice.id, has, today)
-    const which = `${rate} pick${withYour === null ? '' : `, ${withYour},`}`
+    const which = `${pickCalled(rate)}${withYour === null ? '' : `, ${withYour},`}`
     notes.push({
       kind: 'pick',
       ids: [[`${choice.id} options`, Object.keys(choice.options)]],

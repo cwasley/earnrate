@@ -10,6 +10,7 @@ import {
   ANNIVERSARY,
   capitalize,
   choiceName,
+  pickCalled,
   creditCalled,
   currencyLabel,
   FREE_NIGHT_NAME,
@@ -129,7 +130,7 @@ function changes(
       ? pickRate(catalog, card, choice, has, today)
       : { rate: choiceName(choice), withYour: null }
     out.push(
-      `${rate} picks${withYour === null ? '' : ` ${withYour}`}: ${options.map((o) => (card ? optionName(catalog, card, choice, o) : words(o))).join('; ')}`,
+      `${pickCalled(rate, 2)}${withYour === null ? '' : ` ${withYour}`}: ${options.map((o) => (card ? optionName(catalog, card, choice, o) : words(o))).join('; ')}`,
     )
   }
   if (args.checkoutLabel === null) out.push('checkout name cleared')

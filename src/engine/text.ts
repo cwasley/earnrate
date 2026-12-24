@@ -1499,8 +1499,11 @@ const NUMBERS: Record<string, string> = {
   six: '6',
 }
 
+const CHOSEN_CATEGORY = 'chosen category'
+
 // "five-percent" reads "5%" and "three-x" reads "3x"; other ids read as words.
 export function choiceName(id: string): string {
+  if (id === 'self-select') return CHOSEN_CATEGORY
   return words(
     id.replace(
       /\b(one|two|three|four|five|six)-(percent|x)\b/g,
@@ -1671,9 +1674,12 @@ export function pickCondition(
       ? `Counts when ${options} is the category you spend the most in${period}`
       : `Counts when ${options} is one of the ${String(c.pick)} categories you spend the most in${period}`
   }
-  // A rate names the pick ("3%"); an id like "self-select" doesn't.
-  return `Needs ${options} as its ${/\d/.test(name) ? `${name} pick` : 'chosen category'} (${c.period === 'until_changed' ? 'kept ' : 'picked '}${PICK_PERIODS[c.period]})`
+  return `Needs ${options} as its ${pickCalled(name)} (${c.period === 'until_changed' ? 'kept ' : 'picked '}${PICK_PERIODS[c.period]})`
 }
+
+// A pick by its choice's name or rate: "5% pick", "chosen category".
+export const pickCalled = (name: string, picks = 1) =>
+  name === CHOSEN_CATEGORY ? name : `${name} ${picks === 1 ? 'pick' : 'picks'}`
 
 // Intro rates (a card's first 365 days): "first year", "first 90 days".
 export const introPeriod = (days: number) =>
