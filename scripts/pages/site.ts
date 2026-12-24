@@ -4,6 +4,7 @@
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { cardArtSvg, cardColor } from '../../src/format/card-art.ts'
 import { APP_BANNER, APP_STORE_URL } from '../../site/app-store.ts'
+import { homeScreenScript } from '../../site/home-screen.ts'
 import { slugify } from '../../src/engine/site-paths.ts'
 import { wholeDollars } from '../../src/engine/text.ts'
 import { TIP_ICON, TIP_URL } from '../../site/tip.ts'
@@ -61,7 +62,7 @@ const footerLink = (href: string, label: string) =>
 export const siteFooter = (before = '') =>
   `<footer>${before}<nav class="footer-cols" aria-label="More from earnrate">${FOOTER_GROUPS.map(
     ([head, links]) =>
-      `<div><p class="footer-head">${head}</p><ul>${links.map(([href, label]) => `<li>${footerLink(href, label)}</li>`).join('')}</ul></div>`,
+      `<div><p class="footer-head">${head}</p><ul>${links.map(([href, label]) => `<li${href === APP_STORE_URL ? ' data-iphone-offer' : ''}>${footerLink(href, label)}</li>`).join('')}</ul></div>`,
   ).join(
     '',
   )}</nav><p>Free, no affiliate links, made by Collin Wasley. Information, not financial advice. Code MIT; card data CC BY-NC 4.0, free for personal use and <a href="/companies">licensed</a> for commercial use.</p></footer>`
@@ -95,10 +96,12 @@ export const yearFigureHtml = (n: number) =>
 
 // The header's calls to action, beside the wordmark (which links home): the
 // iPhone app at every width, and AI apps as a plain link beside it on a
-// wider screen. pages.css picks by width alone.
+// wider screen. On Android the app's place is Add to Home Screen's
+// (site/home-screen.ts).
 export const PHONE_CTA = 'Get the iPhone app'
+export const ANDROID_CTA = 'Add to Home Screen'
 export const AI_LINK = 'AI apps'
-const APP_NAV = `<nav class="app-nav" aria-label="earnrate apps"><a class="nav-link" href="/#claude">${AI_LINK}</a><a class="header-cta" href="${APP_STORE_URL}">${PHONE_CTA}</a></nav>`
+const APP_NAV = `<nav class="app-nav" aria-label="earnrate apps" data-add-spot><a class="nav-link" href="/#claude">${AI_LINK}</a><a class="header-cta" data-iphone-offer href="${APP_STORE_URL}">${PHONE_CTA}</a><button class="header-cta" type="button" data-add-home hidden>${ANDROID_CTA}</button></nav>`
 
 // The stylesheet link, after the page-to-page fade's opt-in. Chromium can
 // decide on the fade at a page's first inline script, before /pages.css has
@@ -284,6 +287,7 @@ ${page.noindex ? '    <meta name="robots" content="noindex, follow" />\n' : ''} 
     ${APP_BANNER}
     <link rel="icon" href="${ICON}" />
     ${PAGES_CSS}
+    ${homeScreenScript({ storage: true })}
     ${ld(page.jsonLd)}${page.crumbs.length > 0 ? `\n    ${ld(crumbsLd(page.crumbs))}` : ''}
   </head>
   <body>
@@ -292,7 +296,7 @@ ${page.noindex ? '    <meta name="robots" content="noindex, follow" />\n' : ''} 
       ${page.crumbs.length > 0 ? crumbsHtml(page.crumbs) : ''}
 ${page.body}
       <aside class="next" aria-label="Use it with your own cards">
-        <p class="actions"><a class="button" href="${APP_STORE_URL}">${PHONE_CTA}</a><a class="button quiet" href="/#wallet">Add my cards</a><a class="button quiet" href="/#claude">Ask in Claude or ChatGPT</a></p>
+        <p class="actions" data-add-spot><a class="button" data-iphone-offer href="${APP_STORE_URL}">${PHONE_CTA}</a><button class="button" type="button" data-add-home hidden>${ANDROID_CTA}</button><a class="button quiet" href="/#wallet">Add my cards</a><a class="button quiet" href="/#claude">Ask in Claude or ChatGPT</a></p>
         <p class="muted">Rates from each bank's terms, card data ${esc(context.dataVersion)}. Rates change; check before you apply. <a href="/support">Wrong rate?</a></p>
       </aside>
       ${siteFooter()}

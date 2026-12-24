@@ -2,9 +2,16 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { catalogCheatSheet, cheatSheet } from '../src/engine/cheat-sheet.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
-import { compareOffers } from '../src/engine/offers.ts'
+import {
+  offerAnswer,
+  offerData,
+  shownOffers,
+} from '../src/engine/offer-answer.ts'
+import {
+  SPENDING_RANGES,
+  spendingAmounts,
+} from '../src/engine/spending-range.ts'
 import { recommend } from '../src/engine/recommend.ts'
-import { currencyName } from '../src/engine/text.ts'
 import { EMPTY_WALLET } from '../src/engine/transient.ts'
 import type { Purchase } from '../src/engine/types.ts'
 import {
@@ -263,19 +270,29 @@ describe('no CLI or MCP answer shows a negative figure', () => {
     'welcome offers, with every card held alone and with none',
     () => {
       const from = found.length
-      const name = (id: string) => currencyName(catalog, id)
       for (const business of [false, true]) {
-        const none = compareOffers(
-          catalog,
-          EMPTY_WALLET,
-          { kind: 'any', business, noAnnualFee: false, includeHeld: true },
-          TODAY,
-        )
-        scan('offers', formatOffers(none, name, true, catalog), found)
-        scan('compare_welcome_offers', none, found)
+        for (const range of [null, ...SPENDING_RANGES.map((r) => r.id)])
+          for (const only of [undefined, catalog.cards.map((c) => c.id)]) {
+            const none = offerAnswer(
+              catalog,
+              EMPTY_WALLET,
+              {
+                kind: 'any',
+                business,
+                noAnnualFee: false,
+                includeHeld: true,
+                ...(only ? { only } : {}),
+              },
+              TODAY,
+              spendingAmounts(catalog, { range }),
+            )
+            const shown = shownOffers(none, Infinity)
+            scan('offers', formatOffers(none, shown, catalog), found)
+            scan('compare_welcome_offers', offerData(none, shown), found)
+          }
       }
       for (const card of sweptCards(catalog.cards)) {
-        const held = compareOffers(
+        const held = offerAnswer(
           catalog,
           alone(card.id),
           {
@@ -285,13 +302,11 @@ describe('no CLI or MCP answer shows a negative figure', () => {
             includeHeld: true,
           },
           TODAY,
+          spendingAmounts(catalog, { range: 'under-500' }),
         )
-        scan(
-          `offers ${card.id}`,
-          formatOffers(held, name, true, catalog),
-          found,
-        )
-        scan(`compare_welcome_offers ${card.id}`, held, found)
+        const shown = shownOffers(held, Infinity)
+        scan(`offers ${card.id}`, formatOffers(held, shown, catalog), found)
+        scan(`compare_welcome_offers ${card.id}`, offerData(held, shown), found)
       }
       const { personal, business } = rankedOffers(catalog, TODAY)
       for (const o of [...personal, ...business]) {

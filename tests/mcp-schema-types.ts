@@ -6,7 +6,7 @@ import type { z } from 'zod'
 import type { CardDetails } from '../src/engine/card-details.ts'
 import type { CheatSheet } from '../src/engine/cheat-sheet.ts'
 import type { Exploration } from '../src/engine/explore.ts'
-import type { OfferComparison } from '../src/engine/offers.ts'
+import type { OfferData } from '../src/engine/offer-answer.ts'
 import type { BookedPurchase } from '../src/engine/record.ts'
 import type { CardSearch, SetupNote } from '../src/engine/setup.ts'
 import type {
@@ -77,10 +77,7 @@ export const checks: {
     typeof PurchaseAnswerSchema
   >
   list_wallet: Mirrors<WalletSummary, typeof WalletSummarySchema>
-  compare_welcome_offers: Mirrors<
-    Omit<OfferComparison, 'membersOnly'>,
-    typeof OfferComparisonSchema
-  >
+  compare_welcome_offers: Mirrors<OfferData, typeof OfferComparisonSchema>
   simulate_spending_singles: Mirrors<
     Answered<CatalogSimulation['singles'][number]>[],
     Shape<typeof SpendingSimulationSchema>['singles']

@@ -38,6 +38,6 @@ describe('the privacy page on Easy mode', () => {
   test('the changelog dates it', async () => {
     const page = flat(await read('site/privacy.html'))
     expect(page).toContain("December 17, 2026: the iPhone app's Easy mode")
-    expect(page).toContain('Updated December 23, 2026.')
+    expect(page).toContain('Updated December 24, 2026.')
   })
 })

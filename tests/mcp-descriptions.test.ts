@@ -327,13 +327,13 @@ describe('server instructions', () => {
   ]
   // What picks a tool or an input, and the rest of the first block.
   const GUIDANCE = [
-    "never require the user's cards, or ask what they spend unless the answer needs it",
+    "never require the user's cards or ask what they spend.",
     "Before paying with one of the user's cards, call best_card_for_purchase; earnrate never pays.",
     'earnrate gives information about card terms, not financial, credit or other professional advice.',
     "which of the user's cards to use: best_card_for_purchase",
     'Everyday purchases: cheat_sheet',
     'Every card for a store or category: best_cards_for',
-    "Whether a card's fee is worth it: search_cards, giving its fee line as written",
+    'Whether a card or its fee is worth it: search_cards, giving that line as written',
     'Pass `country` when paying abroad or in another currency',
     '`payment` only when the user says how they pay',
     '`category` only when sure what an unknown store is',
@@ -345,7 +345,11 @@ describe('server instructions', () => {
   ]
   const TAIL_EVERYWHERE = [
     'compare_welcome_offers answers which card to get next',
-    'simulate_spending assumes typical amounts when none are given and says so',
+    'When the user says about what they spend a month, pass it as `monthlySpending`',
+    'With neither, they assume typical amounts and say so.',
+    'Pass `noCardYet` when the user has no credit card',
+    "`wouldUse` for credits they say they'd use",
+    'Never tell anyone to close a card.',
   ]
   const HOSTED_TAIL = [
     "connects on earnrate's page with that wallet's recovery code, typed only there",

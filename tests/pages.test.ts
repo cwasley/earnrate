@@ -24,6 +24,7 @@ import { quarters } from '../scripts/pages/quarterly.ts'
 import { yearEnd } from '../scripts/pages/year-end.ts'
 import { offerCheckedOn } from '../src/engine/offers.ts'
 import { offerChecked } from '../src/engine/checked.ts'
+import { FEE_CHECK_TITLE } from '../src/engine/fee-check.ts'
 import { FROM_OPENING } from '../src/engine/welcome-offers.ts'
 import { formatStatus } from '../src/sources/status.ts'
 import {
@@ -35,6 +36,7 @@ import { allCreditsYear } from '../src/engine/credits.ts'
 import {
   DESCRIPTION_MAX,
   esc,
+  ANDROID_CTA,
   PHONE_CTA,
   TITLE_MAX,
   AI_LINK,
@@ -48,6 +50,7 @@ import { otherNames } from '../src/engine/other-names.ts'
 import { cardText } from '../src/format/card-text.ts'
 import { landingPage } from '../site/vite.config.ts'
 import { APP_BANNER, APP_STORE_URL } from '../site/app-store.ts'
+import { homeScreenScript } from '../site/home-screen.ts'
 import { siteFooter } from '../scripts/pages/site.ts'
 import { LIFE_EVENTS } from '../src/engine/life-events.ts'
 import { eventPath } from '../scripts/pages/life-events.ts'
@@ -977,7 +980,7 @@ describe('the built static pages', () => {
   test("a fee card's annual-fee section is what covers its fee, every dropdown closed, with no table of other cards", () => {
     const section = (id: string) => {
       const html = readFileSync(path.join(out, 'cards', `${id}.html`), 'utf8')
-      const start = html.indexOf('<h2 id="annual-fee">')
+      const start = html.indexOf(`>${FEE_CHECK_TITLE}</h2>`)
       return start === -1
         ? ''
         : html.slice(start, html.indexOf('<h2', start + 4))
@@ -1814,12 +1817,15 @@ describe('the built static pages', () => {
   })
 
   test("every built page's header offers the iPhone app, with AI apps beside it, and its last step leads with the app", () => {
-    const nav = `<a class="nav-link" href="/#claude">${AI_LINK}</a><a class="header-cta" href="${APP_STORE_URL}">${PHONE_CTA}</a>`
-    const next = `<p class="actions"><a class="button" href="${APP_STORE_URL}">${PHONE_CTA}</a><a class="button quiet" href="/#wallet">Add my cards</a>`
+    const nav = `<a class="nav-link" href="/#claude">${AI_LINK}</a><a class="header-cta" data-iphone-offer href="${APP_STORE_URL}">${PHONE_CTA}</a><button class="header-cta" type="button" data-add-home hidden>${ANDROID_CTA}</button>`
+    const next = `<p class="actions" data-add-spot><a class="button" data-iphone-offer href="${APP_STORE_URL}">${PHONE_CTA}</a><button class="button" type="button" data-add-home hidden>${ANDROID_CTA}</button><a class="button quiet" href="/#wallet">Add my cards</a>`
     for (const { file, html } of pages)
       if (file.startsWith(out)) {
         expect(html, file).toContain(nav)
         expect(html, file).toContain(next)
+        expect(html.split('</head>')[0], file).toContain(
+          homeScreenScript({ storage: true }),
+        )
       }
     const home = readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8')
     const flat = home.replace(/\s+/g, ' ')

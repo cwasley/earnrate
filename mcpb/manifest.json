@@ -60,11 +60,11 @@
     },
     {
       "name": "simulate_spending",
-      "description": "The best cards and pairs for a year of spending, after fees."
+      "description": "The best cards and pairs for a year of spending, after fees: your amounts, a rough monthly total, or typical ones."
     },
     {
       "name": "compare_welcome_offers",
-      "description": "Which card to get next: cards you don't have, ranked on their first two years with your spending and their sign-up offers."
+      "description": "Which card to get next: cards you don't have, as worth keeping or just for the bonus, on their first two years with your spending and their sign-up offers."
     },
     {
       "name": "record_purchase",
@@ -72,7 +72,7 @@
     },
     {
       "name": "search_cards",
-      "description": "Finds a card by name (an old or everyday one too) or issuer, with its rates and whether its annual fee is worth it."
+      "description": "Finds a card by name (an old or everyday one too) or issuer, with its rates and whether it's worth it for you."
     },
     {
       "name": "add_card",

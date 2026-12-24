@@ -62,6 +62,7 @@ import { badgeWaits, jobKey, scoreJob, scoreSpending } from './score-job.ts'
 import { workOutRank } from './score-run.ts'
 import { myLink } from './my-link.ts'
 import { LINK_KEY } from './report-link.ts'
+import { loadRange, RANGE_KEY } from './spending-range.ts'
 import { SPENDING_KEY, type Row } from './spending-rows.ts'
 import { onWalletSaved } from './wallet-events.ts'
 import { savedRows } from '../rate/source.ts'
@@ -925,7 +926,7 @@ function InstallHint() {
   if (hidden) return null
   const how = /iPhone|iPad|iPod/.test(navigator.userAgent)
     ? 'tap Share, then Add to Home Screen'
-    : "open your browser's menu and tap Add to Home screen"
+    : "open your browser's menu and tap Add to Home Screen"
   return (
     <p class="callout install-hint">
       <span>
@@ -1190,7 +1191,12 @@ function useScoreSpending() {
     } catch {
       rows = null
     }
-    return scoreSpending(catalog, rows, myLink.state().link?.spending ?? true)
+    return scoreSpending(
+      catalog,
+      rows,
+      myLink.state().link?.spending ?? true,
+      loadRange(),
+    )
   }
   const [spending, setSpending] = useState(read)
   useEffect(() => {
@@ -1198,7 +1204,7 @@ function useScoreSpending() {
       setSpending(read())
     }
     const onStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key === SPENDING_KEY || e.key === LINK_KEY)
+      if (e.key === null || [SPENDING_KEY, RANGE_KEY, LINK_KEY].includes(e.key))
         reread()
     }
     const off = onWalletSaved(reread)
