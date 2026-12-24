@@ -725,8 +725,8 @@ export const OfferComparisonSchema = z.object({
     }),
   ),
   withoutOffer: z.array(z.string()),
-  // Each card in `compare`, one with no public offer included. The rest is
-  // null for a card held, closed to applicants, or with no fee on file.
+  // Each card in `compare`, one with no public offer included. No verdict for
+  // a card held, closed to applicants, or with no fee on file.
   named: z
     .array(
       z.object({

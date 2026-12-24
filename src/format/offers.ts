@@ -98,14 +98,14 @@ export function formatOffers(
     )
   }
   const inOrder = (cards: NamedCard[]) =>
-    cards.flatMap(({ cardId, cardName, view }, i) => {
+    cards.flatMap(({ cardId, cardName, view, why }, i) => {
       const head = `${placeOf(i)}${cardName}`
       const o = shown.offers.find((x) => x.cardId === cardId)
-      if (o !== undefined)
+      if (o !== undefined && why === null)
         return block(o, view === null ? `${head}  ${beside(o)}` : head)
       return [
         head,
-        `    ${sentences([view?.sentence ?? null, 'No published offer on file.'])}`,
+        `    ${view?.sentence ?? why ?? heldCardText(cardsNamed)} No published offer on file.`,
       ]
     })
   const members = ifMemberLines(

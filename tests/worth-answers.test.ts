@@ -29,6 +29,7 @@ import {
   spendingLine,
   type SpendingRangeId,
 } from '../src/engine/spending-range.ts'
+import { shortDate } from '../src/engine/text.ts'
 import { EMPTY_WALLET } from '../src/engine/transient.ts'
 import type { Wallet } from '../src/schema/wallet.ts'
 import { memoryBackend, text } from './helpers.ts'
@@ -314,6 +315,30 @@ describe('compare_welcome_offers', () => {
     expect(said).toContain(verizon?.text)
     expect(verizon?.text).toContain('Needs a Verizon wireless or Fios account.')
     expect(said).not.toContain('With a Verizon')
+  })
+
+  test('a named card with no answer says why: closed to applicants, or no fee on file', async () => {
+    const { offers } = await hosted()
+    const closed = catalog.cards.find(
+      (c) => c.applications_closed !== undefined,
+    )
+    if (closed?.applications_closed === undefined) throw new Error('none')
+    const { text: said, out } = await offers({
+      compare: [closed.id, 'amazon-store-card', 'amex-gold'],
+    })
+    expect(out.named.map((n) => n.cardId)).toEqual([
+      'amex-gold',
+      'amazon-store-card',
+      closed.id,
+    ])
+    expect(out.named.slice(1).map((n) => n.verdict)).toEqual([null, null])
+    const [, noFee, shut] = out.named
+    expect(noFee?.text).toMatch(/^Its annual fee isn't on file/)
+    expect(shut?.text).toContain(
+      `stopped taking applications for it on ${shortDate(closed.applications_closed)}.`,
+    )
+    expect(said).toContain(`2. Amazon Store Card\n    ${noFee?.text ?? '-'}`)
+    expect(said).toContain(`3. ${closed.name}\n    ${shut?.text ?? '-'}`)
   })
 
   test("saying none is worth keeping agrees with each named card's own answer", async () => {

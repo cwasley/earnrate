@@ -1,6 +1,7 @@
 // Which card to get next, as Claude, ChatGPT and the command line answer it:
 // Next card's groups (worthOffers), or, for cards the person named, each
 // one's own answer (cardWorthView) from the same runs. Node-free.
+import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import { placedAmong } from './memberships.ts'
@@ -29,6 +30,7 @@ import {
 } from './offers.ts'
 import type { MembersOnly } from './simulate.ts'
 import type { SpendingAmounts, SpendingSummary } from './spending-range.ts'
+import { shortDate } from './text.ts'
 
 // A card named to compare, with an answer or not.
 export type NamedCard = {
@@ -36,7 +38,14 @@ export type NamedCard = {
   cardName: string
   // Null for a card held, closed to applicants, or with no fee on file.
   view: CardWorthView | null
+  // Why there's no answer; null with one, and for a card held.
+  why: string | null
 }
+
+const closedText = (catalog: Catalog, card: Card) =>
+  card.applications_closed === undefined
+    ? null
+    : `${catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer} stopped taking applications for it on ${shortDate(card.applications_closed)}.`
 
 export type OfferAnswer = {
   spending: SpendingSummary
@@ -71,18 +80,20 @@ function noneOfNamed(
   }
 }
 
+type Asked = { closed: string | null; answer: Answered | null }
+
 // Worth keeping first, then the rest, then cards with no answer, and last
-// the ones the bank likely won't open: each by its two years.
-function namedOrder(a: Answered | null, b: Answered | null): number {
-  const place = (x: Answered | null) =>
-    x === null
-      ? 2
-      : x.view.verdict === 'unlikely'
-        ? 3
-        : x.view.verdict === 'keep'
+// the ones the bank likely won't open, or closed: each by its two years.
+function namedOrder(a: Asked, b: Asked): number {
+  const place = ({ closed, answer }: Asked) =>
+    closed !== null || answer?.view.verdict === 'unlikely'
+      ? 3
+      : answer === null
+        ? 2
+        : answer.view.verdict === 'keep'
           ? 0
           : 1
-  const years = (x: Answered | null) => x?.basis.years.middle
+  const years = (x: Asked) => x.answer?.basis.years.middle
   return (
     place(a) - place(b) ||
     (years(b)?.twoYears ?? 0) - (years(a)?.twoYears ?? 0) ||
@@ -106,7 +117,10 @@ export function offerAnswer(
   }
   const { kind, range, low, middle, top } = spending
   const worth = worthOffers(catalog, wallet, filters, today, spending, options)
+  const heldIds = new Set(wallet.cards.map((c) => c.id))
   const answered = filters.only?.map((cardId) => {
+    const card = catalog.cards.find((c) => c.id === cardId)
+    const held = heldIds.has(cardId)
     const basis = cardWorthBasis(
       catalog,
       wallet,
@@ -117,11 +131,13 @@ export function offerAnswer(
     )
     return {
       cardId,
-      cardName: catalog.cards.find((c) => c.id === cardId)?.name ?? cardId,
+      cardName: card?.name ?? cardId,
+      held,
+      closed: card && !held ? closedText(catalog, card) : null,
       answer: basis === null ? null : { basis, view: cardWorthView(basis) },
     }
   })
-  answered?.sort((a, b) => namedOrder(a.answer, b.answer))
+  answered?.sort(namedOrder)
   return {
     spending: {
       kind,
@@ -141,10 +157,15 @@ export function offerAnswer(
             ),
           },
     named:
-      answered?.map(({ cardId, cardName, answer }) => ({
+      answered?.map(({ cardId, cardName, held, closed, answer }) => ({
         cardId,
         cardName,
         view: answer?.view ?? null,
+        why:
+          answer === null && !held
+            ? (closed ??
+              "Its annual fee isn't on file, so earnrate can't say if it's worth it.")
+            : null,
       })) ?? null,
   }
 }
@@ -260,8 +281,8 @@ export type OfferData = {
   named: {
     cardId: string
     cardName: string
-    // Null, as the rest are, for a card held, closed to applicants, or with
-    // no fee on file.
+    // Null for a card held, closed to applicants, or with no fee on file,
+    // whose `text` says which; `text` is null for one held.
     verdict: WorthVerdict | null
     twoYears: number | null
     text: string | null
@@ -296,12 +317,12 @@ export function offerData(a: OfferAnswer, shown: ShownOffers): OfferData {
       firstYearValue: o.firstYearValue,
     })),
     withoutOffer: worth.withoutOffer,
-    named: (named ?? []).map(({ cardId, cardName, view }) => ({
+    named: (named ?? []).map(({ cardId, cardName, view, why }) => ({
       cardId,
       cardName,
       verdict: view?.verdict ?? null,
       twoYears: view?.twoYears ?? null,
-      text: view?.sentence ?? null,
+      text: view?.sentence ?? why,
     })),
     typical: s.kind === 'typical',
     spending: {
