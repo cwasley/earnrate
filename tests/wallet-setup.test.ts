@@ -199,6 +199,25 @@ describe('searchCards', () => {
     ])
   })
 
+  test("a bank's full name finds every card it issues", () => {
+    for (const issuer of catalog.issuers) {
+      const result = searchCards(catalog, issuer.name, null, TODAY)
+      expect(result.exact, issuer.name).toBe(true)
+      expect(
+        result.cards.map((c) => c.id),
+        issuer.name,
+      ).toEqual(
+        expect.arrayContaining(
+          catalog.cards.filter((c) => c.issuer === issuer.id).map((c) => c.id),
+        ),
+      )
+    }
+    expect(ids('PNC Bank')).toEqual(ids('PNC'))
+    expect(ids('PenFed Credit Union')).toEqual(ids('PenFed'))
+    expect(ids('Navy Federal Credit Union')).toEqual(ids('Navy Federal'))
+    expect(ids('PNC Bank credit card')).toEqual(ids('PNC'))
+  })
+
   test('a brand word finds all its cards, and not too many', () => {
     const counts = Object.fromEntries(
       ['Delta', 'United', 'Hilton', 'Marriott', 'Costco', 'Kohls'].map((q) => [

@@ -576,8 +576,16 @@ export function searchCards(
   const issuerTyped = typedIssuerPhrases(catalog, query)
   const byPhrase = (card: Card) => matcher(catalog, card).byPhrase(issuerTyped)
   const holding = (words: string[]) => {
+  // The bank's name typed in full counts for its cards, whose own names may
+  // leave part of it out ("PNC Bank").
+  const inIssuer = (card: Card, word: string) =>
+    issuerTyped.some(
+      (p) => p.issuer === card.issuer && p.phrase.includes(` ${word} `),
+    )
     const all = catalog.cards
-      .filter((c) => words.every((t) => matcher(catalog, c).matches(t)))
+      .filter((c) =>
+        words.every((t) => matcher(catalog, c).matches(t) || inIssuer(c, t)),
+      )
       .sort(byShortestId)
     const ofIssuer = all.filter((c) => byPhrase(c) === 'issuer')
     return ofIssuer.length === 0
