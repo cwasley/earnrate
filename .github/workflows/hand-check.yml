@@ -4,16 +4,28 @@ name: Record a hand check
 # quote (a card the scheduled check can't read, like Wells Fargo's), this
 # records that day as a hand check on the source-checks branch, with no data
 # release: gh workflow run hand-check.yml -f cards=wells-fargo-active-cash
+# A card's check records its pages too. A page no card lists (a point value, a
+# cruise line) goes by address: -f pages='https://… https://…'. `yarn
+# check-todo` prints the week's pages and these commands.
 on:
   workflow_dispatch:
     inputs:
       cards:
         description: Card ids re-read in Chrome, comma-separated
-        required: true
+        required: false
+        type: string
+      pages:
+        description: Addresses of pages re-read in Chrome, separated by spaces
+        required: false
         type: string
 
 permissions:
   contents: write
+
+# Days are written as they are in Pacific time, so an evening check never
+# shows tomorrow's date.
+env:
+  TZ: America/Los_Angeles
 
 concurrency:
   group: source-checks
@@ -39,10 +51,12 @@ jobs:
       - name: Record the hand check
         env:
           CARDS: ${{ inputs.cards }}
-        run: yarn -s check-sources --hand "$CARDS" --results results.json
+          PAGES: ${{ inputs.pages }}
+        run: yarn -s check-sources --hand "$CARDS" --pages "$PAGES" --results results.json
       - name: Push it to source-checks
         env:
           CARDS: ${{ inputs.cards }}
+          PAGES: ${{ inputs.pages }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          sh scripts/push-source-checks.sh results.json "Hand check: $CARDS"
+          sh scripts/push-source-checks.sh results.json "Hand check: $CARDS $PAGES"

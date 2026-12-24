@@ -1,9 +1,9 @@
 #!/bin/sh
-# Merges a source-check run's results into checks/sources.json on the
-# source-checks branch, which only the workflows write (Collin's call,
+# Merges a source-check run's results into checks/sources.json (cards) and
+# checks/pages.json (pages) on the source-checks branch, which only the workflows write (Collin's call,
 # 2026-12-05): never main, so a check is never a commit there or a data
 # release. A push that races another run's fetches the newer file and merges
-# again; merging keeps the later date per card, so no order loses one.
+# again; merging keeps the later date per card and page, so no order loses one.
 #   GITHUB_TOKEN=… sh scripts/push-source-checks.sh <results.json> <commit message>
 # The workflows check out with persist-credentials: false and hand the token
 # to this step alone, so nothing earlier in the job (yarn install, Playwright,
@@ -58,6 +58,9 @@ while :; do
   (
     cd "$dir"
     git add "$file"
+    # The day each page passed: written with the cards' by a weekly run or a
+    # hand check, not by Thursday's.
+    if [ -f checks/pages.json ]; then git add checks/pages.json; fi
     if git diff --cached --quiet; then
       echo "No change to $file."
       exit 0

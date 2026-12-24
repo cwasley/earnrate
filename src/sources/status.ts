@@ -13,6 +13,7 @@ import {
 import { shortDate } from '../engine/text.ts'
 import { pageKey } from './text.ts'
 import type { SourcesReport } from './check.ts'
+import { PageResultSchema, type PageStatus } from './pages.ts'
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
@@ -50,6 +51,8 @@ export const RunResultsSchema = z.strictObject({
       full: ModeResultSchema.optional(),
     }),
   ),
+  // The weekly run's and hand checks' pages (pages.ts); Thursday's has none.
+  pages: z.array(PageResultSchema).optional(),
 })
 export type RunResults = z.infer<typeof RunResultsSchema>
 export type CardResult = RunResults['cards'][number]
@@ -295,6 +298,19 @@ export const failing = (
     (c) => (handCheck(results, c, status) ?? '') < results.day,
   )
 
+// The same for pages: read by the run without finding every quote, and not
+// passed since.
+export const failingPages = (
+  results: RunResults,
+  status: PageStatus | undefined,
+): string[] =>
+  (results.pages ?? [])
+    .filter(({ url, hash, passed }) => {
+      const entry = status?.pages[url]
+      return !passed && !(entry?.hash === hash && entry.passed >= results.day)
+    })
+    .map((p) => p.url)
+
 // The command that records a hand check of these cards.
 export const handCheckCommand = (ids: readonly string[]): string =>
   `gh workflow run hand-check.yml -f cards=${ids.join(',')}`
@@ -355,6 +371,13 @@ export function formatResults(
       for (const line of problemLines(runVerdict(results, c)?.problems ?? []))
         out.push(`  - ${line}`)
     }
+  }
+  if (results.pages !== undefined && results.pages.length > 0) {
+    const ok = results.pages.filter((p) => p.passed).length
+    out.push(
+      '',
+      `${String(ok)} of ${String(results.pages.length)} pages passed: every quote stored for them was found.`,
+    )
   }
   return `${out.join('\n')}\n`
 }

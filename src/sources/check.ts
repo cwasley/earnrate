@@ -14,7 +14,8 @@ export type PageLoad = {
 export type PageSnapshot =
   // `plain`: read as plain HTML, scripts off (see fetch.ts).
   | { url: string; ok: true; loads: PageLoad[]; plain?: true }
-  | { url: string; ok: false; reason: string }
+  // `byHand`: a page only a person opens (ways.ts), so it wasn't tried.
+  | { url: string; ok: false; reason: string; byHand?: true }
 
 export const SourcesLockSchema = z.strictObject({
   version: z.literal(1),
@@ -72,6 +73,7 @@ export type SourcesReport = {
   unreachable: {
     url: string
     reason: string
+    byHand?: true
     cards: string[]
     lastRead: string | null // the last day the check read it
     // What to look for when checking the page by hand.
@@ -92,6 +94,9 @@ export type OtherSource = {
   source_urls: string[]
   evidence: Card['evidence']
 }
+
+// data/page-quotes.yaml's quotes, as a source of their own.
+export const PAGE_QUOTES_ID = 'page-quotes'
 
 type Sourced = OtherSource & { welcome_offer?: { varies?: boolean } }
 
@@ -245,6 +250,7 @@ export function compareSources(
       report.unreachable.push({
         url,
         reason: snap?.ok === false ? snap.reason : 'not fetched',
+        ...(snap?.ok === false && snap.byHand ? { byHand: true as const } : {}),
         cards,
         lastRead: kept?.checked ?? null,
         quotes: sourced(catalog, others)
@@ -261,6 +267,8 @@ export function compareSources(
     if (plain) report.plainPages.push({ url, cards })
     const once = snap.loads.length < 2
     if (once) report.readOnce.push(url)
+    // Only its quotes matter: The Points Guy's news is no card's earning line.
+    if (cards.every((id) => id === PAGE_QUOTES_ID)) continue
     const lines = once ? report.oneLoad : report
     const perLoad = snap.loads.map((l) => earningLines(l.innerText))
     const seen = new Set(perLoad.flat().map(lineKey))
@@ -324,6 +332,7 @@ export function compareOfferSources(
     report.unreachable.push({
       url,
       reason: snap?.ok === false ? snap.reason : 'not fetched',
+      ...(snap?.ok === false && snap.byHand ? { byHand: true as const } : {}),
       cards,
       lastRead: lock.pages[url]?.checked ?? null,
       quotes: catalog.cards
@@ -473,7 +482,7 @@ export function withLoads(
 export function pagesForBrowser(report: SourcesReport): string[] {
   return [
     ...new Set([
-      ...report.unreachable.map((u) => u.url),
+      ...report.unreachable.filter((u) => !u.byHand).map((u) => u.url),
       ...report.plainReadQuotes.map((q) => pageKey(q.url)),
       ...report.oneLoad.missingEvidence.map((m) => pageKey(m.url)),
     ]),
@@ -676,14 +685,15 @@ export function formatReport(
     for (const r of report.removedLines) removedEntries(r, '')
     out.push('')
   }
-  if (report.unreachable.length > 0) {
+  const unread = report.unreachable.filter((u) => !u.byHand)
+  if (unread.length > 0) {
     out.push(
       "## Pages that couldn't be checked",
       '',
       "Open each in a regular browser and check that its quotes are still there; if one isn't, re-read the page and update the card. Some read fine from your own machine: `yarn check-sources --cards <ids>`.",
       '',
     )
-    for (const u of report.unreachable) {
+    for (const u of unread) {
       out.push(
         `- ${u.url} (${u.cards.join(', ')}): ${u.reason}; ${u.lastRead === null ? 'never read by the check' : `last read ${u.lastRead}`}`,
       )
