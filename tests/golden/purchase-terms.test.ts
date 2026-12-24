@@ -500,6 +500,17 @@ describe('sending money, betting, money orders and crypto', () => {
     },
   )
 
+  test('no fallback is named that earns nothing on it', () => {
+    const declined = (typed: string, ids: string[]) =>
+      answer(typed, ids).warnings.filter((w) => w.startsWith('Not every'))
+    const csp = 'chase-sapphire-preferred'
+    expect(answer('lottery ticket', [GOLD, csp]).decision?.cardId).toBe(GOLD)
+    expect(declined('lottery ticket', [GOLD, csp])).toEqual([])
+    expect(declined('restaurants', [GOLD, csp])).toEqual([
+      "Not every business takes American Express. If it's declined, Chase Sapphire Preferred is your best card on another network.",
+    ])
+  })
+
   test('the row says why', () => {
     const why = (typed: string, id: string) =>
       answer(typed, [id]).ranked[0]?.reasoning[0]

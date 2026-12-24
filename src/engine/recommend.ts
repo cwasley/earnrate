@@ -2410,7 +2410,7 @@ export function recommend(
     takenFewerPlaces(chosen.card.network)
   ) {
     const backup = entries.find((e) => e.card.network !== chosen.card.network)
-    if (backup)
+    if (backup && !earnsNothing(backup))
       warnings.splice(
         notEverywhereAt,
         0,
