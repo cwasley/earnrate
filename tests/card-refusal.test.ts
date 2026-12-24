@@ -33,6 +33,7 @@ describe("cards a bank likely won't open", () => {
       'chase-ihg-one-rewards-premier',
       'chase-ihg-one-rewards-premier-select',
       'chase-marriott-bonvoy-bold',
+      'chase-marriott-bonvoy-bountiful',
       'chase-southwest-plus',
       'chase-southwest-premier',
       'chase-southwest-priority',
@@ -105,6 +106,16 @@ describe("cards a bank likely won't open", () => {
         past_cards: [{ id: 'capital-one-savor', bonus_received: '2026-03' }],
       }),
     ).toBeNull()
+  })
+
+  test("another bank's card held costs Bountiful its bonus, not the card", () => {
+    const id = 'chase-marriott-bonvoy-bountiful'
+    expect(
+      refusal(id, { cards: [{ id: 'amex-marriott-bonvoy-brilliant' }] }),
+    ).toBeNull()
+    expect(
+      refusal(id, { past_cards: [{ id, bonus_received: '2026-03' }] })?.text,
+    ).toBe("Chase likely won't open this card again before March 2028.")
   })
 
   test("another bank's card costs Bonvoy Bold its bonus, not the card", () => {

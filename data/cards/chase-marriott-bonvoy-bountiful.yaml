@@ -33,7 +33,7 @@ welcome_offer:
       - amex-marriott-bonvoy-business
       - amex-marriott-bonvoy-brilliant
       - amex-marriott-bonvoy-bevy
-  note: "No end date given. Not available if you have this card or got its new cardmember bonus in the last 24 months. The bonus also isn't available if you had a Marriott Bonvoy American Express card (Business, Brilliant, Bevy or the older Marriott Bonvoy and Starwood cards) in the last 30 days, were approved for one in the last 90 days, or got a new cardmember or upgrade bonus on one in the last 24 months."
+  note: 'No end date given. Chase: "This credit card is not available to you if (1) you currently have this card or (2) you received a new Cardmember bonus for this card within the last 24 months." The bonus also isn''t available if you had a Marriott Bonvoy American Express card (Business, Brilliant, Bevy or the older Marriott Bonvoy and Starwood cards) in the last 30 days, were approved for one in the last 90 days, or got a new cardmember or upgrade bonus on one in the last 24 months.'
 rules:
   - id: marriott-hotels
     match: { merchants: [marriott] }
