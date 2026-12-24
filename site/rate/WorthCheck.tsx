@@ -14,7 +14,7 @@ import { SPENDING_ROW, spendingLine } from '../../src/engine/spending-range.ts'
 import { capitalize } from '../../src/engine/text.ts'
 import { cards } from '../app/format.ts'
 import { offerToday } from '../cards/offer.ts'
-import { worthTilesHtml, worthTopHtml } from '../cards/worth-html.ts'
+import { CHECK_SVG, worthTopHtml } from '../cards/worth-html.ts'
 
 // A card page's "Is it worth it for you?" beside the visitor's own cards.
 // Ticking a credit is a what-if: nothing is saved.
@@ -49,21 +49,33 @@ export function WorthCheck({ basis }: { basis: CardWorthBasis }) {
               {WORTH_CREDITS}{' '}
               <span class="fee-sum">{view.credits.summary}</span>
             </summary>
-            <ul
-              class="worth-credits"
-              onClick={(e) => {
-                const id = (e.target as Element).closest<HTMLElement>(
-                  '[data-credit]',
-                )?.dataset.credit
-                if (id !== undefined)
-                  setPicked((was) =>
-                    was.includes(id)
-                      ? was.filter((x) => x !== id)
-                      : [...was, id],
-                  )
-              }}
-              dangerouslySetInnerHTML={{ __html: worthTilesHtml(view) }}
-            />
+            {/* The card pages' tiles (worthTilesHtml), as elements so a tick
+                keeps the focus. */}
+            <ul class="worth-credits">
+              {view.credits.tiles.map((t) => (
+                <li key={t.id}>
+                  <button
+                    type="button"
+                    data-credit={t.id}
+                    aria-pressed={t.picked}
+                    onClick={() =>
+                      setPicked((was) =>
+                        was.includes(t.id)
+                          ? was.filter((x) => x !== t.id)
+                          : [...was, t.id],
+                      )
+                    }
+                  >
+                    {t.worth === null ? null : <strong>{t.worth}</strong>}
+                    <span>{t.name}</span>
+                    {t.needs === null ? null : (
+                      <span class="fee-tile-note">{t.needs}</span>
+                    )}
+                    <i dangerouslySetInnerHTML={{ __html: CHECK_SVG }} />
+                  </button>
+                </li>
+              ))}
+            </ul>
           </details>
         )}
         <details class="fee-more">

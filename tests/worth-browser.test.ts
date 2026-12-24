@@ -6,10 +6,18 @@ import path from 'node:path'
 import { type Browser, chromium, type Page } from 'playwright'
 import { build } from 'vite'
 import { afterEach, beforeAll, describe, expect, test } from 'vitest'
+import { loadCatalog } from '../src/data/load.ts'
+import { cardWorthBasis, cardWorthView } from '../src/engine/offer-worth.ts'
+import { WORTH_CREDITS } from '../src/engine/offer-worth-text.ts'
+import { localToday } from '../src/engine/periods.ts'
+import { spendingAmounts } from '../src/engine/spending-range.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
+import { worthTilesHtml } from '../site/cards/worth-html.ts'
 import { ROOT } from './helpers.ts'
 
 // "Is this card worth it for you?" in a real browser, on the built site.
 
+const catalog = await loadCatalog()
 const WALLET = 'earnrate:wallet'
 const RANGE = 'earnrate:spending-range'
 const SPENDING = 'earnrate:spending'
@@ -118,5 +126,44 @@ describe('Next card', () => {
     await page.getByRole('button', { name: 'Cancel' }).click()
     expect(await focused()).toBe('$500 to $1,000')
     expect(await page.evaluate(`localStorage.getItem('${SPENDING}')`)).toBe(OWN)
+  })
+})
+
+describe('/rate#fee= for a card not held', () => {
+  test('a credit ticked by keyboard keeps the focus, on the tiles a card page draws', async () => {
+    const id = 'amex-platinum'
+    await open(`/rate#fee=${id}`, {
+      [WALLET]: wallet('capital-one-quicksilver'),
+    })
+    await page.locator('.worth summary', { hasText: WORTH_CREDITS }).click()
+    const tiles = page.locator('.worth-credits')
+    const basis = cardWorthBasis(
+      catalog,
+      WalletSchema.parse(JSON.parse(wallet('capital-one-quicksilver'))),
+      id,
+      localToday(),
+      spendingAmounts(catalog, {}),
+    )
+    if (basis === null) throw new Error(id)
+    const drawn = (picked: string[]) =>
+      page.evaluate(
+        `(() => {
+          const ul = document.createElement('ul')
+          ul.innerHTML = ${JSON.stringify(worthTilesHtml(cardWorthView(basis, picked)))}
+          return ul.innerHTML
+        })()`,
+      )
+    expect(await tiles.innerHTML()).toBe(await drawn([]))
+    const second = tiles.locator('[data-credit]').nth(1)
+    const credit = (await second.getAttribute('data-credit')) ?? ''
+    await second.focus()
+    await page.keyboard.press('Space')
+    await page
+      .locator(`[data-credit="${credit}"][aria-pressed="true"]`)
+      .waitFor()
+    expect(await page.evaluate('document.activeElement.dataset.credit')).toBe(
+      credit,
+    )
+    expect(await tiles.innerHTML()).toBe(await drawn([credit]))
   })
 })
