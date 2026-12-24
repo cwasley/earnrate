@@ -200,6 +200,19 @@ const STEPS: Step[] = [
   },
   { name: 'a card page', url: '/cards/amex-platinum', ready: 'main' },
   {
+    name: 'the page of a card not held, with an amount and a credit tapped',
+    url: '/cards/amex-gold',
+    ready: '[data-worth]',
+    act: async (page) => {
+      await page.locator('.worth-ranges label').nth(1).click()
+      await page.locator('[data-worth] details:has(.worth-credits)').click({
+        position: { x: 20, y: 20 },
+      })
+      await page.locator('[data-credit]').first().click()
+      await page.waitForSelector('[data-credit][aria-pressed="true"]')
+    },
+  },
+  {
     name: 'Rate my wallet on the saved wallet, with the share box',
     url: '/rate',
     ready: '.rate-share',

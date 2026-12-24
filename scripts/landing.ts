@@ -189,7 +189,7 @@ export function landingFacts(
     },
     decide: {
       fee: {
-        href: `/cards/${feeCard.id}#annual-fee`,
+        href: `/cards/${feeCard.id}#worth-it`,
         label: `Is ${possessive(name(feeCard.id))} annual fee worth it?`,
       },
       compare: {
