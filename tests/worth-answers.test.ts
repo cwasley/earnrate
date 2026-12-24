@@ -17,6 +17,7 @@ import {
   BONUS_NOT_COUNTED,
   CREDITS_NOT_COUNTED,
   membershipCounted,
+  NONE_KEEP,
   spendingNote,
   VERDICT_TITLES,
 } from '../src/engine/offer-worth-text.ts'
@@ -252,6 +253,34 @@ describe('compare_welcome_offers', () => {
     }
     expect(said).toContain(BONUS_NOT_COUNTED)
     expect(out.offers[0]?.plan?.yearText).toContain(spendingLead(spending))
+  })
+
+  test("saying none is worth keeping agrees with each named card's own answer", async () => {
+    const { offers } = await hosted()
+    const compare = async (...ids: string[]) =>
+      (await offers({ compare: ids })).out
+    // No public offer, and worth keeping.
+    const kept = await compare('robinhood-gold-card', 'citi-double-cash')
+    expect(kept.named.map((n) => n.verdict).sort()).toEqual(['bonus', 'keep'])
+    expect(kept.none).toBeNull()
+
+    const costco = 'citi-costco-anywhere-visa'
+    const none = await compare(costco, 'amex-platinum')
+    expect(none.named.find((n) => n.cardId === costco)?.verdict).toBe('even')
+    expect(none.none?.title).toBe(NONE_KEEP)
+    const basis = cardWorthBasis(
+      catalog,
+      EMPTY_WALLET,
+      costco,
+      DATE,
+      spendingAmounts(catalog),
+    )
+    const best = Math.round(basis?.years.middle.yearTwo ?? 0)
+    expect(none.none?.line).toContain(`about $${String(best)} a year`)
+
+    // It doesn't speak for a card with no answer.
+    const unknown = await compare('amazon-store-card', 'amex-platinum')
+    expect(unknown.none).toBeNull()
   })
 
   test("a card the bank likely won't open is apart from one that only loses its bonus", async () => {

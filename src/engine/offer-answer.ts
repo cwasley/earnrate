@@ -10,11 +10,17 @@ import {
   cardWorthView,
   worthOffers,
   worthRuns,
+  type CardWorthBasis,
   type CardWorthView,
   type WorthComparison,
   type WorthOffer,
 } from './offer-worth.ts'
-import type { WorthAgainst } from './offer-worth-text.ts'
+import {
+  bestYearText,
+  NONE_KEEP,
+  type WorthAgainst,
+  type WorthVerdict,
+} from './offer-worth-text.ts'
 import {
   historyOf,
   offerOrder,
@@ -24,12 +30,43 @@ import {
 import type { MembersOnly } from './simulate.ts'
 import type { SpendingAmounts, SpendingSummary } from './spending-range.ts'
 
+// A card named to compare, with an answer or not.
+export type NamedCard = {
+  cardId: string
+  cardName: string
+  // Null for a card held, closed to applicants, or with no fee on file.
+  view: CardWorthView | null
+}
+
 export type OfferAnswer = {
   spending: SpendingSummary
   worth: WorthComparison
-  // The cards named to compare, by id: null when every card is ranked. A
-  // card held or closed to applicants has none.
-  named: Map<string, CardWorthView> | null
+  named: NamedCard[] | null // null when every card is ranked
+}
+
+type Answered = { basis: CardWorthBasis; view: CardWorthView }
+
+// What `none` says of named cards: it speaks for each of them, so it's null
+// when one is worth keeping or has no answer.
+function noneOfNamed(
+  answers: (Answered | null)[],
+  against: WorthAgainst,
+): WorthComparison['none'] {
+  let best: CardWorthBasis | null = null
+  for (const a of answers) {
+    if (a === null || a.view.verdict === 'keep') return null
+    if (
+      a.basis.refused === null &&
+      a.basis.years.middle.yearTwo > (best?.years.middle.yearTwo ?? -Infinity)
+    )
+      best = a.basis
+  }
+  if (best === null) return null
+  const sure = Object.values(best.years).every((y) => y.yearTwo >= 0)
+  return {
+    title: NONE_KEEP,
+    line: bestYearText(best.years.middle.yearTwo, sure, against),
+  }
 }
 
 export function offerAnswer(
@@ -47,6 +84,22 @@ export function offerAnswer(
     runs: worthRuns(catalog, wallet, spending, today, startingOut),
   }
   const { kind, range, low, middle, top } = spending
+  const worth = worthOffers(catalog, wallet, filters, today, spending, options)
+  const answered = filters.only?.map((cardId) => {
+    const basis = cardWorthBasis(
+      catalog,
+      wallet,
+      cardId,
+      today,
+      spending,
+      options,
+    )
+    return {
+      cardId,
+      cardName: catalog.cards.find((c) => c.id === cardId)?.name ?? cardId,
+      answer: basis === null ? null : { basis, view: cardWorthView(basis) },
+    }
+  })
   return {
     spending: {
       kind,
@@ -55,23 +108,22 @@ export function offerAnswer(
       middle: { monthly: middle.monthly },
       top: { monthly: top.monthly },
     },
-    worth: worthOffers(catalog, wallet, filters, today, spending, options),
+    worth:
+      answered === undefined
+        ? worth
+        : {
+            ...worth,
+            none: noneOfNamed(
+              answered.map((n) => n.answer),
+              worth.against,
+            ),
+          },
     named:
-      filters.only === undefined
-        ? null
-        : new Map(
-            filters.only.flatMap((id) => {
-              const basis = cardWorthBasis(
-                catalog,
-                wallet,
-                id,
-                today,
-                spending,
-                options,
-              )
-              return basis === null ? [] : [[id, cardWorthView(basis)]]
-            }),
-          ),
+      answered?.map(({ cardId, cardName, answer }) => ({
+        cardId,
+        cardName,
+        view: answer?.view ?? null,
+      })) ?? null,
   }
 }
 
@@ -148,13 +200,16 @@ const offersOf = (s: ShownOffers): (WorthOffer | OfferSummary)[] => [
   ...s.held,
 ]
 
+export const viewOf = (named: OfferAnswer['named'], cardId: string) =>
+  named?.find((n) => n.cardId === cardId)?.view ?? null
+
 // A card's two years as an answer says them: its own sentence when it was
 // named, else "+$409 over two years. Then about even".
 export const offerYearText = (
   o: WorthOffer,
   named: OfferAnswer['named'],
 ): string =>
-  named?.get(o.cardId)?.sentence ??
+  viewOf(named, o.cardId)?.sentence ??
   `${signedDollars(o.plan.twoYears)} over two years. ${o.then}.`
 
 type OfferPlanText = WorthOffer['plan'] & { yearText: string }
@@ -174,6 +229,16 @@ export type OfferData = {
     firstYearValue: number
   }[]
   withoutOffer: string[]
+  // Each card named, one with no public offer included.
+  named: {
+    cardId: string
+    cardName: string
+    // Null, as the rest are, for a card held, closed to applicants, or with
+    // no fee on file.
+    verdict: WorthVerdict | null
+    twoYears: number | null
+    text: string | null
+  }[]
   typical: boolean // no spending was given
   spending: {
     kind: SpendingSummary['kind']
@@ -204,6 +269,13 @@ export function offerData(a: OfferAnswer, shown: ShownOffers): OfferData {
       firstYearValue: o.firstYearValue,
     })),
     withoutOffer: worth.withoutOffer,
+    named: (named ?? []).map(({ cardId, cardName, view }) => ({
+      cardId,
+      cardName,
+      verdict: view?.verdict ?? null,
+      twoYears: view?.twoYears ?? null,
+      text: view?.sentence ?? null,
+    })),
     typical: s.kind === 'typical',
     spending: {
       kind: s.kind,

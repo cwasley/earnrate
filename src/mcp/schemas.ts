@@ -725,6 +725,26 @@ export const OfferComparisonSchema = z.object({
     }),
   ),
   withoutOffer: z.array(z.string()),
+  // Each card in `compare`, one with no public offer included. The rest is
+  // null for a card held, closed to applicants, or with no fee on file.
+  named: z
+    .array(
+      z.object({
+        cardId: z.string(),
+        cardName: z.string(),
+        verdict: z
+          .enum(['keep', 'bonus', 'even', 'credits', 'not', 'unlikely'])
+          .nullable(),
+        twoYears: z
+          .number()
+          .nullable()
+          .describe(
+            'Below zero when it costs. `text` says it in words, with no minus sign.',
+          ),
+        text: z.string().nullable(),
+      }),
+    )
+    .optional(),
   typical: z.boolean(),
   // Dollars a month: rewards count at `middle`, a bonus only if `low`
   // reaches it.

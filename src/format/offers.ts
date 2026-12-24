@@ -2,6 +2,7 @@ import { ifMemberLines } from '../engine/memberships.ts'
 import { offerAsOfText } from '../engine/next-card-text.ts'
 import {
   offerYearText,
+  viewOf,
   type OfferAnswer,
   type ShownOffers,
 } from '../engine/offer-answer.ts'
@@ -48,7 +49,7 @@ export function formatOffers(
 
   const block = (o: WorthOffer | OfferSummary, head: string): string[] => {
     const worthIt = 'group' in o ? o : null
-    const own = named?.has(o.cardId) === true
+    const own = viewOf(named, o.cardId) !== null
     const bonus =
       worthIt === null
         ? null
@@ -86,7 +87,7 @@ export function formatOffers(
     const width = Math.max(...offers.map((o) => o.cardName.length))
     return offers.flatMap((o, i) => {
       const place = `${String(i + from + 1).padStart(2)}. `
-      if (named?.has(o.cardId) === true) return block(o, place + o.cardName)
+      if (viewOf(named, o.cardId) !== null) return block(o, place + o.cardName)
       return block(
         o,
         `${place}${o.cardName.padEnd(width)}  ${
@@ -133,7 +134,7 @@ export function formatOffers(
             : []),
         ]
 
-  const noOffer = worth.withoutOffer.filter((id) => named?.has(id) !== true)
+  const noOffer = worth.withoutOffer.filter((id) => viewOf(named, id) === null)
   const lines: string[] = []
   if (named === null) {
     if (
@@ -169,9 +170,9 @@ export function formatOffers(
         ...shown.held,
       ]),
       ...worth.withoutOffer.flatMap((id) => {
-        const view = named.get(id)
+        const view = viewOf(named, id)
         const name = catalog.cards.find((c) => c.id === id)?.name ?? id
-        return view === undefined
+        return view === null
           ? []
           : [` ·  ${name}`, `    ${view.sentence} No published offer on file.`]
       }),
