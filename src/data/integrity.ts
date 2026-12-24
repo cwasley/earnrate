@@ -20,7 +20,7 @@ import { NAMED_LISTS, namedKey, quoteNames } from '../engine/named.ts'
 import { otherNames } from '../engine/other-names.ts'
 import { isAnniversary } from '../engine/periods.ts'
 import type { Channel } from '../engine/types.ts'
-import { MONTH_NAMES, money } from '../engine/text.ts'
+import { longDate, MONTH_NAMES, money } from '../engine/text.ts'
 import {
   COUNTED_PERK_KINDS,
   perkLabel,
@@ -401,7 +401,13 @@ function cardProblems(
   const sourcePages = new Set(card.source_urls.map((u) => u.split('#')[0]))
   const backed = new Set(card.evidence.map((e) => e.rule))
   for (const e of card.evidence) {
-    if (!ruleIds.has(e.rule))
+    // Optional: an issuer often takes a card down without saying when.
+    if (e.rule === 'applications_closed' && card.applications_closed) {
+      if (!e.quote.includes(longDate(card.applications_closed)))
+        problems.push(
+          `${where} evidence for ${e.rule}: the quote doesn't give the day`,
+        )
+    } else if (!ruleIds.has(e.rule))
       problems.push(`${where} evidence: unknown rule '${e.rule}'`)
     if (!sourcePages.has(e.url.split('#')[0]))
       problems.push(
