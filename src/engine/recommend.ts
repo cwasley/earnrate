@@ -391,10 +391,12 @@ export type RecommendOptions = {
   zeroPick?: boolean
 }
 
-// Neither earns nor costs anything. A card that loses money to a foreign fee
-// isn't one: which card costs least still matters.
+// Neither earns nor costs anything. A card whose rewards are spendable only at
+// its own stores still earns, and where a foreign fee applies, which card
+// costs least still matters.
 const earnsNothing = (e: Entry) =>
-  Math.abs(e.rateReturnPct) <= EPSILON &&
+  e.evaluation.best.rate <= EPSILON &&
+  e.fee <= EPSILON &&
   Math.abs(e.effectiveReturnPct) <= EPSILON
 
 // How an answer counts travel sites: as the ranking (a kind of travel) or

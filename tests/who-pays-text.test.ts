@@ -619,3 +619,18 @@ test('a side that earns nothing has no card, and the other side still pays', () 
   expect(coffee.view.headline).toBe('Friend pays')
   expect(coffee.view.rows).toHaveLength(1)
 })
+
+test('a foreign fee that takes back all a card earns still shows the card and its fee', () => {
+  const unlimited = 'chase-freedom-unlimited'
+  const { result, view } = compare(
+    'restaurants',
+    [unlimited],
+    ['capital-one-quicksilver'],
+    { country: 'FR' },
+  )
+  expect(result.outcome).toBe('other')
+  expect(result.rows[0].pick?.cardId).toBe(unlimited)
+  expect(view.rows).toHaveLength(2)
+  expect(JSON.stringify(view)).toContain('3% foreign transaction fee')
+  expect(JSON.stringify(view)).not.toContain('cards earn on this')
+})

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
+import { cheatSheet } from '../../src/engine/cheat-sheet.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
@@ -494,6 +495,7 @@ describe('no pick where none of the cards earns anything', () => {
   const EAGLE = 'usaa-eagle-ascend'
   const CALTECH = 'caltech-efcu-platinum-mastercard'
   const SECURED = 'credit-one-secured'
+  const REI = 'capital-one-rei-co-op-mastercard'
   const text = (typed: string, cards: Held[], amount: number | null = 100) =>
     formatRecommendation(
       answer(typed, cards, amount),
@@ -545,6 +547,37 @@ describe('no pick where none of the cards earns anything', () => {
       [ROBINHOOD, -3],
     ])
     expect(two.decision?.cardId).toBe(SECURED)
+  })
+
+  test('a card whose rewards are spendable only at its brand still earns', () => {
+    const a = answer('target gift card', [GOLD, REI])
+    expect(a.decision?.cardId).toBe(REI)
+    expect(a.noneSpendable).toBeUndefined()
+    expect(a.ranked[0]?.brandOnly?.short).toBe('1.5% · REI only')
+    expect(text('target gift card', [GOLD, REI])).toContain(
+      'Use REI Co-op Mastercard: 1.5% · REI only.',
+    )
+  })
+
+  test('nor does a foreign fee that takes back all a card earns make it nothing', () => {
+    const at = { ...purchase('restaurants', { amount: 100 }), country: 'FR' }
+    const a = recommend(
+      catalog,
+      wallet([UNLIMITED]),
+      at,
+      resolvePlace(catalog, 'restaurants', null),
+      { today: TODAY },
+    )
+    expect(a.decision).toMatchObject({
+      cardId: UNLIMITED,
+      effectiveReturnPct: 0,
+    })
+    expect(a.noneSpendable).toBeUndefined()
+    const row = cheatSheet(catalog, wallet([ROBINHOOD]), TODAY).rows.find(
+      (r) => r.label === 'Abroad',
+    )
+    expect(row).toMatchObject({ cardId: ROBINHOOD, effectiveReturnPct: 0 })
+    expect(row?.note).toContain('With its 3% fee, this one about breaks even')
   })
 
   test('a tax payment still says what the card costs after the fee', () => {
