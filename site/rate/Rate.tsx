@@ -49,7 +49,7 @@ import { pickName } from '../../src/engine/rule-text.ts'
 import { capitalize, listed, type Voice } from '../../src/engine/text.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
-import { CardLink, CardText } from '../app/CardLink.tsx'
+import { CardLink, CardText, PickerLink } from '../app/CardLink.tsx'
 import { CreditPicks } from '../app/CreditPicks.tsx'
 import {
   cards,
@@ -1916,7 +1916,7 @@ function CardFinder({
           <li key={c.id}>
             <span class="found-name card-tap">
               <CardArt id={c.id} width={32} />
-              <CardLink id={c.id} />
+              <PickerLink id={c.id} />
             </span>
             {c.held ? (
               <span class="muted">Added</span>

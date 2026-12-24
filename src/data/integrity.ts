@@ -1147,6 +1147,7 @@ function perksProblems(
   problems.push(...tripCreditsProblems(catalog))
   problems.push(...cardPerksProblems(catalog, merchantIds))
   problems.push(...cardNamesProblems(catalog, merchantIds))
+  problems.push(...cardPillsProblems(catalog))
   if (EVERY_FEE_CARD_HAS_PERKS) problems.push(...missingCardPerks(catalog))
   return problems
 }
@@ -1410,6 +1411,32 @@ function cardNamesProblems(
     formerProblems(where, p.former)
   }
   return problems
+}
+
+// data/perks.yaml's card_pills: each currency and membership exists, is one a
+// card has, and is listed once in its list.
+function cardPillsProblems(catalog: Catalog): string[] {
+  const pills = catalog.perks?.card_pills
+  if (!pills) return []
+  const check = (list: string, ids: string[], used: (string | undefined)[]) => [
+    ...duplicates(ids).map((id) => `perks card_pills ${list}: ${id} is twice`),
+    ...ids
+      .filter((id) => !used.includes(id))
+      .map((id) => `perks card_pills ${list}: no card has '${id}'`),
+  ]
+  const { cards } = catalog
+  return [
+    ...check(
+      'rewards',
+      pills.rewards.map((x) => x.currency),
+      cards.map((c) => c.currency),
+    ),
+    ...check(
+      'members',
+      pills.members.map((x) => x.membership),
+      cards.map((c) => c.requires_membership),
+    ),
+  ]
 }
 
 // data/perks.yaml's card_perks, brands and brand_prices: each card listed

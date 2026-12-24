@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
+import { familiarName } from '../../src/engine/other-names.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { searchCards } from '../../src/engine/setup.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from './CardArt.tsx'
-import { CardLink } from './CardLink.tsx'
-import { issuerName } from './format.ts'
+import { PickerLink } from './CardLink.tsx'
+import { CardPills } from './CardPills.tsx'
+import { issuerName, shortName } from './format.ts'
+import { PickerLabel } from './PickerName.tsx'
 import { QuickCards } from './QuickCards.tsx'
 import { SearchInput } from './SearchInput.tsx'
 import { load, save } from './settings.ts'
@@ -56,8 +59,12 @@ function AddCard({
             <span class="found-name card-tap">
               <CardArt id={c.id} width={32} />
               <span>
-                <CardLink id={c.id} />
-                <span class="muted"> · {issuerName(c.issuer)}</span>
+                <PickerLink id={c.id} />
+                <PickerLabel
+                  name={shortName(c.id)}
+                  label={familiarName(catalog, c.id) ?? issuerName(c.issuer)}
+                />
+                <CardPills id={c.id} />
               </span>
             </span>
             {c.held ? (

@@ -20,7 +20,7 @@ import {
 } from '../../src/engine/text.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
-import { CardLink, CardText } from '../app/CardLink.tsx'
+import { CardLink, CardText, PickerLink } from '../app/CardLink.tsx'
 import { Protections } from '../app/Protections.tsx'
 import { QuickCards } from '../app/QuickCards.tsx'
 import { SearchInput } from '../app/SearchInput.tsx'
@@ -305,7 +305,7 @@ function CardPicker({
           <li key={c.id}>
             <span class="found-name card-tap">
               <CardArt id={c.id} width={32} />
-              <CardLink id={c.id} />
+              <PickerLink id={c.id} />
             </span>
             {c.held ? (
               <span class="muted">Picked</span>

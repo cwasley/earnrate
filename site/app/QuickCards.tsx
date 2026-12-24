@@ -1,6 +1,7 @@
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from './CardArt.tsx'
 import { cards, shortName } from './format.ts'
+import { PickerName } from './PickerName.tsx'
 import { QUICK_CARDS } from '../../src/engine/quick-cards.ts'
 
 export const Check = () => (
@@ -61,7 +62,9 @@ export function QuickCards({
               }}
             >
               <CardArt id={id} width={64} />
-              <span class="quick-name">{shortName(id)}</span>
+              <span class="quick-name">
+                <PickerName name={shortName(id)} />
+              </span>
               <span class="quick-held">{keptLabel}</span>
               <Check />
             </button>

@@ -221,6 +221,7 @@ export type PageSpec = {
   // Home comes first on its own; the last crumb is this page.
   crumbs: Crumb[]
   image?: string // a path under the site, 1200 x 630
+  styles?: string // CSS only this kind of page needs
   noindex?: boolean
   // Another page that says the same and is the one to index ("/year-end/"
   // for this year's dated address).
@@ -286,7 +287,7 @@ ${page.noindex ? '    <meta name="robots" content="noindex, follow" />\n' : ''} 
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
     ${APP_BANNER}
     <link rel="icon" href="${ICON}" />
-    ${PAGES_CSS}
+    ${PAGES_CSS}${page.styles === undefined ? '' : `\n    <style>${page.styles}</style>`}
     ${homeScreenScript({ storage: true })}
     ${ld(page.jsonLd)}${page.crumbs.length > 0 ? `\n    ${ld(crumbsLd(page.crumbs))}` : ''}
   </head>

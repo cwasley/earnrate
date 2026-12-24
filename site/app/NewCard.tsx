@@ -1,7 +1,7 @@
 import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
-import { placedAmong } from '../../src/engine/memberships.ts'
+import { membership, placedAmong } from '../../src/engine/memberships.ts'
 import {
   cardWorthBasis,
   cardWorthView,
@@ -45,7 +45,6 @@ import {
 import {
   HOW_RANKED,
   offerAsOfText,
-  shortFeeText,
   showMoreText,
   signedDollars,
   SKIP_ISSUERS,
@@ -57,11 +56,11 @@ import type { Wallet } from '../../src/schema/wallet.ts'
 import { followingOwnLink } from './add-from-link.ts'
 import { CardArt } from './CardArt.tsx'
 import { CardText, MEMBER_CARDS } from './CardLink.tsx'
+import { CardPills } from './CardPills.tsx'
 import { MonthAskField } from './MonthAsk.tsx'
 import type { Additions } from './find/steps.ts'
 import {
   cards,
-  feeLabel,
   issuerName,
   issuers,
   membershipName,
@@ -188,6 +187,27 @@ const VIEWS: { view: View; label: string }[] = [
   { view: 'yearly', label: 'Every year' },
 ]
 
+// Under a row's name and amount: its pills and, in gray, `line`.
+function RowFacts({
+  cardId,
+  line,
+}: {
+  cardId: string
+  line?: string | undefined
+}) {
+  const said =
+    line ??
+    (cards.get(cardId)?.annual_fee === undefined
+      ? 'Annual fee not on file'
+      : null)
+  return (
+    <span class="result-facts">
+      <CardPills id={cardId} />
+      {said === null ? null : <span class="muted">{said}</span>}
+    </span>
+  )
+}
+
 // Why a bonus isn't counted always shows. How long one takes gives way to
 // the line about its fee.
 const offerLines = (o: WorthOffer): string[] =>
@@ -218,7 +238,6 @@ function OfferRow({
   locked: boolean
   onChange: (op: LocalOp) => void
 }) {
-  const card = cards.get(o.cardId)
   const terms = offerShortTerms(o, currencyName(catalog, o.currency))
   // A card the bank likely won't open has no place in the ranking.
   const rank = o.refused === null ? place : null
@@ -237,6 +256,7 @@ function OfferRow({
         <span class="result-name">
           <strong>{shortName(o.cardId)}</strong>
         </span>
+        <RowFacts cardId={o.cardId} />
         <span class="rate" data-cost={costMark(o.plan.twoYears)}>
           {signedDollars(o.plan.twoYears)}
           <small>{TWO_YEARS_PER}</small>
@@ -247,7 +267,6 @@ function OfferRow({
       <p>{[`${terms}.`, ...offerLines(o)].join(' ')}</p>
       <p class="worth-after">
         <strong>{o.then}</strong>
-        {card ? ` · ${shortFeeText(card)}` : ''}
       </p>
       {o.eligibilityNote ? (
         <p class="muted">
@@ -333,11 +352,8 @@ function FocusCard({
           <CardArt id={cardId} />
           <span class="result-name">
             <strong>{shortName(cardId)}</strong>
-            <span class="muted">
-              {view === null ? '' : `${view.title} · `}
-              {feeLabel(cardId, { membership: false })}
-            </span>
           </span>
+          <RowFacts cardId={cardId} line={view?.title} />
           {view === null || view.amount === null ? null : (
             <span class="rate">
               {view.amount}
@@ -404,8 +420,8 @@ function Yearly({
         <CardArt id={a.cardId} />
         <span class="result-name">
           <strong>{shortName(a.cardId)}</strong>
-          <span class="muted">{feeLabel(a.cardId)}</span>
         </span>
+        <RowFacts cardId={a.cardId} />
         <span class="rate" data-cost={costMark(a.gain)}>
           {signedDollars(a.gain)}
           <small>/yr</small>
@@ -436,11 +452,13 @@ function Yearly({
       {focused.map((f) => (
         <Fragment key={f.cardId}>
           <p class="muted">
-            {needsText(f.cardId, whatIf.membersOnly)}
+            {needsText(f.cardId, whatIf.membersOnly, membershipFee(f.cardId))}
             {shortName(f.cardId)}{' '}
             {f.gain > 0
               ? 'would add this much, after its annual fee:'
-              : 'would add less than its annual fee costs:'}
+              : cards.get(f.cardId)?.annual_fee
+                ? 'would add less than its annual fee costs:'
+                : "wouldn't add anything:"}
           </p>
           <ol class="result-list">{row(f, rankOf(f))}</ol>
         </Fragment>
@@ -463,7 +481,10 @@ function Yearly({
   )
 }
 
-// `fee`: dollars a year, where the amount shown counts it.
+const membershipFee = (cardId: string) =>
+  membership(catalog, cards.get(cardId)?.requires_membership ?? '')?.annual_fee
+
+// `fee`: the membership's dollars a year.
 const needsText = (
   cardId: string,
   membersOnly: { cardId: string }[],

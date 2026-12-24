@@ -1,0 +1,83 @@
+/* The pills under a card's name (src/engine/card-pills.ts), for the app and,
+   written into each card page by scripts/build-pages.ts, the static pages.
+   Flat and still, so they never read as buttons. */
+:root {
+  --pill-cash: #9de2c6;
+  --pill-cash-text: #00402e;
+  --pill-travel: #b6c4fe;
+  --pill-travel-text: #222673;
+  --pill-brand: #ffcee4;
+  --pill-brand-text: #681946;
+  --pill-store: #e6cc84;
+  --pill-store-text: #4c3700;
+  --pill-points: #baeafc;
+  --pill-points-text: #004059;
+  --pill-gray: rgba(69, 56, 47, 0.1);
+  --pill-gray-text: #45382f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pill-cash: #18674e;
+    --pill-cash-text: #d3fdeb;
+    --pill-travel: #303670;
+    --pill-travel-text: #d9e0ff;
+    --pill-brand: #66304b;
+    --pill-brand-text: #ffd8e9;
+    --pill-store: #685217;
+    --pill-store-text: #fff1cc;
+    --pill-points: #154d6a;
+    --pill-points-text: #cceeff;
+    --pill-gray: rgba(216, 204, 194, 0.13);
+    --pill-gray-text: #d8ccc2;
+  }
+}
+
+.card-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  margin: 4px 0 2px;
+}
+
+.card-head + .card-pills {
+  margin: 8px 0 5px;
+}
+
+.card-pill {
+  max-width: 100%;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--pill-gray);
+  color: var(--pill-gray-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.44;
+  letter-spacing: 0;
+}
+
+.card-pill[data-kind='cash'] {
+  background: var(--pill-cash);
+  color: var(--pill-cash-text);
+}
+
+.card-pill[data-kind='travel'] {
+  background: var(--pill-travel);
+  color: var(--pill-travel-text);
+}
+
+.card-pill[data-kind='brand'] {
+  background: var(--pill-brand);
+  color: var(--pill-brand-text);
+}
+
+.card-pill[data-kind='store'] {
+  background: var(--pill-store);
+  color: var(--pill-store-text);
+}
+
+.card-pill[data-kind='points'] {
+  background: var(--pill-points);
+  color: var(--pill-points-text);
+}

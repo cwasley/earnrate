@@ -2079,7 +2079,8 @@ trip_credits:
 # ranked as earning nothing, and the answer says what it earns and where it
 # can be spent. Each card earning the currency quotes where they can be used.
 # `name` is the brand where a row has room for its rate only ("2% · Nordstrom
-# only"), when its stores' names are too long.
+# only") and in a store card's pill ("Only at Gap"), when its stores' names are
+# too long.
 brand_only:
   - currency: rei-rewards
     at: [rei]
@@ -3737,6 +3738,7 @@ card_names:
       shown: Alaska Airlines
       of: [alaska-airlines, hawaiian-airlines]
     - id: bank-of-america-norwegian-cruise-line
+      of: [norwegian-cruise-line]
       also: [NCL]
     - id: bank-of-america-royal-one
       shown: Royal Caribbean
@@ -3770,6 +3772,8 @@ card_names:
               quote: 'If you already have a Gap Good Rewards Credit Card, nothing changes.'
     - id: barclays-princess-rewards-visa
       of: [princess-cruises]
+    - id: barclays-wyndham-rewards-earner
+      of: [wyndham]
     - id: capital-one-venture-x
       also: [C1VX, VX]
     - id: chase-british-airways
@@ -3891,3 +3895,20 @@ card_names:
           evidence:
             - url: https://news.marriott.com/news/2019/01/16/marriott-international-announces-marriott-bonvoy-the-new-brand-name-of-its-loyalty-program
               quote: 'replacing the current loyalty brands – Marriott Rewards, The Ritz-Carlton Rewards and Starwood Preferred Guest (SPG)'
+
+# Words for the pills under a card's name (src/engine/card-pills.ts), only
+# where the names in the data don't give them. Disney's dollars are spent at
+# its parks, stores, cruises and more, so they're no one kind of store's.
+card_pills:
+  rewards:
+    - currency: disney-rewards-dollars
+      text: Disney rewards
+  members:
+    - membership: alliant-credit-union
+      text: Alliant members
+    - membership: caltech-efcu
+      text: Caltech EFCU members
+    - membership: navy-federal
+      text: Navy Federal members
+    - membership: verizon-account
+      text: Verizon customers

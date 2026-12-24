@@ -1,5 +1,7 @@
+import type { ComponentChildren } from 'preact'
 import { catalog } from 'virtual:catalog'
 import { cards, shortestName, shortName } from './format.ts'
+import { PickerName } from './PickerName.tsx'
 
 // Every card has its own page. The link carries the card's id only. Inside a
 // `.card-tap`, its tap area covers the card's art and name (app.css).
@@ -10,7 +12,7 @@ export function CardLink({
   newTab = false,
 }: {
   id: string
-  name?: string | null
+  name?: ComponentChildren
   newTab?: boolean
 }) {
   return (
@@ -23,6 +25,21 @@ export function CardLink({
     </a>
   )
 }
+
+// The link in a search for cards to add.
+export const PickerLink = ({
+  id,
+  newTab,
+}: {
+  id: string
+  newTab?: boolean
+}) => (
+  <CardLink
+    id={id}
+    name={<PickerName name={shortName(id)} />}
+    newTab={newTab ?? false}
+  />
+)
 
 // The cards a "With a Costco membership, …" line can name.
 export const MEMBER_CARDS = catalog.cards
