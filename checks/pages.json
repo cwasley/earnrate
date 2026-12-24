@@ -1,6 +1,11 @@
 {
   "version": 1,
   "pages": {
+    "https://api.robinhood.com/creditcard/legal/interest-fees": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "7c015567d9ae3f08"
+    },
     "https://creditcards.chase.com/business-credit-cards/ink/premier": {
       "passed": "2026-12-24",
       "way": "chrome",
@@ -30,6 +35,26 @@
       "passed": "2026-12-24",
       "way": "chrome",
       "hash": "4f107c38e8daeb24"
+    },
+    "https://robinhood.com/creditcard/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "93bb30509bee0df4"
+    },
+    "https://robinhood.com/us/en/support/articles/robinhood-gold-card-faq/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "04d2a31499e83ccd"
+    },
+    "https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "5dd62accd88b45a0"
+    },
+    "https://robinhood.com/us/en/support/articles/robinhood-gold-card-waitlist/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "f874de793a46c991"
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61472.html": {
       "passed": "2026-12-24",
@@ -111,14 +136,123 @@
       "way": "chrome",
       "hash": "cfb93e2763241497"
     },
+    "https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "1b7c1dd6ac296b1f"
+    },
+    "https://www.navyfederal.org/loans-cards/credit-cards/faqs.html": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "4aa37b37ceca2315"
+    },
+    "https://www.navyfederal.org/loans-cards/credit-cards/more-rewards.html": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "07c48d26a8196748"
+    },
+    "https://www.navyfederal.org/membership/eligibility.html": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "5b724555b6be2a90"
+    },
     "https://www.thankyou.com/ccterms": {
       "passed": "2026-12-24",
       "way": "chrome",
       "hash": "d6f78ec1c2179b82"
+    },
+    "https://www.usaa.com/banking/credit-cards-public/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "1adfaa41a10aff9c"
+    },
+    "https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "d8b5f3de794836b3"
+    },
+    "https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/rates-and-fees/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "9f21a816f2bcadbc"
+    },
+    "https://www.usaa.com/banking/credit-cards-public/build-credit/secured-american-express/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "d8b5f3de794836b3"
+    },
+    "https://www.usaa.com/banking/credit-cards-public/build-credit/secured-american-express/rates-and-fees/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "9f21a816f2bcadbc"
+    },
+    "https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "b425d88cce160264"
+    },
+    "https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/rates-and-fees/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "9f21a816f2bcadbc"
+    },
+    "https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "adf90e29446caac8"
+    },
+    "https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/rates-and-fees/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "9f21a816f2bcadbc"
+    },
+    "https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "cef7f89679cee741"
+    },
+    "https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/rates-and-fees/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "9f21a816f2bcadbc"
+    },
+    "https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "39ec5c91bc21eb79"
+    },
+    "https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/rates-and-fees/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "3a8c58baf0e5bef6"
+    },
+    "https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "81ed5c471940e95b"
+    },
+    "https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "6ada9bc226b4123a"
+    },
+    "https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "1d3902df612612c7"
+    },
+    "https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "ee1066c431a8ab37"
+    },
+    "https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/": {
+      "passed": "2026-12-24",
+      "way": "chrome",
+      "hash": "6371a157a34d3f97"
     }
   },
   "waiting": {
-    "https://api.robinhood.com/creditcard/legal/interest-fees": "2026-12-24",
     "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf": "2026-12-24",
     "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html": "2026-12-24",
     "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf": "2026-12-24",
@@ -158,6 +292,9 @@
     "https://creditcards.chase.com/southwest/performance-business-credit-card": "2026-12-24",
     "https://creditcards.chase.com/southwest/premier-business-credit-card": "2026-12-24",
     "https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan": "2026-12-24",
+    "https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus": "2026-12-24",
+    "https://creditcards.chase.com/travel-credit-cards/avios/british-airways": "2026-12-24",
+    "https://creditcards.chase.com/travel-credit-cards/avios/iberia": "2026-12-24",
     "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards": "2026-12-24",
     "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier": "2026-12-24",
     "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select": "2026-12-24",
@@ -210,10 +347,6 @@
     "https://rewards.usbank.com/benefits/card/AltitudeConnectBenefits/program-rules": "2026-12-24",
     "https://rewards.usbank.com/benefits/card/AltitudeGoBenefits/program-rules": "2026-12-24",
     "https://rewards.usbank.com/benefits/card/SmartlyBenefits/program-rules": "2026-12-24",
-    "https://robinhood.com/creditcard/": "2026-12-24",
-    "https://robinhood.com/us/en/support/articles/robinhood-gold-card-faq/": "2026-12-24",
-    "https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/": "2026-12-24",
-    "https://robinhood.com/us/en/support/articles/robinhood-gold-card-waitlist/": "2026-12-24",
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC59329.html": "2026-12-24",
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html": "2026-12-24",
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61498.html": "2026-12-24",
@@ -262,6 +395,7 @@
     "https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp": "2026-12-24",
     "https://www.alliantcreditunion.org/bank/visa-signature-card": "2026-12-24",
     "https://www.amazon.com/primevisa/benefits": "2026-12-24",
+    "https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf": "2026-12-24",
     "https://www.americanexpress.com/en-us/business/credit-cards/blue-business-cash/": "2026-12-24",
     "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/": "2026-12-24",
     "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/": "2026-12-24",
@@ -309,6 +443,7 @@
     "https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/": "2026-12-24",
     "https://www.americanexpress.com/us/credit-cards/card/platinum/": "2026-12-24",
     "https://www.apple.com/apple-card/": "2026-12-24",
+    "https://www.att.com/legal/modal/idpassets/fragment/legal/prod/legalmodal/support/km-solution-ids/000/000102486.html": "2026-12-24",
     "https://www.australia.com/en-gb/facts-and-planning/about-australia/useful-tips.html": "2026-12-24",
     "https://www.bankofamerica.com/bofa-rewards/increasing-bofa-rewards-with-credit-cards/": "2026-12-24",
     "https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/": "2026-12-24",
@@ -364,9 +499,22 @@
     "https://www.capitalone.com/small-business/credit-cards/venture-x-business/": "2026-12-24",
     "https://www.carnival.com/popups/bookingengine/reservation-terms-and-conditions": "2026-12-24",
     "https://www.celebritycruises.com/faqs/all-faqs": "2026-12-24",
+    "https://www.chase.com/amazon/rewardsagreement": "2026-12-24",
+    "https://www.chase.com/freedomflex/rewardsagreement": "2026-12-24",
+    "https://www.chase.com/freedomrise/rewardsagreement": "2026-12-24",
+    "https://www.chase.com/freedomunlimited/rewardsagreement": "2026-12-24",
+    "https://www.chase.com/inkbusinesscash/rewardsagreement": "2026-12-24",
+    "https://www.chase.com/inkbusinesspreferred/rewardsagreement": "2026-12-24",
+    "https://www.chase.com/inkbusinesspremier/rewardsagreement": "2026-12-24",
+    "https://www.chase.com/inkbusinessunlimited/rewardsagreement": "2026-12-24",
+    "https://www.chase.com/marriottboldcard/rewardsagreement": "2026-12-24",
+    "https://www.chase.com/marriottbountifulcard/rewardsagreement": "2026-12-24",
     "https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories": "2026-12-24",
     "https://www.chase.com/personal/credit-cards/education/rewards-benefits/how-to-combine-chase-credit-card-points-in-household": "2026-12-24",
     "https://www.chase.com/personal/credit-cards/freedom/flex-learnmore": "2026-12-24",
+    "https://www.chase.com/unitedbusinesscard/rewardsagreement": "2026-12-24",
+    "https://www.chase.com/unitedclubbusinesscard/rewardsagreement": "2026-12-24",
+    "https://www.chase.com/unitedgatewaycard/rewardsagreement": "2026-12-24",
     "https://www.citi.com/credit-cards/aadvantage-mile-up-credit-card": "2026-12-24",
     "https://www.citi.com/credit-cards/citi-aadvantage-business-credit-card": "2026-12-24",
     "https://www.citi.com/credit-cards/citi-aadvantage-credit-cards": "2026-12-24",
@@ -427,10 +575,6 @@
     "https://www.lowes.com/l/Credit/consumer-credit-center": "2026-12-24",
     "https://www.lowes.com/l/Credit/lowes-advantage-card-credit-offers": "2026-12-24",
     "https://www.msccruises.com/manage-booking/before-you-go/on-board-payment": "2026-12-24",
-    "https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html": "2026-12-24",
-    "https://www.navyfederal.org/loans-cards/credit-cards/faqs.html": "2026-12-24",
-    "https://www.navyfederal.org/loans-cards/credit-cards/more-rewards.html": "2026-12-24",
-    "https://www.navyfederal.org/membership/eligibility.html": "2026-12-24",
     "https://www.ncl.com/faq/accepted-currency-onboard": "2026-12-24",
     "https://www.ncl.com/faq/why-is-there-a-hold-on-my-credit-card-after-the-first-payment-wa": "2026-12-24",
     "https://www.ncl.com/world-points": "2026-12-24",
@@ -468,9 +612,11 @@
     "https://www.synchronybankterms.com/syfterms/html/VCCRewardsTerms.htm": "2026-12-24",
     "https://www.synchronybankterms.com/syfterms/html/VenmoVCCApplyTerms_combo.htm": "2026-12-24",
     "https://www.synchronycredit.com/gecrbterms/html/PayPalCashbackRewardsTerms.htm": "2026-12-24",
+    "https://www.t-mobile.com/support/account/autopay": "2026-12-24",
     "https://www.target.com/c/target-circle-card-program-rules/-/N-4tgj0": "2026-12-24",
     "https://www.target.com/circlecard": "2026-12-24",
     "https://www.target.com/help/articles/target-circle/about-target-circle-card": "2026-12-24",
+    "https://www.thankyou.com/ccterms": "2026-12-24",
     "https://www.thankyou.com/dcterms": "2026-12-24",
     "https://www.thankyou.com/pointsTransparency.htm": "2026-12-24",
     "https://www.thankyou.com/pointsTransparency.htm#other-cards": "2026-12-24",
@@ -482,24 +628,6 @@
     "https://www.trade.gov/country-commercial-guides/jamaica-business-travel": "2026-12-24",
     "https://www.trade.gov/country-commercial-guides/panama-business-travel": "2026-12-24",
     "https://www.uber.com/us/en/u/uber-one/": "2026-12-24",
-    "https://www.usaa.com/banking/credit-cards-public/": "2026-12-24",
-    "https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/": "2026-12-24",
-    "https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/rates-and-fees/": "2026-12-24",
-    "https://www.usaa.com/banking/credit-cards-public/build-credit/secured-american-express/": "2026-12-24",
-    "https://www.usaa.com/banking/credit-cards-public/build-credit/secured-american-express/rates-and-fees/": "2026-12-24",
-    "https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/": "2026-12-24",
-    "https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/rates-and-fees/": "2026-12-24",
-    "https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/": "2026-12-24",
-    "https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/rates-and-fees/": "2026-12-24",
-    "https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/": "2026-12-24",
-    "https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/rates-and-fees/": "2026-12-24",
-    "https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/": "2026-12-24",
-    "https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/rates-and-fees/": "2026-12-24",
-    "https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/": "2026-12-24",
-    "https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/": "2026-12-24",
-    "https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/": "2026-12-24",
-    "https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/": "2026-12-24",
-    "https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/": "2026-12-24",
     "https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html": "2026-12-24",
     "https://www.usbank.com/credit-cards/altitude-connect-visa-signature-credit-card.html": "2026-12-24",
     "https://www.usbank.com/credit-cards/altitude-go-visa-signature-credit-card.html": "2026-12-24",
@@ -508,6 +636,7 @@
     "https://www.usbank.com/customer-service/knowledge-base/KB0198361.html": "2026-12-24",
     "https://www.usbank.com/splash/amazon-business/card-transition.html": "2026-12-24",
     "https://www.verizon.com/financial-services/verizon-visa-card/": "2026-12-24",
+    "https://www.verizon.com/support/auto-pay-faqs/": "2026-12-24",
     "https://www.verizon.com/support/verizon-visa-card-faqs/": "2026-12-24",
     "https://www.verizon.com/support/verizon-visa-card-rewards-legal/": "2026-12-24",
     "https://www.vikingcruises.com/oceans/my-trip/frequently-asked-questions/index.html": "2026-12-24",

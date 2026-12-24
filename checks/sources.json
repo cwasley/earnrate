@@ -1329,38 +1329,38 @@
     },
     "navy-federal-cash-rewards": {
       "offers": {
-        "passed": "2026-12-21",
+        "passed": "2026-12-24",
         "hash": "f33d756608ccbb4d",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
-        "hash": "0bad42b480a212e0",
-        "by": "automatic"
+        "passed": "2026-12-24",
+        "hash": "f0610d966e116010",
+        "by": "hand"
       }
     },
     "navy-federal-cash-rewards-plus": {
       "offers": {
-        "passed": "2026-12-21",
+        "passed": "2026-12-24",
         "hash": "f33d756608ccbb4d",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
-        "hash": "1ffdc4b7f7943d3c",
-        "by": "automatic"
+        "passed": "2026-12-24",
+        "hash": "da6a704ff3151354",
+        "by": "hand"
       }
     },
     "navy-federal-more-rewards-amex": {
       "offers": {
-        "passed": "2026-12-21",
+        "passed": "2026-12-24",
         "hash": "19059e96a04dac3f",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
-        "hash": "7564e4f907567cb5",
-        "by": "automatic"
+        "passed": "2026-12-24",
+        "hash": "896fab1afde7674b",
+        "by": "hand"
       }
     },
     "onepay-cashrewards-mastercard": {
@@ -1408,9 +1408,9 @@
     },
     "robinhood-gold-card": {
       "full": {
-        "passed": "2026-12-21",
-        "hash": "daca4ee7a0643890",
-        "by": "automatic"
+        "passed": "2026-12-24",
+        "hash": "c0c0b97588476c00",
+        "by": "hand"
       }
     },
     "sams-club-mastercard": {
@@ -1479,44 +1479,44 @@
     },
     "usaa-cashback-rewards-plus": {
       "full": {
-        "passed": "2026-12-21",
-        "hash": "06daf6d11f15736b",
-        "by": "browser"
+        "passed": "2026-12-24",
+        "hash": "070b65d744efb88c",
+        "by": "hand"
       }
     },
     "usaa-eagle-adapt": {
       "full": {
-        "passed": "2026-12-21",
-        "hash": "3fd363ac6bfb21e5",
-        "by": "browser"
+        "passed": "2026-12-24",
+        "hash": "af45b38f1f307156",
+        "by": "hand"
       }
     },
     "usaa-eagle-ascend": {
       "full": {
-        "passed": "2026-12-21",
-        "hash": "b04ee06772392a80",
-        "by": "browser"
+        "passed": "2026-12-24",
+        "hash": "91fd15e7c56411c7",
+        "by": "hand"
       }
     },
     "usaa-eagle-ascend-secured": {
       "full": {
-        "passed": "2026-12-21",
-        "hash": "34face4dcebe1a90",
-        "by": "browser"
+        "passed": "2026-12-24",
+        "hash": "e2982c58d166b147",
+        "by": "hand"
       }
     },
     "usaa-eagle-navigator": {
       "full": {
-        "passed": "2026-12-21",
-        "hash": "09fa4e7d15712d74",
-        "by": "browser"
+        "passed": "2026-12-24",
+        "hash": "883bdf94a350d759",
+        "by": "hand"
       }
     },
     "usaa-preferred-cash-rewards": {
       "full": {
-        "passed": "2026-12-21",
-        "hash": "bf6429664ef2b245",
-        "by": "browser"
+        "passed": "2026-12-24",
+        "hash": "5bcf24082c772ee4",
+        "by": "hand"
       }
     },
     "usbank-altitude-connect": {
