@@ -95,11 +95,23 @@ export const afterText = (yearTwo: number): string =>
       ? signedDollars(yearTwo)
       : 'About even'
 
+type Months = { from: number; to: number }
+
 // "That's 3 to 6 months of your spending."
-export const bonusTimeText = (months: { from: number; to: number }) =>
+export const bonusTimeText = (months: Months) =>
   months.from === months.to
-    ? `About ${String(months.to)} month${months.to === 1 ? '' : 's'} of your spending.`
-    : `That's ${String(months.from)} to ${String(months.to)} months of your spending.`
+    ? `About ${monthsText(months)}.`
+    : `That's ${monthsText(months)}.`
+
+const monthsText = ({ from, to }: Months) =>
+  `${from === to ? '' : `${String(from)} to `}${String(to)} month${to === 1 ? '' : 's'} of your spending`
+
+// The same with the offer's terms on another line. `months`: null when it
+// may take more than the person spends.
+export const itsBonusText = (months: Months | null) =>
+  months === null
+    ? "Its bonus may take more than you spend, so it isn't counted."
+    : `Its bonus takes ${months.from === months.to ? 'about ' : ''}${monthsText(months)}.`
 
 // What to say of a bonus beside its offer: how long it takes gives way to
 // the line about the card's fee, and why it isn't counted never does. Null

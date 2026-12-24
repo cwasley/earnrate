@@ -456,6 +456,20 @@ describe('search_cards', () => {
         }
   }, 60_000)
 
+  test("says how long the bonus takes without the offer's terms, which have a line of their own", async () => {
+    const { search } = await hosted()
+    for (const [query, monthlySpending, line] of [
+      ['chase-freedom-flex', undefined, /Its bonus takes about 1 month of /],
+      ['amex-platinum', 800, /Its bonus may take more than you spend, so /],
+      ['citi-double-cash', 800, /Its bonus takes [12] to 3 months of your /],
+    ] as const) {
+      const { card, text: said } = await search({ query, monthlySpending })
+      expect(card?.worth?.text).toMatch(line)
+      expect(card?.worth?.text).not.toMatch(/ after \$/)
+      expect(said).toMatch(/welcome offer \(published\): .* after \$/)
+    }
+  })
+
   test("with no cards saved, a card they've had still counts toward the bank's rules", async () => {
     const { search } = await hosted({
       ...EMPTY_WALLET,

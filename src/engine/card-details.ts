@@ -23,8 +23,12 @@ import {
   type CardWorthBasis,
   type CardWorthView,
 } from './offer-worth.ts'
-import { bonusSaid, CREDITS_NOT_COUNTED } from './offer-worth-text.ts'
-import { offerShortTerms, offerTerms, withOfferDays } from './offers.ts'
+import {
+  bonusSaid,
+  CREDITS_NOT_COUNTED,
+  itsBonusText,
+} from './offer-worth-text.ts'
+import { offerTerms, withOfferDays } from './offers.ts'
 import { addDays, inEffect } from './periods.ts'
 import {
   currencyLabel,
@@ -212,8 +216,6 @@ export function feeCheckAnswer(view: FeeCheckView): FeeCheckAnswer {
 // The answer in words, what its bonus takes or why it isn't counted, and
 // which credits are.
 export function cardWorthAnswer(
-  catalog: Catalog,
-  card: Card,
   basis: CardWorthBasis,
   picked: readonly string[],
 ): CardWorthAnswer {
@@ -221,17 +223,15 @@ export function cardWorthAnswer(
   const tiles = view.credits?.tiles ?? []
   const counted = tiles.filter((t) => t.picked)
   const { ineligible, eligibilityNote } = basis.eligibility
-  const offer = card.welcome_offer
-  const bonus = basis.bonus === null ? null : bonusSaid(view, basis.bonus)
+  const { bonus } = basis
   const text = [
     view.sentence,
     // The sentence says a refusal of its own.
     ...(ineligible === null || view.refusedLine !== null ? [] : [ineligible]),
-    ...(bonus === null || offer === undefined
+    // The search gives the offer's terms on a line of their own.
+    ...(bonus === null || bonusSaid(view, bonus) === null
       ? []
-      : [
-          `Its bonus: ${offerShortTerms(withOfferDays(catalog, card.id, offer), currencyName(catalog, card.currency))}. ${bonus}`,
-        ]),
+      : [itsBonusText(bonus.months)]),
     ...(eligibilityNote === null ? [] : [eligibilityNote]),
     ...(counted.length > 0
       ? [
@@ -281,9 +281,7 @@ function worthAnswers(
     const basis = cardWorthBasis(catalog, wallet, card.id, today, spending, {
       runs,
     })
-    return basis === null
-      ? null
-      : cardWorthAnswer(catalog, card, basis, credits)
+    return basis === null ? null : cardWorthAnswer(basis, credits)
   }
 }
 
