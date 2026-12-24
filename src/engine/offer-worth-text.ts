@@ -6,11 +6,16 @@ import { TYPICAL_SPEND_NOTE } from './simulate.ts'
 import {
   spendingLead,
   spendingLine,
+  type FoodLine,
   type SpendingSummary,
 } from './spending-range.ts'
-import { pct, wholeDollars } from './text.ts'
+import { listed, pct, wholeDollars } from './text.ts'
 
-export type WorthVerdict = 'keep' | 'bonus' | 'even' | 'credits' | 'not'
+// What a card is worth to someone who gets it.
+export type WorthMerit = 'keep' | 'bonus' | 'even' | 'credits' | 'not'
+// `unlikely`: the bank likely won't open it for this person, whatever it's
+// worth.
+export type WorthVerdict = WorthMerit | 'unlikely'
 
 // What a card is counted next to: the person's cards, a no-fee card at
 // `fee_baseline`'s rate, or no card at all.
@@ -25,10 +30,11 @@ export const VERDICT_TITLES: Record<WorthVerdict, string> = {
   even: 'About even',
   credits: 'Only if you use its credits',
   not: 'Not worth it for you',
+  unlikely: 'Likely not eligible',
 }
 
 export const WORTH_TITLE = 'Is it worth it for you?'
-export const NO_CARD_YET = "I don't have a card yet"
+export const NO_CARD_YET = "I don't have a credit card"
 export const ASK_FOR_LINK = 'Know someone who has it? Ask for their link.'
 export const WORTH_EARNS = 'Earns'
 export const WORTH_FEES = 'Fees'
@@ -39,15 +45,26 @@ export const WORTH_CREDITS = "Credits you'd use"
 export const NO_NEW_CARD = "You don't need a new card"
 export const NONE_KEEP = 'None of these is worth keeping'
 export const BONUS_NOT_COUNTED =
-  "That's more than you spend, so it isn't counted."
+  "That may be more than you spend, so it isn't counted."
 export const BONUS_UNLIKELY =
   "The bank likely won't give you its bonus, so it isn't counted."
-export const FEW_FOOD_FEE =
-  'With few groceries or restaurants, it may not cover its fee.'
 export const CREDITS_NOT_COUNTED =
   "Statement credits and free nights aren't counted."
 export const CREDITS_TICKED =
   'Counts only the statement credits and free nights you ticked.'
+
+const FOOD_WORDS: Record<FoodLine, string> = {
+  Groceries: 'groceries',
+  Dining: 'restaurants',
+}
+
+// "With few groceries and restaurants, it may not cover its fee."
+export const fewFoodText = (few: readonly FoodLine[]) =>
+  `With few ${listed(few.map((f) => FOOD_WORDS[f]))}, it may not cover its fee.`
+
+// `needs`: membershipText's "a Robinhood Gold membership ($50 a year)".
+export const membershipCounted = (needs: string) =>
+  `Needs ${needs}, counted as a fee.`
 
 // Beside the amount.
 export const againstText = (a: WorthAgainst): string | null =>
@@ -203,7 +220,7 @@ const inYear = (n: number, when: string) =>
 
 // The answer in words, for chats and the command line.
 export function worthSentence(p: {
-  verdict: WorthVerdict
+  merit: WorthMerit
   name: string // "Amex Blue Cash Preferred"
   spending: SpendingSummary
   against: WorthAgainst
@@ -212,23 +229,27 @@ export function worthSentence(p: {
   yearTwo: number
   needed: number | null // dollars of credits over two years
   ticked: boolean // some credits are counted already
-  // Where the amount doesn't hold, or FEW_FOOD_FEE.
+  // Where the amount doesn't hold, or fewFoodText.
   detail: string | null
   bonusUnlikely: boolean
-  refused: string | null // the bank likely won't open the card at all
+  // The bank likely won't open the card at all: said first, as the verdict.
+  refused: string | null
+  membership: string | null // membershipCounted's line
 }): string {
+  const unlikely = p.refused === null && p.bonusUnlikely
   const last =
-    p.refused !== null
-      ? ` ${p.refused}`
-      : p.bonusUnlikely
-        ? ` ${BONUS_UNLIKELY}`
-        : ''
-  const lead = `${VERDICT_TITLES[p.verdict]}. ${spendingLead(p.spending)}, `
+    (unlikely ? ` ${BONUS_UNLIKELY}` : '') +
+    (p.membership === null ? '' : ` ${p.membership}`)
+  const lead = `${
+    p.refused === null
+      ? `${VERDICT_TITLES[p.merit]}.`
+      : `${VERDICT_TITLES.unlikely}. ${p.refused}`
+  } ${spendingLead(p.spending)}, `
   const beside = againstText(p.against)
   const next = beside === null ? '' : ` ${beside}`
-  if (p.verdict === 'credits')
+  if (p.merit === 'credits')
     return `${lead}the ${p.name} pays off${next} only if you'd use about ${wholeDollars(p.needed ?? 0)} ${p.ticked ? 'more ' : ''}of its credits over two years.${last}`
-  if (p.verdict === 'not')
+  if (p.merit === 'not')
     return `${lead}the ${p.name} ${
       Math.round(p.twoYears) < 0
         ? `comes out about ${wholeDollars(-p.twoYears)} short${next} over two years`

@@ -7,7 +7,11 @@ import {
   worthOffers,
 } from '../../src/engine/offer-worth.ts'
 import { compareOffers, type OfferFilters } from '../../src/engine/offers.ts'
-import { typicalSpendLines } from '../../src/engine/simulate.ts'
+import {
+  resolveSpendLines,
+  spendLineFor,
+  typicalSpendLines,
+} from '../../src/engine/simulate.ts'
 import {
   spendingAmounts,
   type SpendingRangeId,
@@ -156,7 +160,7 @@ describe('#67 is this card worth it for me', () => {
         title: 'Only if you use its credits',
         amount: null,
         detail: "You'd need about $1,796 of them over two years.",
-        bonusLine: "That's more than you spend, so it isn't counted.",
+        bonusLine: "That may be more than you spend, so it isn't counted.",
         fees: 1790,
       })
       const three = (view.credits?.tiles ?? [])
@@ -294,12 +298,20 @@ describe('#67 is this card worth it for me', () => {
       const without = next(quicksilver, '500-to-1000', FILTERS, from)
       expect([...without.keep, ...without.bonus]).toEqual([])
       expect(without.membersOnly).toMatchObject([
-        { cardId: 'members', membership: 'costco', group: 'bonus' },
+        {
+          cardId: 'members',
+          membership: 'costco',
+          membershipFee: 65,
+          group: 'bonus',
+          plan: { twoYears: 70 },
+        },
       ])
       const member = { ...quicksilver, memberships: ['costco'] }
       const r = next(member, '500-to-1000', FILTERS, from)
       expect(r.membersOnly).toEqual([])
-      expect(r.bonus.map((o) => o.cardId)).toEqual(['members'])
+      expect(r.bonus).toMatchObject([
+        { cardId: 'members', membershipFee: 0, plan: { twoYears: 200 } },
+      ])
     },
   )
 
@@ -318,30 +330,39 @@ describe('#67 is this card worth it for me', () => {
     },
   )
 
-  goldenTest("#67j with no card at all, the amounts are today's", () => {
-    const r = worthOffers(
-      catalog,
-      none,
-      FILTERS,
-      DATE,
-      spendingAmounts(catalog),
-      { startingOut: true },
-    )
-    expect(r.against).toEqual({ kind: 'nothing' })
-    const today = compareOffers(catalog, none, FILTERS, DATE, {
-      lines: typicalSpendLines(catalog),
-      typical: true,
-    })
-    const plans = new Map(
-      [...r.keep, ...r.bonus, ...r.unlikely, ...r.leftOut].map((o) => [
-        o.cardId,
-        o.plan,
-      ]),
-    )
-    expect(plans.size).toBe(today.offers.length)
-    for (const o of today.offers) expect(plans.get(o.cardId)).toEqual(o.plan)
-    expect(r.keep[0]?.cardId).toBe('capital-one-venture')
-  })
+  goldenTest(
+    "#67j with no card at all, the amounts are today's, but for a bonus that needs exactly $2,000 a month",
+    () => {
+      const r = worthOffers(
+        catalog,
+        none,
+        FILTERS,
+        DATE,
+        spendingAmounts(catalog),
+        { startingOut: true },
+      )
+      expect(r.against).toEqual({ kind: 'nothing' })
+      const today = compareOffers(catalog, none, FILTERS, DATE, {
+        lines: typicalSpendLines(catalog),
+        typical: true,
+      })
+      const plans = new Map(
+        [...r.keep, ...r.bonus, ...r.unlikely, ...r.leftOut].map((o) => [
+          o.cardId,
+          o.plan,
+        ]),
+      )
+      expect(plans.size).toBe(today.offers.length)
+      for (const { cardId, plan } of today.offers) {
+        const bonus = cardId === 'amex-platinum' ? 1750 : 0
+        expect(plans.get(cardId)).toMatchObject({
+          yearTwo: plan?.yearTwo,
+          twoYears: (plan?.twoYears ?? 0) + bonus,
+        })
+      }
+      expect(r.keep[0]?.cardId).toBe('capital-one-venture')
+    },
+  )
 
   goldenTest(
     "#67k the credits needed are two years' worth, and ticking that much changes the answer",
@@ -454,7 +475,7 @@ describe('#67 is this card worth it for me', () => {
       expect(r.unlikely).toMatchObject([
         {
           cardId: 'not-available',
-          group: 'keep',
+          group: 'unlikely',
           plan: { twoYears: 90 },
           refused: { cardIds: ['capital-one-quicksilver'], from: null },
         },
@@ -527,7 +548,7 @@ describe('#67 is this card worth it for me', () => {
       expect(listed(from)).toEqual(['spend-1479', 'spend-1480'])
       expect(listed(inDays)).toEqual(['spend-1479'])
       expect(pageOf(inDays, quicksilver, 'spend-1480').bonusLine).toBe(
-        "That's more than you spend, so it isn't counted.",
+        "That may be more than you spend, so it isn't counted.",
       )
     },
   )
@@ -566,7 +587,7 @@ describe('#67 is this card worth it for me', () => {
   )
 
   goldenTest(
-    "#67q a card closed after a recent bonus is apart when the bank won't open it again yet, with the month it could, and its page says so",
+    "#67q a card closed after a recent bonus is apart when the bank won't open it again yet, with the month it could, and its page leads with that",
     () => {
       const card = (id: string, note: string) =>
         made(id, {
@@ -602,16 +623,25 @@ describe('#67 is this card worth it for me', () => {
       expect(recent.unlikely).toMatchObject([
         {
           cardId: 'whole-card',
-          group: 'keep',
+          group: 'unlikely',
+          then: 'Then +$45 a year',
           refused: { cardIds: ['whole-card'], from: '2028-03' },
         },
       ])
       const line = "test likely won't open this card again before March 2028."
       const view = pageOf(from, wallet('2026-03'), 'whole-card')
-      expect(view).toMatchObject({ refusedLine: line, bonusLine: UNLIKELY })
-      expect(view.sentence.endsWith(` each year after. ${line}`)).toBe(true)
+      expect(view).toMatchObject({
+        verdict: 'unlikely',
+        title: 'Likely not eligible',
+        refusedLine: line,
+        amount: '+$90',
+        bonusLine: UNLIKELY,
+      })
+      expect(view.sentence).toMatch(/^Likely not eligible\. test likely/)
+      expect(view.sentence).toContain(`${line} If you spend`)
+      expect(view.sentence).not.toContain('Worth keeping')
       const other = pageOf(from, wallet('2026-03'), 'only-bonus')
-      expect(other.refusedLine).toBeNull()
+      expect(other).toMatchObject({ verdict: 'keep', refusedLine: null })
       expect(other.sentence.endsWith(UNLIKELY)).toBe(true)
 
       const over = next(wallet('2024-03'), '500-to-1000', FILTERS, from)
@@ -627,7 +657,7 @@ describe('#67 is this card worth it for me', () => {
     '#67r a fee covered only by typical groceries and restaurants says so, in place of a note',
     () => {
       const line =
-        'With few groceries or restaurants, it may not cover its fee.'
+        'With few groceries and restaurants, it may not cover its fee.'
       const at = (id: string, wallet = quicksilver) => {
         const spending = spendingAmounts(catalog, { range: 'over-4000' })
         const basis = cardWorthBasis(catalog, wallet, id, DATE, spending)
@@ -658,7 +688,7 @@ describe('#67 is this card worth it for me', () => {
   )
 
   goldenTest(
-    '#67s that line goes when a ticked credit covers the fee, when the amounts are exact, or when only one of the two matters',
+    '#67s that line names only the kinds that matter, and goes when a ticked credit covers the fee or the amounts are exact',
     () => {
       const card = (id: string, categories: string[], extra: object = {}) =>
         made(id, {
@@ -666,7 +696,7 @@ describe('#67 is this card worth it for me', () => {
           rules: categories.map((c) => ({
             id: c,
             match: { categories: [c] },
-            rate: 4,
+            rate: c === 'dining' ? 6 : 4,
           })),
           credits: [
             {
@@ -680,14 +710,25 @@ describe('#67 is this card worth it for me', () => {
         })
       const from = withCards([
         card('both', ['grocery', 'dining']),
-        card('groceries', ['grocery']),
+        card('groceries', ['grocery'], { annual_fee: 22 }),
+        // Restaurants add a few dollars of it.
+        card('mostly-groceries', ['grocery'], {
+          annual_fee: 26,
+          rules: [
+            { id: 'g', match: { categories: ['grocery'] }, rate: 4 },
+            { id: 'd', match: { categories: ['dining'] }, rate: 1.9 },
+          ],
+        }),
         card('free', ['grocery', 'dining'], { annual_fee: 0 }),
       ])
       const line = (id: string, picked: string[] = []) =>
         pageOf(from, quicksilver, id, picked).feeLine
-      expect(line('both')).toMatch(/^With few groceries or restaurants/)
+      const says = (kinds: string) =>
+        `With few ${kinds}, it may not cover its fee.`
+      expect(line('both')).toBe(says('groceries and restaurants'))
       expect(line('both', ['credit'])).toBeNull()
-      expect(line('groceries')).toBeNull()
+      expect(line('groceries')).toBe(says('groceries'))
+      expect(line('mostly-groceries')).toBe(says('groceries'))
       expect(line('free')).toBeNull()
       const { lines } = spendingAmounts(from, { range: '500-to-1000' }).middle
       const exact = cardWorthBasis(
@@ -699,6 +740,103 @@ describe('#67 is this card worth it for me', () => {
       )
       if (exact === null) throw new Error('no answer')
       expect(cardWorthView(exact).feeLine).toBeNull()
+    },
+  )
+
+  goldenTest(
+    '#67t with nothing tapped, a bonus is tested at the $2,000 a month the answer names',
+    () => {
+      const offer = (spend: number) => ({
+        welcome_offer: { dollars: 200, spend, months: 3 },
+      })
+      const from = withCards([
+        made('exact', offer(6000)),
+        made('over', offer(6001)),
+      ])
+      const r = next(quicksilver, null, FILTERS, from)
+      expect(r.bonus).toMatchObject([
+        { cardId: 'exact', bonusCounted: true, plan: { twoYears: 200 } },
+      ])
+      expect(r.leftOut).toMatchObject([{ cardId: 'over', bonusCounted: false }])
+      expect(r.how[0]).toContain('$2,000 a month')
+      expect(r.how[2]).toContain('$2,000 a month')
+    },
+  )
+
+  goldenTest(
+    "#67u a card with no annual fee never says it's only worth it with its credits",
+    () => {
+      const credits = [
+        {
+          id: 'credit',
+          match: { merchants: ['instacart'] },
+          amount: 10,
+          period: 'month',
+        },
+      ]
+      const from = withCards([
+        made('free', { credits }),
+        made('waived', { credits, annual_fee: 30, first_year_fee: 0 }),
+      ])
+      expect(pageOf(from, quicksilver, 'free')).toMatchObject({
+        verdict: 'not',
+        detail: 'Adds nothing over two years.',
+      })
+      expect(pageOf(from, quicksilver, 'free', ['credit'])).toMatchObject({
+        amount: '+$240',
+      })
+      expect(pageOf(from, quicksilver, 'waived').verdict).toBe('credits')
+    },
+  )
+
+  goldenTest(
+    '#67v a paid membership a card needs is counted as a fee and named, unless the person has it already',
+    () => {
+      const needs = (id: string, membership: string) =>
+        made(id, { base_rate: 3, requires_membership: membership })
+      const from = withCards([
+        needs('gold', 'robinhood-gold'),
+        needs('warehouse', 'costco'),
+        needs('warehouse-too', 'costco'),
+        needs('union', 'navy-federal'),
+      ])
+      const line = (name: string, fee: string) =>
+        `Needs a ${name} membership (${fee} a year), counted as a fee.`
+      const gold = pageOf(from, quicksilver, 'gold')
+      // 1.5% more of $750 a month is $135 a year.
+      expect(gold).toMatchObject({
+        twoYears: 2 * (135 - 50),
+        fees: 100,
+        membershipLine: line('Robinhood Gold', '$50'),
+      })
+      expect(gold.sentence.endsWith(line('Robinhood Gold', '$50'))).toBe(true)
+      expect(pageOf(from, quicksilver, 'warehouse')).toMatchObject({
+        twoYears: 2 * (135 - 65),
+        membershipLine: line('Costco', '$65'),
+      })
+      const counted = { twoYears: 270, fees: 0, membershipLine: null }
+      expect(pageOf(from, quicksilver, 'union')).toMatchObject(counted)
+
+      const saved = { ...quicksilver, memberships: ['robinhood-gold'] }
+      expect(pageOf(from, saved, 'gold')).toMatchObject(counted)
+      const holdsOne: Wallet = {
+        ...quicksilver,
+        cards: [
+          ...quicksilver.cards,
+          { id: 'warehouse-too', cap_usage: {}, activated: [] },
+        ],
+      }
+      expect(pageOf(from, holdsOne, 'warehouse').membershipLine).toBeNull()
+      const shopsThere = cardWorthBasis(
+        from,
+        quicksilver,
+        'warehouse',
+        DATE,
+        spendingAmounts(from, {
+          lines: resolveSpendLines(from, [spendLineFor(from, 'costco', 100)]),
+        }),
+      )
+      expect(shopsThere).toMatchObject({ membershipLine: null, fees: 0 })
     },
   )
 })

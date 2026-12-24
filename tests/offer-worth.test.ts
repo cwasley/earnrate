@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { idealHolding } from '../src/engine/explore.ts'
+import * as words from '../src/engine/offer-worth-text.ts'
 import {
   afterText,
   bestYearText,
@@ -8,7 +9,7 @@ import {
   notWorthText,
   thenText,
   worthSentence,
-  type WorthVerdict,
+  type WorthMerit,
 } from '../src/engine/offer-worth-text.ts'
 import {
   cardWorthBasis,
@@ -16,7 +17,7 @@ import {
   worthOffers,
   worthRuns,
 } from '../src/engine/offer-worth.ts'
-import { compareOffers } from '../src/engine/offers.ts'
+import { compareOffers, type OfferPlan } from '../src/engine/offers.ts'
 import {
   resolveSpendLines,
   spendLineFor,
@@ -88,6 +89,7 @@ describe('the spending', () => {
     const s = spendingAmounts(catalog, { range: null, lines: [] })
     expect(s.kind).toBe('typical')
     expect(s.middle.lines).toEqual(typicalSpendLines(catalog))
+    expect(s.low.monthly).toBe(2000)
   })
 
   test('a monthly total falls in the range whose low amount it reaches', () => {
@@ -120,6 +122,14 @@ describe('the spending', () => {
     expect(spendingLead(yours)).toBe('On your $3,980 a month')
   })
 })
+
+const yearsOf = (plan: OfferPlan | null) =>
+  plan && {
+    extraRewards: plan.extraRewards,
+    yearOne: plan.yearOne,
+    yearTwo: plan.yearTwo,
+    twoYears: plan.twoYears,
+  }
 
 describe('Next card', () => {
   test("someone with their own amounts, or none, sees today's amounts", () => {
@@ -157,8 +167,15 @@ describe('Next card', () => {
         )
         const before = [...today.offers, ...today.membersOnly]
         expect(now.size).toBe(before.length)
+        // The typical month's bonuses are tested at $2,000, not $1,990.
+        const atTotal = (o: (typeof before)[number]) =>
+          lines !== null || o.spend !== 2000 * o.months
         for (const o of before)
-          if (o.ineligible === null) expect(now.get(o.cardId)).toMatchObject(o)
+          if (o.ineligible === null && atTotal(o))
+            expect(now.get(o.cardId)).toMatchObject({
+              ...o,
+              plan: lines === null ? yearsOf(o.plan) : o.plan,
+            })
       }
   })
 
@@ -432,6 +449,12 @@ describe('a card page', () => {
 })
 
 describe('the words', () => {
+  test('only the choice of having none says "credit card"', () => {
+    expect(words.NO_CARD_YET).toBe("I don't have a credit card")
+    const others = Object.entries(words).filter(([k]) => k !== 'NO_CARD_YET')
+    expect(JSON.stringify(others)).not.toMatch(/credit card/i)
+  })
+
   test('after the first year', () => {
     expect([93, 24, 0, -24, -136].map((n) => thenText(true, n))).toEqual([
       'Then +$93 a year',
@@ -473,8 +496,8 @@ describe('the words', () => {
 
   test('no answer has a minus', () => {
     const spending = spendingAmounts(catalog)
-    const verdicts: WorthVerdict[] = ['keep', 'bonus', 'even', 'credits', 'not']
-    for (const verdict of verdicts)
+    const merits: WorthMerit[] = ['keep', 'bonus', 'even', 'credits', 'not']
+    for (const merit of merits)
       for (const n of [-900, -30, 0, 30])
         for (const against of [
           { kind: 'cards' },
@@ -483,12 +506,12 @@ describe('the words', () => {
         ] as const)
           expect(
             worthSentence({
-              verdict,
+              merit,
               name: 'Test Card',
               spending,
               against,
               // Only these two titles come without an amount ahead.
-              twoYears: verdict === 'credits' || verdict === 'not' ? n : 30,
+              twoYears: merit === 'credits' || merit === 'not' ? n : 30,
               yearOne: n,
               yearTwo: n,
               needed: 40,
@@ -496,6 +519,7 @@ describe('the words', () => {
               detail: null,
               bonusUnlikely: true,
               refused: null,
+              membership: null,
             }) + notWorthText(n),
           ).not.toMatch(/[-−–]\s?\$|undefined|NaN/)
   })
