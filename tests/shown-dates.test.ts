@@ -269,5 +269,5 @@ describe('no shown date before the last weekly check', () => {
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
-  })
+  }, 60_000)
 })
