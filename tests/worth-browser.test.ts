@@ -220,10 +220,27 @@ describe('adding cards', () => {
         .locator('.found')
         .getByRole('link', { name: full, exact: true })
         .waitFor()
-      const shown = await page
-        .locator('.found li .muted > [aria-hidden]')
-        .allInnerTexts()
-      expect(shown, typed).toContain('BofA')
+    }
+  })
+
+  test("the search gives a card's bank or brand only where its name doesn't", async () => {
+    await open('/#wallet', { [WALLET]: wallet('amex-gold') })
+    await page.getByRole('button', { name: 'Add a card' }).first().click()
+    for (const [typed, id, label] of [
+      ['sapphire preferred', 'chase-sapphire-preferred', null],
+      ['costco', 'citi-costco-anywhere-visa', null],
+      ['prime visa', 'chase-prime-visa', '· Amazon'],
+    ] as const) {
+      await page.locator('#card-search').fill(typed)
+      const row = page
+        .locator('.found li')
+        .filter({ has: page.locator(`a[href="/cards/${id}"]`) })
+      await row.waitFor()
+      const shown = await row.locator('.found-name .muted').allInnerTexts()
+      expect(
+        shown.map((t) => t.trim()),
+        id,
+      ).toEqual(label === null ? [] : [label])
     }
   })
 })

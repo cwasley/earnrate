@@ -1370,6 +1370,11 @@ export const shortCardName = (name: string) =>
 export const pickerName = (name: string) =>
   name.replace(/^Bank of America\b/, 'BofA')
 
+// Whether a name already says a label, as whole words: "Costco Anywhere Visa
+// by Citi" says "Citi".
+export const nameSays = (name: string, label: string) =>
+  ` ${name} `.toLowerCase().includes(` ${label.toLowerCase()} `)
+
 // "Amex Platinum's", "Capital One Savor Rewards'", and "Kohl's" as it is.
 export const possessive = (name: string) =>
   /['’]s$/.test(name) ? name : name.endsWith('s') ? `${name}'` : `${name}'s`

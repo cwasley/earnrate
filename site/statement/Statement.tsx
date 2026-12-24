@@ -22,7 +22,7 @@ import { CardArt } from '../app/CardArt.tsx'
 import { CardLink, CardText, PickerLink } from '../app/CardLink.tsx'
 import { cards, issuerName, shortName } from '../app/format.ts'
 import { QUICK_CARDS } from '../../src/engine/quick-cards.ts'
-import { PickerName } from '../app/PickerName.tsx'
+import { PickerLabel } from '../app/PickerName.tsx'
 import { QuickCards } from '../app/QuickCards.tsx'
 import { loadWallet } from '../app/saved-wallet.ts'
 import { SearchInput } from '../app/SearchInput.tsx'
@@ -643,10 +643,10 @@ function CardFinder({
               <CardArt id={c.id} width={32} />
               <span>
                 <PickerLink newTab id={c.id} />
-                <span class="muted">
-                  {' '}
-                  · <PickerName name={issuerName(c.issuer)} />
-                </span>
+                <PickerLabel
+                  name={shortName(c.id)}
+                  label={issuerName(c.issuer)}
+                />
               </span>
             </span>
             {taken.includes(c.id) && action === 'Add' ? (

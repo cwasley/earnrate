@@ -7,8 +7,8 @@ import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from './CardArt.tsx'
 import { PickerLink } from './CardLink.tsx'
 import { CardPills } from './CardPills.tsx'
-import { issuerName } from './format.ts'
-import { PickerName } from './PickerName.tsx'
+import { issuerName, shortName } from './format.ts'
+import { PickerLabel } from './PickerName.tsx'
 import { QuickCards } from './QuickCards.tsx'
 import { SearchInput } from './SearchInput.tsx'
 import { load, save } from './settings.ts'
@@ -60,13 +60,10 @@ function AddCard({
               <CardArt id={c.id} width={32} />
               <span>
                 <PickerLink id={c.id} />
-                <span class="muted">
-                  {' '}
-                  ·{' '}
-                  <PickerName
-                    name={familiarName(catalog, c.id) ?? issuerName(c.issuer)}
-                  />
-                </span>
+                <PickerLabel
+                  name={shortName(c.id)}
+                  label={familiarName(catalog, c.id) ?? issuerName(c.issuer)}
+                />
                 <CardPills id={c.id} />
               </span>
             </span>
