@@ -154,6 +154,8 @@ import {
   howStoresCodePage,
 } from './pages/coding.ts'
 import { TRANSFER_VALUES } from '../src/engine/fee-worth.ts'
+import { cardPills } from '../src/engine/card-pills.ts'
+import { PILLS_CSS, pillsHtml } from './pages/card-pills.ts'
 import { cardWorthSection } from './pages/worth.ts'
 import { hasFeeCheck } from '../src/engine/fee-check.ts'
 import { offerHistorySection } from './pages/offer-history.ts'
@@ -2247,9 +2249,12 @@ function renderCard(
       : [['Point value', capitalize(pointValue)] as [string, string]]),
     ['Network', capitalize(NETWORK_NAMES[card.network] ?? card.network)],
   ]
+  const pills = cardPills(catalog, card, card.name)
+  const saysBusiness = pills.some((p) => p.text === 'Business')
   const body = `
       <div class="card-head">${art(card.id, 112)}<h1>${esc(card.name)}</h1></div>
-      ${checkedHead(card, `${issuer} · ${card.business ? 'Business card' : 'Personal card'}`)}
+      ${pillsHtml(pills)}
+      ${checkedHead(card, saysBusiness ? issuer : `${issuer} · ${card.business ? 'Business card' : 'Personal card'}`)}
       <p class="answer">${esc(theName(name))} earns <strong>${esc(headline)}</strong>. ${esc(feeSentence)}${closed ? ` ${esc(closedText(catalog, card) ?? '')}; cardholders keep earning.` : ''}${card.only_at ? ` It works only at ${esc(listed(card.only_at.map((id) => merchantName(id) ?? words(id))))}.` : ''}</p>
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       ${cardActions(card)}
@@ -2295,6 +2300,7 @@ function renderCard(
     title,
     description,
     path: `/cards/${card.id}`,
+    styles: PILLS_CSS,
     body,
     jsonLd,
     crumbs: [
