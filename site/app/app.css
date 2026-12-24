@@ -482,6 +482,10 @@ input::-webkit-list-button {
   margin-top: 14px;
 }
 
+html[data-android='added'] .install-hint {
+  display: none;
+}
+
 /* The iPhone app, offered above the cheat sheet like an App Store card. */
 .app-card {
   position: relative;

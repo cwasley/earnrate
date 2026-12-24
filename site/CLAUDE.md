@@ -12,6 +12,7 @@ The root `CLAUDE.md`'s hard rules apply here too. The static pages built by `scr
 - The comparison app renders inside the home page, so the page's own CSS is scoped to `main > section` and home-page-only class names; check the app's class names (`class=` and `className=`) before adding a global rule.
 - Every `<select>` takes app.css's shared `select` rule, which draws its arrow 10px in from the right edge with the text kept clear of it (browsers draw their own at the edge whatever the padding). Size and color it with its own rule, but never set its `appearance`, `padding-right` or background image elsewhere: `tests/site-selects.test.ts` holds the CSS, and `yarn site:check-selectors` measures every dropdown it reaches in Chromium and WebKit.
 - Cards are drawn, never shown with issuer card art: `src/format/card-art.ts` draws a plain card in the card's `color` (or its issuer's), used by the app (`CardArt.tsx`) and the static pages.
+- On Android, Add to Home Screen stands where the iPhone app is offered (`site/home-screen.ts`, inline in each page's head, so the choice is made before the first paint): mark a new App Store offer `data-iphone-offer`. A static page asks for the manifest only on a tap, `/rate` and `/sheet` get the script without storage, and `/statement`, whose policy allows no manifest, shows neither button.
 - The service worker (`site/public/sw.js`) serves the manifest and icons network-first; bump its `CACHE` name when changing what it pre-caches, and the `?v=N` on icon links when the icons change.
 
 ## What the iPhone app reads

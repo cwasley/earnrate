@@ -105,13 +105,16 @@ const figures = (
     twoYears: o.plan?.twoYears,
   }))
 
-test(
-  "30 made-up wallets at five ranges: the tools give the engine's two-year amounts, groups and sentences",
-  async () => {
-    const random = randomFrom(3)
+const random = randomFrom(3)
+const MADE_UP = Array.from({ length: 30 }, () =>
+  randomWallet(catalog, random, DATE),
+)
+
+test.each([0, 5, 10, 15, 20, 25])(
+  "made-up wallets from %i, five at a time and at five ranges: the tools give the engine's two-year amounts, groups and sentences",
+  async (from) => {
     let groups = 0
-    for (let i = 0; i < 30; i++) {
-      const wallet = randomWallet(catalog, random, DATE)
+    for (const wallet of MADE_UP.slice(from, from + 5)) {
       const history = wallet.cards.length > 0 ? null : historyOf(wallet)
       const { offers, search } = await hosted(wallet)
       for (const range of SPENDING_RANGES) {
@@ -187,7 +190,7 @@ test(
       }
       await closeClients()
     }
-    expect(groups).toBeGreaterThan(150)
+    expect(groups).toBeGreaterThan(25)
   },
   SWEEP_TIMEOUT,
 )

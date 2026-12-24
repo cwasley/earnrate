@@ -184,7 +184,7 @@ describe('Next card', () => {
       }
   })
 
-  test("a card's page has the same amount and group as Next card at every range", () => {
+  describe("a card's page has the same amount and group as Next card", () => {
     const hadSome: Wallet = {
       ...holding(['chase-freedom-flex', 'chase-southwest-plus']),
       past_cards: ['usbank-cash-plus', 'capital-one-venture'].map((id) => ({
@@ -194,42 +194,44 @@ describe('Next card', () => {
         bonus_received: '2025-05',
       })),
     }
-    for (const wallet of [WALLETS[0], hadSome, holding([])]) {
-      if (wallet === undefined) continue
-      for (const { id: range } of SPENDING_RANGES) {
-        const spending = spendingAmounts(catalog, { range })
-        const runs = worthRuns(catalog, wallet, spending, DATE)
-        const r = worthOffers(catalog, wallet, FILTERS, DATE, spending, {
-          runs,
-        })
-        for (const o of [
-          ...r.keep,
-          ...r.bonus,
-          ...r.unlikely,
-          ...r.leftOut,
-          ...r.membersOnly,
-        ]) {
-          const basis = cardWorthBasis(
-            catalog,
-            wallet,
-            o.cardId,
-            DATE,
-            spending,
-            { runs },
-          )
-          if (basis === null) throw new Error(`no answer for ${o.cardId}`)
-          const view = cardWorthView(basis)
-          expect(basis.years.middle.twoYears).toBe(o.plan.twoYears)
-          expect(view.verdict === 'keep' ? 'keep' : null).toBe(
-            o.group === 'keep' ? 'keep' : null,
-          )
-          expect(view.verdict === 'bonus').toBe(o.group === 'bonus')
-          if (o.group !== null) expect(view.feeLine).toBe(o.feeLine)
-          const earned = view.earns.reduce((t, p) => t + p.value, 0)
-          expect(Math.abs(earned - view.fees - view.twoYears)).toBeLessThan(2)
-        }
+    const wallets = { first: WALLETS[0], hadSome, none: holding([]) }
+    const cases = Object.entries(wallets).flatMap(([name, wallet]) =>
+      SPENDING_RANGES.map(({ id: range }) => ({ name, wallet, range })),
+    )
+    test.each(cases)('$name wallet, $range', ({ wallet, range }) => {
+      if (wallet === undefined) throw new Error('no wallet')
+      const spending = spendingAmounts(catalog, { range })
+      const runs = worthRuns(catalog, wallet, spending, DATE)
+      const r = worthOffers(catalog, wallet, FILTERS, DATE, spending, {
+        runs,
+      })
+      for (const o of [
+        ...r.keep,
+        ...r.bonus,
+        ...r.unlikely,
+        ...r.leftOut,
+        ...r.membersOnly,
+      ]) {
+        const basis = cardWorthBasis(
+          catalog,
+          wallet,
+          o.cardId,
+          DATE,
+          spending,
+          { runs },
+        )
+        if (basis === null) throw new Error(`no answer for ${o.cardId}`)
+        const view = cardWorthView(basis)
+        expect(basis.years.middle.twoYears).toBe(o.plan.twoYears)
+        expect(view.verdict === 'keep' ? 'keep' : null).toBe(
+          o.group === 'keep' ? 'keep' : null,
+        )
+        expect(view.verdict === 'bonus').toBe(o.group === 'bonus')
+        if (o.group !== null) expect(view.feeLine).toBe(o.feeLine)
+        const earned = view.earns.reduce((t, p) => t + p.value, 0)
+        expect(Math.abs(earned - view.fees - view.twoYears)).toBeLessThan(2)
       }
-    }
+    })
   })
 
   test("a known bonus month still rules a card out when another card's month is missing", () => {

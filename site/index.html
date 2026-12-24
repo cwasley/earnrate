@@ -36,6 +36,7 @@
     <meta name="apple-mobile-web-app-title" content="earnrate" />
     <meta name="mobile-web-app-capable" content="yes" />
     <link rel="icon" href="/favicon.svg?v=2" />
+    <!--earnrate:home-screen-->
     <style>
       :root {
         --bg: #fbf9f6;
@@ -165,6 +166,30 @@
         .nav-link {
           display: inline;
         }
+      }
+      /* Add to Home Screen in place of the iPhone app, on Android
+         (site/home-screen.ts). */
+      html:not([data-android='add']) [data-add-home],
+      html:not([data-android]) [data-android-only],
+      html[data-android] [data-iphone-offer] {
+        display: none;
+      }
+      html[data-android='add'] [data-add-home] {
+        display: inline-block;
+      }
+      button[data-add-home] {
+        font-family: inherit;
+        line-height: inherit;
+        cursor: pointer;
+      }
+      button.header-cta {
+        background: none;
+      }
+      .hero-top + [data-add-how] {
+        margin: 8px 0 0;
+      }
+      .where [data-add-how] {
+        margin: 12px 0 0;
       }
       .copyable {
         position: relative;
@@ -805,7 +830,7 @@
         })()
       </script>
       <header class="hero">
-        <div class="hero-top">
+        <div class="hero-top" data-add-spot>
           <a class="wordmark" href="/"
             ><svg class="mark" viewBox="0 -20 120 120" aria-hidden="true">
               <rect
@@ -843,10 +868,14 @@
             >
             <a
               class="header-cta"
+              data-iphone-offer
               href="https://apps.apple.com/app/id6837844691"
               data-count="app-store"
               >Get the iPhone app</a
             >
+            <button class="header-cta" type="button" data-add-home hidden>
+              Add to Home Screen
+            </button>
           </nav>
         </div>
         <h1>Which credit card should I use?</h1>
@@ -1420,7 +1449,8 @@
       </section>
 
       <section id="claude">
-        <h2>Use it on your iPhone, in Claude or ChatGPT</h2>
+        <h2 data-iphone-offer>Use it on your iPhone, in Claude or ChatGPT</h2>
+        <h2 data-android-only>Use it on your phone, in Claude or ChatGPT</h2>
         <div class="where">
           <input type="radio" name="where" id="tab-iphone" checked />
           <input type="radio" name="where" id="tab-claude" />
@@ -1429,7 +1459,10 @@
           <input type="radio" name="where" id="tab-desktop" class="computer" />
           <input type="radio" name="where" id="tab-cli" class="computer" />
           <div class="tablist">
-            <label for="tab-iphone">iPhone</label>
+            <label for="tab-iphone"
+              ><span data-iphone-offer>iPhone</span
+              ><span data-android-only>Android</span></label
+            >
             <label for="tab-claude">Claude</label>
             <label for="tab-chatgpt" data-count="setup-chatgpt">ChatGPT</label>
             <label for="tab-code" class="computer" data-count="setup-code"
@@ -1443,7 +1476,16 @@
             >
           </div>
           <div class="where-panel where-iphone">
-            <div class="iphone-get">
+            <div data-android-only>
+              <p>
+                From your Home Screen, earnrate opens to your wallet and works
+                with no signal.
+              </p>
+              <button class="header-cta" type="button" data-add-home hidden>
+                Add to Home Screen
+              </button>
+            </div>
+            <div class="iphone-get" data-iphone-offer>
               <div>
                 <p>
                   Widgets, Siri, and an alert with the right card when you walk
