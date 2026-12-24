@@ -171,6 +171,34 @@ describe('Next card', () => {
       )
     },
   )
+
+  test.each([
+    ['sams-club-mastercard', "With a Sam's Club membership ($60 a year)", null],
+    [
+      'citi-costco-anywhere-visa',
+      'With a Costco membership ($65 a year)',
+      null,
+    ],
+    ['amazon-store-card', '', 'Annual fee not on file'],
+  ])(
+    'Every year, asked about %s, says what it needs and an unknown fee without a tap',
+    async (id, needs, fee) => {
+      await open(`/#wallet&whatif=${id}`, {
+        [WALLET]: wallet('chase-freedom-unlimited'),
+      })
+      await page
+        .locator('.whatif-view label', { hasText: 'Every year' })
+        .click()
+      const row = page.locator(`[data-whatif="${id}"]`)
+      const toggle = row.locator('.result-toggle')
+      await toggle.waitFor()
+      if ((await toggle.getAttribute('aria-expanded')) === 'true')
+        await toggle.click()
+      expect(await page.locator('.new-card').innerText()).toContain(needs)
+      const line = row.locator('.result-facts > .muted')
+      expect(await line.allInnerTexts()).toEqual(fee === null ? [] : [fee])
+    },
+  )
 })
 
 describe('/rate#fee= for a card not held', () => {

@@ -195,10 +195,15 @@ function RowFacts({
   cardId: string
   line?: string | undefined
 }) {
+  const said =
+    line ??
+    (cards.get(cardId)?.annual_fee === undefined
+      ? 'Annual fee not on file'
+      : null)
   return (
     <span class="result-facts">
       <CardPills id={cardId} />
-      {line === undefined ? null : <span class="muted">{line}</span>}
+      {said === null ? null : <span class="muted">{said}</span>}
     </span>
   )
 }
@@ -348,10 +353,7 @@ function FocusCard({
           <span class="result-name">
             <strong>{shortName(cardId)}</strong>
           </span>
-          <RowFacts
-            cardId={cardId}
-            line={view === null ? 'Annual fee not on file' : view.title}
-          />
+          <RowFacts cardId={cardId} line={view?.title} />
           {view === null || view.amount === null ? null : (
             <span class="rate">
               {view.amount}
