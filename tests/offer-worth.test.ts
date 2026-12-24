@@ -209,6 +209,46 @@ describe('Next card', () => {
     }
   })
 
+  test("a known bonus month still rules a card out when another card's month is missing", () => {
+    const fresh = holding(['citi-double-cash'])
+    const had: Wallet = {
+      ...fresh,
+      past_cards: [
+        { id: 'chase-southwest-plus', bonus_received: '2026-03' },
+        { id: 'chase-southwest-premier' },
+      ],
+    }
+    const id = 'chase-southwest-priority'
+    const spending = spendingAmounts(catalog, { range: '2000-to-4000' })
+    const answer = (wallet: Wallet) => {
+      const r = worthOffers(catalog, wallet, FILTERS, DATE, spending)
+      const basis = cardWorthBasis(catalog, wallet, id, DATE, spending)
+      if (basis === null) throw new Error('no answer')
+      return {
+        offer: [...r.keep, ...r.bonus, ...r.unlikely, ...r.leftOut].find(
+          (o) => o.cardId === id,
+        ),
+        basis,
+        view: cardWorthView(basis),
+      }
+    }
+    const { offer, basis, view } = answer(had)
+    const wait =
+      "Chase likely won't open this card before March 2028, because of your Southwest Plus bonus."
+    expect(offer).toMatchObject({
+      bonusCounted: false,
+      eligibleFrom: '2028-03',
+      refused: { text: wait, from: '2028-03' },
+    })
+    expect(offer?.ineligible).toMatch(/^Not before March 2028: /)
+    expect(basis.eligibility.ineligible).toBe(offer?.ineligible)
+    expect(view.refusedLine).toBe(wait)
+    expect(view.earns.some((e) => e.kind === 'bonus')).toBe(false)
+    const without = answer(fresh)
+    expect(without.offer).toMatchObject({ bonusCounted: true, refused: null })
+    expect(without.view.twoYears).toBeGreaterThan(view.twoYears)
+  })
+
   test('a filter narrows the list without changing an amount', () => {
     const wallet = holding(['citi-double-cash'])
     const spending = spendingAmounts(catalog, { range: '1000-to-2000' })
