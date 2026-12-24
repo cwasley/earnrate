@@ -968,10 +968,12 @@ export const excludedRateText = (
 // "Assumes Vons counts as a supermarket; for Amex Gold, American Express
 // names it as one." `namedBy` is the issuers whose own lists name the store
 // as its category, with the cards in the answer that earn by those lists.
+// `leftOut`: a card in the answer says its rate there leaves the store out.
 export function codesAs(
   catalog: Catalog,
   merchant: MerchantResolution,
   namedBy: { issuer: string; cards: string[] }[] = [],
+  leftOut = false,
 ): string {
   if (
     merchant.channel === 'in_store' &&
@@ -986,7 +988,14 @@ export function codesAs(
     )
     .join('')
   const name = nameInSentence(catalog, merchant)
-  return `Assumes ${merchant.giftCard?.own && merchant.merchantId !== null ? withArticle(`${name} gift card`) : name} counts ${categoryAs(catalog, merchant.category)}${named}.`
+  const bought =
+    merchant.giftCard?.own && merchant.merchantId !== null
+      ? withArticle(`${name} gift card`)
+      : name
+  const as = categoryAs(catalog, merchant.category)
+  return leftOut
+    ? `Assumes most cards count ${bought} ${as}${named}.`
+    : `Assumes ${bought} counts ${as}${named}.`
 }
 
 export const MERCHANT_CODE_LEAD = 'Category code:'

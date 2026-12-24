@@ -924,6 +924,25 @@ function excludedBy(
   )
 }
 
+// Whether a card's own reason says its rate for this kind of store leaves this
+// one out.
+const leavesStoreOut = (
+  catalog: Catalog,
+  entry: Entry,
+  merchant: MerchantResolution,
+  purchase: Purchase,
+): boolean =>
+  !entry.evaluation.best.rule &&
+  excludedBy(catalog, entry.card, merchant) !== null &&
+  leftOutBy(
+    catalog,
+    entry.card,
+    merchant,
+    purchase.date,
+    purchase.channel ?? merchant.channel,
+    entry.held,
+  ) === null
+
 // Why a card earns its everyday rate, or nothing, on a gift card: its own
 // terms. `rule` is the rate it would have earned.
 function leftOutByTerms(
@@ -1707,6 +1726,7 @@ function assumptionsFor(
             name: displayName(e),
           })),
         ),
+        entries.some((e) => leavesStoreOut(catalog, e, merchant, purchase)),
       ),
     )
   }

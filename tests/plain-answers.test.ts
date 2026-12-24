@@ -51,6 +51,21 @@ describe('answers in plain words', () => {
   test('a zero rate says it earns nothing', () => {
     expect(say('irs', ['bilt-palladium'])).toContain(
       'Earns nothing on taxes. Property tax',
+  test("a store one card leaves out isn't said to count for every card", () => {
+    for (const [typed, line] of [
+      ['fandango', 'Assumes most cards count Fandango as a movie theater.'],
+      ['stubhub', 'Assumes most cards count StubHub as live entertainment.'],
+    ] as const) {
+      expect(say(typed, ['capital-one-savor'])).toContain(line)
+      expect(say(typed, ['capital-one-savor', 'citi-double-cash'])).toContain(
+        line,
+      )
+    }
+    expect(say('fandango', ['citi-double-cash'])).toContain(
+      'Assumes Fandango counts as a movie theater.',
+    )
+  })
+
     )
   })
 
