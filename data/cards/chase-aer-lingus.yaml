@@ -1,0 +1,95 @@
+id: chase-aer-lingus
+name: Aer Lingus Visa Signature Card
+short_name: Aer Lingus Visa
+color: '#1f6b5c'
+issuer: chase
+network: visa # Visa Signature
+currency: avios
+last_verified: 2026-12-24
+verified_by: claude
+source_urls:
+  - https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+  - https://www.chase.com/personal/credit-cards/rewards-category-faq
+  - https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61785.html
+  # The card's rewards program agreement (a PDF).
+  - https://www.chase.com/aerlinguscard/rewardsagreement
+base_rate: 1
+annual_fee: 95
+foreign_transaction_fee: 0
+welcome_offer:
+  points: 75000
+  spend: 5000
+  months: 3
+  repeat: { after_months: 24, from: bonus }
+  note: 'No end date given. Not available to current cardmembers of this card, or previous cardmembers who received a new cardmember bonus for this card within the last 24 months.'
+rules:
+  - id: avios-airlines
+    match:
+      {
+        merchants:
+          [british-airways, aer-lingus, iberia-airlines, level-airlines],
+      }
+    rate: 3
+    note: Flights bought directly with Aer Lingus, British Airways, Iberia or LEVEL, not through a travel agency or travel site.
+  - id: hotels-direct
+    match: { categories: [travel.hotels] }
+    rate: 2
+    note: Only hotel stays booked directly with the hotel. Not travel agencies, discount travel sites, vacation clubs, tour operators or packages.
+milestones:
+  - id: spend-30k
+    spend: 30000
+    period: calendar_year
+    rewards:
+      - an economy companion ticket on Aer Lingus
+    note: One a calendar year, used with your own paid economy ticket on an Aer Lingus flight between the U.S. and Ireland within 12 months. Purchases must post by December 31.
+yearly_points:
+  - id: anniversary-avios
+    points: 2500
+    note: Posted 6-8 weeks after each account anniversary.
+# Issuer text backing each rule; `yarn check-sources` checks it weekly.
+evidence:
+  - rule: base_rate
+    url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+    quote: '1 Avios for every $1 spent on all other purchases'
+  - rule: base_rate
+    url: https://www.chase.com/aerlinguscard/rewardsagreement
+    quote: '1 Avios point for each $1 spent on all other purchases'
+  - rule: avios-airlines
+    url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+    quote: '3 Avios points for each $1 spent on flight purchases made directly with Aer Lingus, British Airways, Iberia, and LEVEL'
+  - rule: avios-airlines
+    url: https://www.chase.com/aerlinguscard/rewardsagreement
+    quote: '3 Avios points for each $1 spent on flight purchases made directly with'
+  - rule: hotels-direct
+    url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+    quote: '2 Avios points for each $1 spent on hotel accommodations when purchased directly with the hotel'
+  - rule: hotels-direct
+    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+    quote: 'Hotel accommodations not booked directly with the hotel will not qualify'
+  - rule: annual_fee
+    url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+    quote: 'ANNUAL FEE $95'
+  - rule: annual_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61785.html
+    quote: 'Annual Membership Fee $95'
+  - rule: foreign_transaction_fee
+    url: https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61785.html
+    quote: 'Foreign Transactions None Penalty Fees'
+  - rule: foreign_transaction_fee
+    url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+    quote: 'No foreign transaction fees'
+  - rule: welcome_offer
+    url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+    quote: 'Earn 75,000 Avios after you spend $5,000 on purchases within the first 3 months of account opening'
+  - rule: repeat
+    url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+    quote: 'received a new cardmember bonus for this credit card within the last 24 months'
+    in_collapsed: true
+  - rule: anniversary-avios
+    url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+    quote: 'You will receive 2,500 bonus Avios points each account anniversary year'
+  - rule: spend-30k
+    url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+    quote: "make purchases of $30,000 on your Aer Lingus Visa Signature Card, you'll receive an economy companion ticket"
+todo:
+  - 'Not modeled: $10 off one non-restaurant DoorDash order a month (or a quarter, if DashPass was activated before September 2026) with DashPass on, through December 31, 2027.'

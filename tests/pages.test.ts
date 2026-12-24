@@ -413,7 +413,7 @@ describe('the built static pages', () => {
     // Store and category pages, comparisons and year-end pages are each
     // indexed only where they say something of their own.
     expect(indexed('/best/')).toBeGreaterThan(130)
-    expect(indexed('/best/')).toBeLessThan(260)
+    expect(indexed('/best/')).toBeLessThan(270)
     expect(indexed('/compare/')).toBeGreaterThan(40)
     expect(indexed('/compare/')).toBeLessThan(100)
     expect(indexed('/year-end/')).toBeLessThan(25)

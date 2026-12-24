@@ -210,7 +210,7 @@ describe('searchCards', () => {
       Delta: 7,
       United: 6,
       Hilton: 4,
-      Marriott: 5,
+      Marriott: 6,
       Costco: 2,
       Kohls: 2,
     })
@@ -255,15 +255,15 @@ describe('searchCards', () => {
       'chase-freedom-flex',
       'chase-prime-visa',
       'chase-aeroplan',
-      'chase-disney-visa',
+      'chase-iberia',
     ])
     expect(ids('amex').slice(0, 6)).toEqual([
       'amex-gold',
       'amex-platinum',
       'amex-blue-cash-everyday',
       'amex-blue-cash-preferred',
+      'amex-green',
       'amex-business-gold',
-      'amex-business-platinum',
     ])
     expect(ids('capital one').slice(0, 4)).toEqual([
       'capital-one-quicksilver',

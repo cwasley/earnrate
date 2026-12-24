@@ -161,6 +161,13 @@
     - https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
 
+- id: avios
+  name: Avios
+  value_cents: 1.0
+  note: British Airways, Aer Lingus and Iberia share Avios and publish no fixed cash value (Chase's program agreement says they "have no cash value"). 1.0¢ is a conservative default, as for the other airline programs.
+  sources:
+    - https://www.chase.com/bacard/rewardsagreement
+
 - id: atmos-points
   name: Atmos Rewards points
   value_cents: 1.0

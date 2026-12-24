@@ -96,6 +96,17 @@ cell_phone:
         quote: 'Protect your cell phone every time you pay your bill with your Venture X card.'
       - url: https://www.capitalone.com/credit-cards/venture-x/
         quote: 'If it’s stolen or damaged, you’ll get reimbursed up to $800.'
+  - card: chase-ink-business-premier
+    max: 1000
+    deductible: 100
+    claims: 3
+    evidence:
+      - url: https://creditcards.chase.com/business-credit-cards/ink/premier
+        quote: 'Get up to $1,000 per claim in cell phone protection against covered theft or damage'
+      - url: https://creditcards.chase.com/business-credit-cards/ink/premier
+        quote: 'cell phones listed on your monthly cell phone bill when you pay it with your eligible credit card'
+      - url: https://creditcards.chase.com/business-credit-cards/ink/premier
+        quote: 'Maximum of 3 claims in a 12-month period with a $100 deductible per claim.'
   - card: chase-ink-business-preferred
     max: 1000
     deductible: 100
@@ -405,6 +416,16 @@ car_rental:
         in_popup: true
       - url: https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11375_v2.pdf
         quote: 'Coverage is available worldwide.'
+  # No places on file, as for Ink Business Preferred below.
+  - card: chase-ink-business-premier
+    coverage: primary
+    max: 60000
+    note: "That's when you rent for business."
+    evidence:
+      - url: https://creditcards.chase.com/business-credit-cards/ink/premier
+        quote: "Decline the rental company's collision insurance and charge the entire rental cost to your card."
+      - url: https://creditcards.chase.com/business-credit-cards/ink/premier
+        quote: 'Coverage is primary when renting for business purposes and provides reimbursement up to $60,000'
   # No places on file: the guide its page links (BGC11375) names the other Ink
   # cards but not this one.
   - card: chase-ink-business-preferred

@@ -3,6 +3,33 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.24'
+  date: 2026-12-24
+  changes:
+    - cause: addition
+      cards: [chase-british-airways, chase-aer-lingus, chase-iberia]
+      summary: "Chase's three Avios cards are new: British Airways, Aer Lingus and Iberia. Each earns 3 Avios a dollar on flights bought directly with those airlines or LEVEL, 2 at hotels booked directly and 1 elsewhere, for $95 a year."
+    - cause: addition
+      cards: [chase-marriott-bonvoy-bountiful]
+      summary: 'The Marriott Bonvoy Bountiful card is new: 6 points at Marriott, 4 on dining and groceries up to $15,000 a year, 2 elsewhere, for $250 a year.'
+    - cause: addition
+      cards: [chase-ink-business-premier]
+      summary: 'Ink Business Premier is new: 2.5% on single purchases of $5,000 or more, 5% through Chase Travel and 2% elsewhere, for $195 a year.'
+    - cause: addition
+      cards: [amex-green]
+      summary: 'The American Express Classic Green Card is new, for people who still have it: 3 points on travel, transit and at restaurants, for $150 a year. Amex no longer takes applications.'
+    - cause: addition
+      currencies: [avios]
+      summary: Avios are new, counted at 1 cent each. British Airways, Aer Lingus and Iberia publish no fixed value.
+    - cause: addition
+      merchants: [level-airlines]
+      summary: LEVEL, the airline, is a store earnrate didn't know.
+    - cause: correction
+      cards: [amex-marriott-bonvoy-bevy]
+      field: welcome_offer.not_with
+      summary: The welcome offer's terms now list Chase's Marriott Bonvoy Bountiful card among those that can rule it out, as Amex's terms do.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0#offer-terms
+
 - version: '2026.12.23'
   date: 2026-12-23
   changes:

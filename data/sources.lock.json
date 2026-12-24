@@ -340,7 +340,7 @@
       ]
     },
     "https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/": {
-      "checked": "2026-12-17",
+      "checked": "2026-12-24",
       "lines": [
         "2e13c510d03ff34e",
         "5b7daa94d59f5a9c",
@@ -355,7 +355,7 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0": {
-      "checked": "2026-12-17",
+      "checked": "2026-12-24",
       "lines": [
         "0232396b0a8716b1",
         "4db3311144b50bb6",
@@ -914,7 +914,7 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/rewards-category-faq": {
-      "checked": "2026-12-22",
+      "checked": "2026-12-24",
       "lines": []
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65070.html": {
@@ -3574,6 +3574,160 @@
     "https://www.target.com/help/articles/target-circle/about-target-circle-card": {
       "checked": "2026-12-24",
       "lines": []
+    },
+    "https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf": {
+      "checked": "2026-12-24",
+      "lines": [
+        "0e72badaea4be594",
+        "1f7eb6ee7b3dccc4",
+        "212eefe741aa89e7",
+        "2bd848ece71d1e05",
+        "2be79cc7dc8ec09c",
+        "31812b96a7739cbd",
+        "b20db77f1bece5e1",
+        "caf954304b6cf102",
+        "ee5e8da6e415280e",
+        "f9b15ffe796d4dc2"
+      ]
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-classic-green-card-09-30-2026.pdf": {
+      "checked": "2026-12-24",
+      "lines": [
+        "36e07af3a0a30ecf",
+        "405265159c0aa08c",
+        "54989524a727d3de",
+        "78a48aff8df0bd5e",
+        "90ea1539a2f8b732",
+        "abb27f6fdfbf6e6d",
+        "bb45b7a6671323df",
+        "db03b739c4f55c82",
+        "f2752f58d615356d"
+      ]
+    },
+    "https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus": {
+      "checked": "2026-12-24",
+      "lines": []
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61785.html": {
+      "checked": "2026-12-24",
+      "lines": [
+        "1661d1dd310f3cb0",
+        "22075a7f0e0f055f",
+        "502280aa5eceac64",
+        "749128751b4a132b",
+        "ea6c6e43e377e9f2"
+      ]
+    },
+    "https://www.chase.com/aerlinguscard/rewardsagreement": {
+      "checked": "2026-12-24",
+      "lines": []
+    },
+    "https://creditcards.chase.com/travel-credit-cards/avios/british-airways": {
+      "checked": "2026-12-24",
+      "lines": [
+        "53b08dda36eca117",
+        "b854018e9318ee1b"
+      ]
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61716.html": {
+      "checked": "2026-12-24",
+      "lines": [
+        "1661d1dd310f3cb0",
+        "22075a7f0e0f055f",
+        "502280aa5eceac64",
+        "749128751b4a132b",
+        "ea6c6e43e377e9f2"
+      ]
+    },
+    "https://www.chase.com/bacard/rewardsagreement": {
+      "checked": "2026-12-24",
+      "lines": []
+    },
+    "https://creditcards.chase.com/travel-credit-cards/avios/iberia": {
+      "checked": "2026-12-24",
+      "lines": []
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61715.html": {
+      "checked": "2026-12-24",
+      "lines": [
+        "1661d1dd310f3cb0",
+        "22075a7f0e0f055f",
+        "502280aa5eceac64",
+        "749128751b4a132b",
+        "ea6c6e43e377e9f2"
+      ]
+    },
+    "https://www.chase.com/iberiacard/rewardsagreement": {
+      "checked": "2026-12-24",
+      "lines": []
+    },
+    "https://creditcards.chase.com/business-credit-cards/ink/premier": {
+      "checked": "2026-12-24",
+      "lines": [
+        "3b33b429dc42a660",
+        "cc5fce284d1ce363",
+        "eca553ba2995f2bf",
+        "ee8e2dcb6bc19282",
+        "fbf68188ba65a7d3"
+      ]
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63834.html": {
+      "checked": "2026-12-24",
+      "lines": [
+        "22075a7f0e0f055f",
+        "26c9177ddd1f7c59",
+        "29f2aac9a943305c",
+        "9b2a50a10a0f0f76",
+        "b4f1fa3ebcae1cee"
+      ]
+    },
+    "https://www.chase.com/inkbusinesspremier/rewardsagreement": {
+      "checked": "2026-12-24",
+      "lines": [
+        "24fab92c1f428d46",
+        "35b677e9b2dbd9b3",
+        "3772fc6d346183fa",
+        "49e1bc740101813f",
+        "81b1eb8d00ecd18f",
+        "8fff645cdf9348d0",
+        "9058161941bb2fa3",
+        "914d1ac97c139dc0",
+        "9cd9097df8d5a43e",
+        "a449831d44618418",
+        "b61c7b315bcac221",
+        "cb5f675aadb9d50a",
+        "cdd436faa8672730"
+      ]
+    },
+    "https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful": {
+      "checked": "2026-12-24",
+      "lines": [
+        "1d55a88fd0e803c8",
+        "9580c31c193c9fd2",
+        "b80dd3775fe7e525",
+        "c8ffe4c0ab619017",
+        "d4cf960985b2b58a",
+        "eb27932e276fd2d4"
+      ]
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61472.html": {
+      "checked": "2026-12-24",
+      "lines": [
+        "1661d1dd310f3cb0",
+        "22075a7f0e0f055f",
+        "502280aa5eceac64",
+        "749128751b4a132b",
+        "ea6c6e43e377e9f2"
+      ]
+    },
+    "https://www.chase.com/marriottbountifulcard/rewardsagreement": {
+      "checked": "2026-12-24",
+      "lines": [
+        "19e7d0de322b8a7a",
+        "2561f88c83fc48e5",
+        "e492992e11118920",
+        "ebfb1947d8ef75f0"
+      ]
     }
   }
 }
