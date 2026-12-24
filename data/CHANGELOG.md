@@ -7,7 +7,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 One more card, bringing the catalog to 156, read from Capital One's own pages on 2026-12-24.
 
 - Capital One SavorOne Rewards (`capital-one-savorone`): the card Capital One takes applications for today, for people with fair credit. 3% at grocery stores, on dining, entertainment and streaming, 5% on hotels, vacation rentals and rental cars booked through Capital One Travel, 8% on Capital One Entertainment, 1% elsewhere, $39 a year, no foreign transaction fee and no welcome offer ([card page](https://www.capitalone.com/credit-cards/savorone/), [rates and rewards terms](https://disclosures.capitalone.com/disclosure.43595.en-US.html)). It earns nothing on betting, lottery tickets and money orders, as its terms and the [cardholder agreement](https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-consumer-cards-in-capital-one-n.a.pdf) say.
-- Savor (`capital-one-savor`) earns the same rates with no annual fee and is unchanged. Capital One once sold a SavorOne with no annual fee ([its Uber announcement](https://www.capitalone.com/about/newsroom/uber-partnership/)). None of its pages found says what those accounts are called now, so Savor isn't listed as formerly SavorOne.
+- Savor (`capital-one-savor`) earns the same rates with no annual fee and is unchanged. Capital One once sold a SavorOne with no annual fee ([its Uber announcement](https://www.capitalone.com/about/newsroom/uber-partnership/)). None of its pages found says what those accounts are called now, so Savor isn't listed as formerly SavorOne. A search for SavorOne finds both cards, for people who still have the old one.
 
 ## 2026.12.24.4
 

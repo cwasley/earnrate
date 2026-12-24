@@ -75,7 +75,7 @@ describe('cards by their old and everyday names', () => {
     ['csp', ['chase-sapphire-preferred']],
     ['CIBP', ['chase-ink-business-preferred']],
     ['chase ba', ['chase-british-airways']],
-    ['savorone', ['capital-one-savorone']],
+    ['savorone', ['capital-one-savor', 'capital-one-savorone']],
     ['savor one', ['capital-one-savor', 'capital-one-savorone']],
   ])('%s, in the search and in the lists', (typed, cards) => {
     expect(search(typed).exact).toBe(true)
@@ -261,6 +261,8 @@ describe('the closest first', () => {
 })
 
 describe('what other names never change', () => {
+  // Capital One sells a new card by a name people still call an old one.
+  const REUSED = ['SavorOne']
   const typed = [
     ...new Set([
       ...catalog.cards.flatMap((c) => [
@@ -276,6 +278,7 @@ describe('what other names never change', () => {
 
   test('a search by a card’s own name, id or issuer', () => {
     for (const t of typed) {
+      if (REUSED.includes(t)) continue
       expect(ids(t), t).toEqual(ids(t, plain))
       expect(listed(t), t).toEqual(listed(t, plain))
     }
@@ -289,7 +292,7 @@ describe('what other names never change', () => {
 
   test('the cards, or their order, that a search by an other name finds by their own', () => {
     for (const name of names) {
-      if (name === 'BA') continue
+      if (name === 'BA' || REUSED.includes(name)) continue
       const before = ids(name, plain)
       if (search(name, plain).exact && name !== 'Target RedCard')
         expect(ids(name).slice(0, before.length), name).toEqual(before)

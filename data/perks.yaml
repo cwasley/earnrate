@@ -3836,6 +3836,8 @@ card_names:
       of: [princess-cruises]
     - id: barclays-wyndham-rewards-earner
       of: [wyndham]
+    - id: capital-one-savor
+      also: [SavorOne]
     - id: capital-one-venture-x
       also: [C1VX, VX]
     - id: chase-british-airways
