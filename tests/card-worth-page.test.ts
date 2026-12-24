@@ -155,10 +155,12 @@ describe('a card page for a card the visitor does not have', () => {
     const parts: Record<string, { hidden: boolean }> = {
       '[data-ask]': { hidden: false },
       '[data-said]': { hidden: true },
+      '[data-worth-own]': { hidden: true },
     }
     const on: Record<string, (e: unknown) => void> = {}
     const spend = {
       open: true,
+      hidden: false,
       querySelectorAll: () => inputs,
       querySelector: (q: string) => parts[q],
       addEventListener: (name: string, run: (e: unknown) => void) => {
@@ -170,7 +172,7 @@ describe('a card page for a card the visitor does not have', () => {
         currentScript: {
           previousElementSibling: {
             hasAttribute: () => true,
-            querySelector: () => spend,
+            querySelector: (q: string) => parts[q] ?? spend,
           },
         },
       },
@@ -194,7 +196,9 @@ describe('a card page for a card the visitor does not have', () => {
         ['earnrate:spending-range', '"500-to-1000"'],
       ]),
     )
-    expect(new Set(read)).toEqual(new Set(['earnrate:spending-range']))
+    expect(new Set(read)).toEqual(
+      new Set(['earnrate:spending-range', 'earnrate:spending']),
+    )
     expect(parts['[data-ask]']?.hidden).toBe(true)
     // Arrow keys pass through each choice, so only a pointer folds it.
     on.click?.({ detail: 0, target: { closest: () => ({}) } })

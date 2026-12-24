@@ -15,6 +15,7 @@ import { spendingAmounts } from '../src/engine/spending-range.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 import { pageContext } from '../scripts/pages/context.ts'
 import { cardWorthSection } from '../scripts/pages/worth.ts'
+import { PAST_TYPICAL } from '../site/app/spending-rows.ts'
 import { worthTilesHtml } from '../site/cards/worth-html.ts'
 import { ROOT } from './helpers.ts'
 
@@ -199,5 +200,29 @@ describe('a card page', () => {
     await expect
       .poll(async () => Math.round((await heading.boundingBox())?.y ?? NaN))
       .toBe(0)
+  })
+
+  test("someone's own amounts take the question's place, and point to Your cards", async () => {
+    const asks = () => page.locator('[data-worth-spend]').isVisible()
+    const points = () => page.getByText('Your cards uses the amounts you set.')
+    await open('/cards/amex-platinum', {
+      [SPENDING]: OWN,
+      [RANGE]: '"under-500"',
+    })
+    expect(await asks()).toBe(false)
+    expect(await points().isVisible()).toBe(true)
+    expect(await points().getByRole('link').getAttribute('href')).toBe(
+      '/rate#fee=amex-platinum',
+    )
+    expect(await page.locator('.worth-assumes:visible').count()).toBe(1)
+    for (const typical of [...PAST_TYPICAL.map((r) => r.toReversed()), null]) {
+      await page.context().close()
+      await open(
+        '/cards/amex-platinum',
+        typical === null ? {} : { [SPENDING]: JSON.stringify(typical) },
+      )
+      expect(await asks()).toBe(true)
+      expect(await points().isVisible()).toBe(false)
+    }
   })
 })

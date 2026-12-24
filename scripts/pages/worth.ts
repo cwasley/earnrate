@@ -32,6 +32,7 @@ import {
 } from '../../src/engine/spending-range.ts'
 import { capitalize } from '../../src/engine/text.ts'
 import { EMPTY_WALLET } from '../../src/engine/transient.ts'
+import { PAST_TYPICAL } from '../../site/app/spending-rows.ts'
 import { offerToday } from '../../site/cards/offer.ts'
 import {
   worthNotesHtml,
@@ -40,7 +41,12 @@ import {
 } from '../../site/cards/worth-html.ts'
 import { whenVisitor } from './actions.ts'
 import type { PageContext } from './context.ts'
-import { FEE_ANCHOR, feeWorthSection, yourCardsHref } from './fee-worth.ts'
+import {
+  FEE_ANCHOR,
+  feeWorthSection,
+  YOUR_CARDS,
+  yourCardsHref,
+} from './fee-worth.ts'
 import { esc } from './site.ts'
 
 // What the page hands its script: one basis per amount, "typical" first.
@@ -96,14 +102,39 @@ export function worthData(ctx: PageContext, card: Card): WorthData | null {
   return { offer: offerToday(catalog, card, today), levels }
 }
 
+// Rows equal to a set Next card started with were never the person's own
+// (`savedRows` in site/rate/source.ts). The script makes the same key.
+const TYPICAL_KEYS = PAST_TYPICAL.map((rows) =>
+  rows
+    .map((r) => `${r.what}:${String(r.monthly)}`)
+    .sort()
+    .join(),
+)
+
 // Remembers the amount tapped, and shows the one remembered before the page
 // paints. A tap on a phone or with a mouse folds the question; arrow keys,
-// which pass through each choice, don't.
+// which pass through each choice, don't. Amounts set by category always win
+// over a tap, so with those there's no question.
 const RANGE_SCRIPT = `(() => {
   const box = document.currentScript?.previousElementSibling
   if (!box || !box.hasAttribute('data-worth')) return
   const key = 'earnrate:spending-range'
+  const ownKey = 'earnrate:spending'
+  const typical = ${JSON.stringify(TYPICAL_KEYS)}
   const spend = box.querySelector('[data-worth-spend]')
+  const note = box.querySelector('[data-worth-own]')
+  const hasOwn = () => {
+    try {
+      const rows = JSON.parse(localStorage.getItem(ownKey))
+      return (
+        rows.length > 0 &&
+        rows.every((r) => typeof r.what === 'string' && typeof r.monthly === 'number') &&
+        !typical.includes(rows.map((r) => r.what + ':' + r.monthly).sort().join())
+      )
+    } catch {
+      return false
+    }
+  }
   const inputs = [...spend.querySelectorAll('input')]
   const said = (yes) => {
     spend.querySelector('[data-ask]').hidden = yes
@@ -114,7 +145,10 @@ const RANGE_SCRIPT = `(() => {
     try {
       saved = JSON.parse(localStorage.getItem(key))
     } catch {}
-    for (const i of inputs) i.checked = i.value === saved
+    const own = hasOwn()
+    spend.hidden = own
+    note.hidden = !own
+    for (const i of inputs) i.checked = !own && i.value === saved
     const yes = inputs.some((i) => i.checked)
     said(yes)
     spend.open = !yes
@@ -133,7 +167,7 @@ const RANGE_SCRIPT = `(() => {
       })
   })
   addEventListener('storage', (e) => {
-    if (e.key === null || e.key === key) show()
+    if (e.key === null || e.key === key || e.key === ownKey) show()
   })
   addEventListener('pageshow', (e) => {
     if (e.persisted) show()
@@ -161,7 +195,7 @@ export function worthSection(ctx: PageContext, card: Card): string {
   const against =
     beside === undefined
       ? ''
-      : `<p class="fee-label">${esc(FEE_CHECK_COMPARED)}</p><div class="seg fee-against"><a href="${esc(yourCardsHref(card.id))}">Your cards</a><span aria-current="true">${esc(capitalize(beside))}</span></div>`
+      : `<p class="fee-label">${esc(FEE_CHECK_COMPARED)}</p><div class="seg fee-against"><a href="${esc(yourCardsHref(card.id))}">${YOUR_CARDS}</a><span aria-current="true">${esc(capitalize(beside))}</span></div>`
   const top = each(
     ({ basis, view }) =>
       worthTopHtml(view, {
@@ -174,7 +208,7 @@ export function worthSection(ctx: PageContext, card: Card): string {
     'div',
     ' data-worth-top',
   )
-  const spend = `<details class="fee-more worth-spend" data-worth-spend open><summary><span data-ask>${esc(SPENDING_ASK)}</span><span data-said hidden>${esc(SPENDING_ROW)} ${each(({ basis }) => esc(basis.spending.range === null ? '' : spendingLine(basis.spending)), 'span')}</span></summary><div class="worth-ranges" role="radiogroup" aria-label="${esc(SPENDING_ASK)}">${SPENDING_RANGES.map((r) => `<label><input type="radio" name="worth-range" value="${r.id}" autocomplete="off" />${esc(r.name)}</label>`).join('')}</div></details>`
+  const spend = `<details class="fee-more worth-spend" data-worth-spend open><summary><span data-ask>${esc(SPENDING_ASK)}</span><span data-said hidden>${esc(SPENDING_ROW)} ${each(({ basis }) => esc(basis.spending.range === null ? '' : spendingLine(basis.spending)), 'span')}</span></summary><div class="worth-ranges" role="radiogroup" aria-label="${esc(SPENDING_ASK)}">${SPENDING_RANGES.map((r) => `<label><input type="radio" name="worth-range" value="${r.id}" autocomplete="off" />${esc(r.name)}</label>`).join('')}</div></details><p class="fee-note" data-worth-own hidden><a href="${esc(yourCardsHref(card.id))}">${YOUR_CARDS}</a> uses the amounts you set.</p>`
   const { credits } = first.view
   const tiles =
     credits === null

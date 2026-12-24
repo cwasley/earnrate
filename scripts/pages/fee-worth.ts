@@ -29,7 +29,7 @@ import { esc } from './site.ts'
 // Where a card page sends "Your cards": /rate, with the card to weigh.
 export const yourCardsHref = (cardId: string) => `/rate#fee=${cardId}`
 
-const YOUR_CARDS = 'Your cards'
+export const YOUR_CARDS = 'Your cards'
 
 // What it earns over its fee: two bars on one scale.
 function barsHtml(v: FeeCheckView): string {
