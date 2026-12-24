@@ -566,6 +566,9 @@ export function CardSettings({
         <button type="button" onClick={onClose}>
           Close
         </button>
+        <a class="row-link" href={`/cards/${held.id}`}>
+          See card details
+        </a>
         <button type="button" class="link danger-link" onClick={onRemove}>
           Remove card
         </button>

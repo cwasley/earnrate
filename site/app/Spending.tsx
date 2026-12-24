@@ -5,6 +5,7 @@ import { HALF_CENT } from '../../src/engine/compare.ts'
 import type { Picks } from '../../src/engine/explore.ts'
 import { followingOwnLink } from './add-from-link.ts'
 import { CardArt } from './CardArt.tsx'
+import { CardText, MEMBER_CARDS } from './CardLink.tsx'
 import { debouncer } from './debounce.ts'
 import {
   answerFor,
@@ -701,7 +702,12 @@ export function Spending({
           </p>
         ) : null}
         {isOpen && p.alternatives.length > 0 ? (
-          <p class="muted">{sameResultText(p.alternatives.map(shortName))}</p>
+          <p class="muted">
+            <CardText
+              text={sameResultText(p.alternatives.map(shortName))}
+              ids={p.alternatives}
+            />
+          </p>
         ) : null}
         {isOpen ? (
           <div class="row-buttons">
@@ -956,7 +962,7 @@ export function Spending({
               ]
             : members.map((m) => (
                 <p class="muted" key={m}>
-                  {m}
+                  <CardText text={m} ids={MEMBER_CARDS} />
                 </p>
               ))}
           {!result

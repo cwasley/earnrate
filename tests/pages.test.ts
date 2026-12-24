@@ -366,6 +366,28 @@ describe('the built static pages', () => {
     expect([...new Set(broken)]).toEqual([])
   })
 
+  test('every card drawn in a list links to its page, or its comparison', () => {
+    const rows = pages.flatMap(({ file, html }) =>
+      [
+        ...html.matchAll(
+          /<li\b(?:(?!<\/?li\b)[\s\S])*?class="card-art"[\s\S]*?<\/li>/g,
+        ),
+      ].map(([row]) => ({ file, row })),
+    )
+    expect(rows.length).toBeGreaterThan(1000)
+    expect(
+      rows
+        .filter(({ row }) => !/href="\/(cards|compare)\/[a-z]/.test(row))
+        .map(
+          ({ file, row }) =>
+            `${file}: ${row
+              .replace(/<[^>]*>/g, ' ')
+              .trim()
+              .slice(0, 80)}`,
+        ),
+    ).toEqual([])
+  })
+
   test('every page is in the sitemap and linked from another page', () => {
     const sitemap = readFileSync(path.join(out, 'sitemap.xml'), 'utf8')
     const listed = new Set(

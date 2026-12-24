@@ -56,6 +56,7 @@ import {
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { followingOwnLink } from './add-from-link.ts'
 import { CardArt } from './CardArt.tsx'
+import { CardText, MEMBER_CARDS } from './CardLink.tsx'
 import { MonthAskField } from './MonthAsk.tsx'
 import type { Additions } from './find/steps.ts'
 import {
@@ -286,7 +287,11 @@ function OfferRow({
 // a year": cards that need one the wallet doesn't have, in one line.
 function MemberLine({ items, per }: { items: string[]; per: string }) {
   if (items.length === 0) return null
-  return <p class="muted small">{withMembershipText(items, per)}</p>
+  return (
+    <p class="muted small">
+      <CardText text={withMembershipText(items, per)} ids={MEMBER_CARDS} />
+    </p>
+  )
 }
 
 // A card a page asked about that publishes no offer to rank: its page's
@@ -605,7 +610,7 @@ function TwoYears({
         <summary>{HOW_RANKED}</summary>
         {worth.notes.map((n) => (
           <p class="muted small" key={n}>
-            {n}
+            <CardText text={n} ids={wallet.cards.map((c) => c.id)} />
           </p>
         ))}
       </details>

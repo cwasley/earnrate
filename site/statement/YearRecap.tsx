@@ -17,6 +17,7 @@ import {
 } from '../../src/import/best-cards.ts'
 import type { YearRecap as Recap } from '../../src/import/year.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
+import { CardLink } from '../app/CardLink.tsx'
 import { cards } from '../app/format.ts'
 import { Bar, DataTable } from './charts.tsx'
 import { monthSpan } from './check.ts'
@@ -118,7 +119,7 @@ export function YearRecap({
         {top && topId ? (
           <div class="compare-row">
             <span class="compare-label">
-              {nameOf(topId)}
+              <CardLink newTab id={topId} name={nameOf(topId)} />
               <span class="sub">
                 Best single card ·{' '}
                 {feeText({ annualFee: topFee, firstYearFee: null })}
@@ -174,7 +175,12 @@ export function YearRecap({
                 {purchase.merchant}
                 <span class="sub">
                   {dollarsAndCents(purchase.amount)} on{' '}
-                  {nameOf(purchase.cardId)}, {shortDate(purchase.date)}
+                  <CardLink
+                    newTab
+                    id={purchase.cardId}
+                    name={nameOf(purchase.cardId)}
+                  />
+                  , {shortDate(purchase.date)}
                 </span>
               </dd>
             </div>

@@ -4,7 +4,8 @@ import { localToday } from '../../src/engine/periods.ts'
 import { searchCards } from '../../src/engine/setup.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from './CardArt.tsx'
-import { issuerName, shortName } from './format.ts'
+import { CardLink } from './CardLink.tsx'
+import { issuerName } from './format.ts'
 import { QuickCards } from './QuickCards.tsx'
 import { SearchInput } from './SearchInput.tsx'
 import { load, save } from './settings.ts'
@@ -52,10 +53,10 @@ function AddCard({
       <ul class="found">
         {found.map((c) => (
           <li key={c.id}>
-            <span class="found-name">
+            <span class="found-name card-tap">
               <CardArt id={c.id} width={32} />
               <span>
-                {shortName(c.id)}
+                <CardLink id={c.id} />
                 <span class="muted"> · {issuerName(c.issuer)}</span>
               </span>
             </span>

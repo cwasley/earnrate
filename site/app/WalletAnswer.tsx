@@ -34,6 +34,7 @@ import {
   walletNotes,
 } from './answer-page.ts'
 import { CardArt } from './CardArt.tsx'
+import { CardLink, CardText } from './CardLink.tsx'
 import {
   costVerdict,
   returnCostMark,
@@ -127,15 +128,6 @@ export function Assumes({ lines: all }: { lines: string[] }) {
 
 // The travel site a rate needs, kept in sight wherever that rate is shown.
 // data-tone, not a class: what it says depends on the search.
-// Every card has its own page.
-export function CardLink({ id }: { id: string }) {
-  return (
-    <a class="card-link" href={`/cards/${id}`}>
-      {shortName(id)}
-    </a>
-  )
-}
-
 export function SiteOnly({ text }: { text: string }) {
   return <p data-tone="site">{text}</p>
 }
@@ -238,13 +230,13 @@ export function WalletAnswer({
       ))}
       {rec.ifEnrolled.map((e) => (
         <p class="muted" key={e.cardId}>
-          {e.text}
+          <CardText text={e.text} ids={[e.cardId]} />
         </p>
       ))}
       <Protections notes={rec.protections} />
       {cantUseLines(rec.excluded, shortName).map((line) => (
         <p class="callout" key={line}>
-          {line}
+          <CardText text={line} ids={rec.excluded.map((e) => e.cardId)} />
         </p>
       ))}
       {/* The engine warns about a store it doesn't know first, and what kind
@@ -296,8 +288,10 @@ export function WalletAnswer({
               <div class="result-top">
                 <span class="rank">{rank}</span>
                 <CardArt id={r.cardId} />
-                <div class="result-name">
-                  <strong>{shortName(r.cardId)}</strong>
+                <div class="result-name card-tap">
+                  <strong>
+                    <CardLink id={r.cardId} />
+                  </strong>
                   {reason ? <span class="muted">{reason}</span> : null}
                 </div>
                 {r.leadsOnCredit && r.credit?.left != null ? (

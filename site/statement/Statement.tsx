@@ -19,6 +19,7 @@ import {
 } from '../../src/import/year.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
+import { CardLink, CardText } from '../app/CardLink.tsx'
 import { cards, issuerName, shortName } from '../app/format.ts'
 import { QUICK_CARDS } from '../../src/engine/quick-cards.ts'
 import { QuickCards } from '../app/QuickCards.tsx'
@@ -269,7 +270,13 @@ export function StatementCheck() {
       {saved ? (
         <p class="muted small">
           Compared with the {plural(saved.cards.length, 'card')} in My wallet:{' '}
-          {listed(saved.cards.map((c) => nameOf(c.id)))}.
+          <CardText
+            newTab
+            text={listed(saved.cards.map((c) => nameOf(c.id)))}
+            ids={saved.cards.map((c) => c.id)}
+            nameOf={nameOf}
+          />
+          .
         </p>
       ) : unreadable ? (
         <p class="muted small">
@@ -459,7 +466,11 @@ function FilePanel({
     <li class="file arrive" aria-labelledby={`${id}-title`}>
       <p class="file-line">
         <strong id={`${id}-title`}>
-          {file.cardId === null ? `${issuer} activity` : nameOf(file.cardId)}
+          {file.cardId === null ? (
+            `${issuer} activity`
+          ) : (
+            <CardLink newTab id={file.cardId} name={nameOf(file.cardId)} />
+          )}
         </strong>
         <span class="muted small file-name">
           {file.name} · {plural(purchases.length, 'purchase')}
@@ -627,10 +638,10 @@ function CardFinder({
       <ul class="found">
         {found.map((c) => (
           <li key={c.id}>
-            <span class="found-name">
+            <span class="found-name card-tap">
               <CardArt id={c.id} width={32} />
               <span>
-                {shortName(c.id)}
+                <CardLink newTab id={c.id} />
                 <span class="muted"> · {issuerName(c.issuer)}</span>
               </span>
             </span>

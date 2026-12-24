@@ -15,6 +15,11 @@ The root `CLAUDE.md`'s hard rules apply here too. The static pages built by `scr
 - On Android, Add to Home Screen stands where the iPhone app is offered (`site/home-screen.ts`, inline in each page's head, so the choice is made before the first paint): mark a new App Store offer `data-iphone-offer`. A static page asks for the manifest only on a tap, `/rate` and `/sheet` get the script without storage, and `/statement`, whose policy allows no manifest, shows neither button.
 - The service worker (`site/public/sw.js`) serves the manifest and icons network-first; bump its `CACHE` name when changing what it pre-caches, and the `?v=N` on icon links when the icons change.
 
+## Cards link to their pages
+
+- A card shown anywhere on the site has a way to its page: its name is a `CardLink` (`site/app/CardLink.tsx`), a sentence that names cards goes through `CardText`, and `card-tap` stretches the link's tap area over the art and name, at least 44px high. A row that opens in place, or a card's Settings, has "See card details" inside instead. Never a link in a button or the reverse, and the link carries only the card's id. Buttons that pick a card are the exception. `tests/card-links-browser.test.ts` walks the pages and fails on a card with no way.
+- `/who-pays` and `/statement` open card pages in a new tab, since leaving them can clear the bill or the file. `/rate` keeps amounts typed there in its own history entry, so Back brings them back.
+
 ## What the iPhone app reads
 
 Installed iPhone apps, old versions included, read these from earnrate.dev, and only an app update changes how they read them. Check a change here against every version still in use.
