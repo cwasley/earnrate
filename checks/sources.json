@@ -183,6 +183,13 @@
         "by": "hand"
       }
     },
+    "amex-green": {
+      "full": {
+        "passed": "2026-12-24",
+        "hash": "ab5580c8a54c1bf4",
+        "by": "hand"
+      }
+    },
     "amex-hilton-honors": {
       "offers": {
         "passed": "2026-12-24",
@@ -641,7 +648,12 @@
       "offers": {
         "passed": "2026-12-24",
         "hash": "e33da8b3c068641d",
-        "by": "automatic"
+        "by": "hand"
+      },
+      "full": {
+        "passed": "2026-12-24",
+        "hash": "c70b3c4379659000",
+        "by": "hand"
       }
     },
     "chase-aeroplan": {
@@ -660,7 +672,12 @@
       "offers": {
         "passed": "2026-12-24",
         "hash": "987bc3a1efe3836e",
-        "by": "automatic"
+        "by": "hand"
+      },
+      "full": {
+        "passed": "2026-12-24",
+        "hash": "2a1d8b372a2b5750",
+        "by": "hand"
       }
     },
     "chase-disney-inspire-visa": {
@@ -734,7 +751,12 @@
       "offers": {
         "passed": "2026-12-24",
         "hash": "0292afd6f601a762",
-        "by": "automatic"
+        "by": "hand"
+      },
+      "full": {
+        "passed": "2026-12-24",
+        "hash": "8ee257610ece7897",
+        "by": "hand"
       }
     },
     "chase-ihg-one-rewards": {
@@ -813,7 +835,12 @@
       "offers": {
         "passed": "2026-12-24",
         "hash": "679913ea9c081631",
-        "by": "automatic"
+        "by": "hand"
+      },
+      "full": {
+        "passed": "2026-12-24",
+        "hash": "76a49c0b870d41b2",
+        "by": "hand"
       }
     },
     "chase-ink-business-unlimited": {
@@ -851,7 +878,12 @@
       "offers": {
         "passed": "2026-12-24",
         "hash": "40f1c95e3b51987b",
-        "by": "automatic"
+        "by": "hand"
+      },
+      "full": {
+        "passed": "2026-12-24",
+        "hash": "655c6fa5b14e226d",
+        "by": "hand"
       }
     },
     "chase-prime-visa": {
@@ -1117,9 +1149,9 @@
     },
     "citi-custom-cash": {
       "full": {
-        "passed": "2026-12-21",
-        "hash": "32a63678f21fc68b",
-        "by": "automatic"
+        "passed": "2026-12-24",
+        "hash": "bce8362ebc01df8b",
+        "by": "hand"
       }
     },
     "citi-double-cash": {
