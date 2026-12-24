@@ -3,7 +3,11 @@ import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { NO_PAGES_YET, pagesProblem } from '../../scripts/shown-dates.ts'
+import {
+  NO_PAGES_YET,
+  pagesProblem,
+  pagesWarning,
+} from '../../scripts/shown-dates.ts'
 import { loadCatalog } from '../data/load.ts'
 import {
   compareSources,
@@ -31,7 +35,7 @@ import {
   weeklyRunRecorded,
   type PageStatus,
 } from './pages.ts'
-import { handPages, historyPages } from './ways.ts'
+import { handPages, handViews, historyPages } from './ways.ts'
 import { failedSources } from './weekly.ts'
 
 const { catalog, others } = weeklySources(await loadCatalog())
@@ -44,6 +48,9 @@ const page = (url: string) => {
 }
 const TPG = 'https://thepointsguy.com/loyalty-programs/monthly-valuations/'
 const MSC = handPages[0]?.url ?? ''
+const CITI = 'https://www.thankyou.com/pointsTransparency.htm'
+const CHASE_FAQ =
+  'https://www.chase.com/personal/credit-cards/rewards-category-faq'
 const MONDAY = '2026-12-28'
 
 const recorded = (day: string): PageStatus => ({
@@ -152,7 +159,6 @@ describe('the record of each page', () => {
       undefined,
       others,
     ).report
-  const known = new Set(pages.map((p) => p.url))
 
   it('passes a page only when every quote on it was found', () => {
     const results = pageResults(
@@ -182,7 +188,7 @@ describe('the record of each page', () => {
       pages,
       report(read('Chase Ultimate Rewards 2.1')),
     )
-    const next = applyPages(before, results, MONDAY, known)
+    const next = applyPages(before, results, MONDAY, pages)
     expect(next.pages[TPG]?.passed).toBe('2026-12-21')
     expect(next.pages[later.url]?.passed).toBe('2026-12-29')
     expect(next.pages['https://www.delta.com/paywithmiles']?.passed).toBe(
@@ -204,6 +210,25 @@ describe('the record of each page', () => {
     expect(() =>
       handPageResults(pages, [], ['https://example.com/typo']),
     ).toThrow('No data cites this page: https://example.com/typo')
+  })
+
+  it("records Citi's other card views apart from the view the run reads", () => {
+    const view = page(`${CITI}#other-cards`)
+    expect(page(CITI).way).toBe('automatic')
+    expect(view.way).toBe('chrome')
+    const note = catalog.currencies.find((c) => c.id === 'TYP')?.note ?? ''
+    expect(note).toContain(view.compare?.split('Cash back is ')[1])
+    const urls = (named: string) =>
+      handPageResults(pages, [], [named]).map((r) => r.url)
+    expect(urls(view.url)).toEqual([view.url])
+    expect(urls(CITI)).toEqual([CITI])
+    const results = pageResults(pages, report(read()))
+    const next = applyPages({ version: 1, pages: {} }, results, MONDAY, pages)
+    expect(next.pages[CITI]?.passed).toBe(MONDAY)
+    expect(next.pages[view.url]).toBeUndefined()
+    expect(
+      formatTodo(pagesDue(pages, next, MONDAY), { automatic: true }),
+    ).toContain(view.url)
   })
 
   it('has a new hash when a quote changes', () => {
@@ -245,33 +270,108 @@ describe('the release guard', () => {
     )
   })
 
-  it('names a page with no record, a changed one and an old one, and how to record them', () => {
+  const changed = (status: PageStatus, url: string, passed: string) => {
+    status.pages[url] = { passed, way: page(url).way, hash: '0'.repeat(16) }
+    return status
+  }
+  const without = (status: PageStatus, url: string): PageStatus => ({
+    ...status,
+    pages: Object.fromEntries(
+      Object.entries(status.pages).filter(([u]) => u !== url),
+    ),
+  })
+
+  it('lets an urgent quote change through with a warning, even on a page Monday failed', () => {
+    const status = changed(recorded(MONDAY), CHASE_FAQ, '2026-12-21')
+    expect(pagesProblem(pages, status, '2026-12-29')).toBe(null)
+    const warning = pagesWarning(pages, status, '2026-12-29') ?? ''
+    expect(warning).toContain('1 page(s) have no passing check yet')
+    expect(warning).toContain('what earnrate quotes from it changed')
+  })
+
+  it('prints a command that records only the automatic page, not the cards on it', () => {
+    expect(page(CHASE_FAQ).cards.length).toBeGreaterThan(1)
+    const status = changed(recorded(MONDAY), CHASE_FAQ, MONDAY)
+    const warning = pagesWarning(pages, status, '2026-12-29')
+    expect(warning).toContain(`-f pages='${CHASE_FAQ}'`)
+    expect(warning).not.toContain('-f cards=')
+  })
+
+  it('fails on a pass 8 days old, with the command for a page opened by hand', () => {
     const status = recorded(MONDAY)
     const prime = 'https://www.amazon.com/primevisa/benefits'
-    status.pages = Object.fromEntries(
-      Object.entries(status.pages).filter(([url]) => url !== MSC),
-    )
-    status.pages[TPG] = {
-      passed: MONDAY,
-      way: 'automatic',
-      hash: '0'.repeat(16),
-    }
     status.pages[prime] = {
       passed: '2026-12-21',
       way: 'collin',
       hash: page(prime).hash,
     }
+    expect(pagesProblem(pages, status, MONDAY)).toBe(null)
     const problem = pagesProblem(pages, status, '2026-12-29') ?? ''
-    expect(problem).toContain('3 page(s)')
-    expect(problem).toContain(
-      `${MSC} (opened in Chrome; cruise-lines.yaml): no check on record`,
-    )
-    expect(problem).toContain('what earnrate quotes from it changed')
+    expect(problem).toContain('1 page(s)')
     expect(problem).toContain(
       `${prime} (Collin opens it; chase-prime-visa): last checked Dec 21, 2026`,
     )
     expect(problem).toContain('-f cards=chase-prime-visa')
-    expect(problem).toContain(`-f pages='${TPG} ${MSC}'`)
+    expect(pagesWarning(pages, status, '2026-12-29')).toBe(null)
+  })
+
+  it('fails on a page left unrecorded, or changed and never re-read, more than 7 days after a check first saw it', () => {
+    const unrecorded = without(recorded(MONDAY), MSC)
+    const before = changed(unrecorded, TPG, MONDAY)
+    expect(pagesProblem(pages, before, MONDAY)).toBe(null)
+    expect(pagesWarning(pages, before, MONDAY)).toContain('2 page(s)')
+
+    const later = (status: PageStatus, day: string) =>
+      applyPages(
+        status,
+        pages
+          .filter((p) => p.url !== MSC && p.url !== TPG)
+          .map(({ url, way, hash }) => ({ url, way, hash, passed: true })),
+        day,
+        pages,
+      )
+    const second = later(later(before, MONDAY), '2027-01-04')
+    expect(second.waiting).toEqual({ [MSC]: MONDAY, [TPG]: MONDAY })
+    expect(PageStatusSchema.parse(second)).toEqual(second)
+    expect(pagesProblem(pages, second, '2027-01-04')).toBe(null)
+    const problem = pagesProblem(pages, second, '2027-01-05')
+    expect(problem).toContain('2 page(s)')
+    expect(problem).toContain(
+      `${MSC} (opened in Chrome; cruise-lines.yaml): no check on record, waiting since Dec 28, 2026`,
+    )
+
+    const read = applyPages(
+      second,
+      handPageResults(pages, [], [MSC, TPG]),
+      '2027-01-05',
+      pages,
+    )
+    expect(read.waiting).toBeUndefined()
+    expect(pagesProblem(pages, read, '2027-01-05')).toBe(null)
+  })
+
+  it("says to update the data for a new month at The Points Guy, in the guard, the to-do and Monday's report", () => {
+    const status = recorded(MONDAY)
+    status.pages[TPG] = {
+      passed: '2026-12-21',
+      way: 'automatic',
+      hash: page(TPG).hash,
+    }
+    const say = 'update the data from it'
+    expect(pagesProblem(pages, status, '2026-12-29')).toContain(say)
+    expect(
+      formatTodo(pagesDue(pages, status, MONDAY), { automatic: true }),
+    ).toContain(say)
+    const load = { innerText: 'gone', fullText: 'gone', pageData: '' }
+    const { report } = compareSources(
+      catalog,
+      new Map([[TPG, { url: TPG, ok: true, loads: [load, load] }]]),
+      { version: 1, pages: {} },
+      MONDAY,
+      new Set(['page-quotes']),
+      others,
+    )
+    expect(formatReport(report, MONDAY).split(say)).toHaveLength(2)
   })
 })
 

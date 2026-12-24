@@ -5,7 +5,8 @@
 // set names another file (or none, when empty) instead of fetching. Run by a
 // build (GUARDED_BUILDS), it then fails when a card would show a date before
 // the last weekly check, or a page the data cites has none in 7 days
-// (scripts/shown-dates.ts), with that file too; with
+// (scripts/shown-dates.ts), with that file too, and only names a page that
+// is new or whose quotes just changed; with
 // EARNRATE_STALE_DATES=warn it prints them and builds anyway (CI, the
 // preview site, or an urgent fix).
 import { execFile } from 'node:child_process'
@@ -28,6 +29,7 @@ import {
   GUARDED_BUILDS,
   NO_PAGES_YET,
   pagesProblem,
+  pagesWarning,
   shownDatesProblem,
   STALE_BANNER,
   STALE_DATES_VAR,
@@ -43,22 +45,30 @@ const REF = `refs/remotes/origin/${BRANCH}`
 
 const guarded = GUARDED_BUILDS.has(process.env.npm_lifecycle_event ?? '')
 
+function annotate(title: string, text: string): void {
+  if (process.env.GITHUB_ACTIONS === 'true')
+    console.log(`::warning title=${title}::${text.replaceAll('\n', '%0A')}`)
+}
+
 async function guard(pages: PageStatus | undefined): Promise<void> {
   if (!guarded) return
   if (!weeklyRunRecorded(pages)) console.warn(NO_PAGES_YET)
+  const cited = await loadWeeklyPages()
+  const waiting = pagesWarning(cited, pages, localToday())
+  if (waiting !== null) {
+    console.warn(waiting)
+    annotate('Pages waiting for a check', waiting)
+  }
   const problems = [
     shownDatesProblem(await loadCatalog()),
-    pagesProblem(await loadWeeklyPages(), pages, localToday()),
+    pagesProblem(cited, pages, localToday()),
   ].filter((p) => p !== null)
   const problem = problems.length === 0 ? null : problems.join('\n\n')
   if (problem === null) {
     console.log(GUARD_PASSED)
   } else if (process.env[STALE_DATES_VAR] === STALE_DATES_WARN) {
     console.error([STALE_BANNER, problem, STALE_BANNER].join('\n'))
-    if (process.env.GITHUB_ACTIONS === 'true')
-      console.log(
-        `::warning title=Shown dates older than the weekly check::${problem.replaceAll('\n', '%0A')}`,
-      )
+    annotate('Shown dates older than the weekly check', problem)
   } else {
     console.error(problem)
     process.exit(1)

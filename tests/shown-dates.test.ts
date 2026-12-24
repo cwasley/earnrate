@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
 import {
+  GUARD_PASSED,
   GUARDED_BUILDS,
   NO_PAGES_YET,
+  PAGES_WAITING,
   shownDatesProblem,
 } from '../scripts/shown-dates.ts'
 import { loadCatalog } from '../src/data/load.ts'
@@ -233,6 +235,26 @@ describe('no shown date before the last weekly check', () => {
               way: 'automatic',
               hash: '0'.repeat(16),
             },
+          },
+        }),
+      )
+      const waiting = build({ EARNRATE_CHECKS: clean })
+      expect(waiting.status).toBe(0)
+      expect(waiting.stderr).toContain(PAGES_WAITING)
+      expect(waiting.stdout).toContain(GUARD_PASSED)
+      await writeFile(
+        path.join(dir, 'pages.json'),
+        JSON.stringify({
+          version: 1,
+          pages: {
+            'https://example.com/': {
+              passed: '2099-01-05',
+              way: 'automatic',
+              hash: '0'.repeat(16),
+            },
+          },
+          waiting: {
+            'https://www.thankyou.com/pointsTransparency.htm': '2020-01-06',
           },
         }),
       )

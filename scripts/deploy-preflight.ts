@@ -1,6 +1,6 @@
 // What `yarn deploy` decides before it deploys, as pure functions over what
 // git, gh and the check-date guard said, so tests never shell out.
-import { GUARD_PASSED, STALE_BANNER } from './shown-dates.ts'
+import { GUARD_PASSED, PAGES_WAITING, STALE_BANNER } from './shown-dates.ts'
 
 export const WORKERS = ['remote', 'site', 'pass'] as const
 export type Worker = (typeof WORKERS)[number]
@@ -224,6 +224,11 @@ export function datesCheck(guard: Ran): Check {
     return {
       outcome: 'warn',
       text: 'EARNRATE_STALE_DATES=warn: SHIPPING DATES OLDER THAN THE LAST WEEKLY SOURCE CHECK (cards above). Record their check right after.',
+    }
+  if (guard.stderr.includes(PAGES_WAITING))
+    return {
+      outcome: 'warn',
+      text: 'The check-date guard passed, but some pages are waiting for a check (listed above). Record it within the week.',
     }
   if (guard.stdout.includes(GUARD_PASSED))
     return ok('The check-date guard passed.')

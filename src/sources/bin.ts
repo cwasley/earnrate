@@ -184,7 +184,7 @@ const record = async (results: RunResults) => {
     (await loadPageStatus(pagesFile)) ?? noPages,
     results.pages,
     results.day,
-    new Set(pages.map((p) => p.url)),
+    pages,
   )
   await writeFile(pagesFile, `${JSON.stringify(next, null, 2)}\n`)
   process.stderr.write(`Recorded ${path.relative(process.cwd(), pagesFile)}\n`)
@@ -376,7 +376,7 @@ const due =
   sourceFiles === undefined
     ? []
     : pagesDue(
-        pages.filter((p) => read.has(p.url)),
+        pages.filter((p) => read.has(pageKey(p.url))),
         applyPages(pageStatus ?? noPages, results.pages ?? [], today),
         today,
       )

@@ -8,7 +8,14 @@ import { fnv1a64, OFFER_CHECK_RULES } from '../schema/checks.ts'
 import { sourceUrls, type OtherSource, type SourcesReport } from './check.ts'
 import { citedPages, readSourceFiles, weeklySources } from './coverage.ts'
 import { pageKey } from './text.ts'
-import { handPages, historyPages, WAYS, type Way } from './ways.ts'
+import {
+  handPages,
+  handViews,
+  historyPages,
+  pageUpdates,
+  WAYS,
+  type Way,
+} from './ways.ts'
 import { monday } from './weekly.ts'
 
 const Day = z.iso.date()
@@ -23,6 +30,9 @@ export const PageStatusSchema = z.object({
     z.string(),
     z.object({ passed: Day, way: z.enum(WAYS), hash: Hash }),
   ),
+  // Pages with no pass on what's compared now, and the day a recorded check
+  // first saw each that way. Without it one could wait forever.
+  waiting: z.record(z.string(), Day).optional(),
 })
 export type PageStatus = z.infer<typeof PageStatusSchema>
 
@@ -45,6 +55,8 @@ export type CitedPage = {
   url: string
   way: Way
   compare?: string
+  // What to do when it was replaced, not just unread (pageUpdates).
+  update?: string
   files: string[]
   // The cards that list the page: a hand check of one covers it.
   cards: string[]
@@ -55,6 +67,9 @@ export type CitedPage = {
 const PAGE_QUOTES = 'page-quotes.yaml'
 const byHand = new Map(handPages.map((p) => [pageKey(p.url), p]))
 const history = new Set(historyPages.map((p) => pageKey(p.url)))
+const updates = new Map(pageUpdates.map((p) => [pageKey(p.url), p.update]))
+const viewUrl = (v: { url: string; view: string }) =>
+  `${pageKey(v.url)}#${v.view}`
 
 export const handWay = (url: string): Exclude<Way, 'automatic'> =>
   byHand.get(pageKey(url))?.way ?? 'chrome'
@@ -105,18 +120,34 @@ export function weeklyPages(
   return [...citedPages(files)]
     .filter(([url]) => !history.has(url))
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([url, cited]) => {
+    .flatMap(([url, cited]): CitedPage[] => {
       const hand = byHand.get(url)
       const found = quotes.get(url) ?? []
-      return {
+      const update = updates.get(url)
+      const page: CitedPage = {
         url,
         way: hand?.way ?? 'automatic',
         ...(hand ? { compare: hand.compare } : {}),
+        ...(update === undefined ? {} : { update }),
         files: [...cited].filter((f) => f !== PAGE_QUOTES).sort(),
         cards: cards.get(url) ?? [],
         quotes: found,
         hash: pageHash(found, hand?.compare),
       }
+      return [
+        page,
+        ...handViews
+          .filter((v) => pageKey(v.url) === url)
+          .map((v): CitedPage => ({
+            url: viewUrl(v),
+            way: 'chrome',
+            compare: v.compare,
+            files: page.files,
+            cards: [],
+            quotes: [],
+            hash: pageHash([], v.compare),
+          })),
+      ]
     })
 }
 
@@ -152,7 +183,12 @@ export function pagesWithoutWay(
     ...weeklyPages(files, catalog, others)
       .filter((p) => p.files.length === 0)
       .map((p) => `${p.url}: quoted in ${PAGE_QUOTES}, but no data cites it`),
-    ...[...byHand.keys(), ...history]
+    ...[
+      ...byHand.keys(),
+      ...history,
+      ...updates.keys(),
+      ...handViews.map((v) => pageKey(v.url)),
+    ]
       .filter((url) => !cited.has(url))
       .map((url) => `${url}: in src/sources/ways.ts, but no data cites it`),
     ...[...history]
@@ -196,7 +232,9 @@ export function handPageResults(
   cards: readonly string[],
   urls: readonly string[],
 ): PageResult[] {
-  const named = new Set(urls.map(pageKey))
+  const named = new Set(
+    urls.map((url) => (pages.some((p) => p.url === url) ? url : pageKey(url))),
+  )
   for (const url of named)
     if (!pages.some((p) => p.url === url))
       throw new Error(`No data cites this page: ${url}`)
@@ -206,13 +244,15 @@ export function handPageResults(
 }
 
 // Each page that passed gets the run's day; the rest keep theirs, and a date
-// never moves back. With `known`, pages no longer cited drop out.
+// never moves back. With `cited`, pages no longer cited drop out, and those
+// without a pass on what's compared now start waiting, or go on.
 export function applyPages(
   previous: PageStatus,
   results: readonly PageResult[],
   day: string,
-  known?: ReadonlySet<string>,
+  cited?: readonly CitedPage[],
 ): PageStatus {
+  const known = cited && new Set(cited.map((p) => p.url))
   const pages: PageStatus['pages'] = {}
   for (const [url, entry] of Object.entries(previous.pages))
     if (!known || known.has(url)) pages[url] = entry
@@ -222,11 +262,19 @@ export function applyPages(
     if (before && before.passed > day) continue
     pages[url] = { passed: day, way, hash }
   }
+  const waiting = cited
+    ? Object.fromEntries(
+        cited
+          .filter((p) => pages[p.url]?.hash !== p.hash)
+          .map((p) => [p.url, previous.waiting?.[p.url] ?? day]),
+      )
+    : previous.waiting
   return {
     version: 1,
     pages: Object.fromEntries(
       Object.entries(pages).sort(([a], [b]) => a.localeCompare(b)),
     ),
+    ...(waiting && Object.keys(waiting).length > 0 ? { waiting } : {}),
   }
 }
 
@@ -264,22 +312,38 @@ export const MAX_PAGE_AGE_DAYS = 7
 const age = (from: string, to: string) =>
   (Date.parse(to) - Date.parse(from)) / 86_400_000
 
+export type StalePage = { page: CitedPage; why: string; overdue: boolean }
+
+// Overdue: more than 7 days since it last passed or, when it has no pass on
+// what's quoted now, since a recorded check first saw it that way. Until
+// then such a page is only named, so a fix to a wrong rate isn't held up.
 export function stalePages(
   pages: readonly CitedPage[],
   status: PageStatus,
   today: string,
-): { page: CitedPage; why: string }[] {
+): StalePage[] {
   return pages.flatMap((page) => {
     const entry = status.pages[page.url]
-    const why =
-      entry === undefined
-        ? 'no check on record'
-        : entry.hash !== page.hash
-          ? 'what earnrate quotes from it changed since its last check'
-          : age(entry.passed, today) > MAX_PAGE_AGE_DAYS
-            ? `last checked ${shortDate(entry.passed)}`
-            : null
-    return why === null ? [] : [{ page, why }]
+    const passed = entry?.hash === page.hash ? entry.passed : undefined
+    const since = passed ?? status.waiting?.[page.url]
+    const overdue = since !== undefined && age(since, today) > MAX_PAGE_AGE_DAYS
+    if (passed !== undefined)
+      return overdue
+        ? [{ page, why: `last checked ${shortDate(passed)}`, overdue }]
+        : []
+    const why = entry
+      ? 'what earnrate quotes from it changed since its last check'
+      : 'no check on record'
+    return [
+      {
+        page,
+        why:
+          since === undefined
+            ? why
+            : `${why}, waiting since ${shortDate(since)}`,
+        overdue,
+      },
+    ]
   })
 }
 
@@ -301,6 +365,7 @@ function pageEntry(p: CitedPage): string[] {
   ]
   const seen = [...new Set(p.quotes.map((q) => q.quote))]
   for (const quote of seen) out.push(`  - "${quote}"`)
+  if (p.update !== undefined) out.push(`  - ${p.update}.`)
   return out
 }
 
@@ -331,7 +396,7 @@ export function formatTodo(
     out.push('None: every page has passed this week.', '')
   else
     out.push(
-      "When every quote is on the page, record it. A card's check records its pages too, so use `cards` for a page a card lists, once all of that card's pages are read:",
+      'When every quote is on the page, record it. `cards` marks every page of those cards checked, so read them all first; `pages` marks only the pages named:',
       '',
       ...recordCommands(listed).map((c) => `    ${c}`),
       '',
@@ -341,9 +406,15 @@ export function formatTodo(
   return out.join('\n')
 }
 
-function recordCommands(pages: readonly CitedPage[]): string[] {
-  const cards = [...new Set(pages.flatMap((p) => p.cards))].sort()
-  const rest = pages.filter((p) => p.cards.length === 0).map((p) => p.url)
+// An automatic page is recorded alone: its cards' check would mark every
+// page of every one of them read. A page opened by hand holds its card's
+// date too, so it goes with the card.
+export function recordCommands(pages: readonly CitedPage[]): string[] {
+  const withCard = pages.filter(
+    (p) => p.way !== 'automatic' && p.cards.length > 0,
+  )
+  const cards = [...new Set(withCard.flatMap((p) => p.cards))].sort()
+  const rest = pages.filter((p) => !withCard.includes(p)).map((p) => p.url)
   return [
     ...(cards.length > 0
       ? [`gh workflow run hand-check.yml -f cards=${cards.join(',')}`]

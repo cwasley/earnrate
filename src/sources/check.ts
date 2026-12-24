@@ -3,6 +3,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import { OFFER_RULES, type Card } from '../schema/card.ts'
 import { OFFER_CHECK_RULES, withPerkEvidence } from '../schema/checks.ts'
 import { containsQuote, earningLines, lineKey, pageKey } from './text.ts'
+import { pageUpdates } from './ways.ts'
 
 export type PageLoad = {
   innerText: string
@@ -624,6 +625,9 @@ export function formatReport(
         `- **${m.cardId}** \`${m.rule}\`: "${m.quote}" (${m.url})${whereFound(m)}`,
       )
     }
+    for (const { url, update } of pageUpdates)
+      if (report.missingEvidence.some((m) => pageKey(m.url) === pageKey(url)))
+        out.push(`- ${url}: ${update}.`)
     out.push('')
   }
   if (report.newLines.length > 0) {
