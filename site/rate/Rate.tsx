@@ -640,10 +640,12 @@ function CheckCard({
 
 function Next({
   next,
+  skipped,
   busy,
   after,
 }: {
   next: Addition | null | undefined
+  skipped: string[]
   busy: boolean
   after?: ComponentChildren
 }) {
@@ -658,7 +660,7 @@ function Next({
       ) : (
         <>
           <p>
-            <Words text={nextText(catalog, next)} />
+            <Words text={nextText(catalog, next, skipped)} />
           </p>
           {next ? (
             <p>
@@ -914,6 +916,7 @@ function Report({
   nothing = null,
   check = null,
   ranged = null,
+  skipped = [],
   scoreAfter,
   stored = null,
   today,
@@ -939,6 +942,8 @@ function Report({
   check?: string | null
   // The monthly amount tapped in Next card, when the report is on it.
   ranged?: SpendingAmounts | null
+  // Banks the visitor chose to skip, on their own report only.
+  skipped?: string[]
 }) {
   const { best, bestStart, worth, fees, next, gaps } = parts
   const range = ranged === null ? null : spendingLine(ranged)
@@ -1039,7 +1044,12 @@ function Report({
           check={check}
           range={range}
         />
-        <Next next={next} busy={busy('next')} after={thanks} />
+        <Next
+          next={next}
+          skipped={skipped}
+          busy={busy('next')}
+          after={thanks}
+        />
         <Gaps gaps={gaps} busy={busy('gaps')} voice={voice} />
         {closing}
       </div>
@@ -1712,6 +1722,7 @@ function Rated({
       voice="you"
       check={check}
       ranged={tapped === null ? null : amounts}
+      skipped={input.skippedIssuers ?? []}
       thanks={<TipThanks gain={parts.next?.gain} per="year" />}
       nothing={
         spending.typical ? null : nothingCounted(catalog, spending.lines)

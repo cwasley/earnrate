@@ -65,6 +65,7 @@ import {
   perksTotal,
   roundCents,
   shortCardName,
+  skippedIssuersText,
   wholeDollars,
   type Voice,
 } from './text.ts'
@@ -76,7 +77,18 @@ export type ReportInput = {
   cards: { id: string; picks: Picks; used?: string[]; skipped?: string[] }[]
   memberships: string[]
   valuations: Record<string, number> // cents a point, by currency
+  // Banks the person won't get a new card from: no card of theirs is
+  // suggested. Never in a report link.
+  skippedIssuers?: string[]
 }
+
+// Whether a card is from a bank the person chose to skip.
+export const fromSkipped =
+  (catalog: Catalog, input: Pick<ReportInput, 'skippedIssuers'>) =>
+  (cardId: string): boolean =>
+    (input.skippedIssuers ?? []).includes(
+      catalog.cards.find((c) => c.id === cardId)?.issuer ?? '',
+    )
 
 export type ReportCard = {
   cardId: string
@@ -557,21 +569,31 @@ export function reportFeeCards(
   })
 }
 
-export function reportNext(
+// `next` is the card to add; `best` is the same with every bank counted, for
+// figures that don't depend on where the person will apply.
+export function reportAdditions(
   catalog: Catalog,
   input: ReportInput,
   today: string,
   spending: Spending,
-): Addition | null {
+): { best: Addition | null; next: Addition | null } {
   const { wallet } = reportWallet(catalog, input, today, spending)
-  const [best] = simulateAdditions(
+  const { additions } = simulateAdditions(
     catalog,
     wallet,
     spending.lines,
     options(catalog, input, today),
-  ).additions
-  return best && whole(best.gain) > 0 ? best : null
+  )
+  const skipped = fromSkipped(catalog, input)
+  const gains = (a: Addition | undefined) => (a && whole(a.gain) > 0 ? a : null)
+  return {
+    best: gains(additions[0]),
+    next: gains(additions.find((a) => !skipped(a.cardId))),
+  }
 }
+
+export const reportNext = (...args: Parameters<typeof reportAdditions>) =>
+  reportAdditions(...args).next
 
 // Lines where the wallet's return isn't close to the best one card's on that
 // line alone (with its best picks), by `isClose`; most dollars first.
@@ -591,9 +613,12 @@ export function reportGaps(
     heldCards: ids,
     merchantIds: spending.lines.map((l) => l.merchant.merchantId),
   })
+  const skipped = fromSkipped(catalog, input)
   const eligible = catalog.cards.filter(
     (c) =>
-      matchesFilters(c, opts.filters) && missingMembership(c, has) === null,
+      matchesFilters(c, opts.filters) &&
+      missingMembership(c, has) === null &&
+      (!skipped(c.id) || ids.includes(c.id)),
   )
   const pctOf = (s: Simulation) => s.lines[0]?.returnPct ?? 0
   return countedLines(catalog, spending.lines)
@@ -645,10 +670,10 @@ export function walletReport(
   dataVersion: string,
 ): WalletReport {
   const start = reportStart(catalog, input, today, spending)
-  const next = reportNext(catalog, input, today, spending)
+  const { best, next } = reportAdditions(catalog, input, today, spending)
   return {
     ...start,
-    best: reportBest(catalog, input, today, spending, next),
+    best: reportBest(catalog, input, today, spending, best),
     feeCards: reportFeeCards(catalog, input, today, spending),
     next,
     gaps: reportGaps(
@@ -1092,7 +1117,13 @@ export function creditsText(catalog: Catalog, r: ReportStart): string {
   return `${sentence} ${creditsOnlyIf(total)}`.trim()
 }
 
-export function nextText(catalog: Catalog, next: Addition | null): string {
+export function nextText(
+  catalog: Catalog,
+  next: Addition | null,
+  skippedIssuers: readonly string[] = [],
+): string {
+  if (skippedIssuers.length > 0)
+    return `${nextText(catalog, next)} ${skippedIssuersText(catalog, skippedIssuers)}`
   if (next === null)
     return 'No other card would add more than its annual fee on this spending.'
   const fee =

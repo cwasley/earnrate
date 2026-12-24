@@ -32,6 +32,7 @@ import {
   money,
   possessive,
   roundCents,
+  skippedIssuersText,
 } from './text.ts'
 import { cardValuation } from './valuation.ts'
 
@@ -536,9 +537,7 @@ export function compareOffers(
     ...(direct === null ? [] : [direct]),
     CREDITS_APART,
     ...(skipped.size > 0 && only === null
-      ? [
-          `Leaves out cards from ${listed([...skipped].map((i) => catalog.issuers.find((x) => x.id === i)?.name ?? i))}, as you asked.`,
-        ]
+      ? [skippedIssuersText(catalog, [...skipped])]
       : []),
   ]
   return { offers, membersOnly, withoutOffer, notes, typical: spending.typical }

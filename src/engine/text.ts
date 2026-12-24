@@ -1461,6 +1461,13 @@ export const shortCardName = (name: string) =>
 export const pickerName = (name: string) =>
   name.replace(/^Bank of America\b/, 'BofA')
 
+// Under suggested cards, for the banks the person chose to skip.
+export const skippedIssuersText = (
+  catalog: Catalog,
+  issuers: readonly string[],
+) =>
+  `Leaves out cards from ${listed(issuers.map((i) => catalog.issuers.find((x) => x.id === i)?.name ?? i))}, as you asked.`
+
 // Whether a name already says a label, as whole words: "Costco Anywhere Visa
 // by Citi" says "Citi".
 export const nameSays = (name: string, label: string) =>

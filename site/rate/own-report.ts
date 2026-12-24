@@ -60,6 +60,9 @@ export function walletReportInput(
         .filter((id) => catalog.currencies.some((c) => c.id === id))
         .map((id) => [id, currencyValuation(catalog, wallet, id).centsPerUnit]),
     ),
+    ...(wallet.skipped_issuers?.length
+      ? { skippedIssuers: wallet.skipped_issuers }
+      : {}),
   }
 }
 

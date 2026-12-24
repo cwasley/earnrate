@@ -3,7 +3,11 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { loadCatalog, parseWalletText } from '../src/data/load.ts'
 import type { Spending } from '../src/engine/renewal.ts'
 import { resolveSpendLines, spendLineFor } from '../src/engine/simulate.ts'
-import { reportStart, type ReportInput } from '../src/engine/wallet-report.ts'
+import {
+  nextText,
+  reportStart,
+  type ReportInput,
+} from '../src/engine/wallet-report.ts'
 import {
   walletScore,
   walletScoreInput,
@@ -11,6 +15,8 @@ import {
   type WalletScore,
 } from '../src/engine/wallet-score.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
+import { encodeReport } from '../site/rate/link.ts'
 import { walletReportInput } from '../site/rate/own-report.ts'
 import {
   ownScoreInput,
@@ -238,5 +244,65 @@ describe('the score on /rate', () => {
     expect(
       walletScore(catalog, plain([]), SCORE_TODAY, typical(catalog)),
     ).toBeNull()
+  })
+})
+
+describe('banks the person skips', () => {
+  const partsFor = (skipped: string[]) => {
+    const wallet = WalletSchema.parse({
+      cards: [{ id: 'citi-double-cash' }, { id: 'amex-blue-cash-everyday' }],
+      ...(skipped.length > 0 ? { skipped_issuers: skipped } : {}),
+    })
+    const { job } = pageJob(
+      walletReportInput(catalog, wallet),
+      walletScoreInput(catalog, wallet, SCORE_TODAY),
+      typical(catalog),
+    )
+    const parts = steps(catalog, job).map((step) => step())
+    const part = <K extends Part['part']>(name: K) =>
+      parts.find((p): p is Extract<Part, { part: K }> => p.part === name)
+    const score = part('score')?.value
+    return {
+      next: part('next')?.value?.cardId,
+      best: part('best')?.value,
+      score: score?.score,
+      yardstick: score?.yardstick,
+      raise: score?.raise.find((r) => r.kind === 'card')?.cardId,
+      gaps: (part('gaps')?.value ?? []).map((g) => g.bestCardId),
+    }
+  }
+  const bank = (id: string | undefined) =>
+    catalog.cards.find((c) => c.id === id)?.issuer ?? ''
+
+  test("no card of theirs is suggested, and the score doesn't move", () => {
+    const all = partsFor([])
+    const skipped = [...new Set([all.next, ...all.gaps].map(bank))]
+    const some = partsFor(skipped)
+    expect(all.raise).toBe(all.next)
+    expect(some.next).toBeDefined()
+    expect(some.raise).toBe(some.next)
+    for (const id of [some.next, ...some.gaps])
+      expect(skipped).not.toContain(bank(id))
+    expect(some.score).toBe(all.score)
+    expect(some.yardstick).toBe(all.yardstick)
+    expect(some.best).toEqual(all.best)
+    expect(nextText(catalog, null, ['chase', 'amex'])).toBe(
+      'No other card would add more than its annual fee on this spending. Leaves out cards from Chase and American Express, as you asked.',
+    )
+  })
+
+  test('the list stays out of a report link', () => {
+    const wallet = WalletSchema.parse({
+      cards: [{ id: 'citi-double-cash' }],
+      skipped_issuers: ['chase'],
+    })
+    const { skippedIssuers, ...input } = walletReportInput(catalog, wallet)
+    expect(skippedIssuers).toEqual(['chase'])
+    expect(
+      encodeReport(catalog, {
+        input: { ...input, skippedIssuers: ['chase'] },
+        lines: null,
+      }),
+    ).toBe(encodeReport(catalog, { input, lines: null }))
   })
 })
