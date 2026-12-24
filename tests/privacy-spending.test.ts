@@ -1,10 +1,19 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { SPENDING_RANGES } from '../src/engine/spending-range.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
+import {
+  linkUpdater,
+  parseLink,
+  SETTLE_MS,
+  type MyLink,
+} from '../site/app/report-link.ts'
 import { linkScoreJob, scoreSpending } from '../site/app/score-job.ts'
+import { carriesSpending } from '../site/rate/link.ts'
+import { ownReport } from '../site/rate/own-report.ts'
+import { newId, newKey } from '../site/report-ids.ts'
 import { EVENTS } from '../site/events.ts'
 import { ROOT } from './helpers.ts'
 
@@ -113,4 +122,98 @@ test("a report link's score is on typical spending, whatever amount was tapped",
       0,
     ),
   ).toBeCloseTo(750)
+})
+
+describe('a report link never sends amounts unasked', () => {
+  const OWN = [
+    { what: 'Dining', monthly: 400 },
+    { what: 'Groceries', monthly: 600 },
+  ]
+  // This browser's link over its storage, on the saved wallet's real report.
+  async function browser(stored: MyLink | null = null) {
+    const catalog = await loadCatalog()
+    const wallet = WalletSchema.parse({ cards: [{ id: 'amex-gold' }] })
+    const at = { rows: null as typeof OWN | null }
+    let raw = stored === null ? null : JSON.stringify(stored)
+    const sent: string[] = []
+    const mine = linkUpdater({
+      load: () => parseLink(raw),
+      store: (l) => {
+        raw = l === null ? null : JSON.stringify(l)
+      },
+      current: (spending) =>
+        ownReport(catalog, wallet, spending ? at.rows : null, spending),
+      score: () => Promise.resolve(null),
+      write: (_link, report) => {
+        sent.push(report)
+        return Promise.resolve('ok')
+      },
+      remove: () => Promise.resolve(true),
+      later: (fn, ms) => setTimeout(fn, ms),
+      cancel: (t) => {
+        clearTimeout(t as ReturnType<typeof setTimeout>)
+      },
+    })
+    const save = async (rows: typeof OWN | null) => {
+      at.rows = rows
+      mine.changed()
+      await vi.advanceTimersByTimeAsync(SETTLE_MS)
+    }
+    return { mine, sent, save, report: mine.report }
+  }
+  const link = { id: newId(), key: newKey() }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test('made on typical spending or a range, it sends none set later until the box is ticked', async () => {
+    const b = await browser()
+    await b.mine.make(link, true)
+    expect(b.mine.state().link?.spending).toBe(false)
+    await b.save(OWN)
+    expect(b.sent.filter(carriesSpending)).toEqual([])
+    b.mine.setSpending(true)
+    await vi.advanceTimersByTimeAsync(SETTLE_MS)
+    expect(b.sent.at(-1)).toBe(b.report(true))
+    expect(b.sent.filter(carriesSpending)).toHaveLength(1)
+    expect(b.mine.state().link?.spending).toBe(true)
+  })
+
+  test('one saved before as ticked while on typical spending is read as not ticked', async () => {
+    const plain = (await browser()).report(false)
+    const b = await browser({
+      ...link,
+      spending: true,
+      sent: plain,
+      scored: null,
+    })
+    expect(b.mine.state().link?.spending).toBe(false)
+    await b.save(OWN)
+    expect(b.sent).toEqual([])
+  })
+
+  test('made with amounts in it, it follows them, and stops once they are cleared', async () => {
+    const b = await browser()
+    await b.save(OWN)
+    await b.mine.make(link, true)
+    await b.save([{ what: 'Dining', monthly: 700 }])
+    expect(b.sent.filter(carriesSpending)).toHaveLength(2)
+    await b.save(null)
+    expect(b.sent.at(-1)).toBe(b.report(false))
+    await b.save(OWN)
+    expect(b.sent.filter(carriesSpending)).toHaveLength(2)
+  })
+
+  test('a tick while the first write is under way is kept', async () => {
+    const b = await browser()
+    const made = b.mine.make(link, false)
+    b.mine.setSpending(true)
+    await made
+    await b.save(OWN)
+    expect(b.sent.at(-1)).toBe(b.report(true))
+  })
 })
