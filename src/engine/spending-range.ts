@@ -69,7 +69,10 @@ export const rangeSpend = (
     monthly: (t.monthly * range[level]) / TYPICAL_TOTAL,
   }))
 
+// `monthly` is the amount an answer names, and what a bonus is tested at.
 export type SpendingAmount = { monthly: number; lines: ResolvedLine[] }
+
+const toHundred = (monthly: number) => Math.round(monthly / 100) * 100
 
 // `yours`: exact amounts by category. For those and the typical month, low,
 // middle and top are the same object.
@@ -94,11 +97,13 @@ export function spendingAmounts(
   const yours = given.lines != null && given.lines.length > 0
   if (yours || range === null) {
     const lines = yours ? (given.lines ?? []) : typicalSpendLines(catalog)
-    const monthly = countedLines(catalog, lines).reduce(
+    const total = countedLines(catalog, lines).reduce(
       (t, l) => t + l.monthly,
       0,
     )
-    const one = { monthly, lines }
+    // The typical month is said as "about $2,000", so a bonus that needs
+    // exactly that is reached, though its lines add up to $10 less.
+    const one = { monthly: yours ? total : toHundred(total), lines }
     return {
       kind: yours ? 'yours' : 'typical',
       range: null,
@@ -127,7 +132,7 @@ export function spendingAmounts(
   }
 }
 
-// What "few groceries or restaurants" means: this share of the typical
+// What "few groceries and restaurants" means: this share of the typical
 // month's, with the rest spent on everything else, so the total stays.
 const FEW_SHARE = 0.25
 export type FoodLine = 'Groceries' | 'Dining'
@@ -162,8 +167,6 @@ export const SPENDING_BY_CATEGORY = 'Set it by category'
 export const SPENDING_REPLACE = 'Replace your amounts?'
 export const SPENDING_ROW = 'On your cards'
 
-const about = (monthly: number) => wholeDollars(Math.round(monthly / 100) * 100)
-
 // Beside an amount: "If about $2,000 a month goes on your cards", "$500 to
 // $1,000 a month", "Your $2,340 a month".
 export const spendingLine = (s: SpendingSummary): string =>
@@ -171,7 +174,7 @@ export const spendingLine = (s: SpendingSummary): string =>
     ? `${s.range.name} a month`
     : s.kind === 'yours'
       ? `Your ${wholeDollars(s.middle.monthly)} a month`
-      : `If about ${about(s.middle.monthly)} a month goes on your cards`
+      : `If about ${wholeDollars(s.middle.monthly)} a month goes on your cards`
 
 // The same, starting a sentence: "If you spend under $500 a month".
 export const spendingLead = (s: SpendingSummary): string =>
