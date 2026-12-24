@@ -233,14 +233,14 @@
     },
     "amex-marriott-bonvoy-bevy": {
       "offers": {
-        "passed": "2026-12-21",
-        "hash": "3e104afc5cb1240c",
-        "by": "automatic"
+        "passed": "2026-12-24",
+        "hash": "0425f59ee8d8b2f6",
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
-        "hash": "e3ffdc0f7b9d050a",
-        "by": "automatic"
+        "passed": "2026-12-24",
+        "hash": "f971048ff4d9bdc2",
+        "by": "hand"
       }
     },
     "amex-marriott-bonvoy-brilliant": {
