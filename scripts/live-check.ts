@@ -8,6 +8,8 @@
 
 import { writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
+import { browserChecks } from './live-check-browser.ts'
+import { retryChecks, type Result } from './retry-checks.ts'
 
 const SITE = 'https://earnrate.dev'
 const SERVER = 'https://mcp.earnrate.dev'
@@ -22,7 +24,6 @@ const { values } = parseArgs({
   },
 })
 
-type Result = { name: string; ok: boolean; detail: string }
 const results: Result[] = []
 
 function check(name: string, ok: boolean, detail = '') {
@@ -113,37 +114,11 @@ async function site() {
   check('earnrate.dev/count', count.status === 204, String(count.status))
 }
 
-// The app itself, in a real browser: it renders an answer and logs no errors.
 async function browser() {
   const { chromium } = await import('playwright')
   const instance = await chromium.launch()
   try {
-    const page = await instance.newPage({
-      viewport: { width: 390, height: 844 },
-    })
-    const errors: string[] = []
-    page.on('pageerror', (e) => errors.push(e.message))
-    page.on('console', (m) => {
-      if (m.type() === 'error') errors.push(m.text())
-    })
-    await page.goto(`${SITE}/#best=Costco`, { waitUntil: 'load' })
-    const first = await page
-      .locator('ol li')
-      .first()
-      .textContent({ timeout: 15_000 })
-      .catch(() => null)
-    check(
-      'earnrate.dev answers in a browser',
-      /Costco/.test(first ?? ''),
-      (first ?? 'no answer').slice(0, 60),
-    )
-    await page.goto(`${SITE}/#wallet`, { waitUntil: 'load' })
-    await page.waitForTimeout(1000)
-    check(
-      'earnrate.dev logs no errors',
-      errors.length === 0,
-      errors.slice(0, 3).join(' | '),
-    )
+    return await retryChecks(() => browserChecks(instance, SITE))
   } finally {
     await instance.close()
   }
@@ -409,7 +384,7 @@ try {
       "--quick never signs in, so it can't ask",
     )
   if (!values.quick) {
-    await browser()
+    results.push(...(await browser()))
     await server()
     await serverErrors()
   }
@@ -418,11 +393,14 @@ try {
 }
 
 const failed = results.filter((r) => !r.ok)
+const retried = results.filter((r) => r.ok && r.retried)
 const report = [
   `# ${values.quick ? 'Quick check' : 'Live check'}, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
   '',
   failed.length === 0
-    ? 'Everything passed.'
+    ? retried.length === 0
+      ? 'Everything passed.'
+      : `Everything passed, but ${String(retried.length)} only on a retry (below).`
     : `${String(failed.length)} of ${String(results.length)} checks failed.`,
   '',
   ...results.map(
