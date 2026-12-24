@@ -154,8 +154,21 @@ const RANGE_SCRIPT = `(() => {
     spend.open = !yes
   }
   show()
+  const say = () => {
+    const level = spend.querySelector('input:checked')?.value ?? '${TYPICAL}'
+    const top = box.querySelector('[data-worth-top][data-level="' + level + '"]')
+    box.querySelector('[data-worth-status]').textContent = ['.worth-title', '.worth-amount']
+      .map((part) => top?.querySelector(part)?.textContent)
+      .filter(Boolean)
+      .join('. ')
+  }
+  // On the box, so it runs after card-credits.js has counted the tick.
+  box.addEventListener('click', (e) => {
+    if (e.target.closest('[data-credit]')) say()
+  })
   spend.addEventListener('change', (e) => {
     said(true)
+    say()
     try {
       localStorage.setItem(key, JSON.stringify(e.target.value))
     } catch {}
@@ -215,7 +228,7 @@ export function worthSection(ctx: PageContext, card: Card): string {
       ? ''
       : `<details class="fee-more"><summary>${esc(WORTH_CREDITS)} <span class="fee-sum" data-worth-sum>${esc(credits.summary)}</span></summary><ul class="worth-credits" data-worth-credits>${worthTilesHtml(first.view)}</ul></details><script type="application/json" data-worth-data>${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`
   const notes = `<details class="fee-more"><summary>${esc(HOW_RANKED)}</summary>${each(({ view }) => worthNotesHtml(view), 'div', ' data-worth-notes')}</details>`
-  return `<h2>${esc(WORTH_TITLE)}</h2>${against}<div class="fee-check worth" data-worth>${top}${spend}${tiles}${notes}</div><script>${RANGE_SCRIPT}</script>${credits === null ? '' : '<script type="module" src="/card-credits.js"></script>'}`
+  return `<h2>${esc(WORTH_TITLE)}</h2>${against}<div class="fee-check worth" data-worth>${top}${spend}${tiles}${notes}<p class="visually-hidden" role="status" data-worth-status></p></div><script>${RANGE_SCRIPT}</script>${credits === null ? '' : '<script type="module" src="/card-credits.js"></script>'}`
 }
 
 // The section a visitor sees: a card they hold keeps its yearly fee check,

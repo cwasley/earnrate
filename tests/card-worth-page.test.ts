@@ -173,6 +173,7 @@ describe('a card page for a card the visitor does not have', () => {
           previousElementSibling: {
             hasAttribute: () => true,
             querySelector: (q: string) => parts[q] ?? spend,
+            addEventListener: () => undefined,
           },
         },
       },

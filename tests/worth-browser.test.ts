@@ -225,4 +225,30 @@ describe('a card page', () => {
       expect(await points().isVisible()).toBe(false)
     }
   })
+
+  test('an amount or a credit tapped is announced once, as the title and amount on screen', async () => {
+    await open('/cards/amex-platinum', {})
+    const status = page.locator('.worth [role="status"]')
+    expect(
+      await page.locator('.worth [aria-live], .worth [role="status"]').count(),
+    ).toBe(1)
+    expect(await status.textContent()).toBe('')
+    const shown = async () =>
+      (
+        await page
+          .locator('.worth-title:visible, .worth-amount:visible')
+          .allTextContents()
+      ).join('. ')
+    const typical = await shown()
+    await page.getByText('Over $4,000', { exact: true }).click()
+    const tapped = await shown()
+    expect(tapped).not.toBe(typical)
+    expect(await status.textContent()).toBe(tapped)
+    await page.locator('.worth summary', { hasText: WORTH_CREDITS }).click()
+    expect(await status.textContent()).toBe(tapped)
+    await page.locator('[data-credit]').first().click()
+    const ticked = await shown()
+    expect(ticked).not.toBe(tapped)
+    expect(await status.textContent()).toBe(ticked)
+  })
 })
