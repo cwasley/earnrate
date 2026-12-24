@@ -6,7 +6,8 @@
 cash_like:
   note: Many cards pay nothing on this, and some treat it as a cash advance with a fee. Check with your bank first.
   # Names that can mean something else stay out: PayPal and Wise also pay
-  # stores, and Gemini and Underdog are other businesses too.
+  # stores, Gemini and Underdog are other businesses too, and Mohegan Sun or
+  # Hard Rock Hotel can be a room or a meal, which earns.
   kinds:
     - id: sending-money
       what: Sending money
@@ -14,6 +15,9 @@ cash_like:
         [
           Venmo,
           Cash App,
+          Apple Cash,
+          AppleCash,
+          Apple Pay Cash,
           Zelle,
           Western Union,
           MoneyGram,
@@ -43,6 +47,22 @@ cash_like:
           Gambling,
           Casino,
           Casino chips,
+          Hard Rock Casino,
+          Hollywood Casino,
+          Horseshoe Casino,
+          Ameristar Casino,
+          Rivers Casino,
+          Live Casino,
+          Parx Casino,
+          WinStar Casino,
+          Foxwoods Casino,
+          Mohegan Sun Casino,
+          Borgata Casino,
+          Pechanga Casino,
+          Morongo Casino,
+          Seminole Casino,
+          Choctaw Casino,
+          Seneca Casino,
         ]
       stores: [fanatics-sportsbook]
     - id: lottery
@@ -77,13 +97,27 @@ cash_like:
       exchange,
     ]
   # Cards whose terms say these payments earn nothing, by the kinds each quote
-  # names. A card not listed keeps its rate, unsure. Atmos Rewards Summit isn't
-  # listed for lottery tickets: its terms name only those bought abroad.
-  # TODO: cards whose terms leave out "cash advances" or "cash equivalents"
-  # without naming these (Capital One, Discover, SoFi, Synchrony's, Citi's
-  # AAdvantage, Costco and Best Buy); Amex on betting, money orders and
-  # crypto; Bank of America's other cards and PNC, whose terms pages refuse a
-  # check; and the Amex Marriott cards, whose earning terms don't name them.
+  # names. Where a bank's terms leave out only "cash advances", its cardholder
+  # agreement says what counts as one. A card not listed keeps its rate,
+  # unsure. PayPal Cashback pays 3% on money sent through PayPal itself.
+  # TODO: what the terms read on 2026-12-24 don't settle:
+  # - Bank of America: lottery tickets only when bought abroad. Atmos Rewards
+  #   Business: "cash advances", defined in an agreement that isn't public.
+  # - Capital One's own cards and REI: no word on sending money or crypto.
+  #   Spark Cash, Spark Cash Plus and Venture X Business: only "cash advances",
+  #   and no public agreement. Kohl's Rewards Visa: no word on crypto.
+  # - SoFi: "cash advances" and "other cash equivalents". Its help page lists
+  #   money orders, crypto and person-to-person transfers, but not as the
+  #   card's terms, and the agreement needs a sign-in.
+  # - My Best Buy Visa: Citi's pages say nothing. Best Buy's program rules
+  #   leave out money orders, crypto, bets and lottery tickets.
+  # - Citi's AAdvantage and Costco cards: no word on sending money or crypto.
+  # - American Express: no word on lottery tickets, nor on crypto for business
+  #   cards. Blue Business Cash and Plus, Business Gold and Platinum, and Delta
+  #   Platinum and Reserve Business name only person-to-person payments.
+  # - PNC: "payments using a third party service", not sending money by name.
+  # - Synchrony: PayPal, Sam's Club and TJX don't name crypto. The Venmo card
+  #   counts money sent through Venmo as a purchase, at 1%.
   terms:
     - card: amex-blue-business-cash
       evidence:
@@ -100,11 +134,29 @@ cash_like:
         - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-everyday-credit-card/25330-10-0
           quote: 'purchases of other cash equivalents, gift cards, person-to-person transactions'
           kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-everyday-09-30-2026.pdf
+          quote: 'Eligible purchases do NOT include: fees or interest charges, balance transfers, cash advances'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-everyday-09-30-2026.pdf
+          quote: 'foreign currency, money orders, digital currency, casino gaming chips, race track wagers, and other offline and online betting transactions'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-everyday-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders, crypto]
     - card: amex-blue-cash-preferred
       evidence:
         - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-preferred-credit-card/25330-10-0#offer-terms
           quote: 'purchases of other cash equivalents, gift cards, person-to-person transactions'
           kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-preferred-09-30-2026.pdf
+          quote: 'Eligible purchases do NOT include: fees or interest charges, balance transfers cash advances'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-preferred-09-30-2026.pdf
+          quote: 'foreign currency, money orders, digital currency, casino gaming chips, race track wagers, and other offline and online betting transactions'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-preferred-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders, crypto]
     - card: amex-business-gold
       evidence:
         - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
@@ -120,21 +172,57 @@ cash_like:
         - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-blue-american-express-card/25330-10-0#offer-terms
           quote: 'purchases of gift cards, person-to-person transactions, purchases or reloading of prepaid cards'
           kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-blue-09-30-2026.pdf
+          quote: 'Eligible purchases do NOT include: fees or interest charges, cash advances'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-blue-09-30-2026.pdf
+          quote: 'foreign currency, money orders, digital currency, casino gaming chips, race track wagers, and other offline and online betting transactions'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-blue-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders, crypto]
     - card: amex-delta-skymiles-gold
       evidence:
         - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-gold-american-express-card/25330-10-0#offer-terms
           quote: 'purchases of gift cards, person-to-person transactions, purchases or reloading of prepaid cards'
           kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-gold-09-30-2026.pdf
+          quote: 'Eligible purchases do NOT include: fees or interest charges, cash advances'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-gold-09-30-2026.pdf
+          quote: 'foreign currency, money orders, digital currency, casino gaming chips, race track wagers, and other offline and online betting transactions'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-gold-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders, crypto]
     - card: amex-delta-skymiles-gold-business
       evidence:
         - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0#offer-terms
           quote: 'purchases of gift cards, person-to-person transactions, purchases or reloading of prepaid cards'
           kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/delta-skymiles-gold-business-09-30-2026.pdf
+          quote: 'Eligible purchases do NOT include: fees or interest charges, cash advances'
+          kinds: [betting, money-orders]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/delta-skymiles-gold-business-09-30-2026.pdf
+          quote: 'foreign currency, money orders, casino gaming chips, race track wagers, and similar offline and online betting transactions'
+          kinds: [betting, money-orders]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/delta-skymiles-gold-business-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders]
     - card: amex-delta-skymiles-platinum
       evidence:
         - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-platinum-american-express-card/25330-10-0#offer-terms
           quote: 'purchases of gift cards, person-to-person transactions, purchases or reloading of prepaid cards'
           kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-platinum-09-30-2026.pdf
+          quote: 'Eligible purchases do NOT include: fees or interest charges, cash advances'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-platinum-09-30-2026.pdf
+          quote: 'foreign currency, money orders, digital currency, casino gaming chips, race track wagers, and other offline and online betting transactions'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-platinum-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders, crypto]
     - card: amex-delta-skymiles-platinum-business
       evidence:
         - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0#offer-terms
@@ -145,6 +233,15 @@ cash_like:
         - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-reserve-american-express-card/25330-10-0#offer-terms
           quote: 'purchases of gift cards, person-to-person transactions, purchases or reloading of prepaid cards'
           kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-reserve-09-30-2026.pdf
+          quote: 'Eligible purchases do NOT include: fees or interest charges, cash advances'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-reserve-09-30-2026.pdf
+          quote: 'foreign currency, money orders, digital currency, casino gaming chips, race track wagers, and other offline and online betting transactions'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-reserve-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders, crypto]
     - card: amex-delta-skymiles-reserve-business
       evidence:
         - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0#offer-terms
@@ -155,36 +252,152 @@ cash_like:
         - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0#offer-terms
           quote: 'cash advances, person to person payments, purchases of gift cards, insurance fees'
           kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
+          quote: 'Cash advances and cash equivalents, including Gift Cards'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-gold-card-09-30-2026.pdf
+          quote: 'foreign currency, money orders, digital currency, casino gaming chips, race track wagers, and other offline and online betting transactions'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-gold-card-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders, crypto]
     - card: amex-green
       evidence:
         - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
           quote: 'Cash advances and cash equivalents, including Gift Cards • Person-to-person transactions'
           kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
+          quote: 'Cash advances and cash equivalents, including Gift Cards'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-classic-green-card-09-30-2026.pdf
+          quote: 'foreign currency, money orders, digital currency, casino gaming chips, race track wagers, and other offline and online betting transactions'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-classic-green-card-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders, crypto]
     - card: amex-hilton-honors
       evidence:
         - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-credit-card/25330-10-0#offer-terms
           quote: 'purchases of gift cards, person-to-person payments, or purchases of other cash equivalents'
           kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-card-09-30-2026.pdf
+          quote: 'Eligible purchases do NOT include: fees or interest charges, cash advances'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-card-09-30-2026.pdf
+          quote: 'foreign currency, money orders, digital currency, casino gaming chips, race track wagers, and other offline and online betting transactions'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-card-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders, crypto]
     - card: amex-hilton-honors-aspire
       evidence:
         - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-aspire-credit-card/25330-10-0#offer-terms
           quote: 'purchases of gift cards, person-to-person payments, or purchases of other cash equivalents'
           kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-aspire-card-09-30-2026.pdf
+          quote: 'Eligible purchases do NOT include: fees or interest charges, cash advances'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-aspire-card-09-30-2026.pdf
+          quote: 'foreign currency, money orders, digital currency, casino gaming chips, race track wagers, and other offline and online betting transactions'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-aspire-card-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders, crypto]
     - card: amex-hilton-honors-business
       evidence:
         - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/hilton-honors-american-express-business-credit-card/45094-9-0#offer-terms
           quote: 'purchases of gift cards, person-to-person payments, or purchases of other cash equivalents'
           kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/hilton-honors-american-express-business-card-09-30-2026.pdf
+          quote: 'Eligible purchases do NOT include: fees or interest charges, cash advances'
+          kinds: [betting, money-orders]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/hilton-honors-american-express-business-card-09-30-2026.pdf
+          quote: 'foreign currency, money orders, casino gaming chips, race track wagers, and similar offline and online betting transactions'
+          kinds: [betting, money-orders]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/hilton-honors-american-express-business-card-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders]
     - card: amex-hilton-honors-surpass
       evidence:
         - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-surpass-credit-card/25330-10-0#offer-terms
           quote: 'purchases of gift cards, person-to-person payments, or purchases of other cash equivalents'
           kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-surpass-card-09-30-2026.pdf
+          quote: 'Eligible purchases do NOT include fees or interest charges, cash advances'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-surpass-card-09-30-2026.pdf
+          quote: 'foreign currency, money orders, digital currency, casino gaming chips, race track wagers, and other offline and online betting transactions'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-surpass-card-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders, crypto]
+    - card: amex-marriott-bonvoy-bevy
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0#offer-terms
+          quote: "purchases of traveler's checks, person-to-person transactions, the purchase or reloading of prepaid cards"
+          kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/bonvoy-bevy-amex-card-09-30-2026.pdf
+          quote: 'Eligible purchases do NOT include: fees or interest charges, cash advances'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/bonvoy-bevy-amex-card-09-30-2026.pdf
+          quote: 'foreign currency, money orders, digital currency, casino gaming chips, race track wagers, and other offline and online betting transactions'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/bonvoy-bevy-amex-card-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders, crypto]
+    - card: amex-marriott-bonvoy-brilliant
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-brilliant-card/25330-10-0#offer-terms
+          quote: "purchases of traveler's checks, person-to-person transactions, the purchase or reloading of prepaid cards"
+          kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/bonvoy-brilliant-amex-card-09-30-2026.pdf
+          quote: 'Eligible purchases do NOT include: fees or interest charges, cash advances'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/bonvoy-brilliant-amex-card-09-30-2026.pdf
+          quote: 'foreign currency, money orders, digital currency, casino gaming chips, race track wagers, and other offline and online betting transactions'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/bonvoy-brilliant-amex-card-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders, crypto]
+    - card: amex-marriott-bonvoy-business
+      evidence:
+        - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/marriott-bonvoy-business-american-express-card/45094-9-0#offer-terms
+          quote: "purchases of traveler's checks, person-to-person payments, the purchase or reloading of prepaid cards"
+          kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/bonvoy-business-amex-card-09-30-2026.pdf
+          quote: 'Eligible purchases do NOT include: fees or interest charges, cash advances'
+          kinds: [betting, money-orders]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/bonvoy-business-amex-card-09-30-2026.pdf
+          quote: 'foreign currency, money orders, casino gaming chips, race track wagers, and similar offline and online betting transactions'
+          kinds: [betting, money-orders]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/bonvoy-business-amex-card-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders]
     - card: amex-platinum
       evidence:
         - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
           quote: 'Cash advances and cash equivalents, including Gift Cards • Person-to-person transactions'
           kinds: [sending-money]
+        - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
+          quote: 'Cash advances and cash equivalents, including Gift Cards'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/platinum-card-09-30-2026.pdf
+          quote: 'foreign currency, money orders, digital currency, casino gaming chips, race track wagers, and other offline and online betting transactions'
+          kinds: [betting, money-orders, crypto]
+        - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/platinum-card-09-30-2026.pdf
+          quote: 'A cash advance is a charge to get cash or cash equivalents'
+          kinds: [betting, money-orders, crypto]
+    - card: bank-of-america-atmos-rewards-ascent
+      evidence:
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081060&isMobile=true&locale=en_US&poCd=RS
+          quote: 'Cash Equivalent (foreign currency, money orders, wire transfers, travelers checks'
+          kinds: [money-orders]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081060&isMobile=true&locale=en_US&poCd=RS
+          quote: 'or person-to-person money transfers, bets, lottery tickets purchased outside the United States, casino gaming chips, cryptocurrency to the extent accepted'
+          kinds: [sending-money, betting, crypto]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081060&isMobile=true&locale=en_US&poCd=RS
+          quote: 'not considered purchases and will not earn points: Balance Transfers and Cash Advances'
+          kinds: [sending-money, betting, money-orders, crypto]
     - card: bank-of-america-atmos-rewards-summit
       evidence:
         - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2
@@ -195,6 +408,83 @@ cash_like:
           kinds: [sending-money, betting, crypto]
         - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2
           quote: 'not considered purchases and will not earn points: Balance Transfers and Cash Advances'
+          kinds: [sending-money, betting, money-orders, crypto]
+    - card: bank-of-america-customized-cash-rewards
+      evidence:
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079537&isMobile=true&locale=en_US&poCd=8H
+          quote: 'Cash Equivalent (foreign currency, money orders, wire transfers, travelers checks'
+          kinds: [money-orders]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079537&isMobile=true&locale=en_US&poCd=8H
+          quote: 'or person-to-person money transfers, bets, lottery tickets purchased outside the United States, casino gaming chips, cryptocurrency to the extent accepted'
+          kinds: [sending-money, betting, crypto]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079537&isMobile=true&locale=en_US&poCd=8H
+          quote: 'not considered purchases and will not earn cash rewards: Balance Transfers and Cash Advances'
+          kinds: [sending-money, betting, money-orders, crypto]
+    - card: bank-of-america-norwegian-cruise-line
+      evidence:
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081937&isMobile=true&locale=en_US&poCd=PH
+          quote: 'Cash Equivalent (foreign currency, money orders, wire transfers, travelers checks'
+          kinds: [money-orders]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081937&isMobile=true&locale=en_US&poCd=PH
+          quote: 'or person-to-person money transfers, bets, lottery tickets purchased outside the United States, casino gaming chips, cryptocurrency to the extent accepted'
+          kinds: [sending-money, betting, crypto]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081937&isMobile=true&locale=en_US&poCd=PH
+          quote: 'not considered purchases and will not earn points: Balance Transfers and Cash Advances'
+          kinds: [sending-money, betting, money-orders, crypto]
+    - card: bank-of-america-premium-rewards
+      evidence:
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079485&isMobile=true&locale=en_US&poCd=UN
+          quote: 'Cash Equivalent (foreign currency, money orders, wire transfers, travelers checks'
+          kinds: [money-orders]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079485&isMobile=true&locale=en_US&poCd=UN
+          quote: 'or person-to-person money transfers, bets, lottery tickets purchased outside the United States, casino gaming chips, cryptocurrency to the extent accepted'
+          kinds: [sending-money, betting, crypto]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079485&isMobile=true&locale=en_US&poCd=UN
+          quote: 'not considered purchases and will not earn points: Balance Transfers and Cash Advances'
+          kinds: [sending-money, betting, money-orders, crypto]
+    - card: bank-of-america-royal-one
+      evidence:
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081180&isMobile=true&locale=en_US&poCd=E3
+          quote: 'Cash Equivalent (foreign currency, money orders, wire transfers, travelers checks'
+          kinds: [money-orders]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081180&isMobile=true&locale=en_US&poCd=E3
+          quote: 'or person-to-person money transfers, bets, lottery tickets purchased outside the United States, casino gaming chips, cryptocurrency to the extent accepted'
+          kinds: [sending-money, betting, crypto]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081180&isMobile=true&locale=en_US&poCd=E3
+          quote: 'not considered purchases and will not earn points: Balance Transfers and Cash Advances'
+          kinds: [sending-money, betting, money-orders, crypto]
+    - card: bank-of-america-royal-one-plus
+      evidence:
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081136&isMobile=true&locale=en_US&poCd=7F
+          quote: 'Cash Equivalent (foreign currency, money orders, wire transfers, travelers checks'
+          kinds: [money-orders]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081136&isMobile=true&locale=en_US&poCd=7F
+          quote: 'or person-to-person money transfers, bets, lottery tickets purchased outside the United States, casino gaming chips, cryptocurrency to the extent accepted'
+          kinds: [sending-money, betting, crypto]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081136&isMobile=true&locale=en_US&poCd=7F
+          quote: 'not considered purchases and will not earn points: Balance Transfers and Cash Advances'
+          kinds: [sending-money, betting, money-orders, crypto]
+    - card: bank-of-america-travel-rewards
+      evidence:
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079333&isMobile=true&locale=en_US&poCd=75
+          quote: 'Cash Equivalent (foreign currency, money orders, wire transfers, travelers checks'
+          kinds: [money-orders]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079333&isMobile=true&locale=en_US&poCd=75
+          quote: 'or person-to-person money transfers, bets, lottery tickets purchased outside the United States, casino gaming chips, cryptocurrency to the extent accepted'
+          kinds: [sending-money, betting, crypto]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079333&isMobile=true&locale=en_US&poCd=75
+          quote: 'not considered purchases and will not earn points: Balance Transfers and Cash Advances'
+          kinds: [sending-money, betting, money-orders, crypto]
+    - card: bank-of-america-unlimited-cash-rewards
+      evidence:
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4082058&isMobile=true&locale=en_US&poCd=6E
+          quote: 'Cash Equivalent (foreign currency, money orders, wire transfers, travelers checks'
+          kinds: [money-orders]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4082058&isMobile=true&locale=en_US&poCd=6E
+          quote: 'or person-to-person money transfers, bets, lottery tickets purchased outside the United States, casino gaming chips, cryptocurrency to the extent accepted'
+          kinds: [sending-money, betting, crypto]
+        - url: https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4082058&isMobile=true&locale=en_US&poCd=6E
+          quote: 'not considered purchases and will not earn cash rewards: Balance Transfers and Cash Advances'
           kinds: [sending-money, betting, money-orders, crypto]
     - card: barclays-carnival-rewards-mastercard
       evidence:
@@ -310,6 +600,94 @@ cash_like:
           kinds: [betting]
         - url: https://d.comenity.net/breadcashback/common/Legal/RewardsTermsAndConditionsDisclosure.xhtml
           quote: 'balance transfers, cash advances, transactions treated similar to cash advances'
+          kinds: [betting, lottery, money-orders]
+    - card: capital-one-kohls-rewards-visa
+      evidence:
+        - url: https://www.capitalone.com/credit-cards/kohls/
+          quote: 'Cash advances, balance transfers, and account access checks are not considered purchases and will not earn Kohl’s rewards'
+          kinds: [sending-money, betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-kohls-rewards-visa-in-capital-one-n.a.pdf
+          quote: 'a loan in cash or things we consider cash equivalents'
+          kinds: [sending-money, betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-kohls-rewards-visa-in-capital-one-n.a.pdf
+          quote: 'money orders, foreign currency, lottery tickets, gaming chips, wagers, debt servicing payments, person-to-person money transfers'
+          kinds: [sending-money, betting, lottery, money-orders]
+    - card: capital-one-quicksilver
+      evidence:
+        - url: https://disclosures.capitalone.com/disclosure.42998.en-US.html
+          quote: 'Cash advances, balance transfers, and checks used to access your account are not considered purchases and will not earn rewards'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-visa-signature-and-world-mastercard-cards-in-capital-one-n.a.pdf
+          quote: 'a loan in cash or things we consider cash equivalents'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-visa-signature-and-world-mastercard-cards-in-capital-one-n.a.pdf
+          quote: 'money orders, foreign currency, lottery tickets, gaming chips, and wagers'
+          kinds: [betting, lottery, money-orders]
+    - card: capital-one-quicksilverone
+      evidence:
+        - url: https://disclosures.capitalone.com/disclosure.42136.en-US.html
+          quote: 'Cash advances, balance transfers, and checks used to access your account are not considered purchases and will not earn rewards'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-consumer-cards-in-capital-one-n.a.pdf
+          quote: 'a loan in cash or things we consider cash equivalents'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-consumer-cards-in-capital-one-n.a.pdf
+          quote: 'money orders, foreign currency, lottery tickets, gaming chips, and wagers'
+          kinds: [betting, lottery, money-orders]
+    - card: capital-one-rei-co-op-mastercard
+      evidence:
+        - url: https://www.capitalone.com/credit-cards/rei/
+          quote: 'Cash advances and balance transfers are not considered purchases and will not earn rewards'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-rei-co-op-mastercard-card-in-capital-one-n.a.pdf
+          quote: 'a loan in cash or things we consider cash equivalents'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-rei-co-op-mastercard-card-in-capital-one-n.a.pdf
+          quote: 'money orders, foreign currency, lottery tickets, gaming chips, and wagers'
+          kinds: [betting, lottery, money-orders]
+    - card: capital-one-savor
+      evidence:
+        - url: https://disclosures.capitalone.com/disclosure.43007.en-US.html
+          quote: 'Cash advances, balance transfers, and checks used to access your account are not considered purchases and will not earn rewards'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-visa-signature-and-world-mastercard-cards-in-capital-one-n.a.pdf
+          quote: 'a loan in cash or things we consider cash equivalents'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-visa-signature-and-world-mastercard-cards-in-capital-one-n.a.pdf
+          quote: 'money orders, foreign currency, lottery tickets, gaming chips, and wagers'
+          kinds: [betting, lottery, money-orders]
+    - card: capital-one-venture
+      evidence:
+        - url: https://disclosures.capitalone.com/disclosure.43015.en-US.html
+          quote: 'Cash advances, balance transfers, and checks used to access your account are not considered purchases and will not earn rewards'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-visa-signature-and-world-mastercard-cards-in-capital-one-n.a.pdf
+          quote: 'a loan in cash or things we consider cash equivalents'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-visa-signature-and-world-mastercard-cards-in-capital-one-n.a.pdf
+          quote: 'money orders, foreign currency, lottery tickets, gaming chips, and wagers'
+          kinds: [betting, lottery, money-orders]
+    - card: capital-one-venture-x
+      evidence:
+        - url: https://disclosures.capitalone.com/disclosure.43203.en-US.html
+          quote: 'Cash advances, balance transfers, and checks used to access your account are not considered purchases and will not earn rewards'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-visa-signature-and-world-mastercard-cards-in-capital-one-n.a.pdf
+          quote: 'a loan in cash or things we consider cash equivalents'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-visa-signature-and-world-mastercard-cards-in-capital-one-n.a.pdf
+          quote: 'money orders, foreign currency, lottery tickets, gaming chips, and wagers'
+          kinds: [betting, lottery, money-orders]
+    - card: capital-one-ventureone
+      evidence:
+        - url: https://disclosures.capitalone.com/disclosure.42723.en-US.html
+          quote: 'Cash advances, balance transfers, and checks used to access your account are not considered purchases and will not earn rewards'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-visa-signature-and-world-mastercard-cards-in-capital-one-n.a.pdf
+          quote: 'a loan in cash or things we consider cash equivalents'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-visa-signature-and-world-mastercard-cards-in-capital-one-n.a.pdf
+          quote: 'money orders, foreign currency, lottery tickets, gaming chips, and wagers'
           kinds: [betting, lottery, money-orders]
     - card: chase-aer-lingus
       evidence:
@@ -706,6 +1084,47 @@ cash_like:
         - url: https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card
           quote: 'lottery tickets, casino gaming chips, race track wagers or similar betting transactions'
           kinds: [betting, lottery]
+    - card: citi-aadvantage-business
+      evidence:
+        - url: https://www.citi.com/credit-cards/citi-aadvantage-business-credit-card/additional-information
+          quote: 'money orders, wire transfers (and similar cash-like transactions), lottery tickets, and gaming chips (and similar betting transactions) are not purchases'
+          kinds: [betting, lottery, money-orders]
+    - card: citi-aadvantage-executive
+      evidence:
+        - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard/additional-information
+          quote: 'money orders, wire transfers (and similar cash-like transactions), lottery tickets, and gaming chips (and similar betting transactions) are not purchases'
+          kinds: [betting, lottery, money-orders]
+    - card: citi-aadvantage-globe
+      evidence:
+        - url: https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard/additional-information
+          quote: 'money orders, wire transfers (and similar cash-like transactions), lottery tickets, and gaming chips (and similar betting transactions) are not purchases'
+          kinds: [betting, lottery, money-orders]
+    - card: citi-aadvantage-mileup
+      evidence:
+        - url: https://www.citi.com/credit-cards/aadvantage-mile-up-credit-card/additional-information
+          quote: 'money orders, wire transfers (and similar cash-like transactions), lottery tickets, and gaming chips (and similar betting transactions) are not purchases'
+          kinds: [betting, lottery, money-orders]
+    - card: citi-aadvantage-platinum-select
+      evidence:
+        - url: https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card/additional-information
+          quote: 'money orders, wire transfers (and similar cash-like transactions), lottery tickets, and gaming chips (and similar betting transactions) are not purchases'
+          kinds: [betting, lottery, money-orders]
+    - card: citi-costco-anywhere-visa
+      evidence:
+        - url: https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card/additional-information
+          quote: 'money orders, wire transfers (and similar cash-like transactions), lottery tickets, gaming chips (and similar betting transactions)'
+          kinds: [betting, lottery, money-orders]
+        - url: https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card/additional-information
+          quote: '(and similar betting transactions) do not earn cash back rewards'
+          kinds: [betting, lottery, money-orders]
+    - card: citi-costco-anywhere-visa-business
+      evidence:
+        - url: https://www.citi.com/credit-cards/costco-anywhere-visa-business-card/additional-information
+          quote: 'money orders, wire transfers (and similar cash-like transactions), lottery tickets, gaming chips (and similar betting transactions)'
+          kinds: [betting, lottery, money-orders]
+        - url: https://www.citi.com/credit-cards/costco-anywhere-visa-business-card/additional-information
+          quote: '(and similar betting transactions) do not earn cash back rewards'
+          kinds: [betting, lottery, money-orders]
     - card: citi-custom-cash
       evidence:
         - url: https://www.thankyou.com/ccterms
@@ -749,6 +1168,57 @@ cash_like:
         - url: https://www.thankyou.com/terms
           quote: 'Lottery tickets, gaming chips and similar betting transactions'
           kinds: [betting, lottery]
+    - card: discover-it-cash-back
+      evidence:
+        - url: https://disclosures.capitalone.com/disclosure.42300.en-US.html
+          quote: 'checks used to access your account are not considered purchases and will not earn rewards'
+          kinds: [sending-money, betting, lottery, money-orders, crypto]
+        - url: https://disclosures.capitalone.com/disclosure.42300.en-US.html
+          quote: 'Cash advances, balance transfers, transfers from Discover or Capital One checking or other deposit accounts'
+          kinds: [sending-money, betting, lottery, money-orders, crypto]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-discover-by-capital-one-n.a.pdf
+          quote: '“Cash Advance” means a loan in cash, or transactions that a payment network, a merchant, or we consider'
+          kinds: [sending-money, betting, lottery, money-orders, crypto]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-discover-by-capital-one-n.a.pdf
+          quote: 'money orders, foreign currency, digital currency, cryptocurrency, online gambling, lottery tickets, gaming chips, wagers'
+          kinds: [betting, lottery, money-orders, crypto]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-discover-by-capital-one-n.a.pdf
+          quote: 'debt servicing payments, person-to- person money transfers, bill payments'
+          kinds: [sending-money]
+    - card: discover-it-chrome
+      evidence:
+        - url: https://disclosures.capitalone.com/disclosure.42603.en-US.html
+          quote: 'checks used to access your account are not considered purchases and will not earn rewards'
+          kinds: [sending-money, betting, lottery, money-orders, crypto]
+        - url: https://disclosures.capitalone.com/disclosure.42603.en-US.html
+          quote: 'Cash advances, balance transfers, transfers from Discover or Capital One checking or other deposit accounts'
+          kinds: [sending-money, betting, lottery, money-orders, crypto]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-discover-by-capital-one-n.a.pdf
+          quote: '“Cash Advance” means a loan in cash, or transactions that a payment network, a merchant, or we consider'
+          kinds: [sending-money, betting, lottery, money-orders, crypto]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-discover-by-capital-one-n.a.pdf
+          quote: 'money orders, foreign currency, digital currency, cryptocurrency, online gambling, lottery tickets, gaming chips, wagers'
+          kinds: [betting, lottery, money-orders, crypto]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-discover-by-capital-one-n.a.pdf
+          quote: 'debt servicing payments, person-to- person money transfers, bill payments'
+          kinds: [sending-money]
+    - card: discover-it-miles
+      evidence:
+        - url: https://disclosures.capitalone.com/disclosure.42614.en-US.html
+          quote: 'checks used to access your account are not considered purchases and will not earn rewards'
+          kinds: [sending-money, betting, lottery, money-orders, crypto]
+        - url: https://disclosures.capitalone.com/disclosure.42614.en-US.html
+          quote: 'Cash advances, balance transfers, transfers from Discover or Capital One checking or other deposit accounts'
+          kinds: [sending-money, betting, lottery, money-orders, crypto]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-discover-by-capital-one-n.a.pdf
+          quote: '“Cash Advance” means a loan in cash, or transactions that a payment network, a merchant, or we consider'
+          kinds: [sending-money, betting, lottery, money-orders, crypto]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-discover-by-capital-one-n.a.pdf
+          quote: 'money orders, foreign currency, digital currency, cryptocurrency, online gambling, lottery tickets, gaming chips, wagers'
+          kinds: [betting, lottery, money-orders, crypto]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-discover-by-capital-one-n.a.pdf
+          quote: 'debt servicing payments, person-to- person money transfers, bill payments'
+          kinds: [sending-money]
     - card: fidelity-rewards-visa-signature
       evidence:
         - url: https://online1.elancard.com/pdap/terms?locationCode=24193&offerId=5W8QWVRP5M&sourceCode=88155&st=y
@@ -786,6 +1256,37 @@ cash_like:
         - url: https://www.onepay.com/legal/onepay-rewards-terms
           quote: 'lottery tickets, casino gaming chips, racetrack wagers or similar betting transactions'
           kinds: [betting, lottery]
+    - card: paypal-cashback-mastercard
+      evidence:
+        - url: https://www.synchronybankterms.com/gecrbterms/html/PayPalCashbackApplyTerms_combo.htm
+          quote: 'treat any purchase of certain cash-like items as cash advances'
+          kinds: [sending-money, betting, lottery, money-orders]
+        - url: https://www.synchronybankterms.com/gecrbterms/html/PayPalCashbackApplyTerms_combo.htm
+          quote: 'money orders, cashier’s checks, traveler’s checks'
+          kinds: [money-orders]
+        - url: https://www.synchronybankterms.com/gecrbterms/html/PayPalCashbackApplyTerms_combo.htm
+          quote: 'electronic or wire transfers (including, but not limited to, person-to-person money transfers (P2P))'
+          kinds: [sending-money]
+        - url: https://www.synchronybankterms.com/gecrbterms/html/PayPalCashbackApplyTerms_combo.htm
+          quote: 'lottery tickets or other legalized gambling transactions'
+          kinds: [betting, lottery]
+        - url: https://www.synchronybankterms.com/gecrbterms/html/PayPalCashbackApplyTerms_combo.htm
+          quote: 'Eligible Purchases do not include balance transfers, cash advances, convenience checks'
+          kinds: [sending-money, betting, lottery, money-orders]
+    - card: pnc-cash-rewards-visa
+      evidence:
+        - url: https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/cash-rewards-terms-conditions.pdf
+          quote: 'purchases made at merchants with gambling or gaming merchant category codes'
+          kinds: [betting]
+        - url: https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/cash-rewards-terms-conditions.pdf
+          quote: 'cash advance transactions (including ATM disbursements and automated teller or cash equivalent item transactions)'
+          kinds: [lottery, money-orders, crypto]
+        - url: https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/Agreement-Standard-Credit-Card.pdf
+          quote: 'traveler’s checks, wire transfers, money orders, gift cards, virtual currencies and stored value cards'
+          kinds: [money-orders, crypto]
+        - url: https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/Agreement-Standard-Credit-Card.pdf
+          quote: 'lottery, betting or gambling purchases are also cash equivalent items'
+          kinds: [betting, lottery]
     - card: robinhood-gold-card
       evidence:
         - url: https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/
@@ -794,6 +1295,40 @@ cash_like:
         - url: https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/
           quote: 'prepaid cards, or other cash equivalents Person-to-person payments'
           kinds: [sending-money]
+    - card: sams-club-mastercard
+      evidence:
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044487.pdf
+          quote: 'treat any purchase of certain cash-like items as cash advances'
+          kinds: [sending-money, betting, lottery, money-orders]
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044487.pdf
+          quote: 'money orders, cashier’s checks, traveler’s checks'
+          kinds: [money-orders]
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044487.pdf
+          quote: 'electronic or wire transfers (including, but not limited to, person-to-person money transfers (P2P))'
+          kinds: [sending-money]
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044487.pdf
+          quote: 'lottery tickets or other legalized gambling transactions'
+          kinds: [betting, lottery]
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044487.pdf
+          quote: 'Cash advances; l Balance transfers; l Traveler’s checks; l Reloading or purchase of prepaid cards'
+          kinds: [sending-money, betting, lottery, money-orders]
+    - card: tjx-rewards-platinum-mastercard
+      evidence:
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf
+          quote: 'treat any purchase of certain cash-like items as cash advances'
+          kinds: [sending-money, betting, lottery, money-orders]
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf
+          quote: 'money orders, cashier’s checks, traveler’s checks'
+          kinds: [money-orders]
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf
+          quote: 'electronic or wire transfers (including, but not limited to, person-to-person money transfers (P2P))'
+          kinds: [sending-money]
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf
+          quote: 'lottery tickets or other legalized gambling transactions'
+          kinds: [betting, lottery]
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf
+          quote: 'You do not earn points on interest, cash advances, unauthorized or fraudulent charges'
+          kinds: [sending-money, betting, lottery, money-orders]
     - card: usaa-cashback-rewards-plus
       evidence:
         - url: https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/
@@ -908,6 +1443,37 @@ cash_like:
         - url: https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=8069&offerId=36672BDX52&sourceCode=87869&page=terms
           quote: 'money orders, foreign cash transactions, betting transactions, and lottery tickets'
           kinds: [betting, lottery, money-orders]
+    - card: venmo-credit-card
+      evidence:
+        - url: https://www.synchronybankterms.com/syfterms/html/VenmoVCCApplyTerms_combo.htm
+          quote: 'treat any purchase of certain cash-like items as cash advances'
+          kinds: [betting, lottery, money-orders, crypto]
+        - url: https://www.synchronybankterms.com/syfterms/html/VenmoVCCApplyTerms_combo.htm
+          quote: 'cryptocurrency, money orders, cashier’s checks, traveler’s checks'
+          kinds: [money-orders, crypto]
+        - url: https://www.synchronybankterms.com/syfterms/html/VenmoVCCApplyTerms_combo.htm
+          quote: 'lottery tickets or other legalized gambling transactions'
+          kinds: [betting, lottery]
+        - url: https://www.synchronybankterms.com/syfterms/html/VenmoVCCApplyTerms_combo.htm
+          quote: 'Eligible Purchases do not include cash advances as defined in the agreement governing your Card Account'
+          kinds: [betting, lottery, money-orders, crypto]
+    - card: verizon-visa-card
+      evidence:
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e089043.pdf
+          quote: 'treat any purchase of certain cash-like items as cash advances'
+          kinds: [sending-money, betting, lottery, money-orders, crypto]
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e089043.pdf
+          quote: 'cryptocurrency, money orders, cashier’s checks, traveler’s checks'
+          kinds: [money-orders, crypto]
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e089043.pdf
+          quote: 'electronic or wire transfers (including, but not limited to, person-to-person money transfers (P2P))'
+          kinds: [sending-money]
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e089043.pdf
+          quote: 'lottery tickets or other legalized gambling transactions'
+          kinds: [betting, lottery]
+        - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e089043.pdf
+          quote: 'Verizon Dollars are not earned on the following: unauthorized or fraudulent charges, the purchase of debt cancellation products, cash advances'
+          kinds: [sending-money, betting, lottery, money-orders, crypto]
     - card: wells-fargo-active-cash
       evidence:
         - url: https://creditcards.wellsfargo.com/active-cash-credit-card/

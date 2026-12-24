@@ -2,6 +2,21 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.24.4
+
+More cards show 0% on sending money, betting, lottery tickets, money orders and crypto: `data/purchase-terms.yaml` now lists 127 cards, up from 92, each only for the payments its terms name. Every page was read on 2026-12-24. Most of these banks leave only "cash advances" out of rewards, so each entry also quotes the cardholder agreement that says what counts as one.
+
+- Bank of America: eight more cards earn nothing on sending money, betting, money orders and crypto. Lottery tickets keep the everyday rate, since the terms name only those "purchased outside the United States".
+- PNC Cash Rewards: nothing on betting, lottery tickets, money orders and crypto.
+- Synchrony: PayPal Cashback, Verizon, Sam's Club and TJX Platinum earn nothing on sending money, betting, lottery tickets and money orders, and Verizon nothing on crypto. The Venmo card earns nothing on betting, lottery tickets, money orders and crypto, but keeps 1% on sending money: its terms count money sent through Venmo as a purchase.
+- Capital One: Venture, VentureOne, Venture X, Savor, Quicksilver, QuicksilverOne and the REI card earn nothing on betting, lottery tickets and money orders. The Kohl's Rewards Visa also earns nothing on sending money, and the three Discover cards nothing on any of the five.
+- Citi: the five AAdvantage cards and both Costco cards earn nothing on betting, lottery tickets and money orders.
+- American Express: 14 cards already at 0% on sending money now earn nothing on betting and money orders, and the 12 personal ones nothing on crypto. The three Marriott cards are new, for sending money, betting and money orders (and crypto on the two personal ones).
+
+The cards whose terms don't settle it are listed at the top of the file with what they do say.
+
+"Apple Cash" is sending money, not the Apple Store. Hard Rock Casino, Hollywood Casino, Horseshoe Casino and 13 other casinos are betting, as "casino" was. "State income tax", "federal income tax", "back taxes", "quarterly taxes" and other plain ways to say it find taxes.
+
 ## 2026.12.24.3
 
 A new file, `data/purchase-terms.yaml`, for what cards' own terms leave out. Every entry was read on the bank's own page on 2026-12-24, and Monday's source check reads them as `purchase-terms`.

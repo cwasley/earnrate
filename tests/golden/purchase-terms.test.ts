@@ -48,6 +48,7 @@ const DOUBLE = 'citi-double-cash'
 const ACTIVE = 'wells-fargo-active-cash'
 const QUICKSILVER = 'capital-one-quicksilver'
 const UNLIMITED = 'chase-freedom-unlimited'
+const UNSURE = 'sofi-unlimited-2'
 const EXPLORER = 'chase-united-explorer'
 const PALLADIUM = 'bilt-palladium'
 const GOLD = 'amex-gold'
@@ -168,13 +169,21 @@ describe('taxes where the bank leaves them out', () => {
     expect(lines).not.toMatch(/Robinhood|USAA| 0%/)
   })
 
-  test.each(['estimated taxes', 'state taxes', 'real estate taxes'])(
-    '%s are taxes',
-    (typed) => {
-      const a = answer(typed, ['robinhood-gold-card', DOUBLE], 1000)
-      expect(a.decision?.cardId).toBe(DOUBLE)
-    },
-  )
+  test.each([
+    'estimated taxes',
+    'state taxes',
+    'real estate taxes',
+    'state income tax',
+    'federal income tax',
+    'income taxes',
+    'quarterly taxes',
+    'back taxes',
+    'property tax bill',
+    'city tax',
+  ])('%s are taxes', (typed) => {
+    const a = answer(typed, ['robinhood-gold-card', DOUBLE], 1000)
+    expect(a.decision?.cardId).toBe(DOUBLE)
+  })
 
   test('Double Cash takes the IRS from Robinhood', () => {
     const a = answer('irs', ['robinhood-gold-card', DOUBLE], 1000)
@@ -306,13 +315,19 @@ describe('sending money, betting, money orders and crypto', () => {
     'draftkings',
     'fanduel',
     'fanatics sportsbook',
+    'apple cash',
+    'applecash',
+    'Apple Pay Cash',
+    'hard rock casino',
+    'Live! Casino',
+    'hollywood casino at greektown',
   ])(
     '%s earns nothing on Freedom Unlimited, and the pick is a guess',
     (typed) => {
-      const a = answer(typed, [UNLIMITED, QUICKSILVER])
+      const a = answer(typed, [UNLIMITED, UNSURE])
       expect(a.decision).toMatchObject({
-        cardId: QUICKSILVER,
-        effectiveReturnPct: 1.5,
+        cardId: UNSURE,
+        effectiveReturnPct: 2,
         confidence: 'low',
       })
       expect(a.ranked.at(-1)).toMatchObject({
@@ -321,6 +336,77 @@ describe('sending money, betting, money orders and crypto', () => {
         earned: 0,
       })
       expect(a.warnings).toEqual([NOTE])
+    },
+  )
+
+  const SAID = {
+    'sending-money': 'venmo',
+    betting: 'draftkings',
+    lottery: 'lottery tickets',
+    'money-orders': 'money order',
+    crypto: 'coinbase',
+  }
+  const BOFA = ['sending-money', 'betting', 'money-orders', 'crypto']
+  const NOT_MONEY_OR_CRYPTO = ['betting', 'lottery', 'money-orders']
+  const SYNCHRONY = ['sending-money', ...NOT_MONEY_OR_CRYPTO]
+
+  test.each([
+    ['bank-of-america-customized-cash-rewards', BOFA],
+    ['bank-of-america-unlimited-cash-rewards', BOFA],
+    ['bank-of-america-travel-rewards', BOFA],
+    ['bank-of-america-premium-rewards', BOFA],
+    ['bank-of-america-atmos-rewards-ascent', BOFA],
+    ['pnc-cash-rewards-visa', [...NOT_MONEY_OR_CRYPTO, 'crypto']],
+    ['paypal-cashback-mastercard', SYNCHRONY],
+    ['sams-club-mastercard', SYNCHRONY],
+    ['tjx-rewards-platinum-mastercard', SYNCHRONY],
+    ['verizon-visa-card', [...SYNCHRONY, 'crypto']],
+    ['venmo-credit-card', [...NOT_MONEY_OR_CRYPTO, 'crypto']],
+    ['discover-it-cash-back', [...SYNCHRONY, 'crypto']],
+    ['capital-one-kohls-rewards-visa', SYNCHRONY],
+    ['capital-one-venture', NOT_MONEY_OR_CRYPTO],
+    ['capital-one-quicksilver', NOT_MONEY_OR_CRYPTO],
+    ['capital-one-rei-co-op-mastercard', NOT_MONEY_OR_CRYPTO],
+    ['citi-costco-anywhere-visa', NOT_MONEY_OR_CRYPTO],
+    ['citi-aadvantage-mileup', NOT_MONEY_OR_CRYPTO],
+    ['amex-gold', BOFA],
+    ['amex-marriott-bonvoy-brilliant', BOFA],
+    [
+      'amex-marriott-bonvoy-business',
+      ['sending-money', 'betting', 'money-orders'],
+    ],
+    ['amex-business-platinum', ['sending-money']],
+    ['bank-of-america-atmos-rewards-business', []],
+    ['capital-one-spark-cash', []],
+    ['citi-my-best-buy-visa', []],
+    [UNSURE, []],
+  ])('%s earns nothing on just what its terms name', (id, kinds) => {
+    const nothing = Object.entries(SAID)
+      .filter(([, typed]) => answer(typed, [id]).ranked[0]?.rate === 0)
+      .map(([kind]) => kind)
+    expect(nothing.sort()).toEqual([...kinds].sort())
+  })
+
+  test("money sent through Venmo earns 1% on Venmo's own card", () => {
+    expect(
+      answer('venmo', ['venmo-credit-card', 'paypal-cashback-mastercard'])
+        .decision,
+    ).toMatchObject({ cardId: 'venmo-credit-card', effectiveReturnPct: 1 })
+  })
+
+  test.each(['apple', 'Apple Store', 'Apple Card', 'apple pay', 'apple.com'])(
+    '%s is still the Apple Store',
+    (typed) => {
+      const place = resolvePlace(catalog, typed, null)
+      expect(place.merchantId).toBe('apple-store')
+      expect(place.cashLike).toBeUndefined()
+    },
+  )
+
+  test.each(['hard rock cafe', 'hard rock hotel', 'caesars palace', 'wynn'])(
+    '%s is not a bet',
+    (typed) => {
+      expect(resolvePlace(catalog, typed, null).cashLike).toBeUndefined()
     },
   )
 
@@ -352,10 +438,12 @@ describe('sending money, betting, money orders and crypto', () => {
   })
 
   test("a card whose bank's words don't name it keeps its rate", () => {
-    expect(answer('draftkings', [GOLD]).decision).toMatchObject({
-      effectiveReturnPct: 1,
-      confidence: 'low',
-    })
+    expect(answer('draftkings', ['amex-business-gold']).decision).toMatchObject(
+      {
+        effectiveReturnPct: 1,
+        confidence: 'low',
+      },
+    )
   })
 
   test.each(['draftkings', 'casino', 'coinbase'])(
@@ -399,7 +487,7 @@ describe('sending money, betting, money orders and crypto', () => {
   test('so it earns no rate of the store', () => {
     expect(
       answer('espn bet', ['amex-blue-cash-preferred']).ranked[0],
-    ).toMatchObject({ rate: 1 })
+    ).toMatchObject({ rate: 0 })
     expect(
       answer('usps money order', ['chase-ink-business-preferred']).decision,
     ).toBeNull()
