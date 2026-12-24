@@ -201,14 +201,15 @@ earnrate simulate groceries=600 other=1000 --wallet   # what a new card would ad
 `best` ranks every card earnrate knows for a store or a category, each set up at its best (the right category pick, activated, cap unused), with its annual fee and what earning the rate takes. Rates that need a membership like Amazon Prime are listed separately unless you've saved it (`earnrate memberships amazon-prime`) or pass `--member amazon-prime`, and a card you can only get with a membership (Verizon Visa, Costco Anywhere) is named after the ranking, not in it, unless you've given that membership, hold the card, or are buying at the store that implies it (Costco, for Costco's). `simulate` spends your monthly amounts for a year, applying caps as they fill and reset, and ranks single cards and two-card pairs by rewards minus annual fees, naming cards that need a membership apart the same way (spending at Costco counts as Costco's). Both take `--no-fee`, `--cash` or `--points`, `--issuer`, `--business` and `--valuation`. Welcome bonuses are left out of both; for those:
 
 ```sh
-earnrate offers --cash
+earnrate offers --monthly 1500
+earnrate cards amex gold --monthly 1500 --would-use dining # is one card worth it?
 ```
 
-Ranks the cards you don't have by their first two years together, to answer "which card next?": what each adds to your cards at typical spending (it takes the purchases where it earns more than they do), plus its welcome bonus at your point values in year one if the minimum spend fits in the window with all your spending on it, less each year's annual fee. A card that needs a membership you haven't given is named after the ranking. Each card shows year one, year two, how many weeks of spending the minimum takes, and the bonus alone. Year one counts the card at its standard rates.
+Answers "which card next?" in two groups, Worth keeping and Just for the bonus, each ranked on its first two years: what a card adds to your cards (it takes the purchases where it earns more than they do), plus its welcome bonus at your point values, less its fees. When nothing is worth keeping, it says so. `--monthly` is about what goes on your cards a month, counted as one of five ranges and split like a typical household's; without it, typical spending. A bonus counts only if the low end of the range reaches its minimum spend. With no cards saved, cards are compared with a no-fee 2% card, or with having none (`--no-card-yet`). Statement credits and free nights aren't counted; `earnrate cards` counts the ones you name with `--would-use`. A card that needs a membership you haven't given is named after the groups. Rates are each card's standard ones.
 
 If you can't or won't get cards from an issuer (Chase, over its 5/24 rule), `earnrate skip-issuers chase` saves that, and next-card answers here, in "would another card help?" and in Claude or ChatGPT leave its cards out; `--skip-issuer chase` does it for one answer, and `--none` clears the list. earnrate never assumes an issuer's application rules, since they aren't published as terms it can quote.
 
-An offer the issuer rules out because of a card in your wallet (or one you name with `--cards`) is marked "likely not eligible" and listed last. `--points`, `--no-fee` and `--business` narrow it down. Each offer is the public one on the issuer's page, checked twice a week (the earning rules weekly), with the issuer's eligibility rules in its note and the highest public offer earnrate has recorded for the card since it started tracking it. Offers can differ by person and by how you apply, and it covers only the cards earnrate knows. There are no affiliate or apply links.
+A card the issuer likely won't open for you, or whose bonus it rules out because of a card you have (saved, or named with `--cards`) or had, is listed last as likely not eligible, unless it's worth keeping without the bonus. `--points`, `--no-fee` and `--business` narrow it down. Each offer is the public one on the issuer's page, checked twice a week (the earning rules weekly), with the issuer's eligibility rules in its note and the highest public offer earnrate has recorded for the card since it started tracking it. Offers can differ by person and by how you apply, and it covers only the cards earnrate knows. There are no affiliate or apply links.
 
 ### Import a statement
 
@@ -277,7 +278,7 @@ Use the connector or the local extension, not both: each keeps its own wallet, a
 - `resolve_merchant`: how a store was identified
 - `list_wallet`: a to-do list for your cards right now, then your cards, caps left this period, chosen categories, statement credits left, welcome-bonus and spend-bonus progress and the point values you've set
 - `cheat_sheet`: the card to use for each everyday kind of purchase this quarter
-- `compare_welcome_offers`: the best public sign-up offers on cards you don't have
+- `compare_welcome_offers`: which card to get next, as worth keeping or just for the bonus, with each card's public sign-up offer
 - `record_purchase`: books a purchase against its cap, any open welcome bonus, the card's yearly spend bonuses and an enrolled statement credit in your wallet file, keeping your comments
 - `search_cards`, `add_card`, `update_card`, `remove_card`, `set_memberships` and `set_point_values`: set up the wallet in conversation, including what your points are worth (memberships and point values need no cards)
 - `set_card_history`: cards you used to have, so `compare_welcome_offers` can check each issuer's published repeat-bonus rule ("Not before March 2027")
