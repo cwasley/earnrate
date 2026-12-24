@@ -2,6 +2,13 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.24.5
+
+One more card, bringing the catalog to 156, read from Capital One's own pages on 2026-12-24.
+
+- Capital One SavorOne Rewards (`capital-one-savorone`): the card Capital One takes applications for today, for people with fair credit. 3% at grocery stores, on dining, entertainment and streaming, 5% on hotels, vacation rentals and rental cars booked through Capital One Travel, 8% on Capital One Entertainment, 1% elsewhere, $39 a year, no foreign transaction fee and no welcome offer ([card page](https://www.capitalone.com/credit-cards/savorone/), [rates and rewards terms](https://disclosures.capitalone.com/disclosure.43595.en-US.html)). It earns nothing on betting, lottery tickets and money orders, as its terms and the [cardholder agreement](https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-consumer-cards-in-capital-one-n.a.pdf) say.
+- Savor (`capital-one-savor`) earns the same rates with no annual fee and is unchanged. Capital One once sold a SavorOne with no annual fee ([its Uber announcement](https://www.capitalone.com/about/newsroom/uber-partnership/)), and the [Savor page](https://www.capitalone.com/credit-cards/savor/)'s embedded data says Savor was "previously marketed as the SavorOne card". That isn't visible text, so it can't be a checked quote, but a search for SavorOne finds both cards. The new one reads "SavorOne (fair credit)" in lists.
+
 ## 2026.12.24.4
 
 More cards show 0% on sending money, betting, lottery tickets, money orders and crypto: `data/purchase-terms.yaml` now lists 127 cards, up from 92, each only for the payments its terms name. Every page was read on 2026-12-24. Most of these banks leave only "cash advances" out of rewards, so each entry also quotes the cardholder agreement that says what counts as one.

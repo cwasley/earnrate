@@ -4421,6 +4421,33 @@
         "809c693170b32b8a",
         "b48b1a4be94f0a56"
       ]
+    },
+    "https://www.capitalone.com/credit-cards/savorone/": {
+      "checked": "2026-12-24",
+      "lines": [
+        "13e4c83307584a50",
+        "349d18f685d06eb2",
+        "4b0f75ac43076dd7",
+        "6dd78da5d0304aeb",
+        "8c5e01dbaaa354b4",
+        "aa9c1f09b747d2db",
+        "b7924c6c68126986",
+        "df445f9fca72de51",
+        "dfa06461c95ed755",
+        "ea21e2f36481f4b2",
+        "f01968f4bde8bbbd"
+      ]
+    },
+    "https://disclosures.capitalone.com/disclosure.43595.en-US.html": {
+      "checked": "2026-12-24",
+      "lines": [
+        "5197cc77ba31965b",
+        "5e1ec99b127fa5d0",
+        "7e1d3afd16ff405b",
+        "9951cd72ee7a6e28",
+        "bbb8843385441b33",
+        "ec5cef266191938b"
+      ]
     }
   }
 }
