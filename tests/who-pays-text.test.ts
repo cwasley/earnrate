@@ -480,9 +480,9 @@ test('a point value that changes the payer only on both sides is one note for bo
   const { view } = compare('Ulta', [preferred, active], both)
   expect(view.headline).toBe('You pay')
   expect(view.rows.map((r) => r.notes)).toEqual([[], []])
-  const note = 'If you both value Chase Ultimate Rewards at 2.05¢, Friend pays.'
+  const note = 'If you both value Chase Ultimate Rewards at 2.1¢, Friend pays.'
   expect(view.conditions).toEqual([note])
-  expect(view.disclosure.lines.filter((l) => l.includes('2.05¢'))).toEqual([
+  expect(view.disclosure.lines.filter((l) => l.includes('2.1¢'))).toEqual([
     note,
   ])
   expect(view.spoken.split(note)).toHaveLength(2)

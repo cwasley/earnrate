@@ -5,7 +5,7 @@ color: '#3a7d8c'
 issuer: citi
 network: mastercard
 currency: cash
-last_verified: 2026-11-07
+last_verified: 2026-12-24
 verified_by: claude
 applications_closed: 2026-05-28
 # Existing cardmembers keep the card and its rewards. The card page no longer
@@ -111,6 +111,9 @@ todo:
   - Citi Travel hotel bookings may also count toward select travel (Citi Travel is a travel agency). Possible 5% + 4% stacking is unconfirmed.
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
+  - rule: applications_closed
+    url: https://www.citi.com/credit-cards/citi-custom-cash-credit-card
+    quote: 'no longer accepting applications for the Citi Custom Cash® Card product as of May 28, 2026'
   - rule: annual_fee
     url: https://www.citi.com/usc/Multi/Featured/default.htm
     quote: 'Annual fee - None'

@@ -29,6 +29,7 @@ import { BillPricesSchema } from '../schema/bill-prices.ts'
 import { taxPaymentProblems } from '../engine/tax-payments.ts'
 import { WalletSchema, type Wallet } from '../schema/wallet.ts'
 import {
+  appCard,
   appChanges,
   CATALOG_FILE_FORMAT,
   catalogOf,
@@ -174,7 +175,9 @@ export async function catalogFile(dir = DATA_DIR): Promise<CatalogFile> {
     issuers: await raw('issuers.yaml'),
     memberships: await raw('memberships.yaml'),
     cards: await Promise.all(
-      (await cardFiles(cards)).map((f) => readRaw(path.join(cards, f))),
+      (await cardFiles(cards)).map(async (f) =>
+        appCard(await readRaw(path.join(cards, f))),
+      ),
     ),
     merchants: {
       seed: await raw('merchants/seed.yaml'),

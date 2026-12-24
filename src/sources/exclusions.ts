@@ -64,4 +64,9 @@ export const sourceExclusions: readonly Exclusion[] = [
     reason:
       "Payment words copied from a card rule's own note, pinned by note_hash",
   },
+  {
+    file: 'perks.yaml',
+    field: /^card_names\.\w+\.\d+\.former\.\d+\.picture\.source_url$/,
+    reason: "A card's former name on a page that is an image, read by hand",
+  },
 ]

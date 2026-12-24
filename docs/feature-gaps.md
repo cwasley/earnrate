@@ -14,7 +14,7 @@ Six credits still count abroad. Five Amex business credits cover the U.S. and U.
 
 Chase's co-brand cards give $10 off one non-restaurant DoorDash order a month if DashPass was first activated from September 1, 2026, and a quarter if before. A wallet has no field for when a perk was activated, so these promos aren't recorded (DashPass itself is, in `data/perks.yaml`).
 
-- `chase-aeroplan`, the four IHG One Rewards cards, `chase-marriott-bonvoy-bold`, `chase-marriott-bonvoy-boundless` and the five Southwest cards.
+- `chase-aeroplan`, `chase-british-airways`, `chase-aer-lingus`, `chase-iberia`, the four IHG One Rewards cards, `chase-marriott-bonvoy-bold`, `chase-marriott-bonvoy-boundless`, `chase-marriott-bonvoy-bountiful` and the five Southwest cards.
 
 ### Activation that isn't retroactive
 
@@ -146,7 +146,7 @@ A credit (`credits:`) is a fixed dollar amount each period at named merchants or
 - Purchases the credit pays for earning nothing. earnrate counts the card's rate on the whole purchase: `chase-sapphire-reserve` ($300 travel credit, and The Edit, not entered), `capital-one-venture-x` and `capital-one-venture-x-business` (travel credits), `citi-strata-premier` (the $100 Annual Hotel Benefit).
 - Excluding part of a category. `chase-sapphire-reserve`'s travel credit covers Chase's travel category, which includes trains, buses, taxis, tolls and parking but not rideshare; earnrate's `transit` includes rideshare, so the credit matches `travel` only.
 - After a spending total or another purchase. Listing one would count it before it's earned. Not entered: `amex-business-platinum` Adobe ($250 after $600), Dell's extra $1,000 (after $5,000) and Airbnb Experiences ($250 after an Airbnb Luxe booking through Amex Travel), `amex-platinum` Airbnb Experiences (the same), `amex-delta-skymiles-gold` Delta flight credit (after $10,000 in a year), `chase-marriott-bonvoy-boundless` airline credit (after $500), `chase-ihg-one-rewards-premier`, `-premier-select` and `-business` airline credit (after $250), `chase-united-business` $125 (after five flights of $100 or more), `citi-aadvantage-executive` Lyft (after three rides a month), `usbank-altitude-go` (after 11 months of streaming), `chase-disney-inspire-visa` ($100 a year after $200 on U.S. Disney theme park tickets bought from Disney).
-- A limit per purchase, booking or stay rather than per period, so there's no period total to list. Not entered: `chase-sapphire-reserve` The Edit ($250 a booking), `chase-united-explorer` and `chase-united-business` United Hotels ($50 on each of the first two stays), the Capital One Premier and Lifestyle Collection experience credits, `amex-hilton-honors-aspire` and `amex-marriott-bonvoy-brilliant` property credits (per stay), `citi-aadvantage-globe` Turo ($30 a trip), `citi-aadvantage-platinum-select` Turo (a credit per trip). The Instacart credits on `chase-united-quest`, `chase-united-club` and `chase-united-club-business` are two credits a month, one per order; they're entered as one monthly amount.
+- A limit per purchase, booking or stay rather than per period, so there's no period total to list. Not entered: `chase-sapphire-reserve` The Edit ($250 a booking), `chase-united-explorer` and `chase-united-business` United Hotels ($50 on each of the first two stays), the Capital One Premier and Lifestyle Collection experience credits, `amex-hilton-honors-aspire` and `amex-marriott-bonvoy-brilliant` property credits (per stay), `citi-aadvantage-globe` Turo ($30 a trip), `citi-aadvantage-platinum-select` Turo (a credit per trip), `chase-british-airways` award flight fees ($100 or $200 a booking, up to three bookings a year). The Instacart credits on `chase-united-quest`, `chase-united-club` and `chase-united-club-business` are two credits a month, one per order; they're entered as one monthly amount.
 - Merchants and a category together. Not entered: `amex-business-gold`'s $20 a month at Grubhub, UPS.com and office supply stores.
 - Only some of a merchant's sales, or a merchant you choose first: listed (above).
 - A percentage back rather than dollars. Not entered: the Amex Venue Collection (10% back at select stadiums and arenas).
@@ -170,6 +170,16 @@ Spend milestones count every purchase on the card.
 ### A card's earn rate set by which version you were approved for
 
 - `barclays-gap-encore-mastercard`: World and World Elite Mastercard cardmembers earn 10 points per dollar outside Gap's brands instead of 5. A wallet can't say which version someone holds, so the base 5 is modeled for everyone.
+
+### Points per stay
+
+- `chase-marriott-bonvoy-bountiful`: 1,000 bonus points for each paid stay booked with Marriott, whatever it costs. A rule earns per dollar, so it isn't entered.
+
+### Cards only some people can get
+
+A card has no field for who may apply. Student cards earn what the regular card does, so listing them would repeat its row and suggest them to people who aren't students.
+
+- Not added: Capital One Savor Rewards for Students, Capital One Quicksilver Rewards for Students and Discover it Student Cash Back.
 
 ## Not planned
 

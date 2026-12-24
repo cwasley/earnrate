@@ -201,6 +201,7 @@ import {
   type Comparison,
 } from './compare.ts'
 import { transferText } from '../src/engine/card-vs-card.ts'
+import { closedText } from '../src/engine/closed.ts'
 import {
   countsTravelSites,
   type Simulation,
@@ -2249,7 +2250,7 @@ function renderCard(
   const body = `
       <div class="card-head">${art(card.id, 112)}<h1>${esc(card.name)}</h1></div>
       ${checkedHead(card, `${issuer} · ${card.business ? 'Business card' : 'Personal card'}`)}
-      <p class="answer">${esc(theName(name))} earns <strong>${esc(headline)}</strong>. ${esc(feeSentence)}${closed ? ` ${esc(issuer)} stopped taking applications for it on ${esc(shortDate(card.applications_closed ?? ''))}; cardholders keep earning.` : ''}${card.only_at ? ` It works only at ${esc(listed(card.only_at.map((id) => merchantName(id) ?? words(id))))}.` : ''}</p>
+      <p class="answer">${esc(theName(name))} earns <strong>${esc(headline)}</strong>. ${esc(feeSentence)}${closed ? ` ${esc(closedText(catalog, card) ?? '')}; cardholders keep earning.` : ''}${card.only_at ? ` It works only at ${esc(listed(card.only_at.map((id) => merchantName(id) ?? words(id))))}.` : ''}</p>
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       ${cardActions(card)}
       ${cardWorthSection(ctx, card)}

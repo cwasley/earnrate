@@ -903,13 +903,13 @@ test('pooled points can reverse the payer when foreign fees differ', () => {
       ['capital-one-quicksilver'],
     )
   expect(at(1).outcome).toBe('other')
-  expect(at(2.05).outcome).toBe('local')
+  expect(at(2.1).outcome).toBe('local')
   expectNoted(at(), 'other', 'valuation')
   expect(at().conditions).toContainEqual({
     owner: 'local',
     kind: 'valuation',
     cardId: cards[1],
-    evidence: { currency: 'UR', centsPerUnit: 2.05 },
+    evidence: { currency: 'UR', centsPerUnit: 2.1 },
     flips: 'local',
   })
 })

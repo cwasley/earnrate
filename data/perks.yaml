@@ -186,6 +186,50 @@ perks:
             quote: 'you will receive 12 months of complimentary DashPass'
           - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless
             quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-british-airways
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/british-airways
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/british-airways
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/british-airways
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-aer-lingus
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-iberia
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/iberia
+            quote: 'you must use your eligible Chase card for payment at checkout'
+      - card: chase-marriott-bonvoy-bountiful
+        activate_by: 2027-12-31
+        months: 12
+        note: After the 12 months, DoorDash charges its monthly DashPass rate until you cancel.
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+            quote: 'activated for the first time with your eligible Chase card between 02/01/2025 and 12/31/2027'
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+            quote: 'you will receive 12 months of complimentary DashPass'
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+            quote: 'you must use your eligible Chase card for payment at checkout'
       - card: chase-southwest-plus
         activate_by: 2027-12-31
         months: 12
@@ -578,6 +622,28 @@ card_perks:
         evidence:
           - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless
             quote: 'automatic Silver Elite Status, and 15 Elite Night Credits'
+  - card: chase-marriott-bonvoy-bountiful
+    perks:
+      - kind: elite-status
+        order: 1
+        with: Gold Elite
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful
+            quote: 'You will automatically receive Gold Elite Status each calendar year as a cardmember.'
+  - card: chase-british-airways
+    perks:
+      - kind: special
+        order: 1
+        label: Award flight fee credits
+        evidence:
+          - url: https://creditcards.chase.com/travel-credit-cards/avios/british-airways
+            quote: 'when you book a Reward Flight travelling on British Airways and pay taxes, fees and carrier charges'
+  - card: chase-aer-lingus
+    perks: []
+  - card: chase-iberia
+    perks: []
+  - card: chase-ink-business-premier
+    perks: []
   - card: chase-southwest-plus
     perks:
       - kind: checked-bag
@@ -1001,6 +1067,13 @@ card_perks:
         evidence:
           - url: https://www.americanexpress.com/us/credit-cards/card/gold-card/
             quote: 'eligible for a complimentary upgrade to Hertz Five Star status'
+  - card: amex-green
+    perks:
+      - kind: transfer-partners
+        order: 1
+        evidence:
+          - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
+            quote: 'You may be able to transfer points to partner loyalty programs.'
   - card: amex-blue-cash-preferred
     perks: []
   - card: amex-business-gold
@@ -1868,10 +1941,20 @@ brands:
   - merchant: air-canada
     kind: airline
     cards: [chase-aeroplan]
+  - merchant: british-airways
+    kind: airline
+    cards: [chase-british-airways]
+  - merchant: aer-lingus
+    kind: airline
+    cards: [chase-aer-lingus]
+  - merchant: iberia-airlines
+    kind: airline
+    cards: [chase-iberia]
   - merchant: marriott
     kind: hotel
     cards:
       - chase-marriott-bonvoy-boundless
+      - chase-marriott-bonvoy-bountiful
       - amex-marriott-bonvoy-bevy
       - amex-marriott-bonvoy-brilliant
       - amex-marriott-bonvoy-business
@@ -2881,6 +2964,12 @@ purchase_words:
             quote: 'Cash advances and cash equivalents, including Gift Cards'
           - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
             quote: 'Eligible purchases do NOT include:'
+      - card: amex-green
+        evidence:
+          - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
+            quote: 'Cash advances and cash equivalents, including Gift Cards'
+          - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
+            quote: 'Eligible purchases do NOT include:'
       - card: amex-platinum
         evidence:
           - url: https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf
@@ -3111,6 +3200,11 @@ purchase_words:
         evidence:
           - url: https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited
             quote: 'Purchase of gift cards, car rentals, vehicle service centers, miscellaneous fees, and other Lyft products and services are excluded'
+      - card: chase-ink-business-premier
+        rule: lyft
+        evidence:
+          - url: https://creditcards.chase.com/business-credit-cards/ink/premier
+            quote: 'Purchase of gift cards, car rentals, vehicle service centers, miscellaneous fees and other Lyft products and services are excluded'
       - card: chase-ink-business-unlimited
         rule: lyft
         evidence:
@@ -3575,3 +3669,225 @@ purchase_words:
 local_currency:
   url: https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion
   quote: 'pay in your home currency, which includes exchange rate and additional fees'
+
+# What people call a card besides its own name, so a search finds it
+# (src/engine/other-names.ts). A card's brand and points program are worked
+# out from brands, brand_only and the card file, so they aren't repeated here.
+# `former`: a name it had, from its issuer's or program's own page. `of`: a
+# store it's the card for that nothing else here says. `also`: a common short
+# form. `shown`: the one name lists may show beside its own, only when its own
+# doesn't say what people call it.
+card_names:
+  cards:
+    - id: amex-blue-business-cash
+      also: [BBC]
+    - id: amex-blue-business-plus
+      also: [BBP]
+    - id: amex-blue-cash-everyday
+      also: [BCE]
+    - id: amex-blue-cash-preferred
+      also: [BCP]
+    - id: amex-business-gold
+      also: [Amex Biz Gold]
+    - id: amex-business-platinum
+      also: [Amex Biz Platinum]
+    - id: amex-hilton-honors-surpass
+      former:
+        - name: Hilton Honors Ascend
+          evidence:
+            - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-surpass-credit-card/25330-10-0#offer-terms
+              quote: 'have or have had this Card, the Hilton Honors Amex Ascend Card or previous versions of these Cards'
+    - id: amex-marriott-bonvoy-brilliant
+      former:
+        - name: SPG
+          evidence:
+            - url: https://news.marriott.com/news/2019/01/16/marriott-international-announces-marriott-bonvoy-the-new-brand-name-of-its-loyalty-program
+              quote: 'replacing the current loyalty brands – Marriott Rewards, The Ritz-Carlton Rewards and Starwood Preferred Guest (SPG)'
+        - name: Starwood Preferred Guest Luxury Card
+          evidence:
+            - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-brilliant-card/25330-10-0#offer-terms
+              quote: 'this Card or the Starwood Preferred Guest® American Express Luxury Card or previous versions of these Cards'
+    - id: amex-marriott-bonvoy-business
+      former:
+        - name: SPG
+          evidence:
+            - url: https://news.marriott.com/news/2019/01/16/marriott-international-announces-marriott-bonvoy-the-new-brand-name-of-its-loyalty-program
+              quote: 'replacing the current loyalty brands – Marriott Rewards, The Ritz-Carlton Rewards and Starwood Preferred Guest (SPG)'
+        - name: Starwood Preferred Guest Business Credit Card
+          evidence:
+            - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/marriott-bonvoy-business-american-express-card/45094-9-0#offer-terms
+              quote: 'this Card or the Starwood Preferred Guest® Business Credit Card from American Express or previous versions of these Cards'
+    - id: bank-of-america-atmos-rewards-ascent
+      shown: Alaska Airlines
+      former:
+        - name: Alaska Airlines Visa
+          evidence:
+            - url: https://news.alaskaair.com/loyalty/alaska-airlines-and-bank-of-america-present-a-new-premium-credit-card/
+              quote: 'The Alaska Airlines Visa Signature® card transforms into the Atmos Rewards Ascent Visa Signature® card.'
+      of: [hawaiian-airlines]
+    - id: bank-of-america-atmos-rewards-business
+      shown: Alaska Airlines
+      former:
+        - name: Alaska Airlines Visa Business
+          evidence:
+            - url: https://news.alaskaair.com/loyalty/introducing-atmos-rewards/
+              quote: 'Alaska Airlines Visa® Business card are being rebranded to Atmos Rewards Ascent Visa Signature® card and Atmos Rewards Visa® Business'
+      of: [hawaiian-airlines]
+    - id: bank-of-america-atmos-rewards-summit
+      shown: Alaska Airlines
+      of: [alaska-airlines, hawaiian-airlines]
+    - id: bank-of-america-norwegian-cruise-line
+      also: [NCL]
+    - id: bank-of-america-royal-one
+      shown: Royal Caribbean
+      former:
+        - name: Royal Caribbean Visa
+          evidence:
+            - url: https://www.royalcaribbean.com/faq/questions/royal-caribbean-visa-upgrade
+              quote: 'Your Royal Caribbean® Visa® card account is being upgraded to the new Royal ONE™ Visa Signature® credit card.'
+    - id: bank-of-america-royal-one-plus
+      shown: Royal Caribbean
+    - id: barclays-carnival-rewards-mastercard
+      former:
+        - name: Carnival World Mastercard
+          evidence:
+            - url: https://cards.barclaycardus.com/banking/cards/faqs/carnival-faqs/
+              quote: 'In September 2026, the Carnival Mastercard® became the new Carnival Rewards™ Mastercard®'
+              # The old card's column in the page's comparison.
+            - url: https://cards.barclaycardus.com/banking/cards/faqs/carnival-faqs/
+              quote: 'Carnival® World Mastercard® 2X Fun Points on Carnival'
+    - id: barclays-gap-encore-credit-card
+      former:
+        - name: Gap Good Rewards Credit Card
+          evidence:
+            - url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+              quote: 'If you already have a Gap Good Rewards Credit Card, nothing changes.'
+    - id: barclays-gap-encore-mastercard
+      former:
+        - name: Gap Good Rewards Credit Card
+          evidence:
+            - url: https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006
+              quote: 'If you already have a Gap Good Rewards Credit Card, nothing changes.'
+    - id: barclays-princess-rewards-visa
+      of: [princess-cruises]
+    - id: capital-one-venture-x
+      also: [C1VX, VX]
+    - id: chase-british-airways
+      also: [BA]
+    - id: chase-freedom-flex
+      also: [CFF]
+    - id: chase-freedom-unlimited
+      also: [CFU]
+    - id: chase-ink-business-cash
+      also: [CIC]
+    - id: chase-ink-business-preferred
+      also: [CIP, CIBP]
+    - id: chase-ink-business-unlimited
+      also: [CIU]
+    - id: chase-prime-visa
+      shown: Amazon
+      former:
+        - name: Amazon Prime Rewards Visa
+          evidence:
+            - url: https://media.chase.com/news/chase-and-amazon-announce-new-benefits-features-amazon-visa-card-portfolio
+              quote: 'Prime Visa (Formerly the Amazon Prime Rewards Visa Signature Card)'
+      of: [amazon]
+    - id: chase-sapphire-preferred
+      also: [CSP]
+    - id: chase-sapphire-reserve
+      also: [CSR]
+    # Citi's benefit sheets for the Barclays accounts it took over in 2026,
+    # each a picture with no text in it.
+    - id: citi-aadvantage-business
+      shown: American Airlines
+      former:
+        - name: Barclays AAdvantage Aviator Business
+          picture:
+            source_url: https://citicards.citi.com/hc/dwk-pdfs/Business-Benefits-Overview.pdf
+            read: 2026-12-24
+            text: 'former AAdvantage® Aviator® World Elite Business Mastercard® cardmembers; Barclays Converted Accounts'
+    - id: citi-aadvantage-executive
+      shown: American Airlines
+    - id: citi-aadvantage-globe
+      shown: American Airlines
+      former:
+        - name: Barclays AAdvantage Aviator Silver
+          picture:
+            source_url: https://citicards.citi.com/hc/dwk-pdfs/Globe-Benefits-Overview.pdf
+            read: 2026-12-24
+            text: 'former AAdvantage® Aviator® Silver World Elite Mastercard® cardmembers; Barclays Converted Accounts'
+    - id: citi-aadvantage-platinum-select
+      shown: American Airlines
+      former:
+        - name: Barclays AAdvantage Aviator Red
+          picture:
+            source_url: https://citicards.citi.com/hc/dwk-pdfs/Platinum-Benefits-Overview.pdf
+            read: 2026-12-24
+            text: 'former AAdvantage® Aviator® Red World Elite Mastercard® cardmembers; Barclays Converted Accounts'
+    - id: citi-custom-cash
+      also: [CCC]
+    - id: citi-double-cash
+      also: [CDC]
+    - id: citi-strata
+      former:
+        - name: Citi Rewards+
+          evidence:
+            - url: https://www.citigroup.com/global/news/press-release/2025/citi-launches-citi-strata-elite-credit-card
+              quote: 'the Citi Strata Card—a rich enhancement of the former Citi Rewards+® Card'
+    - id: mylowes-rewards-credit-card
+      former:
+        - name: Lowe's Advantage Card
+          evidence:
+            - url: https://corporate.lowes.com/newsroom/press-releases/lowes-launches-mylowes-rewards-loyalty-program-aimed-helping-diyers-get-more-value-when-they-choose-lowes-their-home-improvement-needs-01-10-24
+              quote: "Current Lowe's Advantage Credit Card holders will automatically transition to the MyLowe's Rewards Credit Card in March"
+    - id: onepay-cashrewards-mastercard
+      shown: Walmart
+      of: [walmart]
+    - id: td-bank-target-circle-card
+      shown: RedCard
+      former:
+        - name: Target RedCard
+          evidence:
+            - url: https://www.target.com/help/articles/target-circle/about-target-circle-card
+              quote: 'Target RedCard™ has changed its name to Target Circle™ Card!'
+    - id: tjx-rewards-credit-card
+      shown: T.J. Maxx
+    - id: tjx-rewards-platinum-mastercard
+      shown: T.J. Maxx
+    - id: usbank-amazon-business
+      former:
+        - name: Amazon Business American Express
+          evidence:
+            - url: https://www.usbank.com/splash/amazon-business/card-transition.html
+              quote: 'Amazon Business Prime and Amazon Business cards from American Express will transition to a new card issued by U.S. Bank'
+    - id: usbank-amazon-prime-business
+      shown: Amazon
+      former:
+        - name: Amazon Business Prime American Express
+          evidence:
+            - url: https://www.usbank.com/splash/amazon-business/card-transition.html
+              quote: 'Amazon Business Prime and Amazon Business cards from American Express will transition to a new card issued by U.S. Bank'
+      of: [amazon]
+  programs:
+    - currency: atmos-points
+      former:
+        - name: Mileage Plan
+          evidence:
+            - url: https://news.alaskaair.com/loyalty/introducing-atmos-rewards/
+              quote: 'Mileage Plan members are now Atmos Rewards members.'
+        - name: HawaiianMiles
+          evidence:
+            - url: https://news.alaskaair.com/loyalty/introducing-atmos-rewards/
+              quote: 'HawaiianMiles members and all their miles will automatically transition into Atmos Rewards on Oct. 1.'
+    - currency: carnival-rewards-points
+      former:
+        - name: Fun Points
+          evidence:
+            - url: https://cards.barclaycardus.com/banking/cards/faqs/carnival-faqs/
+              quote: 'the balance of your Fun Points will become Carnival Rewards Points'
+    - currency: marriott-bonvoy
+      former:
+        - name: Marriott Rewards
+          evidence:
+            - url: https://news.marriott.com/news/2019/01/16/marriott-international-announces-marriott-bonvoy-the-new-brand-name-of-its-loyalty-program
+              quote: 'replacing the current loyalty brands – Marriott Rewards, The Ritz-Carlton Rewards and Starwood Preferred Guest (SPG)'

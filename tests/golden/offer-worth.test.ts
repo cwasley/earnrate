@@ -446,8 +446,14 @@ describe('#67 is this card worth it for me', () => {
   goldenTest(
     "#67m a card the bank won't open beside one you hold is apart, but not one that only loses its bonus",
     () => {
-      const card = (id: string, note: string, repeat?: object) =>
+      const card = (
+        id: string,
+        note: string,
+        repeat?: object,
+        issuer = 'capital-one',
+      ) =>
         made(id, {
+          issuer,
           base_rate: 2,
           welcome_offer: {
             dollars: 900,
@@ -467,11 +473,18 @@ describe('#67 is this card worth it for me', () => {
           may: true,
         }),
         card('no-offer', 'Cardmembers are not eligible for this offer.'),
+        card(
+          'other-bank',
+          'This credit card is not available to you if',
+          { after_months: 24, from: 'bonus' },
+          'test',
+        ),
       ])
       const r = next(quicksilver, '500-to-1000', FILTERS, from)
       expect(r.keep).toMatchObject([
         { cardId: 'no-bonus', bonusLine: UNLIKELY, plan: { twoYears: 90 } },
         { cardId: 'no-offer', bonusLine: UNLIKELY, refused: null },
+        { cardId: 'other-bank', bonusLine: UNLIKELY, refused: null },
       ])
       expect(r.unlikely).toMatchObject([
         {

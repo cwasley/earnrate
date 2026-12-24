@@ -51,7 +51,23 @@ export function weeklySources(raw: Catalog): {
       ),
     })
   const local = catalog.perks?.local_currency
-  if (local) fromQuotes('perks', [{ ...local, rule: 'local-currency' }])
+  const names = catalog.perks?.card_names
+  fromQuotes('perks', [
+    ...(local ? [{ ...local, rule: 'local-currency' }] : []),
+    ...[
+      ...(names?.cards ?? []).map((c) => ({ of: c.id, former: c.former })),
+      ...(names?.programs ?? []).map((p) => ({
+        of: p.currency,
+        former: p.former,
+      })),
+    ].flatMap(({ of, former = [] }) =>
+      former.flatMap((f) =>
+        'evidence' in f
+          ? f.evidence.map((e) => ({ ...e, rule: `former.${of}` }))
+          : [],
+      ),
+    ),
+  ])
   return { catalog, others }
 }
 

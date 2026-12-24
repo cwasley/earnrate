@@ -1,9 +1,9 @@
 // Which card to get next, as Claude, ChatGPT and the command line answer it:
 // Next card's groups (worthOffers), or, for cards the person named, each
 // one's own answer (cardWorthView) from the same runs. Node-free.
-import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet } from '../schema/wallet.ts'
+import { closedText } from './closed.ts'
 import { placedAmong } from './memberships.ts'
 import { signedDollars } from './next-card-text.ts'
 import {
@@ -30,7 +30,6 @@ import {
 } from './offers.ts'
 import type { MembersOnly } from './simulate.ts'
 import type { SpendingAmounts, SpendingSummary } from './spending-range.ts'
-import { shortDate } from './text.ts'
 
 // A card named to compare, with an answer or not.
 export type NamedCard = {
@@ -41,11 +40,6 @@ export type NamedCard = {
   // Why there's no answer; null with one, and for a card held.
   why: string | null
 }
-
-const closedText = (catalog: Catalog, card: Card) =>
-  card.applications_closed === undefined
-    ? null
-    : `${catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer} stopped taking applications for it on ${shortDate(card.applications_closed)}.`
 
 export type OfferAnswer = {
   spending: SpendingSummary
@@ -121,6 +115,7 @@ export function offerAnswer(
   const answered = filters.only?.map((cardId) => {
     const card = catalog.cards.find((c) => c.id === cardId)
     const held = heldIds.has(cardId)
+    const closed = card && !held ? closedText(catalog, card) : null
     const basis = cardWorthBasis(
       catalog,
       wallet,
@@ -133,7 +128,7 @@ export function offerAnswer(
       cardId,
       cardName: card?.name ?? cardId,
       held,
-      closed: card && !held ? closedText(catalog, card) : null,
+      closed: closed === null ? null : `${closed}.`,
       answer: basis === null ? null : { basis, view: cardWorthView(basis) },
     }
   })
