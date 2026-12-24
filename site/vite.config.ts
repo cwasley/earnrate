@@ -15,6 +15,7 @@ import {
   PAGES_CSS_LINK,
   siteFooter,
 } from '../scripts/pages/site.ts'
+import { homeScreenScript } from './home-screen.ts'
 import { RATE_FRAME } from './rate/frame.ts'
 
 const CATALOG = 'virtual:catalog'
@@ -55,6 +56,14 @@ export function landingPage(): Plugin {
         .replace('<!--earnrate:header-->', PAGE_HEADER)
         .replace('<!--earnrate:rate-frame-->', RATE_FRAME)
         .replace(PAGES_CSS_LINK, PAGES_CSS)
+        .replace(
+          '<!--earnrate:home-screen-->',
+          homeScreenScript({ storage: true }),
+        )
+        .replace(
+          '<!--earnrate:home-screen-no-storage-->',
+          homeScreenScript({ storage: false }),
+        )
       if (!FILLED.some((f) => ctx.filename.endsWith(f))) return html
       const [catalog, sample, releases, version] = await Promise.all([
         loadCatalog(),

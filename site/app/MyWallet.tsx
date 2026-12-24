@@ -925,7 +925,7 @@ function InstallHint() {
   if (hidden) return null
   const how = /iPhone|iPad|iPod/.test(navigator.userAgent)
     ? 'tap Share, then Add to Home Screen'
-    : "open your browser's menu and tap Add to Home screen"
+    : "open your browser's menu and tap Add to Home Screen"
   return (
     <p class="callout install-hint">
       <span>

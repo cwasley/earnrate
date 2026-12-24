@@ -1986,6 +1986,39 @@ header > .lede {
   }
 }
 
+/* Add to Home Screen in place of the iPhone app, on Android
+   (site/home-screen.ts). */
+html:not([data-android='add']) [data-add-home],
+html:not([data-android]) [data-android-only],
+html[data-android] [data-iphone-offer] {
+  display: none;
+}
+html[data-android='add'] [data-add-home] {
+  display: inline-block;
+}
+button[data-add-home] {
+  font-family: inherit;
+  cursor: pointer;
+}
+button.header-cta {
+  background: none;
+}
+button.button[data-add-home] {
+  border: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+header > [data-add-how] {
+  flex-basis: 100%;
+  margin: 0;
+}
+/* The statement check's policy allows no manifest, so there's nothing to add
+   from it; its script runs after the first paint, so the space stays. */
+html[data-android='none'] .header-cta[data-iphone-offer] {
+  display: inline;
+  visibility: hidden;
+}
+
 /* The welcome-offer pages' picker: taps for an amount and months, then the
    offers that spending unlocks, one line each. */
 .picker .pick-label {
