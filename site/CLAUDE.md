@@ -22,7 +22,7 @@ The root `CLAUDE.md`'s hard rules apply here too. The static pages built by `scr
 
 ## Pills under a card's name
 
-- Next card's rows, a card's page and the add-a-card search show `cardPills` (`src/engine/card-pills.ts`): what the card earns, in one of five colors (gray for nothing), then its fee and what its name leaves out, in gray. The colors and shape are `site/app/pills.css` alone, used by the app (`CardPills.tsx`) and written into each card page (`scripts/pages/card-pills.ts`). They're text: no hover, border, pointer or link, and filters never take their colors. Not in store answers, My wallet's stack or cheat sheets (Collin, 2026-12-24). A row whose figure would wrap them puts it under the name (`figure-stack.ts`).
+- Next card's rows, a card's page and the add-a-card search show `cardPills` (`src/engine/card-pills.ts`): what the card earns, in one of five colors (gray for nothing), then its fee and what its name leaves out, in gray. The colors and shape are `site/app/pills.css` alone, used by the app (`CardPills.tsx`) and written into each card page (`scripts/pages/card-pills.ts`). They're text: no hover, border, pointer or link, and filters never take their colors. Not in store answers, My wallet's stack or cheat sheets (Collin, 2026-12-24). In Next card they go under the name and the amount beside it; only a row whose name would take more than three lines there puts the amount under the name (`figure-stack.ts`).
 
 ## What the iPhone app reads
 

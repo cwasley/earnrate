@@ -147,6 +147,30 @@ describe('Next card', () => {
     expect(await focused()).toBe('$500 to $1,000')
     expect(await page.evaluate(`localStorage.getItem('${SPENDING}')`)).toBe(OWN)
   })
+
+  test.each([320, 390])(
+    "a row's amount sits beside the card's name, over its pills, at %i px",
+    async (width) => {
+      await open('/#spending', { [RANGE]: '"1000-to-2000"' }, width)
+      const row = page.locator('.new-card .result-top.result-toggle').first()
+      await row.waitFor()
+      const box = async (part: string) => {
+        const found = await row.locator(part).boundingBox()
+        if (!found) throw new Error(`no ${part}`)
+        return { ...found, bottom: found.y + found.height }
+      }
+      const [name, amount, pills] = [
+        await box('.result-name'),
+        await box('.rate'),
+        await box('.card-pills'),
+      ]
+      expect(amount.y).toBeLessThan(name.bottom)
+      expect(amount.x).toBeGreaterThanOrEqual(name.x + name.width)
+      expect(pills.y).toBeGreaterThanOrEqual(
+        Math.max(name.bottom, amount.bottom),
+      )
+    },
+  )
 })
 
 describe('/rate#fee= for a card not held', () => {

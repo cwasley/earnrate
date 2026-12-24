@@ -187,6 +187,22 @@ const VIEWS: { view: View; label: string }[] = [
   { view: 'yearly', label: 'Every year' },
 ]
 
+// Under a row's name and amount: its pills and, in gray, `line`.
+function RowFacts({
+  cardId,
+  line,
+}: {
+  cardId: string
+  line?: string | undefined
+}) {
+  return (
+    <span class="result-facts">
+      <CardPills id={cardId} />
+      {line === undefined ? null : <span class="muted">{line}</span>}
+    </span>
+  )
+}
+
 // Why a bonus isn't counted always shows. How long one takes gives way to
 // the line about its fee.
 const offerLines = (o: WorthOffer): string[] =>
@@ -234,8 +250,8 @@ function OfferRow({
         <CardArt id={o.cardId} />
         <span class="result-name">
           <strong>{shortName(o.cardId)}</strong>
-          <CardPills id={o.cardId} />
         </span>
+        <RowFacts cardId={o.cardId} />
         <span class="rate" data-cost={costMark(o.plan.twoYears)}>
           {signedDollars(o.plan.twoYears)}
           <small>{TWO_YEARS_PER}</small>
@@ -331,11 +347,11 @@ function FocusCard({
           <CardArt id={cardId} />
           <span class="result-name">
             <strong>{shortName(cardId)}</strong>
-            <CardPills id={cardId} />
-            <span class="muted">
-              {view === null ? 'Annual fee not on file' : view.title}
-            </span>
           </span>
+          <RowFacts
+            cardId={cardId}
+            line={view === null ? 'Annual fee not on file' : view.title}
+          />
           {view === null || view.amount === null ? null : (
             <span class="rate">
               {view.amount}
@@ -402,8 +418,8 @@ function Yearly({
         <CardArt id={a.cardId} />
         <span class="result-name">
           <strong>{shortName(a.cardId)}</strong>
-          <CardPills id={a.cardId} />
         </span>
+        <RowFacts cardId={a.cardId} />
         <span class="rate" data-cost={costMark(a.gain)}>
           {signedDollars(a.gain)}
           <small>/yr</small>
