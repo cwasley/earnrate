@@ -4,6 +4,7 @@
 import {
   cardIssuerPhrases,
   cardSearchWords,
+  plainNameWords,
   searchWords,
 } from '../../src/engine/card-search.ts'
 import type { Card } from '../../src/schema/card.ts'
@@ -44,19 +45,29 @@ export const cardSearchText = (
 ): string => esc(cardSearchWords(catalog, card, shortName).join(' '))
 
 // The issuer phrases that name a card's row (`cardIssuerPhrases`), as its
-// `data-by` attribute.
+// `data-by` attribute, and the words `data-q` lacks of its other names, and of
+// its own without marks ("kohls"), as `data-also`, which the script reads only
+// when no row has what was typed.
 export const cardIssuerAttr = (
   catalog: Catalog,
   card: Card,
   shortName: (id: string) => string,
-): string =>
-  ` data-by="${esc(cardIssuerPhrases(catalog, card, shortName).join('|'))}"`
+): string => {
+  const q = cardSearchWords(catalog, card, shortName).join(' ')
+  const also = plainNameWords(catalog, card)
+    .filter((w) => !q.includes(w))
+    .join(' ')
+  return ` data-by="${esc(cardIssuerPhrases(catalog, card, shortName).join('|'))}"${also === '' ? '' : ` data-also="${esc(also)}"`}`
+}
 
 // Shows the rows ([data-q]) holding every word typed and the groups
 // ([data-section]) with one. Once an issuer phrase from any row's [data-by]
-// is typed in full, a row with [data-by] must list it too. It runs only in the page: nothing typed is sent
-// or saved. Closing a category whose name was stuck to the top scrolls back
-// to it, so the visitor isn't left far down the page.
+// is typed in full, a row with [data-by] must list it too. On a list of cards,
+// words that match no row are read again without filler ("card"), then in the
+// cards' other names ([data-also]), as `cardMatchesTyped` does. It runs only
+// in the page: nothing typed is sent or saved. Closing a category whose name
+// was stuck to the top scrolls back to it, so the visitor isn't left far down
+// the page.
 export const FILTER_SCRIPT = `(() => {
   const input = document.getElementById('filter')
   const noFx = document.getElementById('filter-no-fx')
@@ -66,6 +77,7 @@ export const FILTER_SCRIPT = `(() => {
   const list = document.querySelector('[data-filtered]')
   const all = list.parentElement.closest('details')
   const sections = [...list.querySelectorAll('[data-section]')]
+  const rows = sections.flatMap((s) => [...s.querySelectorAll('[data-q]')])
   let wasOpen = null
   wrap.hidden = false
   new ResizeObserver(() => {
@@ -87,6 +99,17 @@ export const FILTER_SCRIPT = `(() => {
     const words = q.split(/\\s+/).filter((w) => w !== '')
     const spaced = asWords(typed)
     const asked = phrases.filter((p) => spaced.includes(' ' + p + ' '))
+    const filler = /^(cards?|credit|the)$/
+    const plain = words.filter((w) => !filler.test(w))
+    const said = q.replace(/[.'\u2019]/g, '').replace(/\\+/g, ' plus ').split(/[^a-z0-9-]+/).filter((w) => w !== '' && !filler.test(w))
+    const byIssuer = (el, also) => asked.length === 0 || el.dataset.by === undefined || asked.some((p) => el.dataset.by.split('|').includes(p) || also.includes(' ' + p + ' '))
+    const own = (list) => (el) => list.every((w) => el.dataset.q.includes(w)) && byIssuer(el, '')
+    const other = (el) => {
+      const also = ' ' + (el.dataset.also || '') + ' '
+      return said.length > 0 && said.every((w) => el.dataset.q.includes(w) || also.includes(' ' + w)) && byIssuer(el, also)
+    }
+    const cards = rows.some((el) => el.dataset.by !== undefined)
+    const matches = !cards || rows.some(own(words)) ? own(words) : plain.length > 0 && rows.some(own(plain)) ? own(plain) : other
     const onlyNoFx = noFx !== null && noFx.checked
     const narrowed = q !== '' || onlyNoFx
     if (all) {
@@ -104,8 +127,7 @@ export const FILTER_SCRIPT = `(() => {
       let stores = 0
       for (const el of s.querySelectorAll('[data-q]')) {
         const hit =
-          words.every((w) => el.dataset.q.includes(w)) &&
-          (asked.length === 0 || el.dataset.by === undefined || asked.some((p) => el.dataset.by.split('|').includes(p))) &&
+          matches(el) &&
           (!onlyNoFx || el.dataset.noFx !== undefined)
         el.hidden = !hit
         if (hit) shown++

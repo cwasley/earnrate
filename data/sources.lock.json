@@ -309,7 +309,7 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-surpass-credit-card/25330-10-0": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-24",
       "lines": [
         "0232396b0a8716b1",
         "4db3311144b50bb6",
@@ -376,7 +376,7 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-brilliant-card/25330-10-0": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-24",
       "lines": [
         "0232396b0a8716b1",
         "4db3311144b50bb6",
@@ -394,7 +394,7 @@
       ]
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/marriott-bonvoy-business-american-express-card/45094-9-0": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-24",
       "lines": [
         "3913041596a193d5",
         "4db3311144b50bb6",
@@ -2580,21 +2580,21 @@
       ]
     },
     "https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006": {
-      "checked": "2026-12-15",
+      "checked": "2026-12-24",
       "lines": [
         "05752506d1fdce1b",
         "240edac3736e7495",
+        "35dd1abdcc86e5d4",
         "4e6f1fc3eba81aa1",
         "507b5233b50bfabe",
         "51ed06477cb18859",
         "52a42d0f87b49169",
+        "8c71f063984d6756",
         "94b04b9826bee5a6",
         "9c4ba71e91884e0f",
         "a529fc63a1c5bb82",
         "c03a832e162ebfc7",
-        "caddd5914ea5ab77",
         "d0bc95473d4e8459",
-        "d8cad45e01ac8b81",
         "e3b4a61ab21f1c5e"
       ]
     },
@@ -2851,7 +2851,7 @@
       ]
     },
     "https://www.usbank.com/splash/amazon-business/card-transition.html": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-24",
       "lines": [
         "56b2c68540d9aff0",
         "9aa013cebf9efcc2",
@@ -3483,6 +3483,96 @@
     },
     "https://www.wellsfargo.com/credit-cards/autograph-visa/guide-to-benefits/": {
       "checked": "2026-12-22",
+      "lines": []
+    },
+    "https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion": {
+      "checked": "2026-12-24",
+      "lines": []
+    },
+    "https://news.marriott.com/news/2019/01/16/marriott-international-announces-marriott-bonvoy-the-new-brand-name-of-its-loyalty-program": {
+      "checked": "2026-12-24",
+      "lines": []
+    },
+    "https://news.alaskaair.com/loyalty/alaska-airlines-and-bank-of-america-present-a-new-premium-credit-card/": {
+      "checked": "2026-12-24",
+      "lines": [
+        "209915f181bfa7d6",
+        "760c517416e1abd1",
+        "c274201af55cd269",
+        "d059252e153cc6c1",
+        "dcdd9279ae4fa0a5",
+        "dd3861a75b6f5b36"
+      ]
+    },
+    "https://news.alaskaair.com/loyalty/introducing-atmos-rewards/": {
+      "checked": "2026-12-24",
+      "lines": [
+        "599673a4a67df683",
+        "6210bac548609eb2",
+        "8c14ccb6d68ba748"
+      ]
+    },
+    "https://www.royalcaribbean.com/faq/questions/royal-caribbean-visa-upgrade": {
+      "checked": "2026-12-24",
+      "lines": []
+    },
+    "https://cards.barclaycardus.com/banking/cards/faqs/carnival-faqs/": {
+      "checked": "2026-12-24",
+      "lines": [
+        "09b9266f9da65ec3",
+        "4922659565f1c542",
+        "cba59a3bea5391ce",
+        "d5a2969515f8c6cb"
+      ]
+    },
+    "https://media.chase.com/news/chase-and-amazon-announce-new-benefits-features-amazon-visa-card-portfolio": {
+      "checked": "2026-12-24",
+      "lines": [
+        "00e9c2cf196e2eaf",
+        "241433ca4ae29149",
+        "3f2a586e3ccd063c",
+        "449bfabf5a581cf7",
+        "46d65b26eeb6251d",
+        "51a4d8ca037d89de",
+        "6e7790c38aa5796a",
+        "9a6fc013fe715fea",
+        "9b2b8c7524af6dc8",
+        "9cfabd2df9438371",
+        "af11ed9ff5e0dfc8",
+        "d4d44d5b77383061",
+        "e8176a60c934ddd8"
+      ]
+    },
+    "https://www.citigroup.com/global/news/press-release/2025/citi-launches-citi-strata-elite-credit-card": {
+      "checked": "2026-12-24",
+      "lines": [
+        "09df790b33ff09f0",
+        "35b9b94ea8ccebbf",
+        "3b761d6e62c6b637",
+        "3cd89abfe408d624",
+        "43d6bebcdde60166",
+        "4aebf50d1abd755b",
+        "68d05ade1df60819",
+        "7d1d08ec8f2af540",
+        "aca962191d40f335",
+        "ae780ab388a4f19f",
+        "b90630ea1cae1583",
+        "dfb1504676fcbf48"
+      ]
+    },
+    "https://corporate.lowes.com/newsroom/press-releases/lowes-launches-mylowes-rewards-loyalty-program-aimed-helping-diyers-get-more-value-when-they-choose-lowes-their-home-improvement-needs-01-10-24": {
+      "checked": "2026-12-24",
+      "lines": [
+        "02a6b28b3aa31cd8",
+        "36b909aac141cb53",
+        "4f70b677ff0b86c2",
+        "5a5e0ec4d1e9b159",
+        "607704f81eecfbaa",
+        "f06f0b0c02dfb1cf"
+      ]
+    },
+    "https://www.target.com/help/articles/target-circle/about-target-circle-card": {
+      "checked": "2026-12-24",
       "lines": []
     }
   }

@@ -2,10 +2,19 @@
 // list pages (/cards/, /bonus-rules) and in the iPhone app's Cards tab: a
 // card stays when every typed word is somewhere in its names or its
 // issuer's, and, once an issuer's name is typed in full, it's one that name
-// names (`cardMatchesTyped`). Node-free.
+// names (`cardMatchesTyped`). Its other names count only when no card's own
+// names match, so they never add to a search that already works. Node-free.
+import {
+  otherNames,
+  otherNameTyped,
+  ownNameTyped,
+  withoutFiller,
+} from './other-names.ts'
 import { NETWORK_NAMES } from './text.ts'
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+
+export { familiarName, plainNameWords } from './other-names.ts'
 
 // The names people search for a card by: its full name and the short name
 // earnrate uses (a store card's is its full name), plus the issuer's own
@@ -130,13 +139,11 @@ type SearchRow = {
 
 const rows = new WeakMap<Catalog, WeakMap<Card, SearchRow>>()
 
-// `matchesTyped` for a card, and only cards an issuer phrase typed names.
-export function cardMatchesTyped(
+function rowFor(
   catalog: Catalog,
   card: Card,
   shortName: (id: string) => string,
-  typed: string,
-): boolean {
+): SearchRow {
   let index = rows.get(catalog)
   if (!index) {
     index = new WeakMap()
@@ -151,10 +158,86 @@ export function cardMatchesTyped(
     }
     index.set(card, row)
   }
-  const { text, own } = row
+  return row
+}
+
+// `matchesTyped` for a card, and only cards an issuer phrase typed names.
+function ownNamesMatch(
+  catalog: Catalog,
+  card: Card,
+  shortName: (id: string) => string,
+  typed: string,
+): boolean {
+  const { text, own } = rowFor(catalog, card, shortName)
   if (!matchesText(text, typed)) return false
   const asked = typedIssuerPhrases(catalog, typed)
   return asked.length === 0 || asked.some((a) => own.includes(a.phrase.trim()))
+}
+
+// For a card whose own and other names cover what was typed (`covered`): an
+// issuer typed is the card's or in one of those names ("Barclays AAdvantage
+// Aviator Red", now Citi's).
+export function otherNamesMatch(
+  catalog: Catalog,
+  card: Card,
+  typed: string,
+  covered: boolean,
+): boolean {
+  if (!covered) return false
+  const by = issuerMatcher(card, [
+    card.id,
+    card.name,
+    ...otherNames(catalog, card).map((n) => n.name),
+  ])
+  return by(typedIssuerPhrases(catalog, typed)) !== null
+}
+
+type Step = 'own' | 'no-filler' | 'other'
+const steps = new WeakMap<
+  Catalog,
+  { typed: string; shortName: (id: string) => string; step: Step }
+>()
+
+// The first way of reading what was typed that finds any card at all.
+function stepFor(
+  catalog: Catalog,
+  shortName: (id: string) => string,
+  typed: string,
+): Step {
+  const last = steps.get(catalog)
+  if (last?.typed === typed && last.shortName === shortName) return last.step
+  const finds = (text: string) =>
+    catalog.cards.some((c) => ownNamesMatch(catalog, c, shortName, text))
+  const step = finds(typed)
+    ? 'own'
+    : finds(withoutFiller(typed))
+      ? 'no-filler'
+      : 'other'
+  steps.set(catalog, { typed, shortName, step })
+  return step
+}
+
+export function cardMatchesTyped(
+  catalog: Catalog,
+  card: Card,
+  shortName: (id: string) => string,
+  typed: string,
+): boolean {
+  const step = stepFor(catalog, shortName, typed)
+  return step === 'other'
+    ? otherNamesMatch(
+        catalog,
+        card,
+        typed,
+        ownNameTyped(catalog, card, typed) ||
+          otherNameTyped(catalog, card, typed)?.all === true,
+      )
+    : ownNamesMatch(
+        catalog,
+        card,
+        shortName,
+        step === 'own' ? typed : withoutFiller(typed),
+      )
 }
 
 // How closely one of a card's names fits what was typed, for putting the
@@ -172,6 +255,24 @@ export function typedCloseness(names: string[], typed: string): number {
       (name) =>
         words(name).filter((w) => !asked.some((a) => w.startsWith(a))).length,
     ),
+  )
+}
+
+// `typedCloseness` for a card, by its other names too when they're what the
+// search matched on.
+export function cardCloseness(
+  catalog: Catalog,
+  card: Card,
+  shortName: (id: string) => string,
+  typed: string,
+): number {
+  const { spoken, abbreviated } = cardNames(card, shortName)
+  const own = [...spoken, ...abbreviated, shortName(card.id)]
+  return typedCloseness(
+    stepFor(catalog, shortName, typed) === 'other'
+      ? [...own, ...otherNames(catalog, card).map((n) => n.name)]
+      : own,
+    typed,
   )
 }
 

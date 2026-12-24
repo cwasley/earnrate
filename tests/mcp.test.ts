@@ -387,6 +387,27 @@ describe('tools', () => {
     )
   })
 
+  test('search_cards says why an old name found a card', async () => {
+    const client = await connect(await walletCopy())
+    const found = await client.callTool({
+      name: 'search_cards',
+      arguments: { query: 'alaska card' },
+    })
+    expect(
+      (
+        found.structuredContent as { cards: { id: string; matched?: string }[] }
+      ).cards.map((c) => [c.id, c.matched]),
+    ).toEqual([
+      ['bank-of-america-atmos-rewards-ascent', 'formerly Alaska Airlines Visa'],
+      [
+        'bank-of-america-atmos-rewards-business',
+        'formerly Alaska Airlines Visa Business',
+      ],
+      ['bank-of-america-atmos-rewards-summit', 'for Alaska Airlines'],
+    ])
+    expect(text(found)).toContain('formerly Alaska Airlines Visa')
+  })
+
   test('best_card_for_purchase returns the decision and readable text', async () => {
     const client = await connect(await walletCopy())
     const result = await client.callTool({

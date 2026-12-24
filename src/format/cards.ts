@@ -29,7 +29,7 @@ import type { Catalog } from '../schema/catalog.ts'
 // cardDetails counts them in its rates.
 export function formatCardInfo(
   catalog: Catalog,
-  card: CardInfo,
+  card: CardInfo & { matched?: string },
   details: CardDetails | null = null,
   saved: { memberships: readonly string[]; today: string } | null = null,
 ): string {
@@ -139,7 +139,7 @@ export function formatCardInfo(
     ['yearly points', card.yearlyPoints.map((y) => y.id)],
   ])
   return [
-    `${card.name} (${card.id}): ${NETWORK_NAMES[card.network] ?? card.network}${fee}${card.held ? ' [in wallet]' : ''}`,
+    `${card.name} (${card.id})${card.matched === undefined ? '' : `, ${card.matched}`}: ${NETWORK_NAMES[card.network] ?? card.network}${fee}${card.held ? ' [in wallet]' : ''}`,
     ...[...needs, ...(ids === null ? [] : [ids])].map((n) => `    ${n}`),
   ].join('\n')
 }

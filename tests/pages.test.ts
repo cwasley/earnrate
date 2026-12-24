@@ -43,6 +43,9 @@ import { ROOT } from './helpers.ts'
 import { scan, unexplained, type Finding } from './no-minus-helpers.ts'
 import { PAGES_CSS_LINK } from '../scripts/pages/site.ts'
 import { FILTER_SCRIPT, filterScript } from '../scripts/pages/filter.ts'
+import { cardMatchesTyped } from '../src/engine/card-search.ts'
+import { otherNames } from '../src/engine/other-names.ts'
+import { cardText } from '../src/format/card-text.ts'
 import { landingPage } from '../site/vite.config.ts'
 import { APP_BANNER, APP_STORE_URL } from '../site/app-store.ts'
 import { siteFooter } from '../scripts/pages/site.ts'
@@ -672,7 +675,7 @@ describe('the built static pages', () => {
     expect(html).toContain('<input id="filter-no-fx" type="checkbox" />')
     const marked = [
       ...html.matchAll(
-        /<li data-q="[^"]*"(?: data-by="[^"]*")? data-no-fx><a href="\/cards\/([^"]+)"/g,
+        /<li data-q="[^"]*"(?: data-by="[^"]*")?(?: data-also="[^"]*")? data-no-fx><a href="\/cards\/([^"]+)"/g,
       ),
     ].map((m) => m[1])
     expect(marked.sort()).toEqual(
@@ -688,14 +691,15 @@ describe('the built static pages', () => {
     const html = readFileSync(path.join(out, 'cards/index.html'), 'utf8')
     const rows = [
       ...html.matchAll(
-        /<li data-q="([^"]*)"(?: data-by="([^"]*)")?[^>]*><a href="\/cards\/([^"]+)"/g,
+        /<li data-q="([^"]*)"(?: data-by="([^"]*)")?(?: data-also="([^"]*)")?[^>]*><a href="\/cards\/([^"]+)"/g,
       ),
     ].map((m) => ({
-      id: m[3] ?? '',
+      id: m[4] ?? '',
       hidden: false,
       dataset: {
         q: unescape(m[1] ?? ''),
         ...(m[2] === undefined ? {} : { by: unescape(m[2]) }),
+        ...(m[3] === undefined ? {} : { also: unescape(m[3]) }),
       },
     }))
     expect(rows).toHaveLength(catalog.cards.length)
@@ -707,7 +711,11 @@ describe('the built static pages', () => {
     }
     const box = () => ({ top: 0, bottom: 0 })
     const wrap = { hidden: true, offsetHeight: 0, getBoundingClientRect: box }
-    const none = { hidden: true, querySelector: () => null }
+    const none = {
+      hidden: true,
+      querySelector: () => null,
+      getBoundingClientRect: box,
+    }
     const section = {
       hidden: false,
       tagName: 'SECTION',
@@ -777,6 +785,29 @@ describe('the built static pages', () => {
       expect.arrayContaining(['capital-one', 'credit-one']),
     )
     expect(shown('')).toHaveLength(catalog.cards.length)
+    const { shortName } = cardText(catalog)
+    for (const typed of [
+      ...catalog.cards.flatMap((c) => [
+        c.id,
+        ...otherNames(catalog, c).map((n) => n.name),
+      ]),
+      'alaska card',
+      'chase amazon',
+      'barclays aadvantage',
+      'the prime visa card',
+      'sams club',
+      'kohls',
+      'citi rewards+',
+      'uber card',
+      'ritz carlton visa',
+      'card',
+    ])
+      expect(shown(typed).sort(), typed).toEqual(
+        catalog.cards
+          .filter((c) => cardMatchesTyped(catalog, c, shortName, typed))
+          .map((c) => c.id)
+          .sort(),
+      )
   })
 
   test('the card index and bonus rules find cards by name, short name and issuer', () => {

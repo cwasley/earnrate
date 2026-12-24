@@ -17,6 +17,7 @@ import {
 import { sameOffer, saysOutside } from '../engine/bonus.ts'
 import { idealHolding } from '../engine/explore.ts'
 import { NAMED_LISTS, namedKey, quoteNames } from '../engine/named.ts'
+import { otherNames } from '../engine/other-names.ts'
 import { isAnniversary } from '../engine/periods.ts'
 import type { Channel } from '../engine/types.ts'
 import { MONTH_NAMES, money } from '../engine/text.ts'
@@ -25,6 +26,7 @@ import {
   perkLabel,
   perkPrice,
   SPECIAL_PERKS_MAX,
+  type CardNames,
 } from '../schema/perks.ts'
 import { WALLET_VERSION, type Wallet } from '../schema/wallet.ts'
 
@@ -1110,6 +1112,7 @@ function perksProblems(
   problems.push(...feeBaselineProblems(catalog))
   problems.push(...tripCreditsProblems(catalog))
   problems.push(...cardPerksProblems(catalog, merchantIds))
+  problems.push(...cardNamesProblems(catalog, merchantIds))
   if (EVERY_FEE_CARD_HAS_PERKS) problems.push(...missingCardPerks(catalog))
   return problems
 }
@@ -1308,6 +1311,72 @@ const words = (text: string) =>
     .toLowerCase()
     .split(/[^\p{L}\p{N}+&']+/u)
     .filter(Boolean)
+
+// data/perks.yaml's card_names: each card, store and currency exists and is
+// listed once; a former name's quote holds each of its words; the name shown
+// is three words at most, all found by a search, and says something the
+// card's own names don't.
+function cardNamesProblems(
+  catalog: Catalog,
+  merchantIds: ReadonlySet<string>,
+): string[] {
+  const names = catalog.perks?.card_names
+  if (!names) return []
+  const problems: string[] = []
+  const words = (text: string) =>
+    text
+      .toLowerCase()
+      .replace(/[.'’®™℠]/g, '')
+      .split(/[^a-z0-9+]+/)
+      .filter((w) => w !== '')
+  const formerProblems = (
+    where: string,
+    former: CardNames['programs'][number]['former'],
+  ) => {
+    for (const f of former) {
+      if (!('evidence' in f)) continue
+      problems.push(...quoteLengthProblems(where, f.evidence))
+      const quoted = new Set(f.evidence.flatMap((e) => words(e.quote)))
+      if (!words(f.name).every((w) => quoted.has(w)))
+        problems.push(`${where}: no quote names '${f.name}'`)
+    }
+  }
+  for (const id of duplicates(names.cards.map((c) => c.id)))
+    problems.push(`perks card_names ${id}: listed twice`)
+  for (const entry of names.cards) {
+    const where = `perks card_names ${entry.id}`
+    const card = catalog.cards.find((c) => c.id === entry.id)
+    if (!card) {
+      problems.push(`${where}: not a card in the catalog`)
+      continue
+    }
+    formerProblems(where, entry.former ?? [])
+    for (const m of entry.of ?? [])
+      if (!merchantIds.has(m))
+        problems.push(`${where}: '${m}' is not a merchant`)
+    if (entry.shown === undefined) continue
+    const shown = words(entry.shown)
+    const own = new Set(words(`${card.name} ${card.short_name ?? ''}`))
+    const found = new Set(
+      otherNames(catalog, card).flatMap((n) => words(n.name)),
+    )
+    if (shown.length > 3)
+      problems.push(`${where}: '${entry.shown}' is over three words`)
+    if (shown.every((w) => own.has(w)))
+      problems.push(`${where}: its own name already says '${entry.shown}'`)
+    if (!shown.every((w) => found.has(w)))
+      problems.push(`${where}: a search for '${entry.shown}' misses it`)
+  }
+  for (const id of duplicates(names.programs.map((p) => p.currency)))
+    problems.push(`perks card_names ${id}: listed twice`)
+  for (const p of names.programs) {
+    const where = `perks card_names ${p.currency}`
+    if (!catalog.currencies.some((c) => c.id === p.currency))
+      problems.push(`${where}: not a currency`)
+    formerProblems(where, p.former)
+  }
+  return problems
+}
 
 // data/perks.yaml's card_perks, brands and brand_prices: each card listed
 // once and its perks shown in order 1..n; a label only on `special` (at most
