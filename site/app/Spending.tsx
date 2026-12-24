@@ -67,13 +67,26 @@ import {
 import { feeLabel, shortName, wholeDollars } from './format.ts'
 import { costMark } from './return-text.ts'
 import {
+  spendingLine,
+  type SpendingRangeId,
+} from '../../src/engine/spending-range.ts'
+import { NO_CARD_YET } from '../../src/engine/offer-worth-text.ts'
+import {
+  amountsFor,
+  loadSpendingBasis,
+  RANGE_KEY,
+  rangeRows,
+  saveRange,
+  type SpendingBasis,
+} from './spending-range.ts'
+import {
   isTypicalRows,
-  loadSpendingRows,
   saveSpendingRows,
   SPENDING_KEY,
   type Row as SpendingRow,
 } from './spending-rows.ts'
-import type { Saved, Settings } from './settings.ts'
+import { SpendingAsk } from './SpendingAsk.tsx'
+import type { Settings } from './settings.ts'
 import { MonthAskField } from './MonthAsk.tsx'
 import { NewCard } from './NewCard.tsx'
 import { SUGGESTIONS } from './BestFor.tsx'
@@ -83,6 +96,8 @@ import type { Outcome, WalletOp } from './sync.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 
 export type Row = SpendingRow
+
+const typicalRows = (): Row[] => TYPICAL_MONTHLY_SPEND.map((t) => ({ ...t }))
 
 export const lineFor = (what: string, monthly: number) =>
   spendLineFor(catalog, what, monthly)
@@ -203,11 +218,10 @@ const SKEL_PAIRS: (SkelShape & { site?: Shape })[] = [
 ]
 // The best pair's split under it.
 const SKEL_SPLIT = { n: 4, mid: 3, wide: 2 }
-// A new card for the wallet's top rows.
+// A new card's top rows: each one's offer takes a line or two under it.
 const SKEL_ADDITIONS = [
-  { name: { n: 2, mid: 2, wide: 1 }, fee: 1 },
-  { name: { n: 2, mid: 1, wide: 1 }, fee: 1 },
-  { name: 1, fee: 1 },
+  { name: { n: 2, mid: 1 }, fee: 1 },
+  { name: { n: 2, mid: 1 }, fee: 1 },
 ]
 
 // A result row before the answer is in.
@@ -257,16 +271,19 @@ function SkelRow({
 }
 
 type Shown = {
-  rows: Row[]
+  basis: SpendingBasis
   found: FindAnswer
   result: CatalogSimulation | null
   offers: Map<string, OfferSummary>
 }
 
-function shownAnswer(rows: Row[], found: FindAnswer | null): Shown | null {
+function shownAnswer(
+  basis: SpendingBasis,
+  found: FindAnswer | null,
+): Shown | null {
   return found
     ? {
-        rows,
+        basis,
         found,
         result: found.result,
         offers: new Map(found.offers.map((o) => [o.cardId, o])),
@@ -276,16 +293,19 @@ function shownAnswer(rows: Row[], found: FindAnswer | null): Shown | null {
 
 export type FindMode = 'add' | 'scratch'
 
-const MODES: { mode: FindMode; label: string }[] = [
-  { mode: 'add', label: 'A new card for my wallet' },
+const MODES: { mode: FindMode; label: string; none?: string }[] = [
+  { mode: 'add', label: 'A new card for my wallet', none: 'A new card' },
   { mode: 'scratch', label: 'Best cards from scratch' },
 ]
 
-// What a card adds to the saved wallet, or the best cards with none.
+// What one card adds to the saved wallet (or, with none, to a no-fee card),
+// or the best cards from scratch.
 function ModeSwitch({
+  hasCards,
   mode,
   onMode,
 }: {
+  hasCards: boolean
   mode: FindMode
   onMode: (mode: FindMode) => void
 }) {
@@ -299,7 +319,7 @@ function ModeSwitch({
             checked={mode === m.mode}
             onChange={() => onMode(m.mode)}
           />
-          {m.label}
+          {hasCards ? m.label : (m.none ?? m.label)}
         </label>
       ))}
     </div>
@@ -321,7 +341,7 @@ export function Spending({
   locked,
 }: {
   settings: Settings
-  saved: Saved
+  saved: Wallet
   wallet: Wallet | null
   filters: ComponentChildren
   mode: FindMode
@@ -329,59 +349,71 @@ export function Spending({
   perform: (op: WalletOp) => Promise<Outcome>
   locked: boolean
 }) {
-  const [rows, setStateRows] = useState<Row[]>(loadSpendingRows)
-  // Rows saved in another tab show here too, so this tab's next change
-  // starts from them.
+  const [basis, setBasis] = useState<SpendingBasis>(loadSpendingBasis)
+  // Spending saved in another tab shows here too, so this tab's next change
+  // starts from it.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === SPENDING_KEY || e.key === null)
-        setStateRows(loadSpendingRows())
+      if (e.key === SPENDING_KEY || e.key === RANGE_KEY || e.key === null)
+        setBasis(loadSpendingBasis())
     }
     addEventListener('storage', onStorage)
     return () => removeEventListener('storage', onStorage)
   }, [])
   const today = localToday()
   const hasCards = (wallet?.cards.length ?? 0) > 0
-  // A new card for the saved wallet, or the best cards from scratch.
-  const forWallet = hasCards && mode === 'add' ? wallet : null
+  // A new card, or the best cards from scratch.
+  const adding = mode === 'add'
+  // With no cards saved: compare with no card at all.
+  const [startingOut, setStartingOut] = useState(false)
   const heldIds = useMemo(
     () => new Set(wallet?.cards.map((c) => c.id) ?? []),
     [wallet],
   )
-  // The answer on screen and the rows it's for, from the start when the
+  const jobOf = (b: SpendingBasis) =>
+    jobFor(b, settings, saved, today, adding, startingOut)
+  // The answer on screen and the spending it's for, from the start when the
   // home page worked it out before the tab opened. Each card alone, as the
   // next-card planner values it, comes with it: the same spending all on
   // it, with its welcome offer in the first year.
   const [answer, setAnswer] = useState<Shown | null>(() =>
-    shownAnswer(
-      rows,
-      readyAnswer(jobFor(rows, settings, saved, today, forWallet, wallet)),
-    ),
+    shownAnswer(basis, readyAnswer(jobOf(basis))),
   )
-  // The rows the answer is for. Null until the tab has painted, so it shows
-  // before the first answer is worked out.
-  const [settled, setSettled] = useState<Row[] | null>(() =>
-    answer ? rows : null,
+  // The spending the answer is for. Null until the tab has painted, so it
+  // shows before the first answer is worked out.
+  const [settled, setSettled] = useState<SpendingBasis | null>(() =>
+    answer ? basis : null,
   )
   const settle = useMemo(() => debouncer(SETTLE_MS), [])
   useEffect(() => {
-    setSettled(rows)
+    setSettled(basis)
     return () => settle.cancel()
   }, [])
+  // The amounts by category: a range's own until one is changed, which
+  // saves them all and drops the range.
+  const rows = useMemo(
+    () => (basis.range === null ? basis.rows : rangeRows(basis.range)),
+    [basis],
+  )
   // Typing waits for a pause before the answer is worked out again; other
   // changes don't.
-  const setRows = (next: Row[], typing = false) => {
-    setStateRows(next)
-    saveSpendingRows(next)
+  const change = (next: SpendingBasis, typing = false) => {
+    setBasis(next)
+    saveSpendingRows(next.rows)
+    saveRange(next.range)
     if (typing) settle.run(() => setSettled(next))
     else {
       settle.cancel()
       setSettled(next)
     }
   }
+  const setRows = (next: Row[], typing = false) =>
+    change({ rows: next, range: null }, typing)
+  const pickRange = (range: SpendingRangeId) => {
+    track('spending-edit')
+    change({ rows: typicalRows(), range })
+  }
   const [newRow, setNewRow] = useState('')
-  // Closed on every visit: the line above them says what they add up to.
-  const [editing, setEditing] = useState(false)
   const [moreSingles, setMoreSingles] = useState(false)
   const [morePairs, setMorePairs] = useState(false)
   // Cards a card or comparison page asked about (#spending&card=<id>, or
@@ -394,7 +426,7 @@ export function Spending({
     )
   })
   useEffect(() => {
-    if (focus.length > 0) track(forWallet ? 'page-whatif' : 'page-spending')
+    if (focus.length > 0) track(adding ? 'page-whatif' : 'page-spending')
   }, [focus])
   // The open row: a card id, or a pair's ids joined with "+".
   const [open, setOpen] = useState<string | null>(focus[0] ?? null)
@@ -402,23 +434,20 @@ export function Spending({
   useEffect(() => {
     if (settled === null) return
     // A newer answer stops this one; the one on screen stays until it's in.
-    return answerFor(
-      catalog,
-      jobFor(settled, settings, saved, today, forWallet, wallet),
-      (a) =>
-        setAnswer((was) =>
-          was?.found === a && was.rows === settled
-            ? was
-            : shownAnswer(settled, a),
-        ),
+    return answerFor(catalog, jobOf(settled), (a) =>
+      setAnswer((was) =>
+        was?.found === a && was.basis === settled
+          ? was
+          : shownAnswer(settled, a),
+      ),
     )
-  }, [settled, settings, saved, today, forWallet, wallet])
-  const working = settled !== rows || answer?.rows !== settled
+  }, [settled, settings, saved, today, adding, startingOut])
+  const working = settled !== basis || answer?.basis !== settled
   const result = answer?.result ?? null
   const offers = answer?.offers ?? new Map<string, OfferSummary>()
-  // What the answer on screen is for, or before the first one, the rows.
-  const shown = answer?.rows ?? settled ?? rows
-  const typical = isTypicalRows(shown)
+  // What the answer on screen is for, or before the first one, the spending.
+  const { rows: shown, range: shownRange } = answer?.basis ?? settled ?? basis
+  const typical = isTypicalRows(shown) && shownRange === null
   const lines = useMemo(
     () =>
       resolveSpendLines(
@@ -457,6 +486,10 @@ export function Spending({
   const monthly = countedLines(catalog, known).reduce(
     (sum, l) => sum + l.monthly,
     0,
+  )
+  const amounts = useMemo(
+    () => amountsFor(catalog, { rows: shown, range: shownRange }, known),
+    [shown, shownRange, known],
   )
   const single = result?.singles[0]
   const ranked = pending || (result !== null && single !== undefined)
@@ -723,101 +756,122 @@ export function Spending({
     </div>
   )
 
-  const editor = (
-    <details
-      class="filters spend-edit"
-      open={editing || nothing}
-      onToggle={(e) => setEditing(e.currentTarget.open)}
+  const own = !isTypicalRows(basis.rows)
+  // The spending as it stands, ahead of the answer still on its way.
+  const now = useMemo(
+    () =>
+      amountsFor(
+        catalog,
+        basis,
+        own
+          ? resolveSpendLines(
+              catalog,
+              basis.rows.map((r) => lineFor(r.what, r.monthly)),
+            ).filter((l) => l.merchant.source !== 'none')
+          : [],
+      ),
+    [basis],
+  )
+  const asking = adding && !own && basis.range === null
+  const spendingAsk = (
+    <SpendingAsk
+      asking={asking}
+      answer={
+        adding || basis.range !== null ? (
+          spendingLine(now)
+        ) : (
+          <>
+            <span class="basis">{spendingBasisText(typical, monthly)}</span>{' '}
+            Change it
+          </>
+        )
+      }
+      picked={basis.range}
+      own={own}
+      forced={nothing}
+      onPick={pickRange}
     >
-      <summary>
-        <span class="basis">{spendingBasisText(typical, monthly)}</span> Change
-        it
-      </summary>
-      <div class="panel">
-        <p class="muted">
-          Roughly what you spend each month. Change the numbers, remove what
-          doesn't apply, or add stores.
-        </p>
-        <ul class="spend">
-          {rows.map((r, i) => (
-            <li key={r.what}>
-              <label for={`spend-${String(i)}`}>{r.what}</label>
-              <span class="dollar">
-                $
-                <input
-                  id={`spend-${String(i)}`}
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  step="10"
-                  value={r.monthly}
-                  onInput={(e) => {
-                    track('spending-edit')
-                    update(i, Math.max(0, Number(e.currentTarget.value) || 0))
-                  }}
-                  onBlur={() => settle.flush()}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') settle.flush()
-                  }}
-                />
-              </span>
-              <button
-                type="button"
-                class="remove"
-                aria-label={`Remove ${r.what}`}
-                onClick={() => setRows(rows.filter((_, j) => j !== i))}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-        <form
-          class="ask small"
-          onSubmit={(e) => {
-            e.preventDefault()
-            add(newRow)
-          }}
-        >
-          <label class="visually-hidden" for="spend-add">
-            Add a store or category
-          </label>
-          <input
-            id="spend-add"
-            type="text"
-            placeholder="Add a store or category"
-            autocomplete="off"
-            value={newRow}
-            onInput={(e) => setNewRow(e.currentTarget.value)}
-          />
-          <button type="submit">Add</button>
-        </form>
-        {suggested.length > 0 ? (
-          <Suggestions names={suggested} onPick={add} />
-        ) : null}
-        <p class="total">
-          {wholeDollars(total)} a month · {wholeDollars(total * 12)} a year
-        </p>
-        {isTypicalRows(rows) ? null : (
-          <p class="reset-typical">
+      <p class="muted">
+        Roughly what you spend each month. Change the numbers, remove what
+        doesn't apply, or add stores.
+      </p>
+      <ul class="spend">
+        {rows.map((r, i) => (
+          <li key={r.what}>
+            <label for={`spend-${String(i)}`}>{r.what}</label>
+            <span class="dollar">
+              $
+              <input
+                id={`spend-${String(i)}`}
+                type="number"
+                inputMode="numeric"
+                min="0"
+                step="10"
+                value={r.monthly}
+                onInput={(e) => {
+                  track('spending-edit')
+                  update(i, Math.max(0, Number(e.currentTarget.value) || 0))
+                }}
+                onBlur={() => settle.flush()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') settle.flush()
+                }}
+              />
+            </span>
             <button
               type="button"
-              class="link"
-              onClick={() =>
-                setRows(TYPICAL_MONTHLY_SPEND.map((t) => ({ ...t })))
-              }
+              class="remove"
+              aria-label={`Remove ${r.what}`}
+              onClick={() => setRows(rows.filter((_, j) => j !== i))}
             >
-              Use typical amounts
+              ×
             </button>
-          </p>
-        )}
-      </div>
-    </details>
+          </li>
+        ))}
+      </ul>
+      <form
+        class="ask small"
+        onSubmit={(e) => {
+          e.preventDefault()
+          add(newRow)
+        }}
+      >
+        <label class="visually-hidden" for="spend-add">
+          Add a store or category
+        </label>
+        <input
+          id="spend-add"
+          type="text"
+          placeholder="Add a store or category"
+          autocomplete="off"
+          value={newRow}
+          onInput={(e) => setNewRow(e.currentTarget.value)}
+        />
+        <button type="submit">Add</button>
+      </form>
+      {suggested.length > 0 ? (
+        <Suggestions names={suggested} onPick={add} />
+      ) : null}
+      <p class="total">
+        {wholeDollars(total)} a month · {wholeDollars(total * 12)} a year
+      </p>
+      {!own && basis.range === null ? null : (
+        <p class="reset-typical">
+          <button
+            type="button"
+            class="link"
+            onClick={() => setRows(typicalRows())}
+          >
+            Use typical amounts
+          </button>
+        </p>
+      )}
+    </SpendingAsk>
   )
 
   return (
     <div>
-      {hasCards ? <ModeSwitch mode={mode} onMode={onMode} /> : null}
+      <ModeSwitch hasCards={hasCards} mode={mode} onMode={onMode} />
       {unknown.length > 0 ? (
         <p class="callout">
           earnrate doesn't know{' '}
@@ -827,42 +881,45 @@ export function Spending({
         </p>
       ) : null}
       {leftOut !== null ? <p class="callout">{leftOut}</p> : null}
-      {/* The same child of the page whatever the answer, so the editor
-          keeps its focus while the answer changes around it. With a new
-          card for the wallet, it goes inside that answer. */}
-      {forWallet ? (nothing ? editor : null) : editor}
-      {forWallet ? (
+      {spendingAsk}
+      {adding && !hasCards ? (
+        <p class="spend-first">
+          <button
+            type="button"
+            class="chip"
+            aria-pressed={startingOut}
+            onClick={() => setStartingOut(!startingOut)}
+          >
+            {NO_CARD_YET}
+          </button>
+        </p>
+      ) : null}
+      {adding ? (
         nothing ? null : (
           <NewCard
-            spending={editor}
-            wallet={forWallet}
+            wallet={saved}
             additions={answer?.found.additions ?? null}
-            typical={typical}
+            spending={amounts}
+            working={working}
+            startingOut={startingOut}
             locked={locked}
             onChange={(op) => void perform(op)}
             focus={focus}
-            skeleton={{
-              intro: (
-                <p class="muted">
-                  <Lines n={2} mid={1} />
-                </p>
-              ),
-              rows: (
-                <>
-                  <ol class="result-list">
-                    {SKEL_ADDITIONS.map((shape, i) => (
-                      <li
-                        class={i === 0 ? 'result hero' : 'result'}
-                        key={i + 1}
-                      >
-                        <SkelRow rank={i + 1} {...shape} />
-                      </li>
-                    ))}
-                  </ol>
-                  {skelMore}
-                </>
-              ),
-            }}
+            skeleton={
+              <>
+                <ol class="result-list">
+                  {SKEL_ADDITIONS.map((shape, i) => (
+                    <li class={i === 0 ? 'result hero' : 'result'} key={i + 1}>
+                      <SkelRow rank={i + 1} {...shape} />
+                      <p>
+                        <Lines n={3} mid={2} />
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+                {skelMore}
+              </>
+            }
           />
         )
       ) : ranked ? (
@@ -949,8 +1006,8 @@ export function Spending({
                 })}
         </section>
       ) : null}
-      {forWallet ? null : filters}
-      {!forWallet && ranked ? (
+      {adding && hasCards ? null : filters}
+      {!adding && ranked ? (
         <section class="results" aria-busy={working}>
           {pending || pair ? (
             <>
