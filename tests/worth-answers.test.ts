@@ -16,6 +16,7 @@ import {
   againstText,
   BONUS_NOT_COUNTED,
   CREDITS_NOT_COUNTED,
+  membershipCounted,
   spendingNote,
   VERDICT_TITLES,
 } from '../src/engine/offer-worth-text.ts'
@@ -253,6 +254,38 @@ describe('compare_welcome_offers', () => {
     expect(out.offers[0]?.plan?.yearText).toContain(spendingLead(spending))
   })
 
+  test("a card the bank likely won't open is apart from one that only loses its bonus", async () => {
+    const { offers, search } = await hosted({
+      ...EMPTY_WALLET,
+      cards: ['chase-freedom-unlimited', 'citi-double-cash'].map((id) => ({
+        id,
+        cap_usage: {},
+        activated: [],
+      })),
+      past_cards: [
+        { id: 'chase-freedom-flex', bonus_received: '2026-03' },
+        { id: 'amex-gold', bonus_received: '2025-03' },
+      ],
+    })
+    const { text: said, out } = await offers({ monthlySpending: 1500 })
+    const under = (title: string) =>
+      said.split(`\n${title}:\n`)[1]?.split('\n\n')[0] ?? ''
+    const wait = "Chase likely won't open this card again before March 2028."
+    expect(under(VERDICT_TITLES.unlikely)).toContain(
+      `  Chase Freedom Flex: ${wait} +$`,
+    )
+    expect(under('Likely no bonus')).toContain('American Express Gold Card: ')
+    expect(under(VERDICT_TITLES.unlikely)).not.toContain('Gold Card')
+    const flex = out.offers.find((o) => o.cardId === 'chase-freedom-flex')
+    expect(flex?.group).toBe('unlikely')
+    const { card } = await search({ query: 'chase-freedom-flex' })
+    expect(card?.worth?.verdict).toBe('unlikely')
+    expect(card?.worth?.text).toMatch(/^Likely not eligible\. Chase likely/)
+    const named = await offers({ compare: ['chase-freedom-flex'] })
+    expect(named.text).toContain(`Likely not eligible. ${wait}`)
+    expect(named.text).not.toContain('Worth keeping.')
+  })
+
   test('the line about groceries and restaurants takes the place of how long the bonus takes', async () => {
     const { offers } = await hosted()
     const { text: said, out } = await offers({
@@ -319,13 +352,27 @@ describe('search_cards', () => {
     expect(after).toEqual(before)
   })
 
-  test('a card that needs a paid membership says its price is left out', async () => {
+  test('a paid membership a card needs is named once with its price, and counted', async () => {
     const { search } = await hosted()
     const card = catalog.cards.find((c) => c.id === 'robinhood-gold-card')
     if (card?.requires_membership === undefined) throw new Error('no card')
     const { card: found } = await search({ query: card.id })
-    expect(found?.worth?.text).toContain(
+    const said = found?.worth?.text ?? ''
+    const line = membershipCounted(
       membershipText(catalog, card.requires_membership),
+    )
+    expect(said.split(line)).toHaveLength(2)
+    expect(said).not.toContain('not counted here')
+    const basis = cardWorthBasis(
+      catalog,
+      { ...EMPTY_WALLET, memberships: [card.requires_membership] },
+      card.id,
+      DATE,
+      spendingAmounts(catalog),
+    )
+    expect(found?.worth?.twoYears).toBeCloseTo(
+      (basis?.years.middle.twoYears ?? 0) - 100,
+      0,
     )
   })
 

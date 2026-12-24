@@ -79,9 +79,10 @@ export type ShownOffers = {
   keep: WorthOffer[]
   bonus: WorthOffer[]
   leftOut: WorthOffer[] // only for cards named
-  // The bank likely won't open the card for this person, or give them the
-  // bonus of one that isn't worth it without.
-  unlikely: WorthOffer[]
+  // The bank would open the card but likely won't give its bonus, and it
+  // isn't worth it without, or its group is cut short before it.
+  noBonus: WorthOffer[]
+  unlikely: WorthOffer[] // the bank likely won't open the card
   held: OfferSummary[]
   membersOnly: MembersOnly<WorthOffer>[]
   more: { keep: number; bonus: number } // left out of `keep` and `bonus`
@@ -92,20 +93,22 @@ export function shownOffers(
   { worth: w, named }: OfferAnswer,
   each: number,
 ): ShownOffers {
-  // A card still worth keeping without the bonus the bank rules out shows
-  // why here when its group is cut short before it.
   const cut = named === null ? w.keep.slice(each) : []
   const ruledOut = cut.filter((o) => o.ineligible !== null)
-  const unlikely = [
-    ...w.unlikely,
+  const refused = w.leftOut.filter((o) => o.refused !== null)
+  const noBonus = [
     ...ruledOut,
-    ...w.leftOut.filter((o) => o.ineligible !== null || o.refused !== null),
+    ...w.leftOut.filter((o) => o.refused === null && o.ineligible !== null),
   ]
+  const unlikely = [...w.unlikely, ...refused]
   if (named !== null)
     return {
       keep: w.keep,
       bonus: w.bonus,
-      leftOut: w.leftOut.filter((o) => !unlikely.includes(o)),
+      leftOut: w.leftOut.filter(
+        (o) => !unlikely.includes(o) && !noBonus.includes(o),
+      ),
+      noBonus,
       unlikely,
       held: w.held,
       membersOnly: w.membersOnly,
@@ -122,6 +125,7 @@ export function shownOffers(
     keep: w.keep.slice(0, each),
     bonus: w.bonus.slice(0, each),
     leftOut: [],
+    noBonus,
     unlikely,
     held: w.held.slice(0, each),
     membersOnly: [...members('keep'), ...members('bonus')],
@@ -139,6 +143,7 @@ const offersOf = (s: ShownOffers): (WorthOffer | OfferSummary)[] => [
   ...s.keep,
   ...s.bonus,
   ...s.leftOut,
+  ...s.noBonus,
   ...s.unlikely,
   ...s.held,
 ]
@@ -164,6 +169,7 @@ export type OfferData = {
     cardId: string
     cardName: string
     membership: string
+    membershipFee: number // dollars a year, counted in twoYears
     twoYears: number
     firstYearValue: number
   }[]
@@ -193,6 +199,7 @@ export function offerData(a: OfferAnswer, shown: ShownOffers): OfferData {
       cardId: o.cardId,
       cardName: o.cardName,
       membership: o.membership,
+      membershipFee: o.membershipFee,
       twoYears: o.plan.twoYears,
       firstYearValue: o.firstYearValue,
     })),

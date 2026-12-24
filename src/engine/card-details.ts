@@ -125,6 +125,7 @@ export type CardWorthAnswer = Pick<
   | 'bonusLine'
   | 'feeLine'
   | 'refusedLine'
+  | 'membershipLine'
   | 'notes'
 > & {
   // Its credits and free nights with a dollar value over the two years.
@@ -214,14 +215,6 @@ export function feeCheckAnswer(view: FeeCheckView): FeeCheckAnswer {
   }
 }
 
-// "Needs a Robinhood Gold membership ($50 a year), not counted here."
-const membershipNeed = (catalog: Catalog, id: string) =>
-  `Needs ${membershipText(catalog, id)}${
-    (catalog.memberships.find((m) => m.id === id)?.annual_fee ?? 0) > 0
-      ? ', not counted here'
-      : ''
-  }.`
-
 // The answer in words, what its bonus takes or why it isn't counted, and
 // which credits are.
 export function cardWorthAnswer(
@@ -246,9 +239,10 @@ export function cardWorthAnswer(
           `Its bonus: ${offerShortTerms(withOfferDays(catalog, card.id, offer), currencyName(catalog, card.currency))}. ${bonus}`,
         ]),
     ...(eligibilityNote === null ? [] : [eligibilityNote]),
-    ...(basis.membership === null
+    // The sentence names a paid one, with what it counts for it.
+    ...(basis.membership === null || view.membershipLine !== null
       ? []
-      : [membershipNeed(catalog, basis.membership)]),
+      : [`Needs ${membershipText(catalog, basis.membership)}.`]),
     ...(counted.length > 0
       ? [
           `Counts these over two years: ${listed(counted.map((t) => `${t.name} ${wholeDollars(t.twoYears)}${t.needs === null ? '' : ` (${lowerFirst(t.needs)})`}`))}. No other credits or free nights.`,
@@ -267,6 +261,7 @@ export function cardWorthAnswer(
     bonusLine: view.bonusLine,
     feeLine: view.feeLine,
     refusedLine: view.refusedLine,
+    membershipLine: view.membershipLine,
     notes: view.notes,
     credits: tiles.map((t) => ({
       id: t.id,

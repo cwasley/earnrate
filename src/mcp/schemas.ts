@@ -678,9 +678,10 @@ export const OfferComparisonSchema = z.object({
           yearText: z.string().optional(),
         })
         .nullable(),
-      // Worth keeping, just for the bonus, or neither (null). Absent on a
-      // card they hold, as the rest of these are.
-      group: z.enum(['keep', 'bonus']).nullable().optional(),
+      // Worth keeping, just for the bonus, likely not eligible (`refused`), or
+      // none of them (null). Absent on a card they hold, as the rest of these
+      // are.
+      group: z.enum(['keep', 'bonus', 'unlikely']).nullable().optional(),
       then: z.string().optional(), // "Then about even"
       bonusCounted: z.boolean().optional(),
       // Months of spending the minimum takes; null when it isn't counted.
@@ -699,6 +700,8 @@ export const OfferComparisonSchema = z.object({
         })
         .nullable()
         .optional(),
+      // Dollars a year counted for a paid membership the card needs.
+      membershipFee: z.number().optional(),
       held: z.boolean(),
       lastVerified: z.string(),
       // The hosted server only: the day to show (a source-check pass later
@@ -716,6 +719,7 @@ export const OfferComparisonSchema = z.object({
       cardId: z.string(),
       cardName: z.string(),
       membership: z.string(),
+      membershipFee: z.number().optional(), // a year, counted in twoYears
       twoYears: z.number().nullable(),
       firstYearValue: z.number(),
     }),
@@ -848,7 +852,14 @@ export const CardSearchSchema = z.object({
       // credits counted. Null for a card they hold, which `feeWorth` answers.
       worth: z
         .object({
-          verdict: z.enum(['keep', 'bonus', 'even', 'credits', 'not']),
+          verdict: z.enum([
+            'keep',
+            'bonus',
+            'even',
+            'credits',
+            'not',
+            'unlikely',
+          ]),
           title: z.string(),
           amount: z.string().nullable(), // "+$409"
           twoYears: z
@@ -861,6 +872,7 @@ export const CardSearchSchema = z.object({
           bonusLine: z.string().nullable(),
           feeLine: z.string().nullable(),
           refusedLine: z.string().nullable(),
+          membershipLine: z.string().nullable(),
           credits: z.array(
             z.object({
               id: z.string(),

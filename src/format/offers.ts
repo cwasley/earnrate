@@ -21,6 +21,7 @@ import {
   currencyName,
   feeText,
   heldCardText,
+  money,
   offerPerksText,
 } from '../engine/text.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -102,9 +103,24 @@ export function formatOffers(
     catalog,
     shown.membersOnly.map((o) => ({
       membership: o.membership,
-      text: `${o.cardName} is worth ${aboutDollars(o.plan.twoYears)} over the first two years`,
+      text: `${o.cardName} is worth ${aboutDollars(o.plan.twoYears)} over the first two years${o.membershipFee > 0 ? `, counting its ${money(o.membershipFee)} a year` : ''}`,
     })),
   )
+  // Why comes first: these are never picks.
+  const ruledOut = (title: string, offers: WorthOffer[]) =>
+    offers.length === 0
+      ? []
+      : [
+          '',
+          `${title}:`,
+          ...offers.map(
+            (o) =>
+              `  ${o.cardName}: ${sentences([
+                o.refused?.text ?? o.ineligible,
+                o.group === null ? null : offerYearText(o, null),
+              ])}`,
+          ),
+        ]
   const group = (id: 'keep' | 'bonus') =>
     shown[id].length === 0
       ? []
@@ -138,19 +154,8 @@ export function formatOffers(
         : ['', `${worth.none.title}. ${worth.none.line}`]),
       ...group('keep'),
       ...group('bonus'),
-      ...(shown.unlikely.length === 0
-        ? []
-        : [
-            '',
-            'Likely not eligible:',
-            ...shown.unlikely.map(
-              (o) =>
-                `  ${o.cardName}: ${sentences([
-                  o.group === null ? null : offerYearText(o, null),
-                  o.refused?.text ?? o.ineligible,
-                ])}`,
-            ),
-          ]),
+      ...ruledOut('Likely no bonus', shown.noBonus),
+      ...ruledOut(VERDICT_TITLES.unlikely, shown.unlikely),
       ...(shown.held.length === 0 ? [] : ['', ...ranked(shown.held)]),
     )
   } else {
@@ -159,6 +164,7 @@ export function formatOffers(
         ...shown.keep,
         ...shown.bonus,
         ...shown.leftOut,
+        ...shown.noBonus,
         ...shown.unlikely,
         ...shown.held,
       ]),

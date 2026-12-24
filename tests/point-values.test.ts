@@ -121,7 +121,7 @@ test('offers ruled out by a held card stay in view whatever each group shows', (
   const holder = WalletSchema.parse({ cards: [{ id: 'amex-platinum' }] })
   const text = offersText(catalog, holder, {}, '2026-11-01', 1)
   expect(text).toMatch(
-    /\nLikely not eligible:\n(?: {2}.+\n)* {2}American Express Gold Card: .*Likely not eligible: you hold The Platinum Card/,
+    /\nLikely no bonus:\n(?: {2}.+\n)* {2}American Express Gold Card: Likely not eligible: you hold The Platinum Card/,
   )
 })
 
