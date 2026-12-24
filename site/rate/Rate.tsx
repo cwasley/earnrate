@@ -1495,9 +1495,12 @@ function Rated({
     setRows(next)
   }, [savedRows])
   const [picks, setPicks] = useState<Record<string, Picks>>({})
-  const [include, setIncluded] = useState(
-    () => mine.state().link?.spending ?? SHARE_SPENDING,
-  )
+  const [included, setIncluded] = useState(SHARE_SPENDING)
+  useLinkState(mine)
+  const { link } = mine.state()
+  // With no amounts of their own saved, a link never holds any, so its choice
+  // says nothing about amounts changed here.
+  const include = link !== null && savedRows !== null ? link.spending : included
   const setInclude = (on: boolean) => {
     setIncluded(on)
     mine.setSpending(on)

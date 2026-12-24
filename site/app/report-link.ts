@@ -7,11 +7,14 @@
 // the owner agree. An emptied wallet deletes the link.
 import type { LinkScore } from '../report-check.ts'
 import { ID, KEY } from '../report-ids.ts'
+import { carriesSpending } from '../rate/link.ts'
 import type { Saved, Written } from '../rate/store.ts'
 
 export const LINK_KEY = 'earnrate:report-link'
 
 export type MyLink = Saved & {
+  // Ticked while there were amounts to send. A link last written on typical
+  // spending reads as not ticked, so amounts set later aren't sent unasked.
   spending: boolean
   sent: string | null // the report the link holds, as far as this browser knows
   scored: string | null // and its score, as `scoreText` has it
@@ -28,11 +31,12 @@ export function parseLink(raw: string | null): MyLink | null {
     const { id, key, spending, sent, scored } = v as Partial<MyLink>
     if (typeof id !== 'string' || !ID.test(id)) return null
     if (typeof key !== 'string' || !KEY.test(key)) return null
+    const holds = typeof sent === 'string' ? sent : null
     return {
       id,
       key,
-      spending: spending === true,
-      sent: typeof sent === 'string' ? sent : null,
+      spending: spending === true && (holds === null || carriesSpending(holds)),
+      sent: holds,
       scored: typeof scored === 'string' ? scored : null,
     }
   } catch {
@@ -146,7 +150,7 @@ export function linkUpdater(deps: LinkDeps) {
     if (now?.id !== link.id) return
     if (result === 'ok') {
       failures = 0
-      deps.store({ ...now, sent: report, scored: text })
+      deps.store({ ...now, sent: sentAs(link, now, report), scored: text })
       setTrouble(null)
       tell()
       return
@@ -161,6 +165,14 @@ export function linkUpdater(deps: LinkDeps) {
     const retry = RETRY_MS[failures - 1]
     if (retry !== undefined) wait(retry)
   }
+
+  // Null when spending was ticked during the write: the report has none yet,
+  // and read back it would undo the tick (`parseLink`).
+  const sentAs = (
+    was: Pick<MyLink, 'spending'>,
+    now: MyLink,
+    report: string,
+  ): string | null => (now.spending && !was.spending ? null : report)
 
   // Coalesced: a write already waiting picks up the latest wallet.
   const update = (keepalive = false): Promise<void> => {
@@ -198,9 +210,10 @@ export function linkUpdater(deps: LinkDeps) {
 
   // The first write of a link the page just named. On any failure it's
   // forgotten, so it never updates a link that doesn't exist.
-  const make = (link: Saved, spending: boolean): Promise<Written> => {
-    const report = deps.current(spending)
+  const make = (link: Saved, include: boolean): Promise<Written> => {
+    const report = deps.current(include)
     if (report === null) return Promise.resolve('refused')
+    const spending = carriesSpending(report)
     stop()
     refused = null
     failures = 0
@@ -213,7 +226,11 @@ export function linkUpdater(deps: LinkDeps) {
       const now = deps.load()
       if (now?.id === link.id) {
         if (result === 'ok')
-          deps.store({ ...now, sent: report, scored: scoreText(scored) })
+          deps.store({
+            ...now,
+            sent: sentAs({ spending }, now, report),
+            scored: scoreText(scored),
+          })
         else deps.store(null)
       }
       tell()
@@ -225,7 +242,7 @@ export function linkUpdater(deps: LinkDeps) {
   const setSpending = (on: boolean): void => {
     const link = deps.load()
     if (!link || link.spending === on) return
-    deps.store({ ...link, spending: on })
+    deps.store({ ...link, spending: on, sent: on ? null : link.sent })
     tell()
     changed()
   }

@@ -147,6 +147,9 @@ export function encodeReport(catalog: Catalog, link: ReportLink): string {
   return `w=${[LINK_VERSION, ...sections].join('/')}`
 }
 
+// Whether a report's string, without the "w=", has spending in it.
+export const carriesSpending = (report: string) => report.split('/').length > 4
+
 const DAMAGED =
   "This link's report is damaged or cut short, so it can't be shown. Ask for the link again."
 const NEWER =
