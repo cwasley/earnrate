@@ -38,7 +38,7 @@ describe('every card', () => {
       counts[kind] = (counts[kind] ?? 0) + 1
     }
     expect(counts).toEqual({
-      cash: 55,
+      cash: 56,
       travel: 21,
       brand: 53,
       store: 16,

@@ -1580,6 +1580,8 @@ card_perks:
             quote: 'Points transfer to American Airlines, JetBlue, Virgin Atlantic, Cathay, EVA Air'
   - card: capital-one-quicksilverone
     perks: []
+  - card: capital-one-savorone
+    perks: []
   - card: capital-one-spark-cash
     perks: []
   - card: capital-one-spark-cash-plus

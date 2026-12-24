@@ -75,6 +75,8 @@ describe('cards by their old and everyday names', () => {
     ['csp', ['chase-sapphire-preferred']],
     ['CIBP', ['chase-ink-business-preferred']],
     ['chase ba', ['chase-british-airways']],
+    ['savorone', ['capital-one-savorone']],
+    ['savor one', ['capital-one-savor', 'capital-one-savorone']],
   ])('%s, in the search and in the lists', (typed, cards) => {
     expect(search(typed).exact).toBe(true)
     expect(ids(typed).sort()).toEqual([...cards].sort())
