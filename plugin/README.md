@@ -46,7 +46,7 @@ No email, name or password: the wallet is anonymous. earnrate counts requests an
 
 ## Where it works
 
-Claude Code and Cowork. There's also a browser version at [earnrate.dev](https://earnrate.dev).
+Claude Code, Cowork and the Claude apps. There's also a browser version at [earnrate.dev](https://earnrate.dev).
 
 ## Support
 
