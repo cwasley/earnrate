@@ -35,7 +35,7 @@ import {
   weeklyRunRecorded,
   type PageStatus,
 } from './pages.ts'
-import { handPages, handViews, historyPages } from './ways.ts'
+import { handPages, historyPages } from './ways.ts'
 import { failedSources } from './weekly.ts'
 
 const { catalog, others } = weeklySources(await loadCatalog())
