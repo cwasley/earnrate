@@ -3,6 +3,8 @@
 import { esc } from '../../scripts/pages/site.ts'
 import { categoryResolution } from '../../src/merchants/resolve.ts'
 import { countryOf } from '../../src/engine/countries.ts'
+import { placesLeftOut } from '../../src/engine/protections.ts'
+import { ABROAD } from '../../src/engine/recommend.ts'
 import {
   confidenceText,
   costsBelowZero,
@@ -107,13 +109,31 @@ export function yourCards(
       ? ''
       : `<h3>Also pack</h3>${plan.alsoPack.length === 0 ? '' : `<ol class="cards">${plan.alsoPack.map(packed).join('')}</ol>`}${plan.noBackup === null ? '' : `<p class="muted">${esc(plan.noBackup)}</p>`}`
 
-  const rental = (t: TripCoverage) =>
-    `<h3>${esc(protectionLabel(t.kind, null))} ${esc(t.where ?? '')}</h3><p>${
-      t.cardId === null || t.cardName === null
-        ? linked(t.text)
-        : `${t.coverage === null ? '' : `<span class="cover">${t.coverage === 'primary' ? 'Primary' : 'Secondary'}</span> `}<a href="/cards/${t.cardId}">${esc(t.cardName)}</a>${t.terms === null ? '' : ` · ${esc(t.terms)}`}`
-    }</p>`
-  const car = plan.coverage.find((t) => t.kind === 'car_rental')
+  const rental = (t: TripCoverage): { html: string; how: string[] } => {
+    const title = `<h3>${esc(protectionLabel(t.kind, null))} ${esc(t.where ?? '')}</h3>`
+    if (t.cardId === null || t.cardName === null || t.note === null)
+      return { html: `${title}<p>${linked(t.text)}</p>`, how: [] }
+    const { text, lead = '', how = '' } = t.note
+    const at = text.indexOf(lead)
+    // Any other card's own coverage comes before the lead; the bank's
+    // condition ends the text.
+    const others = text.slice(0, at).trim()
+    const condition = text.slice(at + lead.length + 1 + how.length).trim()
+    const said = condition === '' || (t.terms?.includes(condition) ?? false)
+    // With a country picked, a list of others left out isn't about this trip.
+    const elsewhere =
+      condition === placesLeftOut(catalog, t.cardId, ABROAD) && !said
+    const card = `<a href="/cards/${t.cardId}">${esc(t.cardName)}</a>`
+    return {
+      html: `${title}<p>${t.coverage === null ? '' : `<span class="cover">${t.coverage === 'primary' ? 'Primary' : 'Secondary'}</span> `}${card}${t.terms === null ? '' : ` · ${esc(t.terms)}`}${said || elsewhere ? '' : `. ${esc(condition)}`}</p>`,
+      how: [
+        `${card} for a rental car: ${esc(how)}${elsewhere ? ` ${esc(condition)}` : ''}`,
+        ...(others === '' ? [] : [linked(others)]),
+      ],
+    }
+  }
+  const covered = plan.coverage.find((t) => t.kind === 'car_rental')
+  const car = covered === undefined ? { html: '', how: [] } : rental(covered)
 
   const how = [
     `${linked(best.name)}: ${esc(best.reason)}.`,
@@ -125,10 +145,11 @@ export function yourCards(
       ),
     ),
     esc(NO_NETWORK_DATA),
+    ...car.how,
   ]
   const title = `Your best card ${plan.where}`
   return {
-    html: `<h3>${esc(title)}</h3><ol class="cards">${row(best, everyday(best))}</ol>${best.intro === undefined ? '' : `<p class="muted">${esc(best.intro)}</p>`}${plan.allCharge === null ? '' : `<p class="muted">${esc(plan.allCharge)}</p>`}${pack}${car === undefined ? '' : rental(car)}<details class="fine"><summary>${HOW_WORKED_OUT}</summary>${how.map((l) => `<p>${l}</p>`).join('')}</details>`,
+    html: `<h3>${esc(title)}</h3><ol class="cards">${row(best, everyday(best))}</ol>${best.intro === undefined ? '' : `<p class="muted">${esc(best.intro)}</p>`}${plan.allCharge === null ? '' : `<p class="muted">${esc(plan.allCharge)}</p>`}${pack}${car.html}<details class="fine"><summary>${HOW_WORKED_OUT}</summary>${how.map((l) => `<p>${l}</p>`).join('')}</details>`,
     status: `${title}: ${best.name}, ${best.rate}`,
   }
 }

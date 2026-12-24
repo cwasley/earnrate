@@ -8,6 +8,7 @@ import { loadCatalog } from '../src/data/load.ts'
 import { COMMON_TRIPS, COUNTRIES } from '../src/engine/countries.ts'
 import { ABROAD } from '../src/engine/recommend.ts'
 import { tripPlan } from '../src/engine/trip.ts'
+import { cardText } from '../src/format/card-text.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 import { ROOT } from './helpers.ts'
 
@@ -78,6 +79,63 @@ describe('your cards on /abroad', () => {
     )
     const preferred = text(shown(['chase-sapphire-preferred'], 'JP').html)
     expect(preferred).toMatch(/Rental car coverage in Japan Primary /)
+  })
+
+  // Each card alone, and beside one whose own secondary coverage the engine's
+  // sentence then mentions too; anywhere, in Japan, and in every country a
+  // bank's terms name.
+  test('every condition the engine gives with rental coverage is on the page', () => {
+    const rentals = catalog.protections?.car_rental ?? []
+    const { shortName } = cardText(catalog)
+    const countries = new Set([
+      ABROAD,
+      'JP',
+      ...rentals.flatMap((r) => [
+        ...(r.not_in ?? []),
+        ...(r.not_in_part ?? []),
+      ]),
+    ])
+    expect(countries.size).toBeGreaterThan(2)
+    for (const { card } of rentals)
+      for (const ids of [[card], [...new Set(['amex-gold', card])]])
+        for (const country of countries) {
+          const car = tripPlan(catalog, {
+            wallet: wallet(...ids),
+            country,
+            today: TODAY,
+            nameOf: shortName,
+          }).coverage.find((c) => c.kind === 'car_rental')
+          const note = car?.note
+          if (!car || !note) continue
+          const html = text(
+            shown(ids, country).html.replace(/<\/?a\b[^>]*>/g, ''),
+          )
+          const conditions =
+            car.cardId === null
+              ? note.text
+              : note.text.replace(note.lead ?? '', '')
+          for (const sentence of conditions.trim().split(/(?<=\.)\s+/))
+            expect(html, `${ids.join(' + ')} in ${country}`).toContain(sentence)
+          if (car.coverage !== null)
+            expect(html).toMatch(new RegExp(`${car.coverage} `, 'i'))
+        }
+  })
+
+  test('a card that covers only business rentals says so beside its limit', () => {
+    for (const id of [
+      'chase-ink-business-cash',
+      'chase-ink-business-unlimited',
+      'chase-united-business',
+      'chase-united-club-business',
+    ]) {
+      const { html } = shown(['amex-gold', id], 'JP')
+      const [above = '', how = ''] = html.split('<details')
+      expect(text(above)).toMatch(
+        /Primary .+ · up to \$60,000\. That's when you rent for business\./,
+      )
+      expect(text(how)).toContain('Pay for the whole rental with it')
+      expect(text(how)).not.toContain('rent for business')
+    }
   })
 
   test('a wallet with nothing to use abroad gets no pick', () => {
