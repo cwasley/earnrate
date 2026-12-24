@@ -680,18 +680,20 @@ export function billerFeeText(catalog: Catalog, id: string): string | null {
   }
 }
 
+const HOME_SERVICE = /\b(?:internet|fiber|fios|wi-?fi|broadband|tv|landline)\b/i
+
 // A phone company's discount for paying another way, and who still gets it.
-// Null at any other store, on a gift card, and for a card that gets the
-// discount.
+// Null at any other store, on a gift card, for its home internet or TV, and
+// for a card that gets the discount.
 export function autoPayText(
   catalog: Pick<Catalog, 'billPrices'>,
   merchant: Pick<
     MerchantResolution,
-    'merchantId' | 'resolvedName' | 'giftCard'
+    'input' | 'merchantId' | 'resolvedName' | 'giftCard'
   >,
   cardId: string | null,
 ): string | null {
-  if (merchant.giftCard) return null
+  if (merchant.giftCard || HOME_SERVICE.test(merchant.input)) return null
   const found = catalog.billPrices?.auto_pay?.find(
     (a) => a.merchant === merchant.merchantId,
   )
@@ -984,7 +986,7 @@ export function codesAs(
     )
     .join('')
   const name = nameInSentence(catalog, merchant)
-  return `Assumes ${merchant.giftCard && merchant.merchantId !== null ? withArticle(`${name} gift card`) : name} counts ${categoryAs(catalog, merchant.category)}${named}.`
+  return `Assumes ${merchant.giftCard?.own && merchant.merchantId !== null ? withArticle(`${name} gift card`) : name} counts ${categoryAs(catalog, merchant.category)}${named}.`
 }
 
 export const MERCHANT_CODE_LEAD = 'Category code:'

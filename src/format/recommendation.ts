@@ -57,7 +57,7 @@ function header(
             ? m.category === 'other'
               ? `"${m.resolvedName}" (Claude couldn't place it)`
               : `${m.resolvedName} (classified by Claude)`
-            : `${m.resolvedName}${m.giftCard && m.merchantId !== null ? ' gift card' : ''}`,
+            : `${m.resolvedName}${m.giftCard?.own && m.merchantId !== null ? ' gift card' : ''}`,
   ]
   if (purchase.amount !== null) parts.push(money(purchase.amount))
   if (m.channel) parts.push(m.channel === 'online' ? 'online' : 'in-store')

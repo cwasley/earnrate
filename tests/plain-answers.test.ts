@@ -41,6 +41,13 @@ describe('answers in plain words', () => {
     expect(say('target', ['citi-double-cash'])).toMatch(/^Target · \$100\n/)
   })
 
+  test("another store's gift card isn't called the seller's own", () => {
+    const out = say('starbucks gift card at target', ['citi-double-cash'])
+    expect(out).toMatch(/^Target · \$100\n/)
+    expect(out).toContain('Assumes Target counts')
+    expect(out).not.toContain('Target gift card')
+  })
+
   test('a zero rate says it earns nothing', () => {
     expect(say('irs', ['bilt-palladium'])).toContain(
       'Earns nothing on taxes. Property tax',
