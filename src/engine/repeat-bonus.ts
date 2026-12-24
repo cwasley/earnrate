@@ -348,13 +348,15 @@ export function repeatRuleSentence(catalog: Catalog, card: Card): string {
 
 const NUMBER_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six']
 
-// Whether an offer's own note already states its rule's wait ("in the past
-// 48 months", "in the last five years"), so the rule isn't said twice.
-export function noteStatesWait(card: Card): boolean {
+// Whether an offer's own note already states its rule ("in the past 48
+// months", "in the last five years", "if you have or have had this Card"),
+// so it isn't said twice.
+export function noteStatesRule(card: Card): boolean {
   const o = card.welcome_offer
-  const months = o?.repeat?.after_months
-  if (o?.note === undefined || months === undefined) return false
+  if (o?.note === undefined || o.repeat === undefined) return false
   const note = o.note.toLowerCase()
+  const months = o.repeat.after_months
+  if (months === undefined) return note.includes('have or have had this card')
   const years = months % 12 === 0 ? months / 12 : null
   return [
     `${String(months)} months`,

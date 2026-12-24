@@ -489,7 +489,7 @@ describe('tools', () => {
         merchantId: 'costco',
         accepts: null,
       })
-      expect(text(result)).toContain('Card acceptance unchecked here.')
+      expect(text(result)).toContain('Check which cards it takes.')
       expect(text(result)).not.toMatch(/Takes only|Takes all/)
     }
   })
@@ -1156,6 +1156,24 @@ describe('category words', () => {
       confidence: 'high',
     })
     expect(text(result)).not.toMatch(/doesn't recognize/)
+  })
+
+  test('sending money is recorded only once its kind is given', async () => {
+    const client = await connect(await walletCopy())
+    const record = async (more: Record<string, string>) =>
+      client.callTool({
+        name: 'record_purchase',
+        arguments: {
+          merchant: 'venmo',
+          cardId: 'amex-gold',
+          amount: 50,
+          ...more,
+        },
+      })
+    const plain = await record({})
+    expect(plain.isError).toBe(true)
+    expect(text(plain)).toContain('Nothing was recorded.')
+    expect((await record({ category: 'dining' })).isError).not.toBe(true)
   })
 
   test('work like stores in best_cards_for', async () => {

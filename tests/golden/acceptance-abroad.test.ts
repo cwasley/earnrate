@@ -14,7 +14,7 @@ const visa = 'citi-costco-anywhere-visa'
 const wallet = WalletSchema.parse({
   cards: [{ id: gold }, { id: double }, { id: visa }],
 })
-const unchecked = 'Card acceptance unchecked here.'
+const unchecked = 'Check which cards it takes.'
 const japan = purchase('Costco', { country: 'JP', channel: 'in_store' })
 
 describe('#4 Costco network acceptance', () => {

@@ -311,15 +311,19 @@ export const travelSiteOnly = (
     : `Only for ${prepaid ? 'prepaid ' : ''}${what} booked through ${site}.`
 
 // Under a pick on a network fewer businesses take, with the best card on
-// another one, or null when each of those nets nothing or less here (a
-// foreign fee). With no card on another network there's nothing to say.
+// another one, and what it costs where each of those nets less than nothing
+// (a foreign fee). With no card on another network there's nothing to say.
 export const notEverywhereText = (
   network: string,
-  backup: string | null,
+  backup: { card: string; returnPct: number },
 ): string =>
-  backup === null
-    ? `Not every business takes ${network}. If it's declined, none of your cards on another network comes out ahead here.`
-    : `Not every business takes ${network}. If it's declined, ${backup} is your best card on another network.`
+  `Not every business takes ${network}. If it's declined, ${backup.card} ${
+    costsBelowZero(backup.returnPct)
+      ? `${returnWords(backup.returnPct)} here`
+      : pct(backup.returnPct) === '0%'
+        ? 'earns nothing here'
+        : 'is your best card on another network'
+  }.`
 
 // Under a pick that earns its rate only through a travel site: the best card
 // without one, for booking with the hotel or airline itself or paying at the
@@ -979,7 +983,8 @@ export function codesAs(
         : `; for ${listed(n.cards)}, ${n.issuer} names it as one`,
     )
     .join('')
-  return `Assumes ${nameInSentence(catalog, merchant)} counts ${categoryAs(catalog, merchant.category)}${named}.`
+  const name = nameInSentence(catalog, merchant)
+  return `Assumes ${merchant.giftCard && merchant.merchantId !== null ? withArticle(`${name} gift card`) : name} counts ${categoryAs(catalog, merchant.category)}${named}.`
 }
 
 export const MERCHANT_CODE_LEAD = 'Category code:'
@@ -1107,6 +1112,19 @@ export function nameInSentence(
     : merchant.resolvedName
 }
 
+// With one card that costs more than it earns there's nothing to recommend:
+// "Wells Fargo Active Cash costs 1%", never "Use" it.
+export const onlyCosts = (rec: {
+  ranked: { effectiveReturnPct: number }[]
+  taxNet: { headline: string } | null
+  bonus: unknown
+}): boolean =>
+  rec.ranked.length === 1 &&
+  rec.bonus === null &&
+  (rec.taxNet
+    ? /^Costs /.test(rec.taxNet.headline)
+    : costsBelowZero(rec.ranked[0]?.effectiveReturnPct ?? 0))
+
 export const LIKELY_ANSWER = 'This is a likely answer, not a sure one.'
 
 // How sure an answer is, said as a sentence rather than a label.
@@ -1119,9 +1137,11 @@ export function confidenceText(
 ): string {
   if (confidence === 'low') return 'This is a guess.'
   if (confidence === 'medium') return LIKELY_ANSWER
-  return merchant.source === 'category'
+  const name = nameInSentence(catalog, merchant)
+  // A kind of booking on a travel site has no name of its own to know.
+  return merchant.source === 'category' || name !== merchant.resolvedName
     ? 'This is a sure answer.'
-    : `earnrate knows ${nameInSentence(catalog, merchant)}, so this is a sure answer.`
+    : `earnrate knows ${name}, so this is a sure answer.`
 }
 
 // The question under that notice, with kinds of places to pick from.
@@ -1235,7 +1255,7 @@ export const NETWORK_NAMES: Record<string, string> = {
   store: 'store card',
 }
 
-export const ACCEPTANCE_UNCHECKED = 'Card acceptance unchecked here.'
+export const ACCEPTANCE_UNCHECKED = 'Check which cards it takes.'
 
 export const TERRITORY_FEES =
   'In U.S. territories, foreign fees are counted in case a bank charges them.'
@@ -1398,9 +1418,10 @@ export const shortCardName = (name: string) =>
       '$1 Visa',
     )
     // "Card" is part of Apple Card's name, not a suffix, and without it
-    // "United Club" reads as the airline's lounge.
+    // "United Club" reads as the airline's lounge and the rest as the store.
+    .replace(/^(Nordstrom|Kohl's) Credit Card$/, '$1 Card')
     .replace(
-      / (Visa Signature |Visa Infinite )?(Credit )?(?<!^Apple |^United Club )Card$/,
+      / (Visa Signature |Visa Infinite )?(Credit )?(?<!^Apple |^United Club |^Kohl's |^Nordstrom )Card$/,
       '',
     )
     .replace(/ Card by /, ' by ')
@@ -1629,7 +1650,8 @@ export function pickCondition(
       ? `Counts when ${options} is the category you spend the most in${period}`
       : `Counts when ${options} is one of the ${String(c.pick)} categories you spend the most in${period}`
   }
-  return `Needs ${options} as its ${name} pick (${c.period === 'until_changed' ? 'kept ' : 'picked '}${PICK_PERIODS[c.period]})`
+  // A rate names the pick ("3%"); an id like "self-select" doesn't.
+  return `Needs ${options} as its ${/\d/.test(name) ? `${name} pick` : 'chosen category'} (${c.period === 'until_changed' ? 'kept ' : 'picked '}${PICK_PERIODS[c.period]})`
 }
 
 // Intro rates (a card's first 365 days): "first year", "first 90 days".

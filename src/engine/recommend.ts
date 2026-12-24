@@ -1081,7 +1081,9 @@ function reasoningFor(
     } else {
       const note = ruleNote ? ` ${ruleNote}` : ''
       lines.push(
-        `${standard} on ${ruleWhat(catalog, rule, card)}${membership}${valued}.${note}`,
+        best.nominalRate === 0
+          ? `Earns nothing ${rulePreposition(catalog, [rule])} ${ruleWhat(catalog, rule, card)}.${note}`
+          : `${standard} on ${ruleWhat(catalog, rule, card)}${membership}${valued}.${note}`,
       )
     }
     if (entry.reminder !== null) lines.push(entry.reminder)
@@ -2358,7 +2360,10 @@ export function recommend(
         0,
         notEverywhereText(
           NETWORK_NAMES[chosen.card.network] ?? chosen.card.network,
-          backup.effectiveReturnPct > EPSILON ? displayName(backup) : null,
+          {
+            card: displayName(backup),
+            returnPct: backup.effectiveReturnPct,
+          },
         ),
       )
   }

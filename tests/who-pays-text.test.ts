@@ -546,7 +546,7 @@ test('Costco abroad ranks both networks and mentions unchecked acceptance once',
     country: 'JP',
   })
   expect(view.rows).toHaveLength(2)
-  expect(view.conditions).toEqual(['Card acceptance unchecked here.'])
+  expect(view.conditions).toEqual(['Check which cards it takes.'])
 })
 
 test('when paying online could change who pays, the answer asks which it is', () => {

@@ -14,6 +14,7 @@ import {
   rankedFigure,
   confidenceText,
   backWords,
+  onlyCosts,
   rowDollars,
 } from '../engine/text.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -56,7 +57,7 @@ function header(
             ? m.category === 'other'
               ? `"${m.resolvedName}" (Claude couldn't place it)`
               : `${m.resolvedName} (classified by Claude)`
-            : m.resolvedName,
+            : `${m.resolvedName}${m.giftCard && m.merchantId !== null ? ' gift card' : ''}`,
   ]
   if (purchase.amount !== null) parts.push(money(purchase.amount))
   if (m.channel) parts.push(m.channel === 'online' ? 'online' : 'in-store')
@@ -182,7 +183,7 @@ export function formatRecommendation(
         : (brandOnlyHeadline(top.effectiveReturnPct, top.brandOnly) ??
           `${backWords(top.effectiveReturnPct)}${pct(top.effectiveReturnPct) === '0%' ? '' : earned}${milestone}${credit}`))
     lines.push(
-      `${style('bold', `Use ${label(top)}${why}: ${figure}.`)} ${confidenceText(confidence, rec.merchant, catalog)}`,
+      `${style('bold', onlyCosts(rec) ? `${label(top)} ${figure}.` : `Use ${label(top)}${why}: ${figure}.`)} ${confidenceText(confidence, rec.merchant, catalog)}`,
     )
     if (rec.bonus && rec.notes[0]) lines.push(rec.notes[0])
   } else {

@@ -4,7 +4,7 @@ import { shortCardName } from '../src/engine/text.ts'
 
 const catalog = await loadCatalog()
 
-test("only two store cards go by the store's own name", () => {
+test("no card goes by a store's own name", () => {
   const stores = new Set(
     catalog.merchants.seed.flatMap((m) =>
       [m.name, ...m.aliases].map((n) => n.toLowerCase()),
@@ -13,7 +13,9 @@ test("only two store cards go by the store's own name", () => {
   const clashes = catalog.cards
     .map((c) => shortCardName(c.name))
     .filter((name) => stores.has(name.toLowerCase()))
-  expect(clashes).toEqual(["Kohl's", 'Nordstrom'])
+  expect(clashes).toEqual([])
+  expect(shortCardName('Nordstrom Credit Card')).toBe('Nordstrom Card')
+  expect(shortCardName("Kohl's Credit Card")).toBe("Kohl's Card")
 })
 
 test('an airline card keeps the word that says it is a card', () => {

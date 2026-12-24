@@ -1,0 +1,129 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { describe, expect, test } from 'vitest'
+import { FileWalletStore } from '../src/data/file-store.ts'
+import { loadCatalog } from '../src/data/load.ts'
+import { cardDetails } from '../src/engine/card-details.ts'
+import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
+import { recommend } from '../src/engine/recommend.ts'
+import { noteStatesRule } from '../src/engine/repeat-bonus.ts'
+import { formatRecommendation } from '../src/format/recommendation.ts'
+import { resolvePlace } from '../src/merchants/resolve.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
+import { purchase, TODAY } from './golden/fixtures.ts'
+
+const catalog = await loadCatalog()
+
+const say = (typed: string, cards: string[], country = 'US') => {
+  const bought = purchase(typed, { amount: 100, country })
+  return formatRecommendation(
+    recommend(
+      catalog,
+      WalletSchema.parse({ cards: cards.map((id) => ({ id })) }),
+      bought,
+      resolvePlace(catalog, typed, null),
+      { today: TODAY },
+    ),
+    bought,
+    catalog,
+  )
+}
+
+describe('answers in plain words', () => {
+  test('a gift card is titled as one', () => {
+    expect(say('target gift card', ['citi-double-cash'])).toMatch(
+      /^Target gift card · \$100\n/,
+    )
+    expect(say('delta gift card', ['citi-double-cash'])).toContain(
+      'Assumes a Delta Air Lines gift card counts as airfare.',
+    )
+    expect(say('target', ['citi-double-cash'])).toMatch(/^Target · \$100\n/)
+  })
+
+  test('a zero rate says it earns nothing', () => {
+    expect(say('irs', ['bilt-palladium'])).toContain(
+      'Earns nothing on taxes. Property tax',
+    )
+  })
+
+  test('Use is kept for a card that pays, or for one of several', () => {
+    const card = 'wells-fargo-active-cash'
+    expect(say('restaurants', [card], 'FR')).toContain(
+      'Wells Fargo Active Cash Card costs 1%, about $1.00.',
+    )
+    expect(say('restaurants', [card])).toContain('Use Wells Fargo Active Cash')
+    expect(say('irs', ['bilt-palladium'])).toContain(
+      'Bilt Palladium Card costs about $2.50 after the IRS fee.',
+    )
+  })
+
+  test('a cruise line typed short is named in full', () => {
+    const out = say('hal onboard', ['citi-double-cash'])
+    expect(out).toMatch(/^Holland America Line onboard · /)
+    expect(out).toContain('earnrate knows Holland America Line onboard')
+    expect(say('Carnival onboard', ['citi-double-cash'])).toContain(
+      'earnrate knows Carnival onboard',
+    )
+  })
+
+  test('a category pick is not called by its id', () => {
+    const { ranked } = exploreCards(
+      catalog,
+      {
+        merchant: 'planet fitness',
+        category: null,
+        amount: 20,
+        channel: null,
+        date: TODAY,
+      },
+      {
+        valuations: {},
+        memberships: [],
+        filters: ALL_PERSONAL_CARDS,
+        today: TODAY,
+      },
+    )
+    const strata = ranked.find((r) => r.cardId === 'citi-strata')
+    expect(strata?.conditions).toContain(
+      'Needs gyms and fitness as its chosen category (kept until you change it).',
+    )
+  })
+
+  test("an offer whose terms say who can't get it says so once", () => {
+    const offer = (id: string) =>
+      cardDetails(catalog, [id], null, TODAY)?.[0]?.welcomeOffer ?? ''
+    expect(offer('amex-gold')).toContain('if you have or have had this Card')
+    expect(offer('amex-gold')).not.toContain('American Express says')
+    // The rule left out names no card the terms leave out.
+    const named = (text: string) => text.toLowerCase().replaceAll('®', '')
+    for (const card of catalog.cards.filter(noteStatesRule)) {
+      if (card.welcome_offer?.repeat?.after_months !== undefined) continue
+      for (const id of card.welcome_offer?.repeat?.also ?? []) {
+        const also = catalog.cards.find((c) => c.id === id)?.name ?? id
+        const distinct = also
+          .replace(/^The |American Express|Card.*$/g, '')
+          .trim()
+        expect(named(card.welcome_offer?.note ?? ''), card.id).toContain(
+          distinct.toLowerCase(),
+        )
+      }
+    }
+  })
+})
+
+test('a wallet file with only a comment takes a card and keeps the comment', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'earnrate-comment-'))
+  try {
+    const file = path.join(dir, 'wallet.yaml')
+    await writeFile(file, '# my cards\n')
+    const store = new FileWalletStore(catalog, file)
+    const added = await store.addCard({ id: 'citi-double-cash' }, TODAY)
+    expect(added.ok).toBe(true)
+    const text = await readFile(file, 'utf8')
+    expect(text).toMatch(/^# my cards\n/)
+    expect(text).toContain('citi-double-cash')
+  } finally {
+    await rm(dir, { recursive: true })
+  }
+})

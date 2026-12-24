@@ -68,9 +68,7 @@ describe('#54 a card that costs money says what it costs, never with a minus', (
         purchase('restaurants', { amount: 100, date: DATE, country: 'FR' }),
         catalog,
       )
-      expect(text).toContain(
-        'Use Citi Double Cash Card: costs 1%, about $1.00.',
-      )
+      expect(text).toContain('Citi Double Cash Card costs 1%, about $1.00.')
       expect(text).toMatch(/1\. Citi Double Cash Card +Costs 1% \(\$1\.00\)/)
       expect(text).not.toMatch(/−/)
       expect(verdictDetail(-1, -1, null)).toBe('costs 1%, about $1.00')

@@ -604,7 +604,10 @@ function onboardCruise(
     : 'seed'
   return {
     ...fromMerchant(catalog, merchant, source, input, channel, false),
-    resolvedName: input.trim(),
+    // Typed without capitals, a short name ("hal onboard") reads as a typo.
+    resolvedName: /[A-Z]/.test(input)
+      ? input.trim()
+      : `${merchant.name} onboard`,
     category: ONBOARD_CRUISE,
     likelyMcc: null,
     bookedVia: [],

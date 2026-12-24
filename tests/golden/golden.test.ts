@@ -6097,10 +6097,10 @@ describe('#50 the card to fall back on when the pick may be declined', () => {
   }
 
   goldenTest(
-    '#50a abroad, a card that nets less than nothing after its foreign fee is never the fallback',
+    '#50a abroad, a card that nets less than nothing after its foreign fee says what it costs',
     () => {
       expect(declined(['amex-gold', 'citi-double-cash'], 'FR')).toEqual([
-        "Not every business takes American Express. If it's declined, none of your cards on another network comes out ahead here.",
+        "Not every business takes American Express. If it's declined, Citi Double Cash costs 1% here.",
       ])
     },
   )
@@ -6114,7 +6114,7 @@ describe('#50 the card to fall back on when the pick may be declined', () => {
           'FR',
         ),
       ).toEqual([
-        "Not every business takes American Express. If it's declined, none of your cards on another network comes out ahead here.",
+        "Not every business takes American Express. If it's declined, Chase Freedom Unlimited earns nothing here.",
       ])
       expect(
         declined(
