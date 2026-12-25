@@ -377,6 +377,13 @@ describe('wallet errors', () => {
       })
   })
 
+  test('todo names a card id earnrate does not know', async () => {
+    const file = await walletFile('cards:\n  - id: not-a-card\n')
+    const { code, stdout, stderr } = await cli(['todo'], file)
+    expect([code, stdout]).toEqual([1, ''])
+    expect(stderr).toContain('wallet card not-a-card: not in the card catalog')
+  })
+
   test("todo --ics says when it can't write the calendar", async () => {
     const dir = path.dirname(await walletFile(''))
     for (const [file, problem] of [
