@@ -665,6 +665,23 @@ test.each([
   },
 )
 
+test('an unrewarded credit needs a quote that says the part it covers earns nothing', async () => {
+  const catalog = await loadCatalog()
+  const credit = catalog.perks?.unrewarded_credits?.find(
+    (u) => u.card === 'chase-sapphire-reserve' && u.credit === 'travel',
+  )
+  if (!credit?.evidence[0]) throw new Error('Missing the travel credit')
+  credit.evidence = [
+    {
+      ...credit.evidence[0],
+      quote: 'any purchases that qualify for the $300 Annual Travel Credit',
+    },
+  ]
+  expect(catalogProblems(catalog)).toContain(
+    'perks unrewarded_credits chase-sapphire-reserve travel: no quote says the part it covers earns nothing',
+  )
+})
+
 test('purchase_words takes only what an issuer states, about real ids', async () => {
   const catalog = await loadCatalog()
   const words = catalog.perks?.purchase_words

@@ -54,6 +54,7 @@ export const MerchantResolutionSchema = z.object({
       kind: z.string(),
       what: z.string(),
       plural: z.literal(true).optional(),
+      through: z.literal('paypal').optional(),
     })
     .optional(),
   inside: z.object({ at: z.string(), cards: z.array(z.string()) }).optional(),
@@ -123,6 +124,9 @@ const RankedCardSchema = z.object({
       // The issuer's name for it ("Uber Cash"): say it, not "<name> credit".
       called: z.string().nullable(),
       checkout: z.boolean(), // taken off at checkout, not a statement credit
+      // Paid back later, but the part it covers earns nothing: `earned` is on
+      // `charged` less `dollars`.
+      earnsOnRest: z.literal(true).optional(),
       // A balance any card on this network spends (Uber Cash): what each
       // held card adds. Every such row has all of it in left and dollars.
       from: z

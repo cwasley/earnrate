@@ -836,17 +836,16 @@
       ]
     },
     "https://www.capitalone.com/small-business/credit-cards/venture-x-business/": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-25",
       "lines": [
         "20f095d5d7cbf2a0",
-        "2b1a946f503b7064",
         "2cdb7ac8819a7357",
         "a31f602e2e5db587",
         "e5dc3460990ac015"
       ]
     },
     "https://disclosures.capitalone.com/disclosure.42243.en-US.html": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-25",
       "lines": [
         "480eb3fe2cafb4bf",
         "b0e93cb41f424ddc",
@@ -855,11 +854,12 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/venture-x/": {
-      "checked": "2026-12-12",
+      "checked": "2026-12-25",
       "lines": [
-        "219c07631a88a8fa",
         "80cbc7d5b721ec63",
-        "ba6fd84a86990119"
+        "8fff5c8205e8dd27",
+        "dac1de2670a68c94",
+        "eba7d3775fd6d39b"
       ]
     },
     "https://disclosures.capitalone.com/disclosure.42201.en-US.html": {
@@ -914,7 +914,7 @@
       ]
     },
     "https://www.chase.com/personal/credit-cards/rewards-category-faq": {
-      "checked": "2026-12-24",
+      "checked": "2026-12-25",
       "lines": []
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65070.html": {
@@ -1218,13 +1218,13 @@
       ]
     },
     "https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred": {
-      "checked": "2026-12-22",
+      "checked": "2026-12-25",
       "lines": [
         "f3bb77a579cdd25f"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65222.html": {
-      "checked": "2026-12-22",
+      "checked": "2026-12-25",
       "lines": [
         "1661d1dd310f3cb0",
         "22075a7f0e0f055f",
@@ -1234,14 +1234,14 @@
       ]
     },
     "https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve": {
-      "checked": "2026-12-22",
+      "checked": "2026-12-25",
       "lines": [
         "2b2df50c7248b432",
         "faddb298329961b5"
       ]
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64842.html": {
-      "checked": "2026-12-22",
+      "checked": "2026-12-25",
       "lines": [
         "07e263573004b121",
         "1661d1dd310f3cb0",
@@ -1557,7 +1557,7 @@
       ]
     },
     "https://www.citi.com/credit-cards/citi-strata-elite-credit-card": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-25",
       "lines": [
         "345e2953751d3064",
         "60d4f69954950949",
@@ -1565,11 +1565,11 @@
       ]
     },
     "https://www.thankyou.com/terms": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-25",
       "lines": []
     },
     "https://www.citi.com/credit-cards/citi-strata-premier-credit-card": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-25",
       "lines": [
         "678ee2632a0c3c58",
         "bd07ce94d6d0ee03",
@@ -2465,7 +2465,7 @@
       ]
     },
     "https://disclosures.capitalone.com/disclosure.43203.en-US.html": {
-      "checked": "2026-12-12",
+      "checked": "2026-12-25",
       "lines": [
         "b4d5d7100d10cb8f",
         "c69e5c49f35e5fe6",
@@ -3425,14 +3425,14 @@
       "lines": []
     },
     "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11599.pdf": {
-      "checked": "2026-12-22",
+      "checked": "2026-12-25",
       "lines": [
         "4f58953360410c38",
         "8db23220b88c864f"
       ]
     },
     "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/508_BGC11559_SAPPHIRE_RESERVE-1.pdf": {
-      "checked": "2026-12-22",
+      "checked": "2026-12-25",
       "lines": [
         "7ddcb45ab18981eb",
         "fda234ceb203b6c9"

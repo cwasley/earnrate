@@ -165,6 +165,8 @@ export function withPerkEvidence(catalog: Catalog): Catalog {
     add(u.card, `${u.credit}.us-only`, u.evidence)
   for (const o of perks.online_only_credits ?? [])
     add(o.card, `${o.credit}.online-only`, o.evidence)
+  for (const u of perks.unrewarded_credits ?? [])
+    add(u.card, `${u.credit}.unrewarded`, u.evidence)
   for (const t of perks.purchase_words?.gift_cards.terms ?? [])
     add(t.card, `${t.rule ?? t.credit ?? 'base_rate'}.gift-cards`, t.evidence)
   for (const i of perks.purchase_words?.inside ?? [])

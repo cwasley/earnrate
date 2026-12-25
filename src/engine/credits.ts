@@ -152,6 +152,7 @@ function creditState(
     name: creditName(catalog, credit),
     called: kind.called,
     checkout: kind.checkout,
+    earnsOnRest: kind.earnsOnRest,
     anyCard: kind.anyCard,
     setup: kind.setup,
     from: null,

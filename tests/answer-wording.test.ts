@@ -159,3 +159,46 @@ describe('a card named for one answer is not said to be saved', () => {
     expect(simulated).toContain('The cards you named earn about')
   })
 })
+
+describe('what was typed that earnrate cannot use, in plain words', () => {
+  const GOLD = "cards:\n  - id: amex-gold\n    anniversary: '11-20'\n"
+  const DOUBLE = 'cards:\n  - id: citi-double-cash\n'
+
+  test('an anniversary with a year', async () => {
+    const said = await call(GOLD, 'update_card', {
+      cardId: 'amex-gold',
+      anniversary: '2025-11-20',
+    })
+    expect(said).toContain(
+      'Give the anniversary as the month and day only, like 03-15.',
+    )
+    expect(said).not.toMatch(/regex|pattern|\\d/)
+  })
+
+  test('a country code that is no country, and UK for GB', async () => {
+    const asked = async (country: string) => {
+      const args = { merchant: 'starbucks', country }
+      return (await call(GOLD, 'best_card_for_purchase', args)).replace(
+        /^From the wallet.*\n/,
+        '',
+      )
+    }
+    expect(await asked('XX')).toContain('Use a two-letter country code')
+    expect(await asked('uk')).toBe(await asked('GB'))
+  })
+
+  test.each(['visa gift card', 'gift card', 'a Mastercard gift card'])(
+    '%s asks where it is bought, not what kind of place it is',
+    async (typed) => {
+      const said = await cli(DOUBLE, [typed])
+      expect(said).toContain("Say where you're buying it for bonus rates.")
+      expect(said).not.toContain('kind of place')
+    },
+  )
+
+  test('an unknown store’s gift card still asks what the store is', async () => {
+    expect(await cli(DOUBLE, ['zyzzy cafe gift card'])).toContain(
+      'kind of place',
+    )
+  })
+})

@@ -18,6 +18,7 @@ export type CodeKind =
   | 'category'
   | 'membership'
   | 'currency'
+  | 'choice'
   | 'option'
   | 'credit'
   | 'activation'
@@ -85,6 +86,12 @@ export function optionByCode(
       .map((option) => ({ choice, option })),
   )
   return found.length === 1 ? (found[0] ?? null) : null
+}
+
+// The one choice of a card that `code` names.
+export function choiceByCode(card: Card, code: string): string | null {
+  const found = card.choices.filter((c) => shortCode('choice', c.id) === code)
+  return found.length === 1 ? (found[0]?.id ?? null) : null
 }
 
 // The one statement credit or free night of a card that `code` names.

@@ -3,6 +3,7 @@ import { loadCatalog } from '../../src/data/load.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
 import { isFederalTax } from '../../src/engine/federal-tax.ts'
 import { answerWording, recommend } from '../../src/engine/recommend.ts'
+import { categoryTitle } from '../../src/engine/text.ts'
 import { whoPays } from '../../src/engine/who-pays.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
@@ -198,4 +199,14 @@ describe('any other tax ranks by what each card earns', () => {
   ])('%s is federal', (typed) => {
     expect(federal(typed)).toBe(true)
   })
+})
+
+test('a tax office typed as a web address keeps its small letters', () => {
+  for (const typed of ['irs.gov', 'irs.gov/payments', 'ftb.ca.gov'])
+    expect(categoryTitle(catalog, resolvePlace(catalog, typed, null))).toBe(
+      typed,
+    )
+  expect(categoryTitle(catalog, resolvePlace(catalog, 'irs taxes', null))).toBe(
+    'IRS taxes',
+  )
 })

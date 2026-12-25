@@ -244,4 +244,4 @@ evidence:
     quote: 'Bakeries, caterers, meal kit delivery services, and gift card merchants are not included in the category.'
 todo:
   - 'peloton: the $5,000 limit runs across the whole offer (4/1/2025 to 12/31/2027), which no cap period can express.'
-  - "Chase's terms say purchases the $300 travel credit covers earn no points, but earnrate counts the card's rate on the whole purchase with the credit on top (an engine gap). For its other credits the terms don't say, and they're modeled the same way."
+  - "For the StubHub, Lyft and Peloton credits, Chase's terms don't say whether the part they pay for earns points, so they're modeled as earning the card's rate on the whole purchase, with the credit on top. The travel credit's do (data/perks.yaml)."

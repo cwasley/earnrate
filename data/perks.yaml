@@ -34,6 +34,34 @@ checkout:
         quote: 'you will receive a $15 off promotion each calendar month at checkout'
       - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
         quote: 'Discount applies to subtotal only; does not apply to fees, taxes, and gratuity.'
+  - card: capital-one-venture-x
+    credit: capital-one-travel
+    evidence:
+      - url: https://disclosures.capitalone.com/disclosure.43203.en-US.html
+        quote: 'can be applied to purchases at checkout'
+      - url: https://disclosures.capitalone.com/disclosure.43203.en-US.html
+        quote: 'Rewards will not be earned on the Credit.'
+  - card: capital-one-venture-x-business
+    credit: capital-one-business-travel
+    evidence:
+      - url: https://disclosures.capitalone.com/disclosure.42243.en-US.html
+        quote: 'can be applied to purchases at checkout'
+      - url: https://disclosures.capitalone.com/disclosure.42243.en-US.html
+        quote: 'Rewards will not be earned on the Credit.'
+  - card: citi-strata-elite
+    credit: hotel
+    evidence:
+      - url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
+        quote: 'The benefit is applied instantly at the time of booking.'
+      - url: https://www.thankyou.com/terms
+        quote: 'qualifies for the $300 Annual Hotel Benefit, you won’t earn points on the portion of the purchase'
+  - card: citi-strata-premier
+    credit: annual-hotel-benefit
+    evidence:
+      - url: https://www.citi.com/credit-cards/citi-strata-premier-credit-card
+        quote: 'Benefit applied instantly at the time of booking.'
+      - url: https://www.thankyou.com/terms
+        quote: 'you won’t earn points on the portion of the purchase that is offset by the benefit'
 
 # Memberships some cards include at a store. DoorDash publishes no dollar
 # value for DashPass's savings, so earnrate names it and never counts it.
@@ -2308,6 +2336,22 @@ online_only_credits:
       - url: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
         quote: 'eligible prepaid car rentals are booked directly on avis.com or budget.com'
 
+# Matched credits paid back later where the issuer says the part of a
+# purchase they cover earns nothing: the card is charged all of it, but
+# points count only on the rest. One taken off at checkout goes in
+# `checkout` above, which already means this.
+unrewarded_credits:
+  - card: chase-sapphire-preferred
+    credit: chase-travel-hotels
+    evidence:
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+        quote: 'Annually, the first $100 in Chase Travel hotel purchases will not earn rewards points'
+  - card: chase-sapphire-reserve
+    credit: travel
+    evidence:
+      - url: https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve
+        quote: 'Any portion of your purchase that qualifies for the $300 Annual Travel Credit will not earn points.'
+
 payment_rule_notes:
   - card: amazon-store-card
     rule: amazon-prime
@@ -3860,6 +3904,7 @@ card_names:
             - url: https://media.chase.com/news/chase-and-amazon-announce-new-benefits-features-amazon-visa-card-portfolio
               quote: 'Prime Visa (Formerly the Amazon Prime Rewards Visa Signature Card)'
       of: [amazon]
+      also: [Amazon card, Amazon credit card, Prime card, Prime credit card]
     - id: chase-sapphire-preferred
       also: [CSP]
     - id: chase-sapphire-reserve

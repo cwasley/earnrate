@@ -13,6 +13,7 @@ import type { Merchant } from '../schema/merchant.ts'
 import type { TravelSite } from '../schema/travel-sites.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { EPSILON } from './compare.ts'
+import { creditKind } from './checkout.ts'
 import { creditCovers, liveCredits } from './credits.ts'
 import {
   evaluateCard,
@@ -271,12 +272,17 @@ export function siteCreditLines(
   const [credit] = siteCredits(catalog, card, merchantId, date, country)
   if (!credit) return null
   const where = creditWhere(catalog, credit)
+  const kind = creditKind(catalog, card, credit)
   return {
     note: siteCreditText(
       name,
-      `${creditBack(credit)} ${where}${creditTermsAfter(where, credit)}`,
+      `${creditBack({ ...credit, ...kind })} ${where}${creditTermsAfter(where, credit)}`,
     ),
-    assumption: siteCreditAssumption(name, money(credit.amount)),
+    assumption: siteCreditAssumption(
+      name,
+      money(credit.amount),
+      kind.earnsOnRest,
+    ),
   }
 }
 

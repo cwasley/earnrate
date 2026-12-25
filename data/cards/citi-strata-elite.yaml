@@ -43,7 +43,7 @@ rules:
 # Not modeled: the Global Entry/TSA PreCheck credit.
 todo:
   - Citi Nights 6x at restaurants depends on the authorization time, which the schema can't express. Modeled at 3x.
-  - "The issuer's terms don't say whether purchases a credit pays for earn rewards. Its credits are modeled as earning the card's rate on the whole purchase, with the credit on top."
+  - "For the Blacklane credit, Citi's terms don't say whether the part it pays for earns points, so it's modeled as earning the card's rate on the whole purchase, with the credit on top. The hotel benefit's do (data/perks.yaml)."
 # Merchant statement credits, on top of what the purchase earns.
 credits:
   - id: blacklane
@@ -55,7 +55,7 @@ credits:
     match: { merchants: [citi-travel-hotels] }
     amount: 300
     period: calendar_year
-    note: 'Once a year, $300 off one hotel stay of 2 nights or more booked on cititravel.com, before taxes and fees. It applies to one stay, not split across several.'
+    note: 'Once a year, $300 off one hotel stay of 2 nights or more booked on cititravel.com, before taxes and fees. If that stay costs less than $300, the rest goes toward your next one that year.'
   # Listed, never applied to a purchase: earnrate can't tell which
   # purchases they pay on.
   - id: splurge
@@ -117,6 +117,10 @@ evidence:
   - rule: hotel
     url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
     quote: 'Once per calendar year, you can enjoy $300 off a single hotel stay of 2 nights or more'
+  - rule: hotel
+    url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
+    quote: 'the remaining amount of the annual hotel benefit will be available for your next qualifying purchase'
+    in_popup: true
   - rule: splurge
     url: https://www.citi.com/credit-cards/citi-strata-elite-credit-card
     quote: 'Every calendar year, earn up to $200 in statement credits on your choice of up to 2'

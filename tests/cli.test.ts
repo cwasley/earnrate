@@ -377,6 +377,13 @@ describe('wallet errors', () => {
       })
   })
 
+  test('todo names a card id earnrate does not know', async () => {
+    const file = await walletFile('cards:\n  - id: not-a-card\n')
+    const { code, stdout, stderr } = await cli(['todo'], file)
+    expect([code, stdout]).toEqual([1, ''])
+    expect(stderr).toContain('wallet card not-a-card: not in the card catalog')
+  })
+
   test("todo --ics says when it can't write the calendar", async () => {
     const dir = path.dirname(await walletFile(''))
     for (const [file, problem] of [
@@ -1014,6 +1021,17 @@ describe('paying abroad', () => {
     const bad = await cli(['etsy', '--country', 'GBR'])
     expect(bad.code).not.toBe(0)
     expect(bad.stderr).toMatch(/"GBR" isn't a country code/)
+  })
+
+  test('--country takes UK as GB and refuses a code that is no country', async () => {
+    expect(parseCliArgs(['etsy', '--country', 'uk'])).toMatchObject({
+      options: { country: 'GB' },
+    })
+    for (const argv of [['etsy'], ['best', 'groceries']]) {
+      const bad = await cli([...argv, '--country', 'XX'])
+      expect(bad.code).toBe(2)
+      expect(bad.stderr).toContain('"XX" isn\'t a country code')
+    }
   })
 
   test('earnrate best --country and earnrate cards show the fee', async () => {

@@ -35,6 +35,11 @@ describe('everyday words for a kind of purchase', () => {
       'North Carolina Department of Motor Vehicles',
       'North Carolina Department of Motor Vehicles',
     ],
+    [
+      'colorado department of revenue',
+      'Colorado Department of Revenue',
+      'Colorado Department of Revenue',
+    ],
     ['rv park', 'RV park', 'RV park'],
   ])('"%s" titles its answer "%s"', (typed, title, mid) => {
     const m = place(typed)
