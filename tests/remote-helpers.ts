@@ -110,6 +110,12 @@ export const CALLBACK = 'https://claude.ai/api/mcp/auth_callback'
 export const unescape = (html: string) =>
   html.replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
 
+export const cookiesOf = (res: Response) =>
+  res.headers
+    .getSetCookie()
+    .map((c) => c.split(';')[0])
+    .join('; ')
+
 export const base64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, '-')

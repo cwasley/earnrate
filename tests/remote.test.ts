@@ -1913,6 +1913,18 @@ describe('anonymous saved wallets', () => {
     ).rejects.toThrow('stop')
   })
 
+  test('only the page with a changed code may send, and only to its own server', async () => {
+    const d = deployment()
+    const { code } = await startWallet(d)
+    const policy = (res: Response) =>
+      res.headers.get('content-security-policy') ?? ''
+    expect(policy(await d.fetch('/change-code'))).not.toContain('connect-src')
+    const changed = policy(await changeCode(d, code))
+    expect(changed).toContain("default-src 'none'")
+    expect(changed).toMatch(/; connect-src 'self'$/)
+    expect(changed).toContain(`script-src '${PAGE_SCRIPT_HASH}'`)
+  })
+
   test("the sign-in page escapes the app's self-chosen name", async () => {
     const d = deployment()
     await expect(

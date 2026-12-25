@@ -46,7 +46,7 @@ type Meta = {
 
 type Origin = { walletId: string; token: string; claimed?: true }
 
-// A wallet whose code changed, kept until the new code is first used. Its
+// A wallet whose code changed, kept until the new code's page has loaded. Its
 // 'meta' lives in here instead of under its own key, so everything that needs
 // a live wallet, an older Worker included, finds none.
 type Parked = { meta: Meta; to: string; token: string; since: number }
@@ -408,8 +408,8 @@ export class WalletVault {
     })
   }
 
-  // Set while this wallet's code has changed and the new one hasn't been
-  // used. `recent` for a minute: the new code may be on its way to the page.
+  // Set while this wallet's code has changed and nothing says the new one was
+  // seen. `recent` for a minute: it may still be on its way to the page.
   async parked(): Promise<{
     wrappedKey: string
     to: string
@@ -428,19 +428,29 @@ export class WalletVault {
     }
   }
 
-  // On the new wallet, when the old code is typed: deletes it, unless its own
-  // code was used. This and claim() run in one object, so only one code wins.
+  // On the new wallet, when the old code is typed: gives it up for good,
+  // unless its own code was seen or used. This and claim() run in one object,
+  // so only one code wins. What says it was given up is kept until the old
+  // wallet is back: one that's merely gone was used, then deleted or changed
+  // again, and the old code must stay dead.
   giveUp(token: string): Promise<boolean> {
     return this.serialized(async () => {
-      const meta = await this.storage.get<Meta>('meta')
-      if (!meta) return true
-      if (
-        meta.from?.token !== token ||
-        meta.from.claimed ||
-        meta.activeWeek !== undefined
-      )
-        return false
-      await this.erase()
+      if ((await this.storage.get('given-up')) !== token) {
+        const meta = await this.storage.get<Meta>('meta')
+        if (
+          !meta ||
+          meta.from?.token !== token ||
+          meta.from.claimed ||
+          meta.activeWeek !== undefined
+        )
+          return false
+      }
+      await Promise.all([
+        this.storage.put('given-up', token),
+        this.storage.delete('meta'),
+        this.storage.delete('wallet'),
+        this.storage.setAlarm(retentionEnd(this.now())),
+      ])
       return true
     })
   }
@@ -461,7 +471,7 @@ export class WalletVault {
     })
   }
 
-  // On the old wallet, once the new code was used.
+  // On the old wallet, once the new code was seen or used.
   forget(token: string): Promise<void> {
     return this.serialized(async () => {
       const parked = await this.storage.get<Parked>('parked')
@@ -470,13 +480,19 @@ export class WalletVault {
     })
   }
 
-  // On the new wallet, when its code is used: from here the old code can't
-  // take the wallet back. Gives the old wallet to forget, if it may still be
-  // there, and how many times this wallet came back; null when it's gone.
-  claim(): Promise<{ from: Origin | null; returns: number } | null> {
+  // On the new wallet, when its code is used, or its page says it was seen
+  // (with the change's token): from here the old code can't take the wallet
+  // back. Gives the old wallet to forget, if it may still be there, and how
+  // many times this wallet came back; null when it's gone.
+  claim(
+    token?: string,
+  ): Promise<{ from: Origin | null; returns: number } | null> {
     return this.serialized(async () => {
       const meta = await this.storage.get<Meta>('meta')
-      if (!meta) return null
+      if (!meta || (await this.storage.get('given-up')) !== undefined)
+        return null
+      if (token !== undefined && meta.from && meta.from.token !== token)
+        return null
       if (meta.from && !meta.from.claimed)
         await this.storage.put('meta', {
           ...meta,

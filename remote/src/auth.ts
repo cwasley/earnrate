@@ -7,13 +7,14 @@ import {
 import {
   changeCodePage,
   changedCodePage,
+  codeEndedPage,
   choosePage,
   errorPage,
   html,
   newCodePage,
 } from './pages.ts'
 import { CONNECTION_IDLE_DAYS } from './policy.ts'
-import { readBody } from './requests.ts'
+import { readBody, readCookie } from './requests.ts'
 import {
   keysFromCode,
   newRecoveryCode,
@@ -30,7 +31,11 @@ export const SCOPE = 'wallet'
 const DAY_SECONDS = 24 * 60 * 60
 const NOT_A_CODE =
   "That isn't a recovery code. It's 25 letters and digits, like ABCDE-12345-…"
+const CHANGED_ELSEWHERE =
+  'This code was changed. Use the new one. Never saw it? Get another at mcp.earnrate.dev/change-code.'
 const NO_MATCH = 'No saved wallet matches that recovery code.'
+const ALREADY_CHANGED =
+  'This code was already changed. Use the new one. Never saw it? Type this code again to get another.'
 const MAX_FORM = 8 * 1024
 
 // Which step of sign-in threw, for the error tally. It carries the step's
@@ -182,6 +187,27 @@ const verified = <T extends { clientName: string }>(
   clientId === SITE_CLIENT_ID
     ? { ...facts, clientDomain: 'earnrate.dev' }
     : facts
+
+type Resent = { resent: string } // the change's token
+
+// The change whose page this browser was sent, so loading that page again
+// never undoes it. It opens nothing.
+const SENT_COOKIE = '__Host-earnrate-code-sent'
+const sentCookie = (change: string, seconds = 396 * DAY_SECONDS) =>
+  `${SENT_COOKIE}=${change}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${String(seconds)}`
+const PROOF = /^([0-9a-f]{64})\.([\w-]{36})$/
+
+// While a deploy spreads, a wallet's object can still run the version before,
+// which has none of the steps for a set-aside wallet and never needs them.
+async function onNewWallets<T, F>(call: () => Promise<T>, before: F) {
+  try {
+    return await call()
+  } catch (e) {
+    if (e instanceof Error && /does not implement the method/.test(e.message))
+      return before
+    throw e
+  }
+}
 
 export function makeAuth<Env extends AuthEnv>(
   vaultFor: VaultFor<Env>,
@@ -335,34 +361,61 @@ export function makeAuth<Env extends AuthEnv>(
   }
 
   // What a typed code opens: null for nothing, 'moving' while the wallet's
-  // code is being changed. A changed code settles here, before anything is
-  // signed in or moved: the new code's first use deletes the old wallet, and
-  // the old code brings its wallet back only while the new one is unused.
+  // code is being changed. The new code's first use settles a change nothing
+  // has yet, before anything is signed in or moved. The old code brings its
+  // wallet back only if nothing says the new one's page arrived, and in the
+  // browser it was sent to only when `again` names that change (Resent).
   async function unlock(
     env: Env,
     keys: Awaited<ReturnType<typeof keysFromCode>>,
-  ): Promise<{ walletKey: string; returns: number } | 'moving' | null> {
+    request: Request,
+    again: string | null = null,
+  ): Promise<
+    { walletKey: string; returns: number } | 'moving' | Resent | null
+  > {
     const vault = vaultFor(env, keys.walletId)
-    const parked = await vault.parked()
+    const parked = await onNewWallets(() => vault.parked(), null)
     if (parked) {
       if (!(await unwrapWalletKey(parked.wrappedKey, keys))) return null
       if (parked.recent) return 'moving'
+      if (
+        again !== parked.token &&
+        readCookie(request, SENT_COOKIE) === `${parked.to}.${parked.token}`
+      )
+        return { resent: parked.token }
       if (!(await vaultFor(env, parked.to).giveUp(parked.token))) {
         await vault.forget(parked.token)
         return null
       }
       await vault.takeBack(parked.token)
+      await vaultFor(env, parked.to).destroy()
     }
     const wrapped = await vault.wrappedKey()
     const walletKey = wrapped && (await unwrapWalletKey(wrapped, keys))
     if (!walletKey) return null
-    const claim = await vault.claim()
-    if (!claim) return null
-    if (claim.from) {
-      await vaultFor(env, claim.from.walletId).forget(claim.from.token)
+    const settled = await settle(env, keys.walletId)
+    return settled && { walletKey, returns: settled.returns }
+  }
+
+  // Makes a code change final, if this wallet came from one: the old wallet
+  // is deleted and its code never works again. Safe to repeat. Null when the
+  // wallet is gone.
+  async function settle(
+    env: Env,
+    walletId: string,
+    token?: string,
+  ): Promise<{ returns: number } | null> {
+    const vault = vaultFor(env, walletId)
+    const claim = await onNewWallets(() => vault.claim(token), {
+      from: null,
+      returns: 0,
+    })
+    if (claim?.from) {
+      const { walletId: old, token: change } = claim.from
+      await onNewWallets(() => vaultFor(env, old).forget(change), undefined)
       await vault.claimed()
     }
-    return { walletKey, returns: claim.returns }
+    return claim && { returns: claim.returns }
   }
 
   // Shows the page again after a wrong code. The form posts back to the
@@ -449,9 +502,11 @@ export function makeAuth<Env extends AuthEnv>(
       if (!code) return chooseAgain(env, request, handle, NOT_A_CODE)
       const keys = await keysFromCode(code)
       at('recover-vault')
-      const opened = await unlock(env, keys)
-      if (!opened || opened === 'moving')
-        return chooseAgain(env, request, handle, opened ? MOVING : NO_MATCH)
+      const opened = await unlock(env, keys, request)
+      if (!opened) return chooseAgain(env, request, handle, NO_MATCH)
+      if (opened === 'moving') return chooseAgain(env, request, handle, MOVING)
+      if ('resent' in opened)
+        return chooseAgain(env, request, handle, CHANGED_ELSEWHERE)
       at('recover-consent')
       const approved = await oauth.approveConsent(request, handle, {
         scope: [SCOPE],
@@ -487,22 +542,25 @@ export function makeAuth<Env extends AuthEnv>(
   // The wallet moves to a new object under the new code and a new key; the
   // old object is parked, which signs out every app connected with the old
   // code. The old wallet is closed to changes from the moment it's read, so
-  // a card saved during the move is refused, not lost. It's deleted when the
-  // new code is first used (unlock); until then the old code brings it back,
-  // in case the new one was never seen.
+  // a card saved during the move is refused, not lost. It's deleted as soon as
+  // the page with the new code has loaded (seen); until then the old code
+  // brings it back, in case that page never arrived.
   async function changeCode(request: Request, env: Env): Promise<Response> {
     if (request.method === 'GET') return html(changeCodePage())
     if (request.method !== 'POST')
       return new Response('Method not allowed', { status: 405 })
-    const code = normalizeRecoveryCode(
-      (await readForm(request)).get('code') ?? '',
-    )
+    const form = await readForm(request)
+    const proof = form.get('seen')
+    if (proof !== null) return seen(request, env, proof)
+    const code = normalizeRecoveryCode(form.get('code') ?? '')
     if (!code) return html(changeCodePage(NOT_A_CODE), 400)
     const oldKeys = await keysFromCode(code)
     const oldVault = vaultFor(env, oldKeys.walletId)
-    const opened = await unlock(env, oldKeys)
+    const opened = await unlock(env, oldKeys, request, form.get('again'))
     if (!opened) return html(changeCodePage(NO_MATCH), 400)
     if (opened === 'moving') return html(changeCodePage(MOVING), 409)
+    if ('resent' in opened)
+      return html(changeCodePage(ALREADY_CHANGED, opened.resent), 409)
 
     const moving = await oldVault.moveOut(opened.walletKey)
     if (!moving) return html(changeCodePage(NO_MATCH), 400)
@@ -552,11 +610,37 @@ export function makeAuth<Env extends AuthEnv>(
         // The wallet has moved: nothing here may stop the new code being shown.
       }
     }
-    return html(changedCodePage(next))
+    const change = `${keys.walletId}.${moving.token}`
+    return html(
+      changedCodePage(next, change),
+      200,
+      new Headers({ 'Set-Cookie': sentCookie(change) }),
+      { posts: true },
+    )
+  }
+
+  // The page with the new code, saying it loaded: its script does, or its
+  // button with scripts off. The proof is only on that page, so nothing else
+  // can say it, and it opens nothing.
+  async function seen(
+    request: Request,
+    env: Env,
+    proof: string,
+  ): Promise<Response> {
+    const [, walletId, token] = PROOF.exec(proof) ?? []
+    const settled =
+      walletId && token ? await settle(env, walletId, token) : null
+    const headers = new Headers(
+      settled ? { 'Set-Cookie': sentCookie('', 0) } : {},
+    )
+    if (request.headers.get('accept')?.includes('text/html'))
+      return html(codeEndedPage(settled !== null), settled ? 200 : 410, headers)
+    return new Response(null, { status: settled ? 204 : 410, headers })
   }
 
   return {
     authorize,
+    settle,
     changeCode,
     validate,
     clientKind,

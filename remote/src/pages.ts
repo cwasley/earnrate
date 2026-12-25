@@ -47,12 +47,15 @@ button:disabled { opacity: 0.7; }
 `
 
 // Shows the hidden copy button and copies the code above it, and marks a
-// pressed button as working while the next page loads. Changing a single
-// character changes its hash: update PAGE_SCRIPT_HASH (a test checks).
+// pressed button as working while the next page loads. On the page with a
+// changed code it says that page loaded, which ends the old code, again until
+// it's heard; the button there does the same with scripts off, or if it never
+// is. Changing a single character changes its hash: update PAGE_SCRIPT_HASH (a
+// test checks).
 export const PAGE_SCRIPT =
-  "for(const b of document.querySelectorAll('.copy')){b.hidden=false;b.onclick=()=>navigator.clipboard.writeText(document.querySelector('.code').textContent).then(()=>{b.textContent='Copied'})};const busy=(b,on)=>{b.classList.toggle('busy',on);if(on)b.setAttribute('aria-busy','true');else b.removeAttribute('aria-busy')};for(const f of document.forms)f.addEventListener('submit',e=>{if(e.submitter)busy(e.submitter,true);setTimeout(()=>{for(const b of document.querySelectorAll('button'))b.disabled=true})});for(const a of document.querySelectorAll('a.button'))a.addEventListener('click',()=>{busy(a,true);setTimeout(()=>busy(a,false),8000)});addEventListener('pageshow',e=>{if(e.persisted)for(const b of document.querySelectorAll('button,a.button')){b.disabled=false;busy(b,false)}})"
+  "for(const b of document.querySelectorAll('.copy')){b.hidden=false;b.onclick=()=>navigator.clipboard.writeText(document.querySelector('.code').textContent).then(()=>{b.textContent='Copied'})};const busy=(b,on)=>{b.classList.toggle('busy',on);if(on)b.setAttribute('aria-busy','true');else b.removeAttribute('aria-busy')};for(const f of document.forms)f.addEventListener('submit',e=>{if(e.submitter)busy(e.submitter,true);setTimeout(()=>{for(const b of document.querySelectorAll('button'))b.disabled=true})});for(const a of document.querySelectorAll('a.button'))a.addEventListener('click',()=>{busy(a,true);setTimeout(()=>busy(a,false),8000)});addEventListener('pageshow',e=>{if(e.persisted)for(const b of document.querySelectorAll('button,a.button')){b.disabled=false;busy(b,false)}});const end=document.querySelector('.end');if(end){const show=c=>{end.hidden=c!=='end';document.querySelector('.'+c).hidden=false};end.hidden=true;const tell=n=>fetch('/change-code',{method:'POST',body:new URLSearchParams(new FormData(end)),keepalive:true}).then(r=>{if(r.ok)show('ended');else if(r.status===410)show('undone');else throw r}).catch(()=>{if(n===3)show('end');if(n<9)setTimeout(()=>tell(n+1),1000*2**n)});tell(0)}"
 export const PAGE_SCRIPT_HASH =
-  'sha256-BwDZE19KA+w4JK3FSBjKthNA4TzHv3TSQ1ztg+iT1/o='
+  'sha256-sJDkLwbQRds+KKKpJYI6RGZiGvltyxLi+Mi6ZLxx840='
 
 const PAGE_HEADERS = {
   'Content-Type': 'text/html; charset=utf-8',
@@ -62,9 +65,20 @@ const PAGE_HEADERS = {
   'Cache-Control': 'no-store, no-transform', // keeps Cloudflare from injecting scripts
 }
 
-export function html(body: string, status = 200, extra?: Headers): Response {
+// `posts` lets the page's script send to its own address, and nowhere else.
+export function html(
+  body: string,
+  status = 200,
+  extra?: Headers,
+  { posts = false } = {},
+): Response {
   const headers = new Headers(extra)
   for (const [k, v] of Object.entries(PAGE_HEADERS)) headers.set(k, v)
+  if (posts)
+    headers.set(
+      'Content-Security-Policy',
+      `${PAGE_HEADERS['Content-Security-Policy']}; connect-src 'self'`,
+    )
   return new Response(body, { status, headers })
 }
 
@@ -157,7 +171,12 @@ export function errorPage(
   )
 }
 
-export function changeCodePage(error: string | null = null): string {
+// `again`: the change this browser was already sent a code for, which only
+// typing the old code here gives up.
+export function changeCodePage(
+  error: string | null = null,
+  again: string | null = null,
+): string {
   return page(
     'Change your earnrate recovery code',
     `<h1>Change your recovery code</h1>
@@ -166,21 +185,40 @@ ${error ? `<p class="error">${escape(error)}</p>` : ''}
 <form method="post">
 <label for="code">Current recovery code</label>
 <input type="text" id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX">
-<button>Change my code</button>
+${
+  again === null
+    ? ''
+    : `<input type="hidden" name="again" value="${escape(again)}">
+`
+}<button>Change my code</button>
 </form>
 <p class="muted">Lost your code? earnrate can't look it up. Start a new wallet instead; the old one is deleted after ${String(RETENTION_MONTHS)} months unused.</p>`,
   )
 }
 
-export function changedCodePage(code: string): string {
+// `proof` lets this page, and only it, end the old code (auth.ts, seen).
+export function changedCodePage(code: string, proof: string): string {
   return page(
     'Your new earnrate recovery code',
     `<h1>Your new recovery code</h1>
-<p>Keep it somewhere safe, like a password manager. Your old code no longer works, and apps that were connected need to reconnect with this one.</p>
+<p>Keep it somewhere safe, like a password manager. Apps that were connected need to reconnect with this one. <span class="ended" hidden>Your old code no longer works.</span></p>
+<p class="error undone" hidden>This code doesn't work: the change was undone with your old one.</p>
 ${shownCode(code)}
+<form class="end" method="post" action="/change-code"><input type="hidden" name="seen" value="${escape(proof)}"><p>Saved it? End your old code. It may still work until you do.</p><button>End my old code</button></form>
 <p class="muted">Don't paste it into a chat. Type it only on the earnrate page that opens when you connect an app.</p>`,
   )
 }
+
+export const codeEndedPage = (ended: boolean) =>
+  ended
+    ? page(
+        'Your old code no longer works',
+        `<h1>Your old code no longer works</h1><p>Use the new one from now on.</p>`,
+      )
+    : page(
+        "That code change didn't finish",
+        `<h1>That code change didn't finish</h1><p>Use your old code to try again.</p><p><a href="/change-code">Change your recovery code</a></p>`,
+      )
 
 // The same mark as earnrate.dev's favicon (site/public/favicon.svg; a test
 // keeps them equal), served here so apps that look up mcp.earnrate.dev's

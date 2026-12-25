@@ -361,6 +361,9 @@ export function makeWorker<E extends Env>(
         )
         await vault.signOutGrants(revoked)
       },
+      async () => {
+        await auth.settle(env, grant.walletId)
+      },
     )
     // Just this grant, for a browser that stops syncing.
     const signOutThis = async () => {

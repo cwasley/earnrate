@@ -1,13 +1,20 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { type Env, makeWorker } from '../remote/src/app.ts'
 import { CONNECTION_IDLE_DAYS } from '../remote/src/policy.ts'
-import { keysFromCode, newRecoveryCode } from '../remote/src/vault-crypto.ts'
+import {
+  keysFromCode,
+  newRecoveryCode,
+  newWalletKey,
+  unwrapWalletKey,
+  wrapWalletKey,
+} from '../remote/src/vault-crypto.ts'
 import { WalletVault, type VaultStorage } from '../remote/src/vault.ts'
 import { TODAY } from './golden/fixtures.ts'
 import {
   BUILD,
   catalog,
   changeCode,
+  cookiesOf,
   memoryKv,
   memoryStorage,
   ORIGIN,
@@ -28,12 +35,37 @@ afterEach(() => {
 
 type Kill = { at: number; when: 'before' | 'after' }
 
+// A wallet object on the version before: Workers RPC refuses a method it
+// doesn't have, and it ignores arguments it doesn't know.
+const beforeParking = (vault: WalletVault): WalletVault =>
+  new Proxy(vault, {
+    get(of, name) {
+      if (
+        ['parked', 'giveUp', 'takeBack', 'forget', 'claim', 'claimed'].includes(
+          String(name),
+        )
+      )
+        return () =>
+          Promise.reject(
+            new TypeError(
+              `The RPC receiver does not implement the method "${String(name)}".`,
+            ),
+          )
+      if (name === 'finishMove') return (token: string) => of.finishMove(token)
+      if (name === 'create')
+        return (...a: Parameters<WalletVault['create']>) =>
+          of.create(a[0], a[1])
+      return (Reflect.get(of, name) as () => unknown).bind(of)
+    },
+  })
+
 // A server whose storage outlives it. Every storage call is a step: a kill
 // stops everything at one, and restart() is the next request finding a new
 // instance. `during` runs once, whole, ahead of the call it names: a wallet
 // object finishes one call before the next, so calls are where two requests
 // can meet.
-function server() {
+// `older` gives wallet objects from the version before parking.
+function server({ older = false } = {}) {
   const storages = new Map<string, ReturnType<typeof memoryStorage>>()
   const kv = memoryKv()
   let vaults = new Map<string, WalletVault>()
@@ -90,6 +122,7 @@ function server() {
           vault = meeting(
             new WalletVault(stepped<VaultStorage>(storage), catalog),
           )
+          if (older) vault = beforeParking(vault)
           vaults.set(walletId, vault)
         }
         return vault
@@ -193,10 +226,37 @@ const opens = async (d: Server, code: string) => {
   return 'token' in typed ? cardsOf(d, typed.token) : null
 }
 
+// Changes a code; `arrives` answers whether the page said it loaded, which
+// its script does as soon as it has.
 const change = async (d: Server, code: string) => {
   const res = await changeCode(d, code)
-  return { status: res.status, code: shownCode(await res.text()) }
+  const page = await res.text()
+  const proof = /name="seen" value="([^"]+)"/.exec(page)?.[1] ?? ''
+  return {
+    status: res.status,
+    code: shownCode(page),
+    page,
+    proof,
+    cookie: cookiesOf(res),
+    arrives: async () => (await seen(d, proof)).status === 204,
+  }
 }
+
+const post = (
+  d: Server,
+  fields: Record<string, string>,
+  headers: Record<string, string> = {},
+) =>
+  d.fetch('/change-code', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/x-www-form-urlencoded',
+      ...headers,
+    },
+    body: new URLSearchParams(fields).toString(),
+  })
+const seen = (d: Server, proof: string, headers?: Record<string, string>) =>
+  post(d, { seen: proof }, headers)
 
 async function wallet(d: Server) {
   const first = await startWallet(d)
@@ -385,6 +445,188 @@ describe('a change nobody finished', () => {
   })
 })
 
+describe('once the page with the new code has loaded', () => {
+  test('the old code is refused for good, and the new one works', async () => {
+    for (const later of [0, MINUTE, 30 * DAY, 390 * DAY]) {
+      vi.setSystemTime(Date.UTC(2026, 11, 13))
+      const d = server()
+      const first = await wallet(d)
+      const next = await change(d, first.code)
+      expect(await next.arrives()).toBe(true)
+      wait(later)
+      expect(await opens(d, first.code)).toBeNull()
+      expect((await change(d, first.code)).status).toBe(400)
+      const old = (await keysFromCode(first.code)).walletId
+      expect(d.storages.get(old)?.values.size).toBe(0)
+      expect(await opens(d, next.code ?? '')).toEqual(['amex-gold'])
+      expect(live(d)).toHaveLength(1)
+    }
+  })
+
+  test('a server that dies as it says so: said again, only the new code works', async () => {
+    let first = { token: '', code: '' }
+    let next: Awaited<ReturnType<typeof change>> | null = null
+    const steps = await everyKill(
+      async (d) => {
+        first = await wallet(d)
+        next = await change(d, first.code)
+        return (armed) => {
+          armed()
+          return next?.arrives() ?? Promise.resolve()
+        }
+      },
+      async (d) => {
+        expect(await next?.arrives()).toBe(true)
+        wait(MINUTE)
+        expect(await opens(d, first.code)).toBeNull()
+        expect(await opens(d, next?.code ?? '')).toEqual(['amex-gold'])
+        expect(live(d)).toHaveLength(1)
+      },
+    )
+    expect(steps).toBeGreaterThan(3)
+  })
+
+  test('a server that dies as it says so, and the page closed: one code works', async () => {
+    let first = { token: '', code: '' }
+    let next = ''
+    await everyKill(
+      async (d) => {
+        first = await wallet(d)
+        const changed = await change(d, first.code)
+        next = changed.code ?? ''
+        return (armed) => {
+          armed()
+          return changed.arrives()
+        }
+      },
+      async (d) => {
+        wait(MINUTE)
+        const cards = [await opens(d, first.code), await opens(d, next)]
+        expect(cards.filter(Boolean)).toEqual([['amex-gold']])
+        expect(live(d)).toHaveLength(1)
+      },
+    )
+  })
+
+  test('the old code typed at any step of it never wins once it was heard', async () => {
+    for (let at = 0; ; at++) {
+      const d = server()
+      const first = await wallet(d)
+      const next = await change(d, first.code)
+      wait(MINUTE)
+      d.interrupt(at, async () => {
+        await type(d, first.code)
+      })
+      const heard = await next.arrives()
+      const ran = d.interrupted()
+      if (!ran) d.restart()
+      const old = await opens(d, first.code)
+      const now = await opens(d, next.code ?? '')
+      expect(heard ? now : old).toEqual(['amex-gold'])
+      expect(heard ? old : now).toBeNull()
+      expect(live(d)).toHaveLength(1)
+      if (!ran) break
+    }
+  })
+
+  test('it can be said twice, and after the new code was used', async () => {
+    const d = server()
+    const first = await wallet(d)
+    const next = await change(d, first.code)
+    expect(await next.arrives()).toBe(true)
+    expect(await next.arrives()).toBe(true)
+    const app = await type(d, next.code ?? '')
+    expect(await next.arrives()).toBe(true)
+    if (!('token' in app)) throw new Error('refused')
+    expect(await cardsOf(d, app.token)).toEqual(['amex-gold'])
+  })
+
+  test('only that page can say it, and saying it opens nothing', async () => {
+    const d = server()
+    const first = await wallet(d)
+    const next = await change(d, first.code)
+    const [id = '', token = ''] = next.proof.split('.')
+    expect(next.proof).not.toContain(next.code)
+    for (const wrong of [
+      '',
+      id,
+      `${id}.${'0'.repeat(36)}`,
+      `${'0'.repeat(64)}.${token}`,
+    ])
+      expect((await seen(d, wrong, { cookie: next.cookie })).status).toBe(410)
+    expect(
+      (await d.fetch(`/change-code?seen=${next.proof}`)).headers.get(
+        'set-cookie',
+      ),
+    ).toBeNull()
+    wait(MINUTE)
+    expect(await opens(d, first.code)).toEqual(['amex-gold'])
+
+    const again = await change(d, first.code)
+    const said = await seen(d, again.proof)
+    expect(await said.text()).toBe('')
+    expect(said.headers.get('location')).toBeNull()
+  })
+
+  test('scripts off, its button does the same, and nothing says so before', async () => {
+    const d = server()
+    const first = await wallet(d)
+    const next = await change(d, first.code)
+    expect(next.page).toContain('It may still work until you do.')
+    expect(next.page).toContain(
+      '<span class="ended" hidden>Your old code no longer works.</span>',
+    )
+    const pressed = await seen(d, next.proof, { accept: 'text/html,*/*' })
+    expect(pressed.status).toBe(200)
+    expect(await pressed.text()).toContain('Your old code no longer works')
+    wait(MINUTE)
+    expect(await opens(d, first.code)).toBeNull()
+  })
+})
+
+describe('the page with the new code, loaded again', () => {
+  test('before the server heard of it: the code shown stays', async () => {
+    const d = server()
+    const first = await wallet(d)
+    const next = await change(d, first.code)
+    for (const later of [0, MINUTE, 60 * DAY]) {
+      wait(later)
+      const reloaded = await post(
+        d,
+        { code: first.code },
+        { cookie: next.cookie },
+      )
+      expect(reloaded.status).toBe(409)
+      expect(shownCode(await reloaded.text())).toBeNull()
+    }
+    expect(await opens(d, next.code ?? '')).toEqual(['amex-gold'])
+    expect(await opens(d, first.code)).toBeNull()
+  })
+
+  test('a page that never arrived: typing the old code again gives another', async () => {
+    const d = server()
+    const first = await wallet(d)
+    const lost = await change(d, first.code)
+    wait(MINUTE)
+    const cookie = lost.cookie
+    const asked = await (await post(d, { code: first.code }, { cookie })).text()
+    const again = /name="again" value="([^"]+)"/.exec(asked)?.[1] ?? ''
+    const given = await post(d, { code: first.code, again }, { cookie })
+    expect(given.status).toBe(200)
+    const next = shownCode(await given.text()) ?? ''
+
+    wait(MINUTE)
+    const resent = await post(
+      d,
+      { code: first.code, again },
+      { cookie: cookiesOf(given) },
+    )
+    expect(resent.status).toBe(409)
+    expect(await opens(d, next)).toEqual(['amex-gold'])
+    expect(await opens(d, lost.code ?? '')).toBeNull()
+  })
+})
+
 describe('codes typed at the same time', () => {
   test('two changes at once: one gives a code, the other is refused', async () => {
     const d = server()
@@ -463,6 +705,98 @@ describe('across a deploy and a rollback', () => {
     wait(MINUTE)
     expect(await opens(d, first.code)).toBeNull()
     expect(await opens(d, next)).toEqual(['amex-gold'])
+  })
+
+  test('a new code used then, and its wallet deleted: the old code stays dead', async () => {
+    const d = server()
+    const first = await wallet(d)
+    const next = await change(d, first.code)
+    const id = (await keysFromCode(next.code ?? '')).walletId
+    const vault = new WalletVault(d.storages.get(id) as VaultStorage, catalog)
+    await vault.checkIn(true, null)
+    await vault.destroy()
+    wait(MINUTE)
+    expect(await opens(d, first.code)).toBeNull()
+    expect(live(d)).toHaveLength(0)
+  })
+
+  test('a new code changed again then: only the newest works', async () => {
+    const d = server()
+    const first = await wallet(d)
+    const second = await change(d, first.code)
+    const keys = await keysFromCode(second.code ?? '')
+    const from = new WalletVault(
+      d.storages.get(keys.walletId) as VaultStorage,
+      catalog,
+    )
+    const walletKey = await unwrapWalletKey(
+      (await from.wrappedKey()) ?? '',
+      keys,
+    )
+    const moving = await from.moveOut(walletKey ?? '')
+    if (moving === null || moving === 'moving') throw new Error('no move')
+    const code = newRecoveryCode()
+    const to = await keysFromCode(code)
+    const storage = memoryStorage()
+    d.storages.set(to.walletId, storage)
+    const key = newWalletKey()
+    const newest = new WalletVault(storage, catalog)
+    await newest.create(to.walletId, await wrapWalletKey(key, to))
+    if (moving.wallet) await newest.replace(key, moving.wallet)
+    await from.finishMove(moving.token)
+    wait(MINUTE)
+    expect(await opens(d, first.code)).toBeNull()
+    expect(await opens(d, second.code ?? '')).toBeNull()
+    expect(await opens(d, code)).toEqual(['amex-gold'])
+    expect(live(d)).toHaveLength(1)
+  })
+
+  test('a sign-in made then that deletes the wallet ends the old code too', async () => {
+    const d = server()
+    const first = await wallet(d)
+    const next = await change(d, first.code)
+    const old = d.storages.get((await keysFromCode(first.code)).walletId)
+    const now = d.storages.get((await keysFromCode(next.code ?? '')).walletId)
+    const parked = old?.values.get('parked')
+    const { from } = now?.values.get('meta') as { from: object }
+    const app = await type(d, next.code ?? '')
+    if (!('token' in app)) throw new Error('refused')
+    // An older server signs the app in without settling the change.
+    old?.values.set('parked', parked)
+    now?.values.set('meta', { ...(now.values.get('meta') as object), from })
+    await d.fetch('/', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${app.token}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'delete_wallet',
+          arguments: { confirm: true, cards: 1, saved: 0 },
+        },
+      }),
+    })
+    wait(MINUTE)
+    expect(await opens(d, first.code)).toBeNull()
+    expect([...d.storages.values()].every((v) => v.values.size === 0)).toBe(
+      true,
+    )
+  })
+
+  test('wallets still on the version before sign in and change codes as they did', async () => {
+    const d = server({ older: true })
+    const first = await wallet(d)
+    expect(await opens(d, first.code)).toEqual(['amex-gold'])
+    const next = await change(d, first.code)
+    expect(next.status).toBe(200)
+    expect(await next.arrives()).toBe(true)
+    expect(await opens(d, first.code)).toBeNull()
+    expect(await opens(d, next.code ?? '')).toEqual(['amex-gold'])
   })
 
   test('an older server finishing a move deletes the wallet, as before', async () => {
