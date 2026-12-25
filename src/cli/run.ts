@@ -220,13 +220,7 @@ export async function cardsToUse(
   }
   const loaded = await readWallet(file, io)
   if (!loaded) return null
-  const problems = walletProblems(loaded, catalog)
-  if (problems.length > 0) {
-    io.stderr(
-      `Your wallet at ${displayPath(file)} has problems:\n${problems.map((p) => `  - ${p}\n`).join('')}`,
-    )
-    return null
-  }
+  if (!walletUsable(loaded, catalog, file, io)) return null
   return loaded.cards.length === 0 ? 'none' : loaded
 }
 
@@ -266,6 +260,22 @@ export async function savedSettings(
   } catch {
     return { valuations: {}, memberships: [], heldCards: [] }
   }
+}
+
+// Says what's wrong with a wallet that reads, such as a card id earnrate
+// doesn't know.
+export function walletUsable(
+  wallet: Wallet,
+  catalog: Catalog,
+  file: string,
+  io: Io,
+): boolean {
+  const problems = walletProblems(wallet, catalog)
+  if (problems.length > 0)
+    io.stderr(
+      `Your wallet at ${displayPath(file)} has problems:\n${problems.map((p) => `  - ${p}\n`).join('')}`,
+    )
+  return problems.length === 0
 }
 
 export async function readWallet(file: string, io: Io): Promise<Wallet | null> {

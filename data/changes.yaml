@@ -21,6 +21,20 @@
       card: citi-strata-elite
       field: credits.hotel
       summary: If a stay costs less than Citi Strata Elite's $300 hotel credit, the rest goes toward the next stay that year. earnrate had said it couldn't be split across stays.
+    - cause: correction
+      categories: [other]
+      summary: '"Cashapp", "draft kings", "fan duel", "bet mgm", "casinos" and other ways to type them now count as sending money and betting, as "Cash App" and "DraftKings" did.'
+    - cause: addition
+      categories: [government.taxes]
+      summary: '"irs.gov", "irs taxes", "Franchise Tax Board", "Department of Revenue" and "taxes 2025" now find taxes.'
+    - cause: wording
+      card: chase-prime-visa
+      summary: A card search for "amazon card" or "prime card" now lists Prime Visa first.
+    - cause: quote
+      card: paypal-cashback-mastercard
+      field: rules.paypal-checkout
+      summary: The 3% on money sent to other PayPal users has a quote of its own from Synchrony's rewards terms. The rate was right.
+      source: https://www.synchronycredit.com/gecrbterms/html/PayPalCashbackRewardsTerms.htm
 
 - version: '2026.12.24.5'
   date: 2026-12-24

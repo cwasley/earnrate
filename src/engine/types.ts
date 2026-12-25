@@ -52,8 +52,9 @@ export type MerchantResolution = {
   // that's typed.
   giftCard?: { words: string; of: string; own: boolean; how?: 'app' | 'web' }
   // A payment many banks don't count as a purchase ("venmo", "lottery"): the
-  // kind, in data/purchase-terms.yaml, and its name to start a sentence.
-  cashLike?: { kind: string; what: string; plural?: true }
+  // kind, in data/purchase-terms.yaml, its name to start a sentence, and how
+  // it's paid when the words say so ("paypal to mom").
+  cashLike?: { kind: string; what: string; plural?: true; through?: 'paypal' }
   // The store this one is inside ("starbucks in target"), and the cards whose
   // terms pay that store's rate here.
   inside?: { at: string; cards: string[] }

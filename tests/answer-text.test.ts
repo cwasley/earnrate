@@ -150,7 +150,7 @@ describe('search_cards', () => {
     })
     expect(out).not.toMatch(/Again\?|Getting it again/)
     expect(out).toContain(
-      'Chase says the bonus may not be available if you have or have had this card.',
+      'The new cardmember bonus may not be available to you if you previously held this card',
     )
     const card = catalog.cards.find(
       (c) => c.id === 'bank-of-america-customized-cash-rewards',

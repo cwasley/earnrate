@@ -3904,6 +3904,7 @@ card_names:
             - url: https://media.chase.com/news/chase-and-amazon-announce-new-benefits-features-amazon-visa-card-portfolio
               quote: 'Prime Visa (Formerly the Amazon Prime Rewards Visa Signature Card)'
       of: [amazon]
+      also: [Amazon card, Amazon credit card, Prime card, Prime credit card]
     - id: chase-sapphire-preferred
       also: [CSP]
     - id: chase-sapphire-reserve
