@@ -503,47 +503,66 @@ export function firstConnection(
   return isEmpty(claude) ? 'browser' : 'claude'
 }
 
-// Sign-in comes back to /#wallet&sync=on (or canceled, failed). Read once,
-// then dropped from the address.
+// Sign-in comes back to /#wallet&sync=on (or canceled, failed), and
+// earnrate.dev/connect opens /#wallet&connect. Read once, then dropped from
+// the address.
 export type SyncReturn = 'on' | 'canceled' | 'failed'
 
 export function syncReturn(hash: string): {
   sync: SyncReturn | null
+  connect: boolean
   hash: string
 } {
   const parts = hash.replace(/^#/, '').split('&')
   const value = parts.find((p) => p.startsWith('sync='))?.slice(5)
-  const kept = parts.filter((p) => p !== '' && !p.startsWith('sync='))
+  const kept = parts.filter(
+    (p) => p !== '' && p !== 'connect' && !p.startsWith('sync='),
+  )
   return {
     sync:
       value === 'on' || value === 'canceled' || value === 'failed'
         ? value
         : null,
+    connect: parts.includes('connect'),
     hash: kept.length > 0 ? `#${kept.join('&')}` : '',
   }
 }
 
 // Any page could link to #wallet&sync=on, so the return counts only in the
-// tab that pressed connect: it marks its own session storage just before
-// leaving for sign-in, and the mark is read and cleared on the next load.
+// tab that pressed connect: it marks its own session storage with which
+// button just before leaving for sign-in, and the mark is read and cleared
+// on the next load.
+export const SIGN_INS = ['plain', 'new', 'code', 'new-code'] as const
+export type SignIn = (typeof SIGN_INS)[number]
 const STARTED = 'earnrate:sync-started'
 
-export function signInStarted(): void {
+export function signInStarted(which: SignIn = 'plain'): void {
   try {
-    sessionStorage.setItem(STARTED, '1')
+    sessionStorage.setItem(STARTED, which)
   } catch {
     // Without storage the return can't be told from a link, so it's ignored.
   }
 }
 
-export function takeSignInStarted(): boolean {
+export function takeSignInStarted(): SignIn | null {
   try {
-    const started = sessionStorage.getItem(STARTED) === '1'
+    const started = sessionStorage.getItem(STARTED)
     sessionStorage.removeItem(STARTED)
-    return started
+    return SIGN_INS.find((s) => s === started) ?? null
   } catch {
-    return false
+    return null
   }
+}
+
+// "today", or "Dec 25", in the reader's own time.
+export function changedDay(at: string, now = new Date()): string {
+  const day = new Date(at)
+  return day.toDateString() === now.toDateString()
+    ? 'today'
+    : new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: 'numeric',
+      }).format(day)
 }
 
 // Whether My wallet can be changed right now, and what to say if not.
@@ -561,7 +580,9 @@ export function editState({
 }
 
 export type SyncResult =
-  | { kind: 'ok'; wallet: Wallet }
+  // codeChanged: when the recovery code changed, if that was in the last 30
+  // days; left out by a change's answer.
+  | { kind: 'ok'; wallet: Wallet; codeChanged?: string | null }
   | { kind: 'refused'; error: string }
   | { kind: 'ended' } // signed out: code changed, wallet deleted, or expired
   | { kind: 'offline' } // no connection, or earnrate's server unreachable
@@ -653,13 +674,22 @@ async function request(op: WalletOp | null, send: Fetch): Promise<SyncResult> {
   if (response.status === 429) return { kind: 'limited' }
   const body = (await response.json().catch(() => null)) as {
     wallet?: unknown
+    summary?: { codeChanged?: unknown }
     error?: unknown
   } | null
   if (response.status === 200) {
     const wallet = normalizeWallet(body?.wallet)
     if (wallet && hasFixedWelcomeCredit(wallet))
       return { kind: 'refused', error: FIXED_WELCOME_UNSUPPORTED }
-    return wallet ? { kind: 'ok', wallet } : { kind: 'offline' }
+    if (!wallet) return { kind: 'offline' }
+    // Only a read says whether the code changed.
+    if (op) return { kind: 'ok', wallet }
+    const changed = body?.summary?.codeChanged
+    return {
+      kind: 'ok',
+      wallet,
+      codeChanged: typeof changed === 'string' ? changed : null,
+    }
   }
   if (
     (response.status === 422 ||
@@ -669,6 +699,34 @@ async function request(op: WalletOp | null, send: Fetch): Promise<SyncResult> {
   )
     return { kind: 'refused', error: body.error }
   return { kind: 'offline' }
+}
+
+// Asks for a new recovery code: where to go for it, on earnrate's sign-in
+// page. The code is shown only there; nothing about it comes back here.
+const SIGN_IN_PAGE = 'https://mcp.earnrate.dev/authorize?'
+export function newCodePage(
+  send: Fetch = (input, init) => fetch(input, init),
+): Promise<
+  { kind: 'go'; to: string } | { kind: 'ended' | 'limited' | 'offline' }
+> {
+  return inTurn(async () => {
+    try {
+      const res = await send('/api/new-code', {
+        method: 'POST',
+        headers: { [SYNC_HEADER]: '1' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+      })
+      if (res.status === 401) return { kind: 'ended' }
+      if (res.status === 429) return { kind: 'limited' }
+      const { location: to } = (await res.json()) as { location?: unknown }
+      return typeof to === 'string' && to.startsWith(SIGN_IN_PAGE)
+        ? { kind: 'go', to }
+        : { kind: 'offline' }
+    } catch {
+      return { kind: 'offline' }
+    }
+  })
 }
 
 // Signs this browser out; false when earnrate's server couldn't be reached.

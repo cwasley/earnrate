@@ -43,7 +43,10 @@ import {
   NEEDS_CONNECTION,
   NOT_SAVED,
   membershipsOp,
+  newCodePage,
   type Outcome,
+  type SignIn,
+  signInStarted,
   syncRequest,
   syncReturn,
   takeSignInStarted,
@@ -52,11 +55,13 @@ import {
 } from './sync.ts'
 import {
   ConnectPanel,
+  ConnectTop,
   Connecting,
   Ended,
   FirstChoice,
   SyncStatus,
   type Choice,
+  type SyncMoment,
   type SyncView,
 } from './Sync.tsx'
 import { askText, tierGroups } from '../../src/engine/memberships.ts'
@@ -372,15 +377,30 @@ function Filters({
 
 const CANCELED = 'Sign-in was canceled. Nothing changed.'
 const FAILED = "Couldn't connect to your Claude or ChatGPT wallet. Try again."
+const NOT_REACHED =
+  "Couldn't reach earnrate's server. Try again when you're online."
 const UNREACHABLE =
   "Couldn't reach earnrate's server to finish connecting. Try again when you're online."
 
-// Sign-in coming back (#wallet&sync=on) is read once and dropped from the
-// address, before anything else reads the hash.
-function takeSyncReturn(): SyncReturn | null {
-  const { sync, hash } = syncReturn(location.hash)
-  if (sync) history.replaceState(null, '', `${location.pathname}${hash}`)
-  return takeSignInStarted() ? sync : null
+// Sign-in coming back (#wallet&sync=on) and earnrate.dev/connect
+// (#wallet&connect) are read once and dropped from the address, before
+// anything else reads the hash.
+function takeArrival(): {
+  back: SyncReturn | null
+  signIn: SignIn | null
+  top: boolean // sent by earnrate.dev/connect, or back from its buttons
+} {
+  const { sync, connect, hash } = syncReturn(location.hash)
+  if (sync || connect)
+    history.replaceState(null, '', `${location.pathname}${hash}`)
+  const signIn = takeSignInStarted()
+  const back = signIn ? sync : null
+  const stayed = back === 'canceled' || back === 'failed'
+  return {
+    back,
+    signIn,
+    top: connect || (stayed && (signIn === 'new' || signIn === 'code')),
+  }
 }
 
 function initialSync(back: SyncReturn | null): SyncView {
@@ -419,9 +439,10 @@ export function App() {
   const [initial] = useState(loadState)
   const [settings, setSettings] = useState<Settings>(initial.settings)
   const [wallet, setWallet] = useState<Wallet | null>(initial.wallet)
-  const [sync, setSync] = useState<SyncView>(() =>
-    initialSync(takeSyncReturn()),
-  )
+  const [arrival] = useState(takeArrival)
+  const [sync, setSync] = useState<SyncView>(() => initialSync(arrival.back))
+  const [moment, setMoment] = useState<SyncMoment>(arrival.top ? 'sent' : 'any')
+  const [codeChanged, setCodeChanged] = useState<string | null>(null)
   const [online, setOnline] = useState(() => navigator.onLine)
   const [busy, setBusy] = useState(false)
   // A change can run later than the render that made it (Undo), so it
@@ -466,6 +487,7 @@ export function App() {
     const result = await syncRequest(null)
     if (result.kind === 'ok') {
       replaceWallet(result.wallet)
+      setCodeChanged(result.codeChanged ?? null)
       setOnline(true)
     } else if (result.kind === 'ended') ended()
     else if (result.kind === 'offline') setOnline(false)
@@ -492,9 +514,21 @@ export function App() {
     }
     const claude = result.wallet
     const local = wallet
+    setCodeChanged(result.codeChanged ?? null)
+    // A new code for the wallet this browser already showed.
+    if (arrival.signIn === 'new-code') {
+      finish(claude, null)
+      return
+    }
+    // The bar says the cards are in, so no note says it again.
+    const first = arrival.signIn === 'new'
+    if (first) setMoment('finish')
     switch (firstConnection(claude, local)) {
       case 'same':
-        finish(claude, 'Synced with your Claude or ChatGPT wallet.')
+        finish(
+          claude,
+          first ? null : 'Synced with your Claude or ChatGPT wallet.',
+        )
         return
       case 'claude':
         finish(
@@ -510,7 +544,9 @@ export function App() {
         else
           finish(
             merged,
-            "Synced: your Claude or ChatGPT wallet had no cards, so it now holds this browser's.",
+            first
+              ? null
+              : "Synced: your Claude or ChatGPT wallet had no cards, so it now holds this browser's.",
           )
         return
       }
@@ -569,12 +605,26 @@ export function App() {
   const stop = async () => {
     const signedOut = await disconnect()
     save('sync', { on: false })
+    setCodeChanged(null)
     setSync({
       state: 'off',
       note: signedOut
         ? 'Stopped syncing. Your wallet stays in this browser.'
         : "Stopped syncing here; your wallet stays in this browser. earnrate's server couldn't be reached to sign this browser out, so connecting again later replaces that sign-in.",
     })
+  }
+
+  const askNewCode = async () => {
+    const asked = await newCodePage()
+    if (asked.kind === 'go') {
+      signInStarted('new-code')
+      location.assign(asked.to)
+    } else if (asked.kind === 'ended') ended()
+    else
+      setSync({
+        state: 'on',
+        note: asked.kind === 'limited' ? LIMITED : NOT_REACHED,
+      })
   }
 
   // Another tab may have turned sync on or off since this one loaded; this
@@ -750,11 +800,19 @@ export function App() {
         online={online}
         busy={busy}
         note={sync.note}
+        moment={moment}
+        cards={wallet?.cards.length ?? 0}
+        codeChanged={codeChanged}
+        onNewCode={askNewCode}
         onStop={() => void stop()}
       />
+    ) : sync.state === 'off' && arrival.top ? (
+      <ConnectTop note={sync.note} />
     ) : null
   const connect =
-    sync.state === 'off' ? <ConnectPanel note={sync.note} /> : null
+    sync.state === 'off' && !arrival.top ? (
+      <ConnectPanel note={sync.note} />
+    ) : null
 
   const saved = wallet ?? EMPTY_WALLET
   const hasCards = saved.cards.length > 0
