@@ -14,6 +14,41 @@ test(
   },
 )
 
+// Far above any real card's best rate (20 points a dollar), so a typo is caught
+// here; the schema has no upper limit because installed apps parse with it.
+const MAX_RATE = 25
+const RATE_FIELDS = new Set([
+  'base_rate',
+  'rate',
+  'then_rate',
+  'add',
+  'multiply',
+])
+
+function highRates(value: unknown, at: string[] = []): string[] {
+  if (value === null || typeof value !== 'object') return []
+  return Object.entries(value).flatMap(([key, v]) =>
+    RATE_FIELDS.has(key) && typeof v === 'number'
+      ? v > MAX_RATE
+        ? [`${[...at, key].join('.')}: ${String(v)}`]
+        : []
+      : highRates(v, [...at, key]),
+  )
+}
+
+test('no rate in the data is too high to be real', async () => {
+  expect(highRates(await loadCatalog())).toEqual([])
+})
+
+test.each([
+  ['base_rate', { base_rate: 1000 }],
+  ['rules.0.rate', { rules: [{ rate: 1000 }] }],
+  ['rules.0.cap.then_rate', { rules: [{ rate: 5, cap: { then_rate: 100 } }] }],
+  ['intro_rates.0.add', { intro_rates: [{ add: 150 }] }],
+])('a typo in %s is caught', (field, card) => {
+  expect(highRates(card)).toEqual([expect.stringMatching(`^${field}: `)])
+})
+
 test('the example wallet matches the card catalog', async () => {
   const catalog = await loadCatalog()
   const wallet = await loadWallet(EXAMPLE_WALLET)
