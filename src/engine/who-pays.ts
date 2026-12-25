@@ -74,14 +74,22 @@ function project(wallet: Wallet | null): Wallet | null {
     valuations: wallet.valuations,
     cards: wallet.cards.map((held) => {
       const opened = openedOn(held)
-      const { id, cap_usage, activated, chosen, anniversary, checkout_label } =
-        held
+      const {
+        id,
+        cap_usage,
+        activated,
+        chosen,
+        next_chosen,
+        anniversary,
+        checkout_label,
+      } = held
       return {
         id,
         cap_usage,
         activated,
         ...(opened && { opened }),
         ...(chosen && { chosen }),
+        ...(next_chosen && { next_chosen }),
         ...(anniversary && { anniversary }),
         ...(checkout_label && { checkout_label }),
       }

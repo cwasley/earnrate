@@ -66,6 +66,7 @@ import {
 } from './text.ts'
 import type { MerchantResolution, TravelSiteBooking } from './types.ts'
 import { cardValuation, countsAt } from './valuation.ts'
+import { walletOn } from './wallet-on.ts'
 import { yearlyPointsAmount } from './yearly-points.ts'
 import {
   byAcceptance,
@@ -1329,10 +1330,11 @@ export const gainOrder = (a: Addition, b: Addition) =>
 // over, rotating categories get activated, caps start fresh. A card earnrate
 // no longer lists is left out, since it can't be simulated.
 export function projectedWallet(
-  wallet: Wallet,
+  saved: Wallet,
   catalog: Catalog,
   start: string,
 ): Wallet {
+  const wallet = walletOn(catalog, saved, start)
   return {
     ...wallet,
     cards: wallet.cards.flatMap((held) => {

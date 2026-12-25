@@ -58,6 +58,7 @@ import {
 } from './text.ts'
 import { siteBookings } from './travel-sites.ts'
 import { cardValuation } from './valuation.ts'
+import { heldOn } from './wallet-on.ts'
 import { yearlyPointsCounted } from './yearly-points.ts'
 
 // How many cheaper cards the answer names.
@@ -326,7 +327,8 @@ function hiddenRates(
   lines: ResolvedLine[],
   date: string,
 ): KeepOrReplace['hidden'] {
-  const holding = idealHolding(card, date, held.chosen?.picks ?? {})
+  const { chosen } = heldOn(card, held, date)
+  const holding = idealHolding(card, date, chosen?.picks ?? {})
   const own: Wallet = { ...wallet, cards: [holding] }
   // A line that counts travel sites counts its site bookings too.
   const named = (category: string | null, merchant: string | null) =>

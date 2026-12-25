@@ -63,6 +63,7 @@ import {
 import { cardLimits } from './card-pills.ts'
 import { QUICK_CARDS } from './quick-cards.ts'
 import { yearlyPointsLine } from './yearly-points.ts'
+import { heldOn } from './wallet-on.ts'
 
 export type CardChoiceInfo = {
   id: string
@@ -685,11 +686,12 @@ export function searchCards(
 export function setupNotes(
   catalog: Catalog,
   wallet: Wallet,
-  held: WalletCard,
+  saved: WalletCard,
   today: string,
 ): SetupNote[] {
-  const card = catalog.cards.find((c) => c.id === held.id)
+  const card = catalog.cards.find((c) => c.id === saved.id)
   if (!card) return []
+  const held = heldOn(card, saved, today)
   const notes: SetupNote[] = []
   const name = held.checkout_label ?? card.name
 

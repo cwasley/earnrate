@@ -209,6 +209,7 @@ import {
   travelSiteOf,
   type SiteBooking,
 } from './travel-sites.ts'
+import { walletOn } from './wallet-on.ts'
 
 export const STALE_AFTER_DAYS = 180
 
@@ -2011,13 +2012,14 @@ export function recommend(
 ): Recommendation
 export function recommend(
   catalog: Catalog,
-  wallet: Wallet,
+  saved: Wallet,
   asked: Purchase,
   given: MerchantResolution = (asked.payment === 'paypal'
     ? resolvePlace
     : resolveMerchant)(catalog, asked.merchant, asked.channel),
   asOptions: RecommendOptions = {},
 ): Recommendation {
+  const wallet = walletOn(catalog, saved, asked.date)
   // A gift card isn't booked on a travel site.
   const options = given.giftCard
     ? { ...asOptions, travelSites: false }

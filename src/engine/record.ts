@@ -26,6 +26,7 @@ import { milestoneProgress } from './milestones.ts'
 import type { Period } from './periods.ts'
 import { roundCents, shortCardName } from './text.ts'
 import type { MerchantResolution, RecordedPurchase } from './types.ts'
+import { walletOn } from './wallet-on.ts'
 
 export type CapBooking = {
   cardId: string
@@ -44,7 +45,7 @@ export type CapBooking = {
 // on a card with no anniversary.
 export function capBooking(
   catalog: Catalog,
-  wallet: Wallet,
+  saved: Wallet,
   purchase: RecordedPurchase & { country?: string },
   merchant: MerchantResolution = resolveMerchant(
     catalog,
@@ -52,9 +53,10 @@ export function capBooking(
     purchase.channel,
   ),
   // The purchase's context, when the caller already has it (a simulated year
-  // books thousands of these).
+  // books thousands of these) and has set the picks for its date.
   context?: PurchaseContext,
 ): CapBooking | null {
+  const wallet = context ? saved : walletOn(catalog, saved, purchase.date)
   const held = wallet.cards.find((c) => c.id === purchase.cardId)
   if (!held) throw new Error(`${purchase.cardId} isn't in the wallet`)
   const card = catalog.cards.find((c) => c.id === purchase.cardId)

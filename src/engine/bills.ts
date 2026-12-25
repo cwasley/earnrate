@@ -52,6 +52,7 @@ import type {
   Recommendation,
 } from './types.ts'
 import { cardValuation, countsAt } from './valuation.ts'
+import { walletOn } from './wallet-on.ts'
 
 // Kinds of purchase people pay as a monthly bill, by category id. Which
 // stores fall under each, and every rate, come from data.
@@ -499,11 +500,12 @@ function singleCard(
 
 export function billsAudit(
   catalog: Catalog,
-  wallet: Wallet | null,
+  saved: Wallet | null,
   bills: Bill[],
   options: BillsOptions,
 ): BillsAudit {
   const start = options.date
+  const wallet = saved && walletOn(catalog, saved, start)
   const own = wallet !== null && wallet.cards.length > 0
   const memberships = own ? wallet.memberships : (options.memberships ?? [])
   const valuations = own ? wallet.valuations : (options.valuations ?? {})

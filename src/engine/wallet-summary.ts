@@ -69,6 +69,7 @@ import {
   NETWORK_SHORT,
 } from './text.ts'
 import { cardValuation, currencyValuation } from './valuation.ts'
+import { walletOn } from './wallet-on.ts'
 
 export type CapSummary = {
   key: string // what cap_usage and record_purchase call it
@@ -700,9 +701,10 @@ function redemptionOf(
 
 export function walletSummary(
   catalog: Catalog,
-  wallet: Wallet,
+  saved: Wallet,
   today: string,
 ): WalletSummary {
+  const wallet = walletOn(catalog, saved, today)
   const cards: CardSummary[] = []
   for (const held of wallet.cards) {
     const card = catalog.cards.find((c) => c.id === held.id)
