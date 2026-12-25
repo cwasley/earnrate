@@ -2251,14 +2251,17 @@ export const bonusRatesText = (here: number, best: number, bestCard: string) =>
     : `It earns ${pct(here)} here against ${pct(best)} on ${bestCard}.`
 
 // A line for an answer that uses the card's credit, or says why it doesn't.
+// `noRest`: it leaves nothing of the purchase to earn on.
 export function creditAnswerText(
   c: CreditWords,
   dollars: number | null,
   leads = false,
   issuer?: string,
+  noRest = false,
 ) {
   const min = c.minAmount ?? null
-  if (c.from) return balanceAnswerText({ ...c, from: c.from }, dollars, leads)
+  if (c.from)
+    return balanceAnswerText({ ...c, from: c.from }, dollars, leads, noRest)
   const credit = `${creditCalled(c)} (${creditBack(c, true)})`
   const has = c.called ? credit : withArticle(credit)
   if (!c.enrolled)
@@ -2273,9 +2276,10 @@ export function creditAnswerText(
     return `Its ${credit} has ${creditLeft(c.left, c.period)}; give the amount to count it${min === null ? '' : ` (it needs ${minPurchase(min)})`}.`
   if (dollars <= 0 && min !== null)
     return `Its ${credit} needs ${minPurchase(min)}, so it doesn't count here.`
+  const rest = noRest ? '' : ', so it earns only on the rest'
   const plus = c.checkout
-    ? `${money(dollars)} off at checkout with its ${credit}, so it earns only on the rest`
-    : `${money(dollars)} back from its ${credit}, ${c.earnsOnRest ? 'so it earns only on the rest' : 'on top of what it earns'}`
+    ? `${money(dollars)} off at checkout with its ${credit}${rest}`
+    : `${money(dollars)} back from its ${credit}${c.earnsOnRest ? rest : ', on top of what it earns'}`
   return dollars < c.left
     ? `${plus}; ${creditLeft(roundCents(c.left - dollars), c.period)} after this.`
     : `${plus}: all that's left ${CREDIT_THIS_PERIOD[c.period]}.`
@@ -2288,6 +2292,7 @@ function balanceAnswerText(
   c: CreditWords & { from: CreditSource[] },
   dollars: number | null,
   leads: boolean,
+  noRest: boolean,
 ): string {
   const left = c.left ?? 0
   if (left <= 0)
@@ -2298,7 +2303,9 @@ function balanceAnswerText(
       : `Paying with it spends your ${creditCalled(c)} first.`
   return dollars < left
     ? `Your ${creditCalled(c)} pays all of it, with ${creditLeft(roundCents(left - dollars), c.period)} after this.`
-    : `Your ${creditCalled(c)} pays ${money(dollars)} of it; the card earns only on the rest.`
+    : noRest
+      ? `Your ${creditCalled(c)} pays all of it.`
+      : `Your ${creditCalled(c)} pays ${money(dollars)} of it; the card earns only on the rest.`
 }
 
 // One short line beside a ranked card: "+ $35 back from its Lululemon

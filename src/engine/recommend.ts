@@ -1215,6 +1215,7 @@ function reasoningFor(
             entry.creditDollars,
             leadsOnCredit,
             issuerName(catalog, card),
+            entry.earningShare === 0,
           )
     // Once the row says to activate the membership a credit comes with, a
     // note's sentence saying it's needed or to activate it is left out.
@@ -2542,12 +2543,9 @@ export function recommend(
       siteCredit !== null && e === chosen,
     ),
   )
-  // A balance that covers the whole purchase ties every card that spends
-  // it, which says nothing about their rates.
-  const covered =
-    winner?.credit?.from != null &&
-    winner.charged === 0 &&
-    (winner.creditDollars ?? 0) > 0
+  // A credit or balance that leaves nothing to earn on ties every card with
+  // one, which says nothing about their rates.
+  const covered = winner?.earningShare === 0
   // A tie among the top cards doesn't matter when a welcome bonus or a
   // credit decides.
   const tie =

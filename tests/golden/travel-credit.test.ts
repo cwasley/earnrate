@@ -215,6 +215,31 @@ describe('#68 points count only on what a travel credit leaves', () => {
       'the part its $200 credit pays may earn nothing.',
     )
   })
+
+  test("#68j two credits that each cover it say nothing of the other card's rate", () => {
+    const { rec } = answer(
+      [
+        { id: 'capital-one-venture-x', ...since },
+        { id: 'chase-sapphire-reserve', ...since },
+      ],
+      'hotel through Capital One Travel',
+      250,
+    )
+    expect(rec.ranked.map((r) => r.credit?.dollars)).toEqual([250, 250])
+    expect(rec.notes.filter((n) => n.includes('also earns'))).toEqual([])
+  })
+
+  test.each([
+    ['chase-sapphire-reserve', 'Delta', 200],
+    ['chase-sapphire-reserve', 'Delta', 300],
+    ['citi-strata-elite', 'hotel through Citi Travel', 200],
+    ['citi-strata-elite', 'hotel through Citi Travel', 300],
+    ['amex-gold', 'Uber', 10],
+  ])('#68k %s at %s, $%d: no rest to earn on', (id, place, amount) => {
+    const { rec, text } = answer([{ id, ...since }], place, amount)
+    expect(rec.ranked[0]?.credit?.dollars).toBe(amount)
+    expect(text).not.toContain('only on the rest')
+  })
 })
 
 describe('#69 a backup for a declined Amex counts what it earns booked direct', () => {
