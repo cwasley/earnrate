@@ -5043,7 +5043,7 @@ describe('#46 cell phone and rental car protections', () => {
         at('Hertz', { amount: 300 }),
       )
       expect(amex.protections.map((p) => p.text)).toEqual([
-        "Amex Gold comes with secondary rental car coverage. It pays after your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. Not for rentals in Australia, Italy or New Zealand.",
+        "Amex Gold comes with secondary rental car coverage. Not for rentals in Australia, Italy or New Zealand. It pays after your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver.",
       ])
       const phone = recommend(
         catalog,
@@ -5229,7 +5229,7 @@ describe('#46 cell phone and rental car protections', () => {
           (p) => p.text,
         ),
       ).toEqual([
-        "Wells Fargo Active Cash comes with secondary rental car coverage. It pays after your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver. Not for rentals in Ireland, Northern Ireland, Israel or Jamaica.",
+        "Wells Fargo Active Cash comes with secondary rental car coverage. Not for rentals in Ireland, Northern Ireland, Israel or Jamaica. It pays after your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver.",
       ])
     },
   )
@@ -6613,7 +6613,7 @@ describe('#53 a protection says the trade in dollars, and settles an exact tie',
         amount: 300,
       })
       expect(secondary.protections[0]?.text).toBe(
-        `Paying with Amex Gold instead earns $3.00 less and comes with secondary rental car coverage. It pays after your own car insurance. ${RENTAL_NEEDS} Not for rentals in Australia, Italy or New Zealand.`,
+        `Paying with Amex Gold instead earns $3.00 less and comes with secondary rental car coverage. Not for rentals in Australia, Italy or New Zealand. It pays after your own car insurance. ${RENTAL_NEEDS}`,
       )
     },
   )

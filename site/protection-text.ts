@@ -162,7 +162,11 @@ export function protectionShown(
       text: sentences && !text.endsWith('.') ? `${text}.` : text,
     }
   })
-  const how = [p.how ?? (said ? '' : p.text), (folded && head.note) || '']
+  const needs = p.how ?? (said ? '' : p.text)
+  const note = (folded && head.note) || ''
+  const how = (
+    p.text.includes(`${note} ${needs}`) ? [note, needs] : [needs, note]
+  )
     .filter((x) => x !== '')
     .join(' ')
   return {
