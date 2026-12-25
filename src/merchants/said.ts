@@ -301,9 +301,11 @@ function thingAt(
   return found
 }
 
-// What a casino sells besides bets: "casino for dinner".
+// What a casino sells besides bets: "casino for dinner". Where the casino is
+// doesn't count ("casino chips at the hotel").
 const STAY_OR_MEAL =
-  /\b(?:hotel|room|stay|breakfast|brunch|lunch|dinner|buffet|restaurant|food|drink|show)s?\b/
+  /\b(?:hotel|room|stay|breakfast|brunch|lunch|dinner|buffet|restaurant|food|drink|show|parking)s?\b/
+const WHERE = / (?:at|in|on) .*?(?= for |$)/g
 
 // A payment many banks don't count as a purchase, typed by itself or with
 // what it's for: "venmo", "venmo to my landlord", "lottery tickets". With
@@ -320,15 +322,18 @@ function cashLike(
   const whole = typed.replace(NEARBY, '')
   const text = whole.replace(LEAD, '').replace(/^(\S+)\.com\b/, '$1')
   const isStore = knownStore(catalog, typed, true) !== null
-  // Whether only words that leave the name's meaning follow it. Money goes
-  // "to" someone, even where the name starts with a store's ("apple cash").
+  const stayOrMeal = STAY_OR_MEAL.test(text.replace(WHERE, ''))
+  // Whether only words that leave the name's meaning follow it. Money goes "to"
+  // someone or "for" something, even where the name starts with a store's
+  // ("apple cash").
   const follows = (rest: string, place: boolean) => {
     const next = rest.split(' ').find((w) => !terms.after.includes(w))
     return (
       rest === '' ||
       next === undefined ||
       next === 'to' ||
-      (place && /^(?:for|from|at|on|in|via|through)$/.test(next))
+      next === 'for' ||
+      (place && /^(?:from|at|on|in|via|through)$/.test(next))
     )
   }
   for (const kind of terms.kinds) {
@@ -343,7 +348,7 @@ function cashLike(
     }
     if (found.merchantId !== null && kind.stores.includes(found.merchantId))
       return { ...found, ...said }
-    if (isStore || (kind.id === 'betting' && STAY_OR_MEAL.test(text))) continue
+    if (isStore || (kind.id === 'betting' && stayOrMeal)) continue
     const name = kind.names.find((n) => {
       const key = normalizeMerchantName(n)
       const sold = kind.at_stores.includes(n)
@@ -380,6 +385,37 @@ function cashLike(
   return null
 }
 
+const SENT_THROUGH = /^(apple pay|paypal) to (.+)$/
+const TO_DO = /^(?:pay|buy|get|use|order|book|go|checkout|check out)\b/
+
+// "apple pay to mom" and "paypal to mom" are sending money, though both also
+// pay stores. A store or kind of purchase after "to" is that one ("apple pay
+// to target"), and a thing to do names nobody ("paypal to pay a bill").
+function sentTo(
+  catalog: Catalog,
+  found: MerchantResolution,
+  typed: string,
+  resolve: Resolve,
+): MerchantResolution | null {
+  const [, how, rest = ''] =
+    SENT_THROUGH.exec(
+      typed.replace(LEAD, '').replace(/^paypal\.com\b/, 'paypal'),
+    ) ?? []
+  if (how === undefined) return null
+  const to = rest.replace(ARTICLE, '')
+  const place = withSaid(catalog, to, resolve(to), resolve)
+  if (place.source !== 'none') return place
+  if (TO_DO.test(rest)) return null
+  const sent = cashLike(catalog, found, 'apple cash')
+  return how === 'apple pay' || !sent?.cashLike
+    ? sent
+    : {
+        ...sent,
+        resolvedName: 'PayPal',
+        cashLike: { ...sent.cashLike, through: 'paypal' },
+      }
+}
+
 // The page of a web address: "/gift-cards" on delta.com.
 const PAGE = /^(?:https?:\/\/)?[^\s/?#]+\.[a-z]{2,}[/?#](\S+)$/i
 
@@ -412,7 +448,11 @@ export function withSaid(
   }
   const typed = normalizeMerchantName(text)
   const said = giftWords(words, typed)
-  const cash = said === undefined ? cashLike(catalog, found, typed) : null
+  const cash =
+    said === undefined
+      ? (sentTo(catalog, found, typed, resolve) ??
+        cashLike(catalog, found, typed))
+      : null
   if (cash) return cash
   if (knownStore(catalog, typed, true)) return found
   if (said !== undefined)

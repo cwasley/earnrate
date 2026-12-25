@@ -218,6 +218,10 @@ describe('taxes where the bank leaves them out', () => {
     'California Franchise Tax Board',
     'ftb.ca.gov',
     'department of revenue',
+    'colorado department of revenue',
+    'PA Department of Revenue',
+    'virginia department of taxation',
+    'new york state department of taxation and finance',
     'taxes 2025',
     '2025 taxes',
   ])('%s gives the rate and a fee warning, never a net figure', (typed) => {
@@ -453,6 +457,10 @@ describe('sending money, betting, money orders and crypto', () => {
     'scratchers',
     'power ball',
     'coin base',
+    'casino chips at the hotel',
+    'sportsbook at the hotel',
+    'casino in the hotel',
+    'sports betting at a restaurant',
   ])(
     '%s earns nothing on Freedom Unlimited, and the pick is a guess',
     (typed) => {
@@ -642,6 +650,11 @@ describe('sending money, betting, money orders and crypto', () => {
     ['venmo to mom', 'Venmo'],
     ['zelle to mom', 'Zelle'],
     ['cash app to mom', 'Cash App'],
+    ['apple cash for rent', 'Apple Cash'],
+    ['apple pay to mom', 'Apple Cash'],
+    ['Apple Pay to my landlord', 'Apple Cash'],
+    ['paypal to mom', 'PayPal'],
+    ['PayPal to a friend', 'PayPal'],
   ])('%s is sending money', (typed, name) => {
     const a = answer(typed, [ACTIVE, UNSURE])
     expect(a.merchant).toMatchObject({
@@ -655,11 +668,46 @@ describe('sending money, betting, money orders and crypto', () => {
     ['apple pay at target', 'apple-store'],
     ['apple cash card', 'apple-store'],
     ['apple cash at target', 'apple-store'],
+    ['apple pay to target', 'target'],
+    ['apple pay to the whole foods', 'whole-foods'],
+    ['paypal to target', 'target'],
   ])('%s is still the store', (typed, id) => {
     const place = resolvePlace(catalog, typed, null)
     expect(place.merchantId).toBe(id)
     expect(place.cashLike).toBeUndefined()
   })
+
+  test('money typed as sent through PayPal earns 3% on PayPal Cashback, with its conditions', () => {
+    const PAYPAL = 'paypal-cashback-mastercard'
+    const a = answer('paypal to mom', [DOUBLE, ACTIVE, PAYPAL])
+    expect(a.decision).toMatchObject({ cardId: PAYPAL, confidence: 'high' })
+    expect(a.ranked.map((r) => [r.cardId, r.rate])).toEqual([
+      [PAYPAL, 3],
+      [DOUBLE, 0],
+      [ACTIVE, 0],
+    ])
+    expect(a.ranked[0]?.reasoning.join(' ')).toContain(
+      'Authorized users earn 1.5% on everything.',
+    )
+    expect(answer('apple pay to mom', [PAYPAL]).ranked[0]?.rate).toBe(0)
+  })
+
+  test.each([
+    ['paypal to coinbase', 'crypto'],
+    ['paypal to draftkings', 'betting'],
+    ['paypal to venmo', 'sending-money'],
+  ])('%s is what it pays for', (typed, kind) => {
+    const a = answer(typed, ['paypal-cashback-mastercard'])
+    expect(a.merchant.cashLike?.kind).toBe(kind)
+    expect(a.ranked[0]?.rate).toBeLessThan(3)
+  })
+
+  test.each(['paypal', 'paypal to pay a bill', 'apple pay to go'])(
+    '%s names nobody to send money to',
+    (typed) => {
+      expect(resolvePlace(catalog, typed, null).cashLike).toBeUndefined()
+    },
+  )
 
   test.each([
     'hard rock cafe',
@@ -673,6 +721,8 @@ describe('sending money, betting, money orders and crypto', () => {
     'dinner at the casino',
     'casino for dinner',
     'casinos for a hotel stay',
+    'casino in las vegas for dinner',
+    'casino for parking',
     'mgm grand',
     'hard rock casino hotel',
   ])('%s is not a bet', (typed) => {

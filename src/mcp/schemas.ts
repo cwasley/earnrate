@@ -54,6 +54,7 @@ export const MerchantResolutionSchema = z.object({
       kind: z.string(),
       what: z.string(),
       plural: z.literal(true).optional(),
+      through: z.literal('paypal').optional(),
     })
     .optional(),
   inside: z.object({ at: z.string(), cards: z.array(z.string()) }).optional(),

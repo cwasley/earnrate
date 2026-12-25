@@ -43,7 +43,7 @@ export function purchaseContext(
   category: string,
   purchase: Pick<Purchase, 'amount' | 'date' | 'country' | 'payment'>,
 ): PurchaseContext {
-  const payment = purchase.payment ?? null
+  const payment = merchant.cashLike?.through ?? purchase.payment ?? null
   // A category from the caller or Claude can be one bought only online.
   const channel = settledChannel(
     catalog,
