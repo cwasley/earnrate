@@ -507,6 +507,22 @@ describe('a brand or a kind of booking named with a travel site or agency', () =
   )
 
   test.each([
+    ['Flight through Vrbo', 'medium'],
+    ['flight on Airbnb', 'medium'],
+    ['Airbnb rental car', 'medium'],
+    ['Delta through Vrbo', 'medium'],
+    ['cruise through Vacasa', 'medium'],
+    ['hotel through Airbnb', 'high'],
+    ['Vrbo', 'high'],
+    ['flight through Expedia', 'high'],
+  ])(
+    '%s is %s: a home rental site sells no flights, cars or cruises',
+    (text, confidence) => {
+      expect(resolvePlace(catalog, text, null).confidence).toBe(confidence)
+    },
+  )
+
+  test.each([
     ['Starbucks through Expedia', 'starbucks'],
     ['pizza through Chase Travel', null],
     ['Hilton', 'hilton'],
