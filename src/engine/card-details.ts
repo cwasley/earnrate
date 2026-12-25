@@ -166,7 +166,7 @@ function recentChanges(
   const issuer =
     catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
   const from = addDays(today, -HOLDER_NEWS_DAYS)
-  return datedChanges(catalog.changes ?? [])
+  const lines = datedChanges(catalog.changes ?? [])
     .filter(
       (d) =>
         holderNews(d.change) &&
@@ -180,6 +180,8 @@ function recentChanges(
         ? `${shortDate(d.date)}, earnrate corrected its own data (${issuer} didn't change anything): ${d.change.summary ?? ''}`
         : `${shortDate(changeSeen(d))}, ${issuer} changed it: ${changeHeadline(catalog, d.change)}${!addresses ? '.' : d.change.source === undefined ? '' : ` (${d.change.source})`}`,
     )
+  // One change to several of a card's rules is one line.
+  return [...new Set(lines)]
 }
 
 // "Not counted: Seat upgrades (Extra Legroom), Priority boarding and 1

@@ -49,6 +49,14 @@ test("search shows a card's recent issuer changes and earnrate's corrections", (
   )
 })
 
+test('one correction to several rules is said once', () => {
+  const [details] =
+    cardDetails(catalog, ['usbank-smartly'], null, '2026-12-08') ?? []
+  expect(
+    details?.changes.filter((c) => c.includes('Education and tax earn')),
+  ).toHaveLength(1)
+})
+
 const earning = (id: string) =>
   /\n {4}earns: ([^\n]*)\n/
     .exec(search(id))?.[1]
