@@ -42,7 +42,6 @@ rules:
 # Not modeled on purpose: the $120 Global Entry/TSA PreCheck credit.
 todo:
   - Neither the card page nor the rewards FAQ says whether Premier Collection and Lifestyle Collection hotel bookings earn the 10X Capital One Travel rate. Modeled as regular Capital One Travel hotels.
-  - "Capital One's terms say rewards aren't earned on the part of a purchase the travel credit pays for, but earnrate counts the card's rate on the whole purchase with the credit on top (an engine gap)."
 # Merchant statement credits, on top of what the purchase earns.
 credits:
   - id: capital-one-travel

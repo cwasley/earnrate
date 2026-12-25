@@ -1,5 +1,6 @@
 import {
   creditAssumedUsedText,
+  creditCoversAll,
   askedScope,
   capitalize,
   lowerFirst,
@@ -173,7 +174,7 @@ export function formatRecommendation(
     const why = rec.bonus ? ' for its welcome bonus' : ''
     // A credit at checkout that pays it all leaves nothing to earn on.
     const covered =
-      top.charged === 0 && top.credit?.dollars
+      creditCoversAll(top) && top.credit?.dollars
         ? `${capitalize(creditPlus(top.credit, top.credit.dollars))} covers all of it`
         : null
     const figure =

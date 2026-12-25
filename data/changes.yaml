@@ -7,6 +7,21 @@
   date: 2026-12-25
   changes:
     - cause: correction
+      cards:
+        [
+          capital-one-venture-x,
+          capital-one-venture-x-business,
+          chase-sapphire-preferred,
+          chase-sapphire-reserve,
+          citi-strata-elite,
+          citi-strata-premier,
+        ]
+      summary: Travel paid by one of these cards' travel credits no longer counts as earning points too, as each bank's terms say. Points count only on what's left after the credit.
+    - cause: correction
+      card: citi-strata-elite
+      field: credits.hotel
+      summary: If a stay costs less than Citi Strata Elite's $300 hotel credit, the rest goes toward the next stay that year. earnrate had said it couldn't be split across stays.
+    - cause: correction
       categories: [other]
       summary: '"Cashapp", "draft kings", "fan duel", "bet mgm", "casinos" and other ways to type them now count as sending money and betting, as "Cash App" and "DraftKings" did.'
     - cause: addition

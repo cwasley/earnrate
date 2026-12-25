@@ -27,11 +27,13 @@ export const checkoutOf = (
 
 // How a credit is paid, for its words and its math: `called` is the
 // issuer's name for it ("Uber Cash"), `checkout` that it comes off the
-// total at checkout, `anyCard` the network whose cards all spend it, and
-// `setup` the issuer's word for turning it on.
+// total at checkout, `earnsOnRest` that the part it covers earns nothing
+// (always so at checkout), `anyCard` the network whose cards all spend it,
+// and `setup` the issuer's word for turning it on.
 export type CreditKind = {
   called: string | null
   checkout: boolean
+  earnsOnRest: boolean
   anyCard: z.infer<typeof Network> | null
   setup: CreditSetup
 }
@@ -80,6 +82,11 @@ export function creditKind(
   return {
     called: found?.name ?? null,
     checkout: found !== undefined,
+    earnsOnRest:
+      found !== undefined ||
+      (catalog.perks?.unrewarded_credits ?? []).some(
+        (u) => u.card === card.id && u.credit === credit.id,
+      ),
     anyCard:
       found?.any_card === undefined || found.any_card === 'store'
         ? null

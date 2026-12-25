@@ -349,8 +349,8 @@ function replay(
           creditUsed.set(key, used + paid)
           result.credit[i] = (result.credit[i] ?? 0) + paid
           result.earned[i] = (result.earned[i] ?? 0) + paid
-          // Taken off at checkout, the credit's part is never charged.
-          if (s.checkout) left -= paid
+          // The credit's part earns nothing where the issuer says so.
+          if (s.earnsOnRest) left -= paid
           result.credits[i] = {
             cardId: card.id,
             creditId: s.credit.id,

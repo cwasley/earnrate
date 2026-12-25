@@ -2527,7 +2527,7 @@ describe('#35 terms with a size or a date', () => {
         { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
       ).credits.find((c) => c.cardId === 'citi-strata-premier')
       expect(listed?.text).toBe(
-        '$100 back each calendar year with a purchase of $500 or more, then 10x Citi ThankYou points',
+        '$100 off each calendar year with a purchase of $500 or more, then 10x Citi ThankYou points',
       )
     },
   )
@@ -5750,10 +5750,10 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
       const t = top(r)
       expect(t.conditions.slice(0, 2)).toEqual([
         'Only for hotels booked through Citi Travel.',
-        'Citi Strata Elite also gives $300 back each calendar year at hotels through Citi Travel.',
+        'Citi Strata Elite also gives $300 off each calendar year at hotels through Citi Travel.',
       ])
       expect(r.assumptions).toContain(
-        "Counts Citi Strata Elite's rate on the whole booking; the part its $300 credit pays may earn nothing.",
+        "Counts Citi Strata Elite's rate on the whole booking; the part its $300 credit pays earns nothing.",
       )
       const rec = recommend(
         catalog,
@@ -5764,10 +5764,10 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
       )
       expect(rec.creditLead).toBeNull()
       expect(rec.notes).toContain(
-        'Capital One Venture X Rewards also gives $300 back each cardmember year at Capital One Travel.',
+        'Capital One Venture X Rewards also gives $300 off each cardmember year at Capital One Travel.',
       )
       expect(rec.assumptions).toContain(
-        "Counts Capital One Venture X Rewards' rate on the whole booking; the part its $300 credit pays may earn nothing.",
+        "Counts Capital One Venture X Rewards' rate on the whole booking; the part its $300 credit pays earns nothing.",
       )
     },
   )
@@ -5925,7 +5925,7 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
         'Chase Sapphire Preferred also gives $100 back each cardmember year at hotels through Chase Travel.',
       )
       expect(own.assumptions).toContain(
-        "Counts Chase Sapphire Preferred's rate on the whole booking; the part its $100 credit pays may earn nothing.",
+        "Counts Chase Sapphire Preferred's rate on the whole booking; the part its $100 credit pays earns nothing.",
       )
       const said = [
         ...own.ranked.flatMap((r) => r.reasoning),
@@ -5945,7 +5945,7 @@ describe('#48 a kind of travel counts each card’s own travel site', () => {
 
       const vx = ask(['capital-one-venture-x'])
       expect(vx.notes.join(' ')).toContain(
-        'Capital One Venture X Rewards also gives $300 back',
+        'Capital One Venture X Rewards also gives $300 off',
       )
       expect(entry(vx, 'capital-one-venture-x').reasoning[0]).toContain(
         'hotel incidentals or upgrades paid outside Capital One Travel earn the base 2X.',
@@ -7334,9 +7334,7 @@ describe('#58 a kind of booking on a travel site, named mid-sentence', () => {
         { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
       )
       const out = formatExploration(r, catalog, false)
-      expect(out).toContain(
-        'With a statement credit at hotel through Citi Travel:',
-      )
+      expect(out).toContain('With a credit at hotel through Citi Travel:')
       expect(out).not.toContain('at Hotel through Citi Travel')
     },
   )
