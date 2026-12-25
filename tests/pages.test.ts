@@ -1414,6 +1414,16 @@ describe('the built static pages', () => {
     expect(opening('amazon-store-card')).not.toContain('without')
   })
 
+  test('page titles and descriptions say bank, not issuer', () => {
+    const said = pages.filter(({ html }) =>
+      [
+        /<title>([^<]*)<\/title>/.exec(html)?.[1],
+        /<meta\s+name="description"\s+content="([^"]*)"/.exec(html)?.[1],
+      ].some((text) => /\bissuers?\b/i.test(text ?? '')),
+    )
+    expect(said.map(({ file }) => file)).toEqual([])
+  })
+
   test("the taxes page's rows show what its first line says the IRS fee leaves", () => {
     const html = readFileSync(path.join(out, 'best', 'tax.html'), 'utf8')
     const ahead = /comes out about ([\d.]+%) ahead/.exec(html)?.[1]

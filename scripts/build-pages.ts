@@ -1041,7 +1041,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
       : []
   const ranking = !top
     ? fitDescription([
-        `Which credit card earns the most ${where}, compared across ${String(catalog.cards.length)} cards from issuer terms.`,
+        `Which credit card earns the most ${where}, compared across ${String(catalog.cards.length)} cards from bank terms.`,
         `Which credit card earns the most ${where}.`,
       ])
     : fitSentences(
@@ -1252,7 +1252,7 @@ function renderIndex(all: Page[]): string {
       <details class="fine"><summary>Fine print</summary><p>Each page ranks every personal card earnrate tracks that's open to new applicants, each set up at its best for that purchase: the right bonus-category pick, any activation done, and no spending cap used up yet. For a kind of travel (flights, hotels, car rentals, cruises), each card's rate through its own travel site counts where it earns more than booking direct, and the card's line says which site; a named airline, hotel or rental company is ranked booked direct. Where a business card earns more than all of them, the page names it on a line of its own. Points are counted at what each program's points are worth as cash or travel credit (1¢ for most); transferring them to airlines or hotels can be worth more. Annual fees aren't subtracted; to weigh them against your own spending, see <a href="/#spending">Best setups</a>.</p></details>`
   return layout({
     title: fitTitle(['Best credit card for every store and category']),
-    description: `Which credit card earns the most at ${String(all.filter((p) => p.merchant).length)} stores and ${String(all.filter((p) => !p.merchant).length)} spending categories, from issuer terms. No affiliate links.`,
+    description: `Which credit card earns the most at ${String(all.filter((p) => p.merchant).length)} stores and ${String(all.filter((p) => !p.merchant).length)} spending categories, from bank terms. No affiliate links.`,
     path: '/best/',
     body,
     crumbs: [{ name: 'Best cards', path: '/best/' }],
@@ -2398,7 +2398,7 @@ function renderCardIndex(): string {
     )
     .join('')
   return layout({
-    title: fitTitle(['Credit card rewards rates, from issuer terms']),
+    title: fitTitle(['Credit card rewards rates, from bank terms']),
     description: `Earning rates, caps and annual fees for ${String(catalog.cards.length)} U.S. credit cards, each quoted from the bank's own terms. No affiliate links.`,
     path: '/cards/',
     crumbs: [{ name: 'Cards', path: '/cards/' }],
@@ -3037,7 +3037,7 @@ function renderCompareIndex(pairs: ComparePair[]): string {
     )
     .join('')
   return layout({
-    title: fitTitle(['Credit card comparisons, from issuer terms']),
+    title: fitTitle(['Credit card comparisons, from bank terms']),
     description: fitDescription([
       `${String(pairs.length)} side-by-side credit card comparisons: rates by purchase, fees, welcome offers and which earns more at typical spending, from the banks' terms. No affiliate links.`,
       `${String(pairs.length)} side-by-side credit card comparisons: rates, fees, welcome offers and which earns more, from the banks' terms.`,
