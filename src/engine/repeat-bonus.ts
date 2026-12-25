@@ -368,9 +368,10 @@ export function noteStatesRule(card: Card): boolean {
 }
 
 // How issuers and offer notes say a bonus is once per card, other than "have
-// or have had this card".
+// or have had this card". Barclays' notes ("Not for current or previous") stay
+// out: they are firmer or looser than its "may not be available".
 const ONCE_PER_CARD =
-  /\b(?:ever had this card|previously held this card|currently have or previously had|(?:current|existing) or previous|aren't and haven't been)\b/
+  /\b(?:ever had this card|previously held this card|currently have or previously had|existing or previous)\b/
 
 // What an offer's own note leaves to say of its rule, so no condition is said
 // twice or lost: the rule, only the other cards that count, or null.

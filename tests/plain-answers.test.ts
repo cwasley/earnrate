@@ -151,8 +151,6 @@ describe('answers in plain words', () => {
         'ever had this card',
         'Ink Business Unlimited',
       ],
-      ['barclays-jetblue-plus', 'current or previous JetBlue Plus', ''],
-      ['barclays-wyndham-rewards-earner', "aren't and haven't been", ''],
       ['capital-one-rei-co-op-mastercard', 'Existing or previous REI', ''],
       [
         'capital-one-spark-cash-plus',
@@ -173,6 +171,16 @@ describe('answers in plain words', () => {
       else
         expect(text, id).toContain(`Having had ${others} can rule you out too.`)
     }
+    // A note firmer or looser than the rule doesn't stand in for it.
+    for (const id of [
+      'barclays-carnival-rewards-mastercard',
+      'barclays-jetblue-plus',
+      'barclays-princess-rewards-visa',
+      'barclays-wyndham-rewards-earner',
+    ])
+      expect(offer(id), id).toContain(
+        'Barclays says the bonus may not be available if you have or have had this card.',
+      )
     // A rule its note doesn't state is still said.
     expect(offer('usbank-cash-plus')).toContain('have or have had this card')
     // The rule left out names no card the terms leave out.
