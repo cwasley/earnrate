@@ -91,7 +91,7 @@ describe('a booking on a card travel site, in everyday words', () => {
     expect(out).toContain('5% back, about $5.00')
     expect(out).toContain('This is a sure answer.')
     expect(out).toContain(
-      'Assumes activity through Capital One Travel counts as travel.',
+      'Assumes an activity booked through Capital One Travel counts as travel.',
     )
     expect(out).toContain('Activity through Capital One Travel')
   })
@@ -104,4 +104,30 @@ describe('a booking on a card travel site, in everyday words', () => {
     expect(nameInSentence(catalog, merchant)).toBe(name)
     expect(codesAs(catalog, merchant)).toBe(`Assumes ${name} counts as travel.`)
   })
+})
+
+test.each([
+  ['hotel through chase travel', 'a hotel booked through Chase Travel counts'],
+  [
+    'flights via capital one travel',
+    'a flight booked through Capital One Travel counts',
+  ],
+  [
+    'cruise through costco travel',
+    'a cruise booked through Costco Travel counts',
+  ],
+  [
+    'cruises through costco travel',
+    'cruises booked through Costco Travel count',
+  ],
+  [
+    'hotel through citi travel gift card',
+    'a hotel through Citi Travel gift card counts',
+  ],
+  ['hilton through chase travel', 'Hilton through Chase Travel counts'],
+  ['aadvantage hotels', 'AAdvantage Hotels counts'],
+])('%s is assumed in plain English', (typed, said) => {
+  expect(codesAs(catalog, resolvePlace(catalog, typed, null))).toBe(
+    `Assumes ${said} as travel.`,
+  )
 })

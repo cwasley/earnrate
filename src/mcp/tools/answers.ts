@@ -81,6 +81,7 @@ import {
   CardId,
   ChannelInput,
   CountryInput,
+  countryOf,
   PaymentInput,
   DateInput,
   Merchant,
@@ -246,7 +247,7 @@ export function registerAnswerTools(
         amount: amount ?? null,
         channel: channel ?? null,
         date: date ?? today,
-        country: (country ?? 'US').toUpperCase(),
+        country: countryOf(country),
         payment: payment ?? null,
       }
       const resolved = await ctx.resolve(
@@ -372,7 +373,7 @@ export function registerAnswerTools(
         category ?? null,
       )
       const placed = placedPurchase(
-        { country: country.toUpperCase() },
+        { country: countryOf(country) },
         resolved.merchant,
       )
       const { merchant: m, unchecked } = acceptanceIn(
@@ -591,7 +592,7 @@ export function registerAnswerTools(
       if (args.merchant === undefined && args.category === undefined)
         return fail('Give a merchant or a category.')
       const channel = args.channel ?? null
-      const country = (args.country ?? 'US').toUpperCase()
+      const country = countryOf(args.country)
       const saved = await ctx.saved()
       const chosen = settings(args, saved)
       const result = exploreCards(

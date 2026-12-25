@@ -657,12 +657,9 @@ function resolveQuery(
   if (whole) return fromMerchant(catalog, whole, 'seed', input, channel, false)
   const found = match?.merchant
 
-  if (
-    !found &&
-    motorVehicleOffice(query) &&
-    catalog.categories.some((c) => c.id === 'government')
-  )
-    return { ...categoryResolution(catalog, 'government', channel), input }
+  const office = found ? undefined : officeCategory(query)
+  if (office !== undefined && catalog.categories.some((c) => c.id === office))
+    return { ...categoryResolution(catalog, office, channel), input }
   if (!found) return unknownPlace(input, channel)
 
   const source = override ? 'override' : 'seed'
@@ -974,27 +971,33 @@ const ABROAD_AT_END =
   /^(.+?)\s+(abroad|overseas|internationally|outside (?:of )?the u\.?s\.?)$/i
 const PLACE_AT_END = /^(.+?)\s+((?:in|at)\s+\S.*)$/i
 
-function motorVehicleState(query: string): string | null {
-  const state = /^(.+?) (?:dmv|department of motor vehicles)$/.exec(query)?.[1]
-  return state !== undefined &&
-    (STATE_NAME.test(state) || STATE_CODE.test(state))
-    ? state
+const STATE_OFFICE =
+  /^(.+?) (dmv|department of motor vehicles|(?:state )?(?:department|dept\.?) of (?:revenue|taxation(?: and finance)?))$/
+
+// A state's DMV or tax office: "colorado department of revenue".
+function stateOffice(query: string): { state: string; office: string } | null {
+  const [, state = '', office = ''] = STATE_OFFICE.exec(query) ?? []
+  return STATE_NAME.test(state) || STATE_CODE.test(state)
+    ? { state, office }
     : null
 }
 
-const motorVehicleOffice = (query: string) =>
-  query === 'department of motor vehicles' || motorVehicleState(query) !== null
+function officeCategory(query: string): string | undefined {
+  if (query === 'department of motor vehicles') return 'government'
+  const office = stateOffice(query)?.office
+  if (office === undefined) return undefined
+  return /revenue|taxation/.test(office) ? 'government.taxes' : 'government'
+}
 
 export function stateOfficeTitle(merchant: MerchantResolution): string | null {
-  if (merchant.source !== 'category' || merchant.category !== 'government')
-    return null
+  if (merchant.source !== 'category') return null
   const query = normalizeMerchantName(merchant.input)
-  const state = motorVehicleState(query)
-  if (state === null) return null
-  const name = STATE_CODE.test(state)
-    ? state.toUpperCase()
-    : state.replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
-  return `${name} ${query.endsWith(' dmv') ? 'DMV' : 'Department of Motor Vehicles'}`
+  const found = stateOffice(query)
+  if (found === null || merchant.category !== officeCategory(query)) return null
+  const capitals = (words: string) =>
+    words.replace(/\b(?!(?:of|and)\b)[a-z]/g, (letter) => letter.toUpperCase())
+  const { state, office } = found
+  return `${STATE_CODE.test(state) ? state.toUpperCase() : capitals(state)} ${office === 'dmv' ? 'DMV' : capitals(office)}`
 }
 
 // One of the 50 states or D.C., named alone, or the U.S. itself: still a

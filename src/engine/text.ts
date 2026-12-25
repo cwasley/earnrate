@@ -584,9 +584,14 @@ export function askedWords(
   return cased === undefined ? asked : `${cased}${asked.slice(cased.length)}`
 }
 
-// Asked words as a title: "Groceries", "EV" for "ev".
+// Asked words as a title: "Groceries", "EV" for "ev". A web address keeps
+// its small letters.
 export const askedTitle = (asked: string) =>
-  /^[a-z]{1,2}$/.test(asked) ? asked.toUpperCase() : capitalize(asked)
+  /^[a-z]{1,2}$/.test(asked)
+    ? asked.toUpperCase()
+    : /^\S+\.[a-z]{2,}\S*$/.test(asked)
+      ? asked
+      : capitalize(asked)
 
 // An answer's title for a kind of purchase: the asked words, else the
 // category's name. "Groceries", "Supermarkets".
@@ -996,9 +1001,18 @@ export function codesAs(
       ? withArticle(`${name} gift card`)
       : name
   const as = categoryAs(catalog, merchant.category)
+  // "a hotel booked through Chase Travel", "cruises booked through …".
+  const booking = bought === name && name !== merchant.resolvedName
+  const several = booking && /^[a-z ]+s through /.test(name)
+  const said = booking
+    ? (several ? bought : withArticle(bought)).replace(
+        ' through ',
+        ' booked through ',
+      )
+    : bought
   return leftOut
-    ? `Assumes most cards count ${bought} ${as}${named}.`
-    : `Assumes ${bought} counts ${as}${named}.`
+    ? `Assumes most cards count ${said} ${as}${named}.`
+    : `Assumes ${said} ${several ? 'count' : 'counts'} ${as}${named}.`
 }
 
 export const MERCHANT_CODE_LEAD = 'Category code:'
@@ -1090,8 +1104,12 @@ export const EVERY_CARD_TOO =
 
 // A store earnrate can't place, said once: as the engine's answers say it,
 // and as a screen with kinds of places to tap says it instead.
+const PREPAID_GIFT_CARD =
+  /^(?:an? )?(?:(?:visa|mastercard|amex|american express|prepaid) )*gift ?cards?$/i
 export const unknownStoreWarning = (input: string) =>
-  `earnrate doesn't know "${input}" yet, so these are each card's everyday rates. Say what kind of place it is for bonus rates.`
+  PREPAID_GIFT_CARD.test(input.trim())
+    ? "A gift card earns what the store selling it does, so these are each card's everyday rates. Say where you're buying it for bonus rates."
+    : `earnrate doesn't know "${input}" yet, so these are each card's everyday rates. Say what kind of place it is for bonus rates.`
 // A store earnrate doesn't know, answered for the kind of place the asker
 // gave.
 export const callerCategoryWarning = (input: string, as: string) =>
@@ -1368,8 +1386,9 @@ export const paymentUnknownText = (
   payment: PaymentMethod,
   earn: string,
   standard: string,
+  sent = false,
 ) =>
-  `${capitalize(PAYMENT_PHRASES[payment])}, ${name} would earn ${earn} here, instead of the ${standard} it's ranked at. Say how you're paying to count it.`
+  `${sent ? 'Sent through PayPal' : capitalize(PAYMENT_PHRASES[payment])}, ${name} would earn ${earn} here, instead of the ${standard} it's ranked at. Say how you're paying to count it.`
 
 export const amountUnknownText = (
   name: string,

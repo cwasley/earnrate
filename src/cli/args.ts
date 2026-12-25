@@ -12,7 +12,8 @@ import {
 } from '../engine/spending-range.ts'
 import { lowerFirst, SAY_ABROAD } from '../engine/text.ts'
 import type { Channel } from '../engine/types.ts'
-import { COUNTRY_CODE, countryProblem } from '../schema/common.ts'
+import { countryProblem } from '../schema/common.ts'
+import { countryCode } from '../schema/country-code.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { PaymentMethod } from '../schema/card.ts'
 
@@ -237,9 +238,9 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
 
   if (values.country !== undefined && values.port !== undefined)
     return { kind: 'error', message: 'Pick --country or --port, not both.' }
-  const country = values.country ?? 'US'
-  if (!COUNTRY_CODE.test(country))
-    return { kind: 'error', message: countryProblem(country) }
+  const country = countryCode(values.country ?? 'US')
+  if (country === null)
+    return { kind: 'error', message: countryProblem(values.country ?? '') }
 
   const paying = paymentOf(values.paying)
   if ('problem' in paying) return { kind: 'error', message: paying.problem }
@@ -276,7 +277,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
       channel: channelOf(values),
       valuation,
       date: values.date ?? null,
-      country: country.toUpperCase(),
+      country,
       port: values.port ?? null,
       payment: paying.payment,
       json: values.json ?? false,

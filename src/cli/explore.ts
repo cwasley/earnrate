@@ -54,7 +54,8 @@ import {
   valuationProblem,
   withCountryOption,
 } from './args.ts'
-import { COUNTRY_CODE, countryProblem } from '../schema/common.ts'
+import { countryProblem } from '../schema/common.ts'
+import { countryCode } from '../schema/country-code.ts'
 import {
   cardsToUse,
   type Io,
@@ -265,9 +266,9 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
     io.stderr(`${dated}\n`)
     return USAGE_ERROR
   }
-  const country = values.country ?? 'US'
-  if (!COUNTRY_CODE.test(country)) {
-    io.stderr(`${countryProblem(country)}\n`)
+  const country = countryCode(values.country ?? 'US')
+  if (country === null) {
+    io.stderr(`${countryProblem(values.country ?? '')}\n`)
     return USAGE_ERROR
   }
   const paying = paymentOf(values.paying)
@@ -299,7 +300,7 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
       amount,
       channel: channelOf(values),
       date: values.date ?? io.today,
-      country: country.toUpperCase(),
+      country,
       payment: paying.payment,
     },
     { ...settings, today: io.today, travelSites: true },

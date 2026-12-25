@@ -15,6 +15,8 @@ cash_like:
         [
           Venmo,
           Cash App,
+          CashApp,
+          Cash.app,
           Apple Cash,
           AppleCash,
           Apple Pay Cash,
@@ -34,18 +36,30 @@ cash_like:
       names:
         [
           DraftKings,
+          Draft Kings,
           FanDuel,
+          Fan Duel,
           BetMGM,
+          Bet MGM,
+          BetRivers,
+          Bet Rivers,
           Caesars Sportsbook,
           Bet365,
+          Bet 365,
           ESPN Bet,
+          ESPNBet,
           Hard Rock Bet,
           Sportsbook,
+          Sports bet,
           Sports betting,
           Online betting,
+          Online gambling,
           Betting,
           Gambling,
           Casino,
+          Casinos,
+          Online casino,
+          Online casinos,
           Casino chips,
           Hard Rock Casino,
           Hollywood Casino,
@@ -68,8 +82,28 @@ cash_like:
     - id: lottery
       what: Lottery tickets
       plural: true
-      names: [Lottery, Lotto, Powerball, Mega Millions, Scratch-offs]
-      at_stores: [Lottery, Lotto, Powerball, Mega Millions, Scratch-offs]
+      names:
+        [
+          Lottery,
+          Lotto,
+          Powerball,
+          Power Ball,
+          Mega Millions,
+          Scratch-offs,
+          Scratch-off,
+          Scratchers,
+        ]
+      at_stores:
+        [
+          Lottery,
+          Lotto,
+          Powerball,
+          Power Ball,
+          Mega Millions,
+          Scratch-offs,
+          Scratch-off,
+          Scratchers,
+        ]
     - id: money-orders
       what: Money orders
       plural: true
@@ -77,7 +111,16 @@ cash_like:
       at_stores: [Money order, Money orders]
     - id: crypto
       what: Crypto
-      names: [Coinbase, Crypto, Cryptocurrency, Bitcoin, Ethereum, Binance]
+      names:
+        [
+          Coinbase,
+          Coin Base,
+          Crypto,
+          Cryptocurrency,
+          Bitcoin,
+          Ethereum,
+          Binance,
+        ]
   after:
     [
       payment,
