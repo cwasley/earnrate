@@ -133,10 +133,10 @@ export function checkedDetail(c: Checked, issuer: string): string {
 
 const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 
-// Whether a page is on the issuer's own site: a label of its host starts with
-// the issuer's name or a search word (creditcards.chase.com is Chase's,
-// www.barclaycardus.com Barclays'), so a store card's offer on nordstrom.com
-// isn't TD Bank's.
+// Whether a page is on the issuer's own site: a label of its host is the
+// issuer's name or a search word, with or without "us" (creditcards.chase.com
+// is Chase's, www.barclaycardus.com Barclays'), so a store card's offer on
+// nordstrom.com isn't TD Bank's, nor citizensbank.com Citi's.
 function onIssuerSite(
   url: string,
   issuer: Pick<Issuer, 'name' | 'search'>,
@@ -148,7 +148,7 @@ function onIssuerSite(
   return host
     .split('.')
     .slice(0, -1)
-    .some((label) => words.some((w) => label.startsWith(w)))
+    .some((label) => words.some((w) => label === w || label === `${w}us`))
 }
 
 // An offer's date: "offer seen on Amex's page Dec 4, 2026" after a check,
