@@ -419,6 +419,25 @@ describe('sending money, betting, money orders and crypto', () => {
     'hard rock casino',
     'Live! Casino',
     'hollywood casino at greektown',
+    'cashapp',
+    'cash.app',
+    'cashapp to mom',
+    'draft kings',
+    'fan duel',
+    'fan duel sportsbook',
+    'bet mgm',
+    'bet 365',
+    'espnbet',
+    'bet rivers',
+    'casinos',
+    'casinos in las vegas',
+    'online casino',
+    'online gambling',
+    'sports bet',
+    'scratch off',
+    'scratchers',
+    'power ball',
+    'coin base',
   ])(
     '%s earns nothing on Freedom Unlimited, and the pick is a guess',
     (typed) => {
@@ -612,12 +631,23 @@ describe('sending money, betting, money orders and crypto', () => {
     expect(place.cashLike).toBeUndefined()
   })
 
-  test.each(['hard rock cafe', 'hard rock hotel', 'caesars palace', 'wynn'])(
-    '%s is not a bet',
-    (typed) => {
-      expect(resolvePlace(catalog, typed, null).cashLike).toBeUndefined()
-    },
-  )
+  test.each([
+    'hard rock cafe',
+    'hard rock hotel',
+    'caesars palace',
+    'wynn',
+    'casino hotel',
+    'casino hotel stay',
+    'casino restaurant',
+    'casinos hotel',
+    'dinner at the casino',
+    'casino for dinner',
+    'casinos for a hotel stay',
+    'mgm grand',
+    'hard rock casino hotel',
+  ])('%s is not a bet', (typed) => {
+    expect(resolvePlace(catalog, typed, null).cashLike).toBeUndefined()
+  })
 
   test('no fallback is named that earns nothing on it', () => {
     const declined = (typed: string, ids: string[]) =>

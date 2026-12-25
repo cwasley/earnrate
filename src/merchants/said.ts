@@ -301,6 +301,10 @@ function thingAt(
   return found
 }
 
+// What a casino sells besides bets: "casino for dinner".
+const STAY_OR_MEAL =
+  /\b(?:hotel|room|stay|breakfast|brunch|lunch|dinner|buffet|restaurant|food|drink|show)s?\b/
+
 // A payment many banks don't count as a purchase, typed by itself or with
 // what it's for: "venmo", "venmo to my landlord", "lottery tickets". With
 // anything else after the name it's another business. A store found in the
@@ -339,7 +343,7 @@ function cashLike(
     }
     if (found.merchantId !== null && kind.stores.includes(found.merchantId))
       return { ...found, ...said }
-    if (isStore) continue
+    if (isStore || (kind.id === 'betting' && STAY_OR_MEAL.test(text))) continue
     const name = kind.names.find((n) => {
       const key = normalizeMerchantName(n)
       const sold = kind.at_stores.includes(n)

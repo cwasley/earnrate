@@ -2,6 +2,12 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.25
+
+More of the ways people type a name. No rate changes.
+
+- "Cashapp", "draft kings", "fan duel", "bet mgm", "casinos", "online casino" and "scratch off" now find sending money, betting and lottery tickets, as "Cash App" and "DraftKings" did. BetRivers is new. A casino's hotel or restaurant isn't a bet.
+
 ## 2026.12.24.5
 
 One more card, bringing the catalog to 156, read from Capital One's own pages on 2026-12-24.
