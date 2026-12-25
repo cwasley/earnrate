@@ -51,6 +51,7 @@ The steps are in `scripts/CLAUDE.md` (Releasing): `yarn check:no-minus`, the ver
 
 ## Working agreement
 
+- Open work lives in one list, `private/OPEN.md`: add a line when something is found and not fixed right away, delete it when it ships. Never a public issue. App work is in the private app repo's issues.
 - Start each milestone with a short plan and wait for an OK before large changes.
 - Keep `private/PROJECT_CONTEXT.md` current: when a decision lands or research changes the plan, update it and add a changelog line.
 - Write the golden tests (spec §8) before the engine logic.
