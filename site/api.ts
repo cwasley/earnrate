@@ -5,7 +5,14 @@
 // only the wallet and changes to it.
 import { CONNECTION_IDLE_DAYS } from '../remote/src/policy.ts'
 import { readBody, readCookie } from '../remote/src/requests.ts'
-import { passCookie } from '../remote/src/tickets.ts'
+import {
+  base64url,
+  NEW_CODE_PATH,
+  NEW_CODE_STATE,
+  passCookie,
+  pkceChallenge,
+  syncedCookie,
+} from '../remote/src/tickets.ts'
 import { SITE_CLIENT_ID, SITE_HOSTS } from '../remote/src/site-client.ts'
 
 type Service = { fetch(request: Request): Promise<Response> }
@@ -27,12 +34,6 @@ export const SYNC_HEADER = 'x-earnrate-sync'
 
 type Tokens = { access: string; refresh: string; expiresAt: number }
 
-const base64url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')
-
 const encode = (value: unknown) =>
   base64url(new TextEncoder().encode(JSON.stringify(value)))
 
@@ -47,14 +48,6 @@ function decode(text: string): unknown {
 }
 
 const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)))
-
-async function challengeFor(verifier: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(verifier),
-  )
-  return base64url(new Uint8Array(digest))
-}
 
 const cookie = (
   name: string,
@@ -89,9 +82,13 @@ const json = (body: unknown, status: number, setCookie: string[] = []) => {
   return new Response(JSON.stringify(body), { status, headers })
 }
 
-const back = (sync: string, setCookie: string[]) => {
+const back = (
+  sync: string,
+  setCookie: string[],
+  location = `/#wallet&sync=${sync}`,
+) => {
   const headers = new Headers({
-    location: `/#wallet&sync=${sync}`,
+    location,
     'cache-control': 'no-store',
   })
   for (const c of setCookie) headers.append('set-cookie', c)
@@ -166,9 +163,9 @@ async function refresh(
 // Sign-in on earnrate's page, opened by one of My wallet's buttons (`start`):
 // its address, the cookie that finishes it here and its PKCE challenge.
 async function signIn(request: Request, start: string | null) {
-  const state = random()
+  const state = `${start === 'new-code' ? NEW_CODE_STATE : ''}${random()}`
   const verifier = random()
-  const challenge = await challengeFor(verifier)
+  const challenge = await pkceChallenge(verifier)
   const query = new URLSearchParams({
     response_type: 'code',
     client_id: SITE_CLIENT_ID,
@@ -209,18 +206,27 @@ async function connect(request: Request): Promise<Response> {
   })
 }
 
+// After a new code it goes on to the page that shows it, with the cookie that
+// page asks for. That one is set only beside the new sign-in, so a browser that
+// has seen the code can always replace it.
 async function callback(
   request: Request,
   env: Required<ApiEnv>,
 ): Promise<Response> {
   const url = new URL(request.url)
   const params = url.searchParams
+  const newCode = params.get('state')?.startsWith(NEW_CODE_STATE) ?? false
   const saved = decode(readCookie(request, SIGN_IN) ?? '') as {
     state?: unknown
     verifier?: unknown
   } | null
   const cleared = [clearSignIn()]
   if (params.get('error') === 'access_denied') return back('canceled', cleared)
+  // What finishes the sign-in stays for another try.
+  const failed = () =>
+    newCode
+      ? back('failed', [], `${SERVER}${NEW_CODE_PATH}?failed`)
+      : back('failed', cleared)
   const code = params.get('code')
   if (
     !code ||
@@ -228,7 +234,7 @@ async function callback(
     typeof saved.verifier !== 'string' ||
     params.get('state') !== saved.state
   )
-    return back('failed', cleared)
+    return failed()
   let tokens
   try {
     tokens = await issued(
@@ -243,8 +249,15 @@ async function callback(
   } catch {
     tokens = null
   }
-  if (!tokens) return back('failed', cleared)
-  return back('on', [...cleared, tokensCookie(tokens)])
+  if (!tokens) return failed()
+  const signedIn = [...cleared, tokensCookie(tokens)]
+  return newCode
+    ? back(
+        'on',
+        [...signedIn, syncedCookie(saved.verifier)],
+        `${SERVER}${NEW_CODE_PATH}`,
+      )
+    : back('on', signedIn)
 }
 
 // Refuses requests the page itself didn't send.

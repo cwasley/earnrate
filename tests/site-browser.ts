@@ -145,11 +145,30 @@ export function browser(
     }
   }
 
-  // The button under a code just shown, back to earnrate.dev's callback.
+  // Follows redirects between the two hosts. Stops at a page, which for
+  // earnrate.dev is the redirect to it, and before the step `until` names.
+  async function follow(
+    res: Response,
+    until: (to: URL) => boolean = () => false,
+  ) {
+    let at = res
+    for (let n = 0; n < 10; n++) {
+      const location = at.headers.get('location')
+      if (location === null || location.includes('#')) return at
+      const to = new URL(location, ORIGIN)
+      if (until(to)) return at
+      at =
+        to.origin === origin
+          ? await fetch(to.pathname + to.search)
+          : await hosted(to.href)
+    }
+    throw new Error('redirects never end')
+  }
+
+  // The button under a code just shown, back to My wallet.
   async function goOn(html: string) {
     const next = unescape(/class="button" href="([^"]+)"/.exec(html)?.[1] ?? '')
-    const res = await hosted(next)
-    return comeBack(res.headers.get('location') ?? '')
+    return follow(await hosted(next))
   }
 
   function comeBack(location: string) {
@@ -207,6 +226,7 @@ export function browser(
     fetch,
     hosted,
     signInPage,
+    follow,
     goOn,
     comeBack,
     askNewCode,

@@ -75,10 +75,18 @@ export function ConnectPanel({ note }: { note: string | null }) {
 }
 
 // The same, first on the page, for someone sent here by earnrate.dev/connect.
-export function ConnectTop({ note }: { note: string | null }) {
+export function ConnectTop({
+  note,
+  cards,
+}: {
+  note: string | null
+  cards: number
+}) {
   return (
     <section class="panel sync-panel sync-top">
-      <h3>Use these cards in Claude or ChatGPT</h3>
+      <h3>
+        Use {cards === 0 ? 'this wallet' : 'these cards'} in Claude or ChatGPT
+      </h3>
       <p>Get a code here, then type it there.</p>
       <div class="row-buttons">
         <ConnectButton label="Get a code" which="new" />
@@ -146,7 +154,9 @@ export function SyncStatus({
   const status = !online
     ? 'Offline'
     : sent
-      ? 'These cards are already synced'
+      ? cards === 0
+        ? 'This wallet is already synced'
+        : 'These cards are already synced'
       : finish
         ? cards === 0
           ? 'Synced'

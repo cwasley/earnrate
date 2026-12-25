@@ -24,6 +24,7 @@ import {
 } from './auth.ts'
 import { errorPage, FAVICON_SVG, html } from './pages.ts'
 import { RATE_LIMIT_SECONDS } from './policy.ts'
+import { NEW_CODE_PATH } from './tickets.ts'
 import {
   claimedLimitKey,
   limitKey,
@@ -214,10 +215,15 @@ async function signInStep(
 const SIGN_IN_PATHS = new Set([
   '/authorize',
   '/connected',
+  NEW_CODE_PATH,
   '/change-code',
   '/oauth/register',
   '/oauth/token',
 ])
+
+// The end of a sign-in that already went through: counted apart from the steps
+// before it, so they can't use up its limit.
+const LAST_STEPS = new Set(['/connected', NEW_CODE_PATH])
 
 // The page with a changed code, saying it loaded. Its limit is its own, so
 // nobody sharing the person's address can use it up by signing in.
@@ -588,6 +594,8 @@ export function makeWorker<E extends Env>(
         return tooMany()
       if (isMcp) return mcp(request, env, token)
       if (isWallet) return walletRequest(request, env, token, pathname)
+      if (LAST_STEPS.has(pathname))
+        key = `${pathname} ${limitKey(request, false) ?? ''}`
       // Each of these writes to KV, whose daily writes are limited.
       if (
         SIGN_IN_PATHS.has(pathname) &&
@@ -599,9 +607,11 @@ export function makeWorker<E extends Env>(
           ? auth.authorize
           : pathname === '/connected'
             ? auth.connected
-            : pathname === '/change-code'
-              ? auth.changeCode
-              : null
+            : pathname === NEW_CODE_PATH
+              ? auth.newCode
+              : pathname === '/change-code'
+                ? auth.changeCode
+                : null
       return signInStep(
         env,
         pathname,

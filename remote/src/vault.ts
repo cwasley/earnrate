@@ -83,14 +83,17 @@ export function weekStart(now: number): number {
 }
 
 // A step someone's browser is in the middle of (tickets.ts): content only the
-// browser's own cookie can open, by the ticket's id. A used one keeps nothing
+// browser's own cookie can open, by the ticket's id. A pass opens once. A
+// sign-in opens until the app has it, and a changed code until the person has
+// left its page, so either page can be loaded again. A used one keeps nothing
 // but the fact, so coming back to its page can say so.
-export type TicketKind = 'pass' | 'sign-in'
+export type TicketKind = 'pass' | 'sign-in' | 'code'
 type Ticket = {
   kind: TicketKind
   hash: string
   until: number
   sealed: string | null
+  challenge?: string // the PKCE challenge of the sign-in it's for
 }
 type Tickets = Record<string, Ticket>
 const USED_TICKET_MS = 60 * 60 * 1000
@@ -316,6 +319,7 @@ export class WalletVault {
     hash: string,
     sealed: string,
     ms: number,
+    challenge?: string,
   ): Promise<boolean> {
     return this.serialized(async () => {
       if (!(await this.storage.get<Meta>('meta'))) return false
@@ -327,15 +331,24 @@ export class WalletVault {
         'tickets',
         Object.fromEntries([
           ...kept.slice(1 - MAX_TICKETS),
-          [id, { kind, hash, until: now + ms, sealed } satisfies Ticket],
+          [
+            id,
+            {
+              kind,
+              hash,
+              until: now + ms,
+              sealed,
+              ...(challenge === undefined ? {} : { challenge }),
+            } satisfies Ticket,
+          ],
         ]),
       )
       return true
     })
   }
 
-  // A ticket's content, once: 'used' after that, null when it isn't one, ran
-  // out or the wallet is gone.
+  // A ticket's content: 'used' once a pass was opened or another kind ended,
+  // null when it isn't one, ran out or the wallet is gone.
   takeTicket(
     id: string,
     kind: TicketKind,
@@ -351,9 +364,31 @@ export class WalletVault {
       const ticket = Object.hasOwn(tickets, id) ? tickets[id] : undefined
       if (ticket?.kind !== kind || ticket.hash !== hash) return null
       if (ticket.sealed === null) return 'used' as const
-      tickets[id] = { ...ticket, sealed: null, until: now + USED_TICKET_MS }
-      await this.storage.put('tickets', tickets)
+      if (kind === 'pass') {
+        tickets[id] = { ...ticket, sealed: null, until: now + USED_TICKET_MS }
+        await this.storage.put('tickets', tickets)
+      }
       return { sealed: ticket.sealed }
+    })
+  }
+
+  // The app has its sign-in, or the person left the page with the code.
+  endTicket(kind: TicketKind, challenge: string): Promise<void> {
+    return this.serialized(async () => {
+      const tickets = await this.storage.get<Tickets>('tickets')
+      if (!tickets || !(await this.storage.get<Meta>('meta'))) return
+      const until = this.now() + USED_TICKET_MS
+      await this.storage.put(
+        'tickets',
+        Object.fromEntries(
+          Object.entries(tickets).map(([id, t]) => [
+            id,
+            t.kind === kind && t.challenge === challenge
+              ? { ...t, sealed: null, until }
+              : t,
+          ]),
+        ),
+      )
     })
   }
 
@@ -655,6 +690,7 @@ export type VaultApi = Pick<
   | 'started'
   | 'putTicket'
   | 'takeTicket'
+  | 'endTicket'
   | 'codeChanged'
   | 'destroy'
 >

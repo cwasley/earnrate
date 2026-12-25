@@ -98,7 +98,7 @@ function startedText(started: string, now: number): string {
 // Said for 30 days after a change, the user's own included: someone else may
 // have made it.
 const codeChangedText = (at: string) =>
-  `The wallet's recovery code changed on ${shortDate(at.slice(0, 10))}. Tell the user; if it wasn't them, they can get a new one at https://earnrate.dev/connect, which ends the other.`
+  `The wallet's recovery code changed on ${shortDate(at.slice(0, 10))}. Tell the user; if it wasn't them, a browser that syncs this wallet on earnrate.dev can get a new one at https://earnrate.dev/connect, which ends the other.`
 
 // What update_card changed, so the reply confirms the values it saved, in
 // words rather than the ids it was given. `enrolledBefore` is the card's

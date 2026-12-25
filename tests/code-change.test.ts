@@ -52,6 +52,7 @@ const beforeParking = (vault: WalletVault): WalletVault =>
           'claimed',
           'putTicket',
           'takeTicket',
+          'endTicket',
           'codeChanged',
         ].includes(String(name))
       )
@@ -408,7 +409,7 @@ describe('a server that dies while a synced browser gets a new code', () => {
     const { location } = await b.askNewCode()
     const { choose } = await b.signInPage(location)
     const tap = async () => {
-      const html = await (await choose('new-code')).text()
+      const html = await (await b.follow(await choose('new-code'))).text()
       const proof = /name="seen" value="([^"]+)"/.exec(html)?.[1] ?? ''
       return { html, code: shownCode(html), proof }
     }
@@ -436,6 +437,43 @@ describe('a server that dies while a synced browser gets a new code', () => {
       },
     )
     expect(steps).toBeGreaterThan(15)
+  })
+
+  // The person waits a little and loads the page they were left on again.
+  test('at the tap, then loaded again: a shown code always leaves this browser synced', async () => {
+    let old = ''
+    let b: ReturnType<typeof browser> | null = null
+    let tapped: Response | null = null
+    let resumed = 0
+    await everyKill(
+      async (d) => {
+        const made = await asked(d)
+        b = made.b
+        old = made.code
+        tapped = null
+        const { location } = await b.askNewCode()
+        const { choose } = await b.signInPage(location)
+        return async (armed) => {
+          armed()
+          tapped = await choose('new-code')
+          await b?.follow(tapped)
+        }
+      },
+      async (d) => {
+        if (!b || tapped?.status !== 303) return
+        const html = await (await b.follow(await b.hosted('/new-code'))).text()
+        const code = shownCode(html)
+        expect(code).not.toBeNull()
+        resumed++
+        const res = await b.wallet()
+        expect(res.status).toBe(200)
+        expect(await res.text()).toContain('codeChanged')
+        wait(MINUTE)
+        expect(await opens(d, code ?? '')).toEqual(['amex-gold'])
+        expect(await opens(d, old)).toBeNull()
+      },
+    )
+    expect(resumed).toBeGreaterThan(10)
   })
 
   test('as the page says it loaded: the page repeats it, and only the new code works', async () => {

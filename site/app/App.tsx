@@ -388,7 +388,7 @@ const UNREACHABLE =
 function takeArrival(): {
   back: SyncReturn | null
   signIn: SignIn | null
-  top: boolean // sent by earnrate.dev/connect, or back from its buttons
+  top: boolean // sent by earnrate.dev/connect, or back without connecting
 } {
   const { sync, connect, hash } = syncReturn(location.hash)
   if (sync || connect)
@@ -396,11 +396,7 @@ function takeArrival(): {
   const signIn = takeSignInStarted()
   const back = signIn ? sync : null
   const stayed = back === 'canceled' || back === 'failed'
-  return {
-    back,
-    signIn,
-    top: connect || (stayed && (signIn === 'new' || signIn === 'code')),
-  }
+  return { back, signIn, top: connect || (stayed && signIn !== 'new-code') }
 }
 
 function initialSync(back: SyncReturn | null): SyncView {
@@ -807,7 +803,7 @@ export function App() {
         onStop={() => void stop()}
       />
     ) : sync.state === 'off' && arrival.top ? (
-      <ConnectTop note={sync.note} />
+      <ConnectTop note={sync.note} cards={wallet?.cards.length ?? 0} />
     ) : null
   const connect =
     sync.state === 'off' && !arrival.top ? (

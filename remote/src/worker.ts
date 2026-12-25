@@ -93,6 +93,9 @@ export class WalletObject extends DurableObject<Env> implements VaultApi {
   takeTicket(...a: Parameters<VaultApi['takeTicket']>) {
     return this.vault.takeTicket(...a)
   }
+  endTicket(...a: Parameters<VaultApi['endTicket']>) {
+    return this.vault.endTicket(...a)
+  }
   codeChanged(...a: Parameters<VaultApi['codeChanged']>) {
     return this.vault.codeChanged(...a)
   }

@@ -3,6 +3,7 @@
 // redirect host) is escaped.
 
 import { RETENTION_MONTHS, UNUSED_NEW_WALLET } from './policy.ts'
+import { NEW_CODE_PATH } from './tickets.ts'
 
 type ClientFacts = {
   clientName: string
@@ -20,7 +21,7 @@ const STYLE = `
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 100%/1.5 system-ui, -apple-system, sans-serif; }
-main { max-width: 34rem; margin: 0 auto; padding: 32px 16px 48px; }
+main { max-width: 34rem; margin: 0 auto; padding: 32px 16px 48px; overflow-wrap: anywhere; }
 h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 12px; }
 h2 { font-size: 1.05rem; margin: 0 0 8px; }
 p { margin: 0 0 12px; }
@@ -97,15 +98,17 @@ button.plain { background: none; border: 0; color: var(--muted); font-weight: 50
 
 // Shows the hidden copy button and copies the code above it, and marks a
 // pressed button as working while the next page loads. On "Connected" it goes
-// back to the app once, two seconds in or at a tap on the link; a page brought
-// back after that asks the server again, which no longer has the address. On
+// back to the app once, two seconds in or at a tap on the link: the same
+// address sent twice can sign the app out. A tap after that is left out while
+// the app's page loads; an app opened by its own scheme leaves this page up, so
+// there the tap asks the server for another. So does a page brought back. On
 // the page with a changed code it says that page loaded, which ends the old
 // code, again until it's heard. Changing a single character changes its hash:
 // update PAGE_SCRIPT_HASH (a test checks).
 export const PAGE_SCRIPT =
-  "for(const b of document.querySelectorAll('.copy')){b.hidden=false;b.onclick=()=>navigator.clipboard.writeText(document.querySelector('.code').textContent).then(()=>{b.textContent='Copied'})};const busy=(b,on)=>{b.classList.toggle('busy',on);if(on)b.setAttribute('aria-busy','true');else b.removeAttribute('aria-busy')};for(const f of document.forms)f.addEventListener('submit',e=>{if(e.submitter)busy(e.submitter,true);setTimeout(()=>{for(const b of document.querySelectorAll('button'))b.disabled=true})});for(const a of document.querySelectorAll('a.button'))a.addEventListener('click',()=>{busy(a,true);setTimeout(()=>busy(a,false),8000)});addEventListener('pageshow',e=>{if(e.persisted)for(const b of document.querySelectorAll('button,a.button')){b.disabled=false;busy(b,false)}});const go=document.querySelector('a.return');if(go){let gone=false;const t=setTimeout(()=>{gone=true;location.replace(go.href)},2000);go.addEventListener('click',()=>{gone=true;clearTimeout(t)});addEventListener('pageshow',e=>{if(e.persisted&&gone)location.reload()})};const end=document.querySelector('.end');if(end){const show=c=>{end.hidden=c!=='end';document.querySelector('.'+c).hidden=false};end.hidden=true;const tell=n=>fetch('/change-code/seen',{method:'POST',body:new URLSearchParams(new FormData(end)),keepalive:true}).then(r=>{if(r.ok)show('ended');else if(r.status===410)show('undone');else throw r}).catch(()=>{if(n===3)show('end');if(n<9)setTimeout(()=>tell(n+1),1000*2**n)});tell(0)}"
+  "for(const b of document.querySelectorAll('.copy')){b.hidden=false;b.onclick=()=>navigator.clipboard.writeText(document.querySelector('.code').textContent).then(()=>{b.textContent='Copied'})};const busy=(b,on)=>{b.classList.toggle('busy',on);if(on)b.setAttribute('aria-busy','true');else b.removeAttribute('aria-busy')};for(const f of document.forms)f.addEventListener('submit',e=>{if(e.submitter)busy(e.submitter,true);setTimeout(()=>{for(const b of document.querySelectorAll('button'))b.disabled=true})});for(const a of document.querySelectorAll('a.button'))a.addEventListener('click',()=>{busy(a,true);setTimeout(()=>busy(a,false),8000)});addEventListener('pageshow',e=>{if(e.persisted)for(const b of document.querySelectorAll('button,a.button')){b.disabled=false;busy(b,false)}});const go=document.querySelector('a.return');if(go){let gone=false;const t=setTimeout(()=>{gone=true;location.replace(go.href)},2000);go.addEventListener('click',e=>{clearTimeout(t);if(gone){e.preventDefault();if(!/^https?:/.test(go.href))location.assign(location.href+'&now')}gone=true});addEventListener('pageshow',e=>{if(e.persisted&&gone)location.reload()})};const end=document.querySelector('.end');if(end){const show=c=>{end.hidden=c!=='end';document.querySelector('.'+c).hidden=false};end.hidden=true;const tell=n=>fetch('/change-code/seen',{method:'POST',body:new URLSearchParams(new FormData(end)),keepalive:true}).then(r=>{if(r.ok)show('ended');else if(r.status===410)show('undone');else throw r}).catch(()=>{if(n===3)show('end');if(n<9)setTimeout(()=>tell(n+1),1000*2**n)});tell(0)}"
 export const PAGE_SCRIPT_HASH =
-  'sha256-EUoRGW1cwiSC2DBUx+r4CnrYuVRVM0TOql28Q+gUFBY='
+  'sha256-IjBd8nse9VV25kIvO4vP3Fn2NVle42EQxH9b1uyr6sM='
 
 const PAGE_HEADERS = {
   'Content-Type': 'text/html; charset=utf-8',
@@ -337,6 +340,8 @@ export const siteCodePage = (code: string, to: string) =>
     title: 'Save your code',
     lead: KEEP_IT,
     code,
+    after:
+      "<p>Don't type it in Claude or ChatGPT yet. Add your cards first.</p>\n",
     next: { to, label: 'Next: add my cards' },
   })
 
@@ -349,7 +354,14 @@ export const siteNewCodePage = (code: string, to: string, proof: string) =>
     next: { to, label: 'Back to earnrate.dev' },
   })
 
-// `to` is null once the app has been sent back to.
+// earnrate.dev couldn't be signed in again yet, so the new code waits.
+export const stoppedPage = () =>
+  page(
+    'Get a new recovery code',
+    `${brand()}<h1>Your new code is almost ready</h1><p>This browser isn't synced again yet.</p><p><a class="button" href="${NEW_CODE_PATH}">Try again</a></p>`,
+  )
+
+// `to` is null once the app is connected.
 export const connectedPage = (to: string | null, app: string | null = null) =>
   page(
     'earnrate',

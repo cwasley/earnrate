@@ -150,6 +150,7 @@ export async function signIn(
       fields: Record<string, string>,
       moreCookies?: string,
     ) => Promise<Response>,
+    redeem: (code: string | null) => Promise<Response>,
   ) => Promise<string>, // returns the redirect back to Claude
   clientName = 'Claude',
   resource = RESOURCE,
@@ -201,21 +202,23 @@ export async function signIn(
       body: new URLSearchParams({ handle, ...fields }).toString(),
       redirect: 'manual',
     })
-  const back = new URL(await choose(page, post))
+  const redeem = (code: string | null) =>
+    d.fetch('/oauth/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code: code ?? '',
+        redirect_uri: CALLBACK,
+        client_id: clientId,
+        code_verifier: verifier,
+        resource,
+      }).toString(),
+    })
+  const back = new URL(await choose(page, post, redeem))
   expect(back.origin + back.pathname).toBe(CALLBACK)
   expect(back.searchParams.get('state')).toBe('state-123')
-  const tokens = await d.fetch('/oauth/token', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      code: back.searchParams.get('code') ?? '',
-      redirect_uri: CALLBACK,
-      client_id: clientId,
-      code_verifier: verifier,
-      resource,
-    }).toString(),
-  })
+  const tokens = await redeem(back.searchParams.get('code'))
   expect(tokens.status).toBe(200)
   return ((await tokens.json()) as { access_token: string }).access_token
 }

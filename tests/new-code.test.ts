@@ -14,7 +14,7 @@ import {
   signIn,
   startWallet,
 } from './remote-helpers.ts'
-import { browser, PAGE, TOKENS } from './site-browser.ts'
+import { browser, PAGE, SITE } from './site-browser.ts'
 
 const SECOND = 1000
 const DAY = 24 * 60 * 60 * SECOND
@@ -69,12 +69,13 @@ const claudeReads = (b: Browser, token: string) =>
 async function newCode(b: Browser) {
   const { location } = await b.askNewCode()
   const page = await b.signInPage(location)
-  const res = await page.choose('new-code')
+  const tapped = await page.choose('new-code')
+  const res = await b.follow(tapped)
   const html = await res.text()
   const seen = /name="seen" value="([^"]+)"/.exec(html)?.[1] ?? ''
   // What the page does as soon as it has loaded.
   const arrives = () => b.hosted('/change-code/seen', { seen })
-  return { location, page, res, html, code: shownCode(html), arrives }
+  return { location, page, tapped, res, html, code: shownCode(html), arrives }
 }
 
 describe('a new recovery code from a synced browser', () => {
@@ -92,7 +93,7 @@ describe('a new recovery code from a synced browser', () => {
     expect((await made.arrives()).status).toBe(204)
 
     const back = await b.goOn(made.html)
-    expect(back.headers.get('location')).toBe('/#wallet&sync=on')
+    expect(back.headers.get('location')).toBe(`${SITE}/#wallet&sync=on`)
     expect(await cards(b)).toEqual(['amex-gold'])
 
     await expect(claude(b, code)).rejects.toThrow('refused')
@@ -122,6 +123,7 @@ describe('a new recovery code from a synced browser', () => {
     ])
     const hosted = JSON.stringify([
       made.location,
+      cookiesOf(made.tapped),
       cookiesOf(made.res),
       [...b.hostedJar],
       [...b.shared],
@@ -147,17 +149,98 @@ describe('a new recovery code from a synced browser', () => {
     expect(await claudeReads(b, await claude(b, code))).toBe(200)
   })
 
-  test('a page closed before the code is saved: the old code is dead and this browser signed out', async () => {
+  test('a page closed as soon as it opens: this browser stays synced, is told, and can get another', async () => {
     const { b, code } = await synced()
     const made = await newCode(b)
     await made.arrives()
-    expect(await cards(b)).toBe(401)
-    expect(b.jar.has(TOKENS)).toBe(false)
+    const after = (await read(b)) as Listed
+    expect(after.wallet.cards.map((c) => c.id)).toEqual(['amex-gold'])
+    expect(after.summary.codeChanged).toBeDefined()
     wait(61 * SECOND)
     await expect(claude(b, code)).rejects.toThrow('refused')
     const oldId = (await keysFromCode(code)).walletId
     expect(b.d.storages.get(oldId)?.values.size).toBe(0)
-    expect(await claudeReads(b, await claude(b, made.code ?? ''))).toBe(200)
+    const theirs = await claude(b, made.code ?? '')
+    expect(await claudeReads(b, theirs)).toBe(200)
+
+    const undone = await newCode(b)
+    expect(undone.code).not.toBeNull()
+    expect(await claudeReads(b, theirs)).toBe(401)
+    await expect(claude(b, made.code ?? '')).rejects.toThrow('refused')
+    expect(await cards(b)).toEqual(['amex-gold'])
+  })
+
+  test('the code is never shown before this browser is synced again', async () => {
+    const { b } = await synced()
+    const { location } = await b.askNewCode()
+    const { choose } = await b.signInPage(location)
+    const tapped = await choose('new-code')
+    expect(tapped.status).toBe(303)
+    expect(shownCode(await tapped.clone().text())).toBeNull()
+    const stopped = await b.follow(tapped, (to) => to.origin === SITE)
+    expect(shownCode(await stopped.clone().text())).toBeNull()
+
+    // Straight to the code's address, without the step that was stopped.
+    for (const path of ['/new-code', '/new-code?done']) {
+      const skipped = await b.hosted(path)
+      expect(skipped.headers.get('location')).toContain(`${SITE}/api/callback`)
+      expect(shownCode(await skipped.text())).toBeNull()
+    }
+    const resumed = await (await b.follow(await b.hosted('/new-code'))).text()
+    expect(shownCode(resumed)).not.toBeNull()
+    expect(await cards(b)).toEqual(['amex-gold'])
+  })
+
+  test('a sign-in that fails on the way says so, and trying again shows the code', async () => {
+    const { b } = await synced()
+    const { location } = await b.askNewCode()
+    const { choose } = await b.signInPage(location)
+    const up = { ...b.env }
+    b.env.MCP = { fetch: () => Promise.reject(new Error('down')) }
+    const failed = await b.follow(await choose('new-code'))
+    expect(failed.status).toBe(503)
+    const page = await failed.text()
+    expect(shownCode(page)).toBeNull()
+    expect(page).toContain('<h1>Your new code is almost ready</h1>')
+    Object.assign(b.env, up)
+    const again = /class="button" href="([^"]+)"/.exec(page)?.[1] ?? ''
+    const shown = await (await b.follow(await b.hosted(again))).text()
+    expect(shownCode(shown)).not.toBeNull()
+    expect(await cards(b)).toEqual(['amex-gold'])
+  })
+
+  test('a reload shows the code again, until the person leaves or ten minutes pass', async () => {
+    const { b } = await synced()
+    const made = await newCode(b)
+    const reload = async () =>
+      shownCode(await (await b.hosted('/new-code')).text())
+    expect(await reload()).toBe(made.code)
+    const cookie = b.hostedJar.get('__Host-earnrate-new-code') ?? ''
+    expect((await b.goOn(made.html)).headers.get('location')).toBe(
+      `${SITE}/#wallet&sync=on`,
+    )
+    expect(await reload()).toBeNull()
+    b.hostedJar.set('__Host-earnrate-new-code', cookie)
+    expect(await reload()).toBeNull()
+
+    const later = await newCode(b)
+    expect(await reload()).toBe(later.code)
+    wait(10 * 60 * SECOND + 1)
+    expect(await reload()).toBeNull()
+  })
+
+  test('only the browser it was made in can open it', async () => {
+    const { b } = await synced()
+    await newCode(b)
+    const [walletId, id] = (
+      b.hostedJar.get('__Host-earnrate-new-code') ?? ''
+    ).split('.')
+    const forged = `__Host-earnrate-new-code=${String(walletId)}.${String(id)}.${'A'.repeat(43)}`
+    for (const cookie of ['', forged]) {
+      const res = await b.d.fetch('/new-code', { headers: { cookie } })
+      expect(res.status).toBe(400)
+      expect(shownCode(await res.text())).toBeNull()
+    }
   })
 
   test('a page that never arrived: the old code still opens the wallet, and no app stays signed in', async () => {
@@ -229,7 +312,7 @@ describe('the one-time pass', () => {
     const first = await b.signInPage(location)
     const second = await b.signInPage(location)
     const made = await first.choose('new-code')
-    const html = await made.text()
+    const html = await (await b.follow(made)).text()
     expect(shownCode(html)).not.toBeNull()
     expect(b.shared.has(PASS_COOKIE)).toBe(false)
 
@@ -246,9 +329,11 @@ describe('the one-time pass', () => {
     const { location } = await b.askNewCode()
     const pages = [await b.signInPage(location), await b.signInPage(location)]
     const made = await Promise.all(
-      pages.map(async (p) => (await p.choose('new-code')).text()),
+      pages.map(async (p) => (await p.choose('new-code')).status),
     )
-    expect(made.map(shownCode).filter(Boolean)).toHaveLength(1)
+    expect(made.sort()).toEqual([303, 400])
+    const shown = await (await b.follow(await b.hosted('/new-code'))).text()
+    expect(shownCode(shown)).not.toBeNull()
   })
 
   test('runs out after two minutes', async () => {
@@ -414,7 +499,9 @@ describe('at the same moment as /change-code', () => {
     const { location } = await b.askNewCode()
     const { choose } = await b.signInPage(location)
     const [mine, theirs] = await Promise.all([
-      choose('new-code').then((r) => r.text()),
+      choose('new-code')
+        .then((r) => b.follow(r))
+        .then((r) => r.text()),
       changeCode(b.d, code).then((r) => r.text()),
     ])
     const made = [mine, theirs].map(shownCode).filter((c) => c !== null)
@@ -434,7 +521,9 @@ describe('at the same moment as /change-code', () => {
       expect(shownCode(await late.text())).toBeNull()
       expect(await claudeReads(b, await claude(b, changed ?? ''))).toBe(200)
     } else {
-      const made = shownCode(await (await choose('new-code')).text())
+      const made = shownCode(
+        await (await b.follow(await choose('new-code'))).text(),
+      )
       const late = await changeCode(b.d, code)
       expect(shownCode(await late.text())).toBeNull()
       expect(await claudeReads(b, await claude(b, made ?? ''))).toBe(200)
@@ -500,21 +589,22 @@ describe('"Recovery code changed"', () => {
 })
 
 describe('the end of a sign-in', () => {
+  type Redeem = (code: string | null) => Promise<Response>
   // What a browser does with the page that says Connected.
   async function connected(d: Browser['d'], code: string | null = null) {
-    const steps: Response[] = []
+    const steps: { res: Response; redeem: Redeem }[] = []
     await expect(
-      signIn(d, async (_page, post) => {
-        steps.push(
-          await post(
-            code === null ? { choice: 'new' } : { choice: 'recover', code },
-          ),
+      signIn(d, async (_page, post, app) => {
+        const res = await post(
+          code === null ? { choice: 'new' } : { choice: 'recover', code },
         )
+        steps.push({ res, redeem: app })
         throw new Error('stop')
       }),
     ).rejects.toThrow('stop')
-    const [res] = steps
-    if (!res) throw new Error('no step')
+    const [step] = steps
+    if (!step) throw new Error('no step')
+    const { res, redeem } = step
     const html = await res.clone().text()
     const to =
       res.headers.get('location') ??
@@ -525,14 +615,21 @@ describe('the end of a sign-in', () => {
       to,
       html,
       cookie,
-      get: (headers: Record<string, string> = {}) =>
-        d.fetch(to, { headers: { cookie, ...headers } }),
+      set: res.headers.getSetCookie(),
+      redeem,
+      get: (headers: Record<string, string> = {}, more = '') =>
+        d.fetch(to + more, { headers: { cookie, ...headers } }),
     }
   }
   const sentTo = (html: string) =>
     /class="return" href="([^"]+)"/.exec(html)?.[1]
 
-  test('a new wallet and a typed code both end there, and it sends once', async () => {
+  const codeIn = (page: string) =>
+    new URL((sentTo(page) ?? '').replaceAll('&#38;', '&')).searchParams.get(
+      'code',
+    )
+
+  test('a new wallet and a typed code both end there, and stop once the app has it', async () => {
     const { d } = browser()
     const { code } = await startWallet(d)
     for (const typed of [null, code]) {
@@ -551,12 +648,74 @@ describe('the end of a sign-in', () => {
       )
       expect(page.match(/Connected/g)).toHaveLength(1)
 
+      expect((await end.redeem(codeIn(page))).status).toBe(200)
       const again = await (await end.get()).text()
       expect(again).toContain('<h1>Connected</h1>')
       expect(sentTo(again)).toBeUndefined()
       expect(again).not.toContain('http-equiv="refresh"')
       expect(again).not.toContain('claude.ai')
     }
+  })
+
+  test('loaded again before the app has it: it finishes, never with the same sign-in', async () => {
+    const { d } = browser()
+    const end = await connected(d)
+    const pages = [
+      await (await end.get()).text(),
+      await (await end.get()).text(),
+    ]
+    const codes = pages.map(codeIn)
+    expect(new Set(codes).size).toBe(2)
+    const on = await end.get({}, '&now')
+    expect(on.status).toBe(303)
+    expect(on.headers.get('location')).toContain('https://claude.ai/api/')
+    for (const code of codes) {
+      const res = await end.redeem(code)
+      expect(res.status).toBe(200)
+      const { access_token: token } = (await res.json()) as {
+        access_token: string
+      }
+      const read = await d.fetch('/wallet', {
+        headers: { authorization: `Bearer ${token}` },
+      })
+      expect(read.status).toBe(200)
+    }
+    for (const more of ['', '&now']) {
+      const over = await end.get({}, more)
+      expect(over.status).toBe(200)
+      expect(sentTo(await over.text())).toBeUndefined()
+    }
+  })
+
+  test('its cookie comes along when someone comes back from the app', async () => {
+    const { d } = browser()
+    const [set] = (await connected(d)).set.filter((c) =>
+      c.startsWith('__Host-earnrate-sign-in-'),
+    )
+    expect(set).toMatch(/; Path=\/; HttpOnly; Secure; SameSite=Lax; /)
+  })
+
+  test('the steps before it never use up its limit', async () => {
+    const { b, code } = await synced()
+    const used = new Map<string, number>()
+    Object.assign(b.d.env, {
+      SIGN_IN_LIMITER: {
+        limit: ({ key }: { key: string }) => {
+          used.set(key, (used.get(key) ?? 0) + 1)
+          return Promise.resolve({ success: (used.get(key) ?? 0) <= 10 })
+        },
+      },
+    })
+    const { location } = await b.askNewCode()
+    const { choose } = await b.signInPage(location)
+    const tapped = await choose('new-code')
+    while ((await b.hosted('/authorize')).status !== 429);
+    const shown = await (await b.follow(tapped)).text()
+    expect(shownCode(shown)).not.toBeNull()
+    expect(code).not.toBe(shownCode(shown))
+    expect((await b.hosted('/connected')).status).toBe(400)
+    for (let n = 0; n < 10; n++) await b.hosted('/connected')
+    expect((await b.hosted('/connected')).status).toBe(429)
   })
 
   test('needs the browser that signed in, within ten minutes', async () => {
@@ -586,9 +745,7 @@ describe('the end of a sign-in', () => {
     const end = await connected(d)
     wait(9 * 60 * SECOND)
     const page = await (await end.get()).text()
-    const code = new URL(
-      (sentTo(page) ?? '').replaceAll('&#38;', '&'),
-    ).searchParams.get('code')
+    const code = codeIn(page)
     wait(9 * 60 * SECOND)
     const [user = '', grant = ''] = (code ?? '').split(':')
     const stored = await (d.env.OAUTH_KV as ReturnType<typeof memoryKv>).get(
@@ -627,15 +784,15 @@ describe('the end of a sign-in', () => {
   })
 
   test('the page sends once, two seconds in or at a tap, and not when brought back', () => {
-    const run = () => {
+    const run = (href = 'https://claude.ai/x') => {
       const sent: string[] = []
       const timers = new Map<number, () => void>()
       const on: Record<string, (e: { persisted?: boolean }) => void> = {}
-      const taps: (() => void)[] = []
+      const taps: ((e: { preventDefault: () => void }) => void)[] = []
       let reloads = 0
       const link = {
-        href: 'https://claude.ai/x',
-        addEventListener: (_: string, f: () => void) => taps.push(f),
+        href,
+        addEventListener: (_: string, f: (typeof taps)[number]) => taps.push(f),
       }
       const document = {
         querySelectorAll: () => [],
@@ -646,7 +803,9 @@ describe('the end of a sign-in', () => {
       new Script(PAGE_SCRIPT).runInNewContext({
         document,
         location: {
+          href: '/connected?t=1',
           replace: (to: string) => sent.push(to),
+          assign: (to: string) => sent.push(to),
           reload: () => reloads++,
         },
         setTimeout: (f: () => void, ms: number) => {
@@ -669,8 +828,11 @@ describe('the end of a sign-in', () => {
       return {
         sent,
         delays,
+        // The link itself, unless the page stops it.
         tap: () => {
-          for (const f of taps) f()
+          const stops: true[] = []
+          for (const f of taps) f({ preventDefault: () => stops.push(true) })
+          if (stops.length === 0) sent.push(href)
         },
         time: () => {
           for (const f of timers.values()) f()
@@ -683,6 +845,8 @@ describe('the end of a sign-in', () => {
     expect(waited.delays).toEqual([2000])
     waited.time()
     expect(waited.sent).toEqual(['https://claude.ai/x'])
+    waited.tap()
+    expect(waited.sent).toEqual(['https://claude.ai/x'])
     waited.show(false)
     expect(waited.reloads()).toBe(0)
     waited.show(true)
@@ -690,10 +854,16 @@ describe('the end of a sign-in', () => {
 
     const tapped = run()
     tapped.tap()
+    tapped.tap()
     tapped.time()
-    expect(tapped.sent).toEqual([])
+    expect(tapped.sent).toEqual(['https://claude.ai/x'])
     tapped.show(true)
     expect(tapped.reloads()).toBe(1)
+
+    const native = run('cursor://x')
+    native.time()
+    native.tap()
+    expect(native.sent).toEqual(['cursor://x', '/connected?t=1&now'])
   })
 })
 

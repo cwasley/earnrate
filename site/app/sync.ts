@@ -549,7 +549,10 @@ export function takeSignInStarted(): SignIn | null {
   try {
     const started = sessionStorage.getItem(STARTED)
     sessionStorage.removeItem(STARTED)
-    return SIGN_INS.find((s) => s === started) ?? null
+    // '1' is from the page before this version, left open across a deploy.
+    return started === '1'
+      ? 'plain'
+      : (SIGN_INS.find((s) => s === started) ?? null)
   } catch {
     return null
   }

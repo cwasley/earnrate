@@ -226,11 +226,13 @@
           The new code is shown only on earnrate's sign-in page, at
           mcp.earnrate.dev: earnrate.dev never receives it. To open that page,
           earnrate.dev sets a second cookie its scripts can't read. It works
-          once, for two minutes. The old code then stops working, everything
-          else connected to the wallet is signed out, and My wallet says the
-          code changed for 30 days. So anyone who can use your unlocked browser
-          could get a code too: if you see that notice and didn't change it, get
-          a new one.
+          once, for two minutes. This browser is signed in again before the code
+          is shown. Until you leave the page, or for 10 minutes, the server
+          keeps the new code encrypted, and only a cookie in this browser opens
+          it. The old code then stops working, everything else connected to the
+          wallet is signed out, and My wallet says the code changed for 30 days.
+          So anyone who can use your unlocked browser could get a code too: if
+          you see that notice and didn't change it, get a new one.
         </p>
         <p>
           Using the wallet from the site counts as use, so a synced wallet is
@@ -596,8 +598,8 @@
           including by me. earnrate's server unlocks a wallet only in memory,
           while answering one of your connected apps, signing one in or changing
           your recovery code. While you sign in, a cookie in your browser holds
-          the key to the next step for up to 10 minutes. Its code is open
-          source, on
+          the key to the next step. The key works for up to 10 minutes, and the
+          cookie goes within an hour. Its code is open source, on
           <a href="https://github.com/cwasley/earnrate">GitHub</a>. Cloudflare
           stores the encrypted wallet and, unencrypted beside it, when it was
           started and last used and when its recovery code last changed. The
@@ -1184,9 +1186,9 @@
           described above, keeps the short report links you make, and, if you
           turn on syncing with Claude or ChatGPT, passes your wallet to
           earnrate's server; its only cookies are for that sign-in. The sign-in
-          page on mcp.earnrate.dev sets a 10-minute cookie too. Changing your
-          recovery code there sets one for up to a day. It holds an id for the
-          change, not the code, so reloading the page can't undo it.
+          page on mcp.earnrate.dev sets cookies too, for up to an hour. Changing
+          your recovery code there sets one for up to a day. It holds an id for
+          the change, not the code, so reloading the page can't undo it.
           earnrate.dev counts visits with Cloudflare Web Analytics, a small
           script that records which page you opened, the site that linked you
           here, how fast the page loaded, and your country, browser and device

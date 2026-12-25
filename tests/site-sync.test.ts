@@ -1052,6 +1052,13 @@ describe("sign-in's return", () => {
     expect(takeSignInStarted()).toBeNull()
   })
 
+  test('counts when the page before this version started it', () => {
+    session()
+    sessionStorage.setItem('earnrate:sync-started', '1')
+    expect(takeSignInStarted()).toBe('plain')
+    expect(takeSignInStarted()).toBeNull()
+  })
+
   test("doesn't count without session storage", () => {
     vi.stubGlobal('sessionStorage', {
       getItem: () => {

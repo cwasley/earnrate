@@ -16,6 +16,7 @@ import {
   type Mistake,
   siteCodePage,
   siteNewCodePage,
+  stoppedPage,
   sitePage,
   type SiteStart,
 } from './pages.ts'
@@ -32,11 +33,16 @@ import {
 import { DELETED, MOVING, onNewWallets, type VaultApi } from './vault.ts'
 import {
   clearPass,
+  CODE_COOKIE,
+  codeCookie,
   issueTicket,
+  NEW_CODE_PATH,
   parseTicket,
   PASS_COOKIE,
+  pkceChallenge,
   signInCookieName,
-  storeTicket,
+  SYNCED_COOKIE,
+  syncedCookie,
   ticketCookie,
   useTicket,
 } from './tickets.ts'
@@ -56,6 +62,9 @@ const MAX_FORM = 8 * 1024
 const START_AGAIN = 'Go back to earnrate.dev and tap Get a new code again.'
 const NOT_CHANGED = "Couldn't change the code. Your current code still works."
 const TOO_LONG = 'That took too long.'
+const NOT_SHOWN = "Your new code isn't shown here anymore."
+const GET_ANOTHER =
+  "Didn't save it? Go back to earnrate.dev and get another one."
 
 // Which step of sign-in threw, for the error tally. It carries the step's
 // name and the error, never anything the person sent.
@@ -118,6 +127,33 @@ type Pending = { request: AuthRequest; app: string | null } & Omit<
 // What earnrate.dev's pass carries: the wallet's key, for the sign-in it was
 // asked for and no other.
 type Pass = { walletKey: string; challenge: string }
+// A new code waiting until the browser it's for is synced again.
+type Waiting = {
+  request: AuthRequest
+  challenge: string
+  walletKey: string
+  code: string
+  change: string // Moved
+}
+
+type Moved = {
+  code: string
+  walletId: string
+  walletKey: string
+  change: string // what the new code's page proves it loaded with
+}
+
+// Onward with nothing kept: an address here can hold an app's sign-in.
+const goTo = (location: string, headers = new Headers()) => {
+  headers.set('Location', location)
+  headers.set('Cache-Control', 'no-store')
+  headers.set('Referrer-Policy', 'no-referrer')
+  return new Response(null, { status: 303, headers })
+}
+
+// A browser fetching ahead must not take a sign-in's last step.
+const fetchedAhead = (request: Request) =>
+  /prefetch|prerender/.test(request.headers.get('sec-purpose') ?? '')
 
 export type AuthEnv = { OAUTH_KV: unknown }
 
@@ -458,8 +494,8 @@ export function makeAuth<Env extends AuthEnv>(
     return claim && { returns: claim.returns }
   }
 
-  // Where a signed-in browser goes next: `/connected`, which its cookie opens
-  // once. Null when the wallet is gone.
+  // Where a signed-in browser goes next: `/connected`, which only its cookie
+  // opens. Null when the wallet is gone.
   async function nextStep(
     env: Env,
     approved: { request: AuthRequest; headers: Headers },
@@ -469,10 +505,13 @@ export function makeAuth<Env extends AuthEnv>(
     const { request, headers } = approved
     const ticket = await onNewWallets(
       () =>
-        issueTicket(vaultFor(env, walletId), walletId, 'sign-in', {
-          request,
-          ...signedIn,
-        } satisfies Pending),
+        issueTicket(
+          vaultFor(env, walletId),
+          walletId,
+          'sign-in',
+          { request, ...signedIn } satisfies Pending,
+          request.codeChallenge,
+        ),
       'none' as const,
     )
     if (ticket === null) return null
@@ -610,28 +649,35 @@ export function makeAuth<Env extends AuthEnv>(
       if (challenge !== approved.request.codeChallenge)
         return refuse(TOO_LONG, 400)
       at('new-code-move')
-      const moved = await move(env, pass.walletId, walletKey)
+      const headers = approved.headers
+      // Kept before the old wallet is given up, so no change leaves this
+      // browser without its way on to the code.
+      const moved = await move(env, pass.walletId, walletKey, async (made) => {
+        const ticket = await onNewWallets(
+          () =>
+            issueTicket(
+              vaultFor(env, made.walletId),
+              made.walletId,
+              'code',
+              {
+                request: approved.request,
+                challenge,
+                walletKey: made.walletKey,
+                code: made.code,
+                change: made.change,
+              } satisfies Waiting,
+              challenge,
+            ),
+          null,
+        )
+        if (ticket) headers.append('Set-Cookie', codeCookie(ticket.value))
+        return ticket !== null
+      })
       if (moved.kind === 'moving') return refuse(MOVING, 409)
       if (moved.kind === 'failed') return refuse(NOT_CHANGED, 500)
       if (moved.kind !== 'moved') return refuse(DELETED, 410)
-      // From here the new code must be shown, whatever else fails.
-      approved.headers.append('Set-Cookie', sentCookie(moved.change))
-      let next = `${new URL(approved.request.redirectUri).origin}/connect`
-      try {
-        next =
-          (await nextStep(env, approved, moved.walletId, {
-            app: null,
-            walletKey: moved.walletKey,
-          })) ?? next
-      } catch (e) {
-        cleanupFailed(env, '/authorize', 'new-code-finish', e)
-      }
-      return html(
-        siteNewCodePage(moved.code, next, moved.change),
-        200,
-        approved.headers,
-        { posts: true },
-      )
+      headers.append('Set-Cookie', sentCookie(moved.change))
+      return goTo(NEW_CODE_PATH, headers)
     }
 
     if (choice === 'recover') {
@@ -674,9 +720,11 @@ export function makeAuth<Env extends AuthEnv>(
     return html(errorPage('Choose to start a wallet or connect one.'), 400)
   }
 
-  // The end of every sign-in. Its address holds nothing: the browser's cookie
-  // opens it once, and only then is the app's one-time sign-in made. A reload
-  // or Back says Connected and sends nothing.
+  // The end of every sign-in. Its address holds nothing: only the browser's
+  // cookie opens it, and only then is the app's one-time sign-in made. Loaded
+  // again, it says Connected once the app has used one, and until then makes
+  // another: the same one sent twice would sign the app out. `now` goes
+  // straight on, for a page whose own was already sent.
   async function connectedStep(
     request: Request,
     env: Env,
@@ -684,15 +732,17 @@ export function makeAuth<Env extends AuthEnv>(
   ): Promise<Response> {
     if (request.method !== 'GET')
       return new Response('Method not allowed', { status: 405 })
-    // A browser fetching ahead must not spend it.
-    if (/prefetch|prerender/.test(request.headers.get('sec-purpose') ?? ''))
-      return new Response(null, { status: 503 })
-    const name = signInCookieName(new URL(request.url).searchParams.get('t'))
+    if (fetchedAhead(request)) return new Response(null, { status: 503 })
+    const params = new URL(request.url).searchParams
+    const name = signInCookieName(params.get('t'))
     const ticket = parseTicket(name && readCookie(request, name))
     if (!ticket) return html(errorPage(TOO_LONG), 400)
     at('ticket')
-    const vault = vaultFor(env, ticket.walletId)
-    const used = await useTicket(vault, ticket, 'sign-in')
+    const used = await useTicket(
+      vaultFor(env, ticket.walletId),
+      ticket,
+      'sign-in',
+    )
     if (used === 'used') return html(connectedPage(null))
     if (used === null) return html(errorPage(TOO_LONG), 400)
     at('claim')
@@ -700,37 +750,72 @@ export function makeAuth<Env extends AuthEnv>(
       return html(errorPage(DELETED), 410)
     at('connect')
     const { request: asked, app, walletKey, returns } = used.content as Pending
-    let to: string
-    try {
-      to = (
-        await connect(
-          server.getOAuthApi(withClients(env)),
-          asked,
-          ticket.walletId,
-          walletKey,
-          returns,
-        )
-      ).redirectTo
-    } catch (e) {
-      await storeTicket(vault, ticket, 'sign-in', used.content)
-      throw e
-    }
-    return asked.clientId === SITE_CLIENT_ID
-      ? new Response(null, {
-          status: 302,
-          headers: {
-            Location: to,
-            'Cache-Control': 'no-store',
-            'Referrer-Policy': 'no-referrer',
-          },
-        })
+    const { redirectTo: to } = await connect(
+      server.getOAuthApi(withClients(env)),
+      asked,
+      ticket.walletId,
+      walletKey,
+      returns,
+    )
+    return asked.clientId === SITE_CLIENT_ID || params.has('now')
+      ? goTo(to)
       : html(connectedPage(to, app))
+  }
+
+  // Where a synced browser's new code is shown, only once earnrate.dev has
+  // signed that browser in to the wallet's new place: until its cookie says so,
+  // this sends it there first, so whoever sees the code, the browser can still
+  // replace it. Loaded again, it goes on from wherever it stopped. `done`
+  // leaves the page for good.
+  async function newCodeStep(
+    request: Request,
+    env: Env,
+    at: (step: string) => void,
+  ): Promise<Response> {
+    if (request.method !== 'GET')
+      return new Response('Method not allowed', { status: 405 })
+    if (fetchedAhead(request)) return new Response(null, { status: 503 })
+    const params = new URL(request.url).searchParams
+    const ticket = parseTicket(readCookie(request, CODE_COOKIE))
+    if (!ticket) return html(errorPage(NOT_SHOWN, GET_ANOTHER), 400)
+    at('ticket')
+    const vault = vaultFor(env, ticket.walletId)
+    const opened = await useTicket(vault, ticket, 'code')
+    if (opened === null || opened === 'used')
+      return html(errorPage(NOT_SHOWN, GET_ANOTHER), 400)
+    const waiting = opened.content as Waiting
+    const { request: asked, challenge, walletKey, code, change } = waiting
+    const verifier = readCookie(request, SYNCED_COOKIE)
+    if (verifier === null || (await pkceChallenge(verifier)) !== challenge) {
+      if (params.has('failed')) return html(stoppedPage(), 503)
+      at('connect')
+      const oauth = server.getOAuthApi(withClients(env))
+      return goTo(
+        (await connect(oauth, asked, ticket.walletId, walletKey)).redirectTo,
+      )
+    }
+    if (!params.has('done'))
+      return html(
+        siteNewCodePage(code, `${NEW_CODE_PATH}?done`, change),
+        200,
+        undefined,
+        { posts: true },
+      )
+    at('claim')
+    await settle(env, ticket.walletId)
+    await vault.endTicket('code', challenge)
+    const headers = new Headers()
+    headers.append('Set-Cookie', codeCookie('', 0))
+    headers.append('Set-Cookie', syncedCookie('', 0))
+    return goTo(`${new URL(asked.redirectUri).origin}/#wallet&sync=on`, headers)
   }
 
   const authorize = (request: Request, env: Env) =>
     signInPage(authorizePage, request, env)
   const connected = (request: Request, env: Env) =>
     signInPage(connectedStep, request, env)
+  const newCode = (request: Request, env: Env) =>
+    signInPage(newCodeStep, request, env)
 
   async function signInPage(
     show: typeof authorizePage,
@@ -754,19 +839,15 @@ export function makeAuth<Env extends AuthEnv>(
   // wallet is closed to changes from the moment it's read, so a card saved
   // during the move is refused, not lost. It's deleted as soon as the page with
   // the new code has loaded (seen); until then the old code brings it back, in
-  // case that page never arrived.
+  // case that page never arrived. `ready` runs just before the old wallet is
+  // given up; answering false leaves everything as it was.
   async function move(
     env: Env,
     oldId: string,
     oldKey: string,
+    ready: (made: Moved) => Promise<boolean> = () => Promise.resolve(true),
   ): Promise<
-    | {
-        kind: 'moved'
-        code: string
-        walletId: string
-        walletKey: string
-        change: string // what the new code's page proves it loaded with
-      }
+    | ({ kind: 'moved' } & Moved)
     | { kind: 'gone' | 'moving' | 'deleted' | 'failed' }
   > {
     const oldVault = vaultFor(env, oldId)
@@ -799,6 +880,16 @@ export function makeAuth<Env extends AuthEnv>(
       await vault.destroy()
       return failed()
     }
+    const made: Moved = {
+      code,
+      walletId: keys.walletId,
+      walletKey,
+      change: `${keys.walletId}.${moving.token}`,
+    }
+    if (!(await ready(made))) {
+      await vault.destroy()
+      return failed()
+    }
     const finished = await oldVault.finishMove(
       moving.token,
       remembers ? keys.walletId : undefined,
@@ -812,13 +903,7 @@ export function makeAuth<Env extends AuthEnv>(
     } catch (e) {
       cleanupFailed(env, '/change-code', 'change-sign-out', e)
     }
-    return {
-      kind: 'moved',
-      code,
-      walletId: keys.walletId,
-      walletKey,
-      change: `${keys.walletId}.${moving.token}`,
-    }
+    return { kind: 'moved', ...made }
   }
 
   // The wallet has moved: nothing here may stop the new code being shown.
@@ -901,9 +986,38 @@ export function makeAuth<Env extends AuthEnv>(
     return new Response(null, { status: settled ? 204 : 410, headers })
   }
 
+  // The OAuth library's own endpoints. A sign-in the app has now used is over,
+  // so its page stops sending (connectedStep).
+  async function oauthFetch(
+    request: Request,
+    env: Env,
+    ctx: ExecutionContextLike,
+  ): Promise<Response> {
+    const form =
+      request.method === 'POST' &&
+      new URL(request.url).pathname === '/oauth/token'
+        ? new URLSearchParams(await request.clone().text())
+        : null
+    const response = await server.fetch(request, withClients(env), ctx as never)
+    const walletId = form?.get('code')?.split(':')[0]
+    const verifier = form?.get('code_verifier')
+    if (response.ok && walletId && verifier)
+      try {
+        const challenge = await pkceChallenge(verifier)
+        await onNewWallets(
+          () => vaultFor(env, walletId).endTicket('sign-in', challenge),
+          undefined,
+        )
+      } catch (e) {
+        cleanupFailed(env, '/oauth/token', 'end-ticket', e)
+      }
+    return response
+  }
+
   return {
     authorize,
     connected,
+    newCode,
     newCodePass,
     settle,
     changeCode,
@@ -912,8 +1026,7 @@ export function makeAuth<Env extends AuthEnv>(
     clientKind,
     signOutEverywhere,
     signOutGrant,
-    fetch: (request: Request, env: Env, ctx: ExecutionContextLike) =>
-      server.fetch(request, withClients(env), ctx as never),
+    fetch: oauthFetch,
   }
 }
 
