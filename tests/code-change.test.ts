@@ -174,7 +174,7 @@ async function type(
   let status = 0
   try {
     return {
-      token: await signIn(d as never, async (_page, post) => {
+      token: await signIn(d, async (_page, post) => {
         armed()
         const res = await post({ choice: 'recover', code })
         status = res.status
@@ -194,12 +194,12 @@ const opens = async (d: Server, code: string) => {
 }
 
 const change = async (d: Server, code: string) => {
-  const res = await changeCode(d as never, code)
+  const res = await changeCode(d, code)
   return { status: res.status, code: shownCode(await res.text()) }
 }
 
 async function wallet(d: Server) {
-  const first = await startWallet(d as never)
+  const first = await startWallet(d)
   expect((await save(d, first.token, 'amex-gold')).status).toBe(200)
   return first
 }
@@ -340,7 +340,7 @@ describe('a change nobody finished', () => {
   test('taking the change back signs nobody back in, even if revoking failed', async () => {
     const d = server()
     const first = await wallet(d)
-    const failing = await changeCode(d as never, first.code, {
+    const failing = await changeCode(d, first.code, {
       OAUTH_KV: {
         ...memoryKv(),
         list: () => Promise.reject(new Error('KV is down')),
@@ -365,7 +365,7 @@ describe('a change nobody finished', () => {
       [false, 7],
     ] as const) {
       const d = server()
-      const first = cards ? await wallet(d) : await startWallet(d as never)
+      const first = cards ? await wallet(d) : await startWallet(d)
       await change(d, first.code)
       const old = d.storages.get((await keysFromCode(first.code)).walletId)
       expect(old?.alarm).toBe(Date.now() + days * DAY)
