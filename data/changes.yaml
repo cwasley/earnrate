@@ -12,6 +12,9 @@
     - cause: addition
       categories: [government.taxes]
       summary: '"irs.gov", "irs taxes", "Franchise Tax Board", "Department of Revenue" and "taxes 2025" now find taxes.'
+    - cause: wording
+      card: chase-prime-visa
+      summary: A card search for "amazon card" or "prime card" now lists Prime Visa first.
 
 - version: '2026.12.24.5'
   date: 2026-12-24

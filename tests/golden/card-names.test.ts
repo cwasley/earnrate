@@ -233,6 +233,22 @@ describe('typing exactly a card’s short form', () => {
   })
 })
 
+describe('what most people mean by an Amazon or Prime card', () => {
+  goldenTest.each([
+    'amazon card',
+    'Amazon credit card',
+    'prime card',
+    'prime credit card',
+  ])('%s leads with Prime Visa', (typed) => {
+    const [first, ...rest] = ids(typed)
+    expect(first).toBe('chase-prime-visa')
+    expect(rest).toEqual(
+      ids(typed, plain).filter((id) => id !== 'chase-prime-visa'),
+    )
+    expect(listed(typed)).toContain('chase-prime-visa')
+  })
+})
+
 describe('the closest first', () => {
   const closest = (typed: string) => {
     const by = catalog.cards
@@ -295,7 +311,8 @@ describe('what other names never change', () => {
 
   test('the cards, or their order, that a search by an other name finds by their own', () => {
     for (const name of names) {
-      if (name === 'BA' || REUSED.includes(name)) continue
+      if (/^(?:BA|(?:Amazon|Prime) .*card)$/.test(name)) continue
+      if (REUSED.includes(name)) continue
       const before = ids(name, plain)
       if (search(name, plain).exact && name !== 'Target RedCard')
         expect(ids(name).slice(0, before.length), name).toEqual(before)
