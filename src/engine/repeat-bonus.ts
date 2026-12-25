@@ -367,6 +367,31 @@ export function noteStatesRule(card: Card): boolean {
   ].some((w) => note.includes(w))
 }
 
+// How issuers and offer notes say a bonus is once per card, other than "have
+// or have had this card".
+const ONCE_PER_CARD =
+  /\b(?:ever had this card|previously held this card|currently have or previously had|(?:current|existing) or previous|aren't and haven't been)\b/
+
+// What an offer's own note leaves to say of its rule, so no condition is said
+// twice or lost: the rule, only the other cards that count, or null.
+export function repeatRuleBeyondNote(
+  catalog: Catalog,
+  card: Card,
+): string | null {
+  if (noteStatesRule(card)) return null
+  const { note = '', repeat } = card.welcome_offer ?? {}
+  if (
+    !repeat ||
+    repeat.after_months !== undefined ||
+    !ONCE_PER_CARD.test(note.toLowerCase())
+  )
+    return repeatRuleSentence(catalog, card)
+  const others = (repeat.also ?? []).map((id) => cardName(catalog, id))
+  return others.length === 0
+    ? null
+    : `Having had ${listed(others, 'or')} can rule you out too.`
+}
+
 // The rule's short label ("Once per card", "Not within 24 months"; null
 // when the issuer states none) and the sentence after it. A wait is said
 // as the restriction the issuer states, never as a promise after it, and
