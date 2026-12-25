@@ -959,10 +959,13 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
         ? ` in ${thisQuarter}`
         : ''
       : null
-  const rate = top ? pct(top.effectiveReturnPct) : ''
+  const net = (e: ExploreEntry) => afterIrsFee(catalog, r.merchant, e, null)
+  const left = top && net(top)
+  const rate = left ? pct(left.effectiveReturnPct) : ''
+  const afterFee = left === top ? '' : ' after the IRS fee'
   // A rate that needs a travel site says which, and the rows say only what.
   const via = viaSites(tied.length > 1 ? tied : top ? [top] : [])
-  const titleRate = `${rate}${via}${rateTitles ?? ''}`
+  const titleRate = `${rate}${afterFee}${via}${rateTitles ?? ''}`
   const shortest = (id: string) => cards.get(id)?.short_name ?? shortName(id)
   const answerTitles =
     top === undefined || only || rateTitles === null
@@ -1014,7 +1017,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
   )
   const count = String(r.ranked.length)
   const back = (e: ExploreEntry) =>
-    e.currency === 'cash' ? ' cash back' : ' in points'
+    afterFee || (e.currency === 'cash' ? ' cash back' : ' in points')
   const credit = r.credits[0]
   const noFee = shown.find(isAvailableNoFee)
   const conditions = top
@@ -1047,8 +1050,8 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
     : fitSentences(
         (tied.length > 1
           ? [
-              `${String(tied.length)} of ${count} credit cards tie for the most ${where}: ${rate}${tied.every((e) => e.currency === 'cash') ? ' cash back' : ' back'}, including ${ownTied && owned ? `${owned.cards.length > 1 ? 'one of ' : ''}${possessive(owned.owner)} own ${owned.cards.length > 1 ? 'cards' : 'card'}, ` : ''}${shortName(named?.cardId ?? top.cardId)}.`,
-              `${String(tied.length)} credit cards tie for the most ${where}: ${rate}.`,
+              `${String(tied.length)} of ${count} credit cards tie for the most ${where}: ${rate}${afterFee || (tied.every((e) => e.currency === 'cash') ? ' cash back' : ' back')}, including ${ownTied && owned ? `${owned.cards.length > 1 ? 'one of ' : ''}${possessive(owned.owner)} own ${owned.cards.length > 1 ? 'cards' : 'card'}, ` : ''}${shortName(named?.cardId ?? top.cardId)}.`,
+              `${String(tied.length)} credit cards tie for the most ${where}: ${rate}${afterFee}.`,
             ]
           : [
               `${shortName(top.cardId)} earns the most of ${count} credit cards ${where}: ${rate}${back(top)}.`,
@@ -1059,7 +1062,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
           until.map((l) => `${l}.`),
           lead
             ? [
-                `For a business, ${shortName(lead.cardId)} earns ${pct(lead.effectiveReturnPct)}.`,
+                `For a business, ${shortName(lead.cardId)} ${afterFee ? 'nets' : 'earns'} ${pct(net(lead).effectiveReturnPct)}.`,
               ]
             : [],
           own && !(tied.length > 1 && ownTied) ? [own.text] : [],
@@ -1154,7 +1157,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
               '@type': 'ListItem',
               position: i + 1,
               name: cards.get(e.cardId)?.name ?? e.cardId,
-              description: `${pct(e.effectiveReturnPct)} back${viaSite(e)}; ${feeLabel(e.cardId)}`,
+              description: `${returnFigure(net(e).effectiveReturnPct)}${afterFee || ' back'}${viaSite(e)}; ${feeLabel(e.cardId)}`,
             })),
           },
         }),
@@ -1167,7 +1170,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
       color: cardColor(catalog, top.cardId),
       kicker: `Best card ${page.merchant === null ? 'for' : 'at'}`,
       name: page.merchant?.name ?? capitalize(subject),
-      line: `${shortName(top.cardId)}: ${pct(top.effectiveReturnPct)}${top.through ? viaSite(top) : top.currency === 'cash' ? ' cash back' : ' in points'}`,
+      line: `${shortName(top.cardId)}: ${rate}${top.through ? viaSite(top) : back(top)}`,
     })
   return layout({
     title,

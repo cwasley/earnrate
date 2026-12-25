@@ -1434,6 +1434,12 @@ describe('the built static pages', () => {
     ].map((m) => m[1])
     expect(rows).toHaveLength(10)
     expect(rows[0]).toBe(ahead)
+    const said = [
+      /<title>([^<]*)/.exec(html)?.[1],
+      /"description":\s*"([^"]*; [^"]*)"/.exec(html)?.[1],
+    ]
+    for (const text of said)
+      expect(text).toContain(`${ahead ?? ''} after the IRS fee`)
     for (const row of rows)
       expect(row).toMatch(/^([\d.]+%|<span data-cost>Costs [\d.]+%<\/span>)$/)
   })
