@@ -27,6 +27,7 @@ import { SYNC_HEADER } from '../site/api.ts'
 import {
   addOp,
   applyLocally,
+  changeAfterStop,
   changedDay,
   changeLanded,
   combineOps,
@@ -818,6 +819,24 @@ describe('the return address and the offline flag', () => {
     expect(changedDay(new Date(2026, 11, 24, 23, 55).toISOString(), now)).toBe(
       'Dec 24',
     )
+  })
+
+  test('a browser that stopped syncing says so for 30 days', () => {
+    const day = 24 * 60 * 60 * 1000
+    const now = Date.UTC(2026, 11, 25)
+    const at = (days: number) => new Date(now - days * day).toISOString()
+    for (const days of [0, 29])
+      expect(changeAfterStop({ on: false, codeChanged: at(days) }, now)).toBe(
+        at(days),
+      )
+    for (const saved of [
+      { on: false, codeChanged: at(30) },
+      { on: true, codeChanged: at(0) },
+      { on: false, codeChanged: null },
+      { on: false, codeChanged: 'x' },
+      { on: false },
+    ])
+      expect(changeAfterStop(saved, now)).toBeNull()
   })
 
   test('a new code opens only on the sign-in page', async () => {

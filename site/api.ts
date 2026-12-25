@@ -432,6 +432,10 @@ async function disconnect(
       }).catch(() => undefined)
   }
   const headers = new Headers({ 'cache-control': 'no-store' })
+  // Without these, a new code's page still open shows nothing, even if the
+  // server couldn't be told.
+  headers.append('set-cookie', clearSignIn())
+  headers.append('set-cookie', syncedCookie('', 0))
   headers.append('set-cookie', clearTokens())
   return new Response(null, { status: 204, headers })
 }

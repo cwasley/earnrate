@@ -51,6 +51,7 @@ import {
   syncReturn,
   takeSignInStarted,
   type SyncReturn,
+  type SyncSaved,
   type WalletOp,
 } from './sync.ts'
 import {
@@ -59,6 +60,7 @@ import {
   Connecting,
   Ended,
   FirstChoice,
+  CodeChanged,
   SyncStatus,
   type Choice,
   type SyncMoment,
@@ -401,12 +403,14 @@ function takeArrival(): {
 
 function initialSync(back: SyncReturn | null): SyncView {
   if (back === 'on') return { state: 'connecting' }
-  if (load('sync', { on: false }).on) return { state: 'on', note: null }
+  if (savedSync().on) return { state: 'on', note: null }
   return {
     state: 'off',
     note: back === 'canceled' ? CANCELED : back === 'failed' ? FAILED : null,
   }
 }
+
+const savedSync = () => load<SyncSaved>('sync', { on: false })
 
 const WATCHED = ['earnrate:wallet', 'earnrate:sync']
 
@@ -470,7 +474,7 @@ export function App() {
   // Synced: the server's copy wins, cached here for answers offline.
   const finish = (next: Wallet, note: string | null) => {
     replaceWallet(next)
-    save('sync', { on: true })
+    save('sync', { ...savedSync(), on: true })
     setOnline(true)
     setSync({ state: 'on', note })
   }
@@ -479,11 +483,17 @@ export function App() {
     setSync({ state: 'ended' })
   }
 
+  // Saved too, so this browser can still say it after it stops syncing.
+  const showCodeChanged = (at: string | null) => {
+    setCodeChanged(at)
+    save('sync', { ...savedSync(), codeChanged: at })
+  }
+
   const refresh = async () => {
     const result = await syncRequest(null)
     if (result.kind === 'ok') {
       replaceWallet(result.wallet)
-      setCodeChanged(result.codeChanged ?? null)
+      showCodeChanged(result.codeChanged ?? null)
       setOnline(true)
     } else if (result.kind === 'ended') ended()
     else if (result.kind === 'offline') setOnline(false)
@@ -510,7 +520,7 @@ export function App() {
     }
     const claude = result.wallet
     const local = wallet
-    setCodeChanged(result.codeChanged ?? null)
+    showCodeChanged(result.codeChanged ?? null)
     // A new code for the wallet this browser already showed.
     if (arrival.signIn === 'new-code') {
       finish(claude, null)
@@ -600,7 +610,7 @@ export function App() {
 
   const stop = async () => {
     const signedOut = await disconnect()
-    save('sync', { on: false })
+    save('sync', synced ? { ...savedSync(), on: false } : { on: false })
     setCodeChanged(null)
     setSync({
       state: 'off',
@@ -633,7 +643,7 @@ export function App() {
       current.state === 'choose'
     )
       return current.state
-    const on = load('sync', { on: false }).on
+    const on = savedSync().on
     const next: SyncView | null =
       on && current.state !== 'on'
         ? { state: 'on', note: null }
@@ -802,8 +812,13 @@ export function App() {
         onNewCode={askNewCode}
         onStop={() => void stop()}
       />
-    ) : sync.state === 'off' && arrival.top ? (
-      <ConnectTop note={sync.note} cards={wallet?.cards.length ?? 0} />
+    ) : sync.state === 'off' ? (
+      <>
+        <CodeChanged />
+        {arrival.top ? (
+          <ConnectTop note={sync.note} cards={wallet?.cards.length ?? 0} />
+        ) : null}
+      </>
     ) : null
   const connect =
     sync.state === 'off' && !arrival.top ? (

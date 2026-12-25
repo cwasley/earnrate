@@ -63,6 +63,7 @@ const START_AGAIN = 'Go back to earnrate.dev and tap Get a new code again.'
 const NOT_CHANGED = "Couldn't change the code. Your current code still works."
 const TOO_LONG = 'That took too long.'
 const NOT_SHOWN = "Your new code isn't shown here anymore."
+const SYNCED = '/#wallet&sync=on' // My wallet, after a sign-in
 const GET_ANOTHER =
   "Didn't save it? Go back to earnrate.dev and get another one."
 
@@ -127,20 +128,18 @@ type Pending = { request: AuthRequest; app: string | null } & Omit<
 // What earnrate.dev's pass carries: the wallet's key, for the sign-in it was
 // asked for and no other.
 type Pass = { walletKey: string; challenge: string }
-// A new code waiting until the browser it's for is synced again.
-type Waiting = {
-  request: AuthRequest
-  challenge: string
-  walletKey: string
-  code: string
-  change: string // Moved
-}
+// A new code waiting until its page finishes the move and the browser it's for
+// is synced again.
+type Waiting = { request: AuthRequest; challenge: string; made: Made }
 
-type Moved = {
+// A wallet copied under a new code, which nothing uses until finishMove.
+type Made = {
   code: string
   walletId: string
   walletKey: string
   change: string // what the new code's page proves it loaded with
+  old: { walletId: string; token: string }
+  remembers: boolean // whether the new wallet knows the old one
 }
 
 // Onward with nothing kept: an address here can hold an app's sign-in.
@@ -650,33 +649,31 @@ export function makeAuth<Env extends AuthEnv>(
         return refuse(TOO_LONG, 400)
       at('new-code-move')
       const headers = approved.headers
-      // Kept before the old wallet is given up, so no change leaves this
-      // browser without its way on to the code.
-      const moved = await move(env, pass.walletId, walletKey, async (made) => {
-        const ticket = await onNewWallets(
+      const made = await startMove(env, pass.walletId, walletKey)
+      if (made === 'moving') return refuse(MOVING, 409)
+      if (made === 'failed') return refuse(NOT_CHANGED, 500)
+      if (made === 'gone') return refuse(DELETED, 410)
+      const ticket =
+        made.remembers &&
+        (await onNewWallets(
           () =>
             issueTicket(
               vaultFor(env, made.walletId),
               made.walletId,
               'code',
-              {
-                request: approved.request,
-                challenge,
-                walletKey: made.walletKey,
-                code: made.code,
-                change: made.change,
-              } satisfies Waiting,
+              { request: approved.request, challenge, made } satisfies Waiting,
               challenge,
             ),
           null,
-        )
-        if (ticket) headers.append('Set-Cookie', codeCookie(ticket.value))
-        return ticket !== null
-      })
-      if (moved.kind === 'moving') return refuse(MOVING, 409)
-      if (moved.kind === 'failed') return refuse(NOT_CHANGED, 500)
-      if (moved.kind !== 'moved') return refuse(DELETED, 410)
-      headers.append('Set-Cookie', sentCookie(moved.change))
+        ))
+      if (!ticket) {
+        await undoMove(env, made)
+        return refuse(NOT_CHANGED, 500)
+      }
+      // The old wallet is given up only once the browser comes back with this
+      // cookie (newCodeStep), so an answer lost here changes nothing.
+      headers.append('Set-Cookie', codeCookie(ticket.value))
+      headers.append('Set-Cookie', sentCookie(made.change))
       return goTo(NEW_CODE_PATH, headers)
     }
 
@@ -764,9 +761,9 @@ export function makeAuth<Env extends AuthEnv>(
 
   // Where a synced browser's new code is shown, only once earnrate.dev has
   // signed that browser in to the wallet's new place: until its cookie says so,
-  // this sends it there first, so whoever sees the code, the browser can still
-  // replace it. Loaded again, it goes on from wherever it stopped. `done`
-  // leaves the page for good.
+  // this finishes the move and sends it there first, so whoever sees the code,
+  // the browser can still replace it. Loaded again, it goes on from wherever it
+  // stopped. `done` leaves the page for good, and again, or late, just leaves.
   async function newCodeStep(
     request: Request,
     env: Env,
@@ -776,27 +773,38 @@ export function makeAuth<Env extends AuthEnv>(
       return new Response('Method not allowed', { status: 405 })
     if (fetchedAhead(request)) return new Response(null, { status: 503 })
     const params = new URL(request.url).searchParams
+    const over = () =>
+      params.has('done')
+        ? goTo(`https://earnrate.dev${SYNCED}`)
+        : html(errorPage(NOT_SHOWN, GET_ANOTHER), 400)
     const ticket = parseTicket(readCookie(request, CODE_COOKIE))
-    if (!ticket) return html(errorPage(NOT_SHOWN, GET_ANOTHER), 400)
+    if (!ticket) return over()
     at('ticket')
     const vault = vaultFor(env, ticket.walletId)
     const opened = await useTicket(vault, ticket, 'code')
-    if (opened === null || opened === 'used')
-      return html(errorPage(NOT_SHOWN, GET_ANOTHER), 400)
-    const waiting = opened.content as Waiting
-    const { request: asked, challenge, walletKey, code, change } = waiting
+    if (opened === null || opened === 'used') return over()
+    const { request: asked, challenge, made } = opened.content as Waiting
     const verifier = readCookie(request, SYNCED_COOKIE)
     if (verifier === null || (await pkceChallenge(verifier)) !== challenge) {
       if (params.has('failed')) return html(stoppedPage(), 503)
+      at('move')
+      const moved = await finishMove(env, made, '/new-code')
+      if (moved === 'deleted') return html(errorPage(DELETED, START_AGAIN), 410)
+      if (moved === 'failed')
+        return html(errorPage(NOT_CHANGED, START_AGAIN), 500)
       at('connect')
       const oauth = server.getOAuthApi(withClients(env))
-      return goTo(
-        (await connect(oauth, asked, ticket.walletId, walletKey)).redirectTo,
+      const { redirectTo } = await connect(
+        oauth,
+        asked,
+        made.walletId,
+        made.walletKey,
       )
+      return goTo(redirectTo)
     }
     if (!params.has('done'))
       return html(
-        siteNewCodePage(code, `${NEW_CODE_PATH}?done`, change),
+        siteNewCodePage(made.code, `${NEW_CODE_PATH}?done`, made.change),
         200,
         undefined,
         { posts: true },
@@ -807,7 +815,7 @@ export function makeAuth<Env extends AuthEnv>(
     const headers = new Headers()
     headers.append('Set-Cookie', codeCookie('', 0))
     headers.append('Set-Cookie', syncedCookie('', 0))
-    return goTo(`${new URL(asked.redirectUri).origin}/#wallet&sync=on`, headers)
+    return goTo(`${new URL(asked.redirectUri).origin}${SYNCED}`, headers)
   }
 
   const authorize = (request: Request, env: Env) =>
@@ -839,21 +847,17 @@ export function makeAuth<Env extends AuthEnv>(
   // wallet is closed to changes from the moment it's read, so a card saved
   // during the move is refused, not lost. It's deleted as soon as the page with
   // the new code has loaded (seen); until then the old code brings it back, in
-  // case that page never arrived. `ready` runs just before the old wallet is
-  // given up; answering false leaves everything as it was.
-  async function move(
+  // case that page never arrived. startMove only makes the copy: finishMove
+  // gives up the old wallet, within the minute it's closed, and can be repeated.
+  async function startMove(
     env: Env,
     oldId: string,
     oldKey: string,
-    ready: (made: Moved) => Promise<boolean> = () => Promise.resolve(true),
-  ): Promise<
-    | ({ kind: 'moved' } & Moved)
-    | { kind: 'gone' | 'moving' | 'deleted' | 'failed' }
-  > {
+  ): Promise<Made | 'gone' | 'moving' | 'failed'> {
     const oldVault = vaultFor(env, oldId)
     const moving = await oldVault.moveOut(oldKey)
-    if (!moving) return { kind: 'gone' }
-    if (moving === 'moving') return { kind: 'moving' }
+    if (!moving) return 'gone'
+    if (moving === 'moving') return 'moving'
     const code = newRecoveryCode()
     const keys = await keysFromCode(code)
     const walletKey = newWalletKey()
@@ -864,46 +868,61 @@ export function makeAuth<Env extends AuthEnv>(
       async () => (await vault.parked()) === null,
       false,
     )
-    const failed = async () => {
-      await oldVault.reopen(moving.token)
-      return { kind: 'failed' as const }
-    }
+    const old = { walletId: oldId, token: moving.token }
     if (
       !(await vault.create(
         keys.walletId,
         await wrapWalletKey(walletKey, keys),
-        { walletId: oldId, token: moving.token },
+        old,
       ))
-    )
-      return failed()
-    if (moving.wallet && !(await vault.replace(walletKey, moving.wallet)).ok) {
-      await vault.destroy()
-      return failed()
+    ) {
+      await oldVault.reopen(moving.token)
+      return 'failed'
     }
-    const made: Moved = {
+    const made: Made = {
       code,
       walletId: keys.walletId,
       walletKey,
       change: `${keys.walletId}.${moving.token}`,
+      old,
+      remembers,
     }
-    if (!(await ready(made))) {
-      await vault.destroy()
-      return failed()
+    if (moving.wallet && !(await vault.replace(walletKey, moving.wallet)).ok) {
+      await undoMove(env, made)
+      return 'failed'
     }
-    const finished = await oldVault.finishMove(
-      moving.token,
-      remembers ? keys.walletId : undefined,
+    return made
+  }
+
+  async function undoMove(env: Env, { walletId, old }: Made): Promise<void> {
+    await vaultFor(env, walletId).destroy()
+    await vaultFor(env, old.walletId).reopen(old.token)
+  }
+
+  async function finishMove(
+    env: Env,
+    made: Made,
+    path: string,
+  ): Promise<'moved' | 'deleted' | 'failed'> {
+    const { walletId, old, remembers } = made
+    const finished = await vaultFor(env, old.walletId).finishMove(
+      old.token,
+      remembers ? walletId : undefined,
     )
     if (finished !== 'finished') {
-      await vault.destroy()
-      return finished === 'deleted' ? { kind: 'deleted' } : failed()
+      // A new code already seen or used means the move finished before, and its
+      // wallet is the only one: never delete that.
+      if (remembers && !(await vaultFor(env, walletId).giveUp(old.token)))
+        return 'moved'
+      await undoMove(env, made)
+      return finished === 'deleted' ? 'deleted' : 'failed'
     }
     try {
-      await signOutEverywhere(env, oldId)
+      await signOutEverywhere(env, old.walletId)
     } catch (e) {
-      cleanupFailed(env, '/change-code', 'change-sign-out', e)
+      cleanupFailed(env, path, 'change-sign-out', e)
     }
-    return { kind: 'moved', ...made }
+    return 'moved'
   }
 
   // The wallet has moved: nothing here may stop the new code being shown.
@@ -928,24 +947,20 @@ export function makeAuth<Env extends AuthEnv>(
     if (opened === 'moving') return html(changeCodePage(MOVING), 409)
     if ('resent' in opened)
       return html(changeCodePage(ALREADY_CHANGED, opened.resent), 409)
-    const moved = await move(env, oldKeys.walletId, opened.walletKey)
-    switch (moved.kind) {
-      case 'moved':
-        return html(
-          changedCodePage(moved.code, moved.change),
-          200,
-          new Headers({ 'Set-Cookie': sentCookie(moved.change) }),
-          { posts: true },
-        )
-      case 'gone':
-        return html(changeCodePage(NO_MATCH), 400)
-      case 'moving':
-        return html(changeCodePage(MOVING), 409)
-      case 'deleted':
-        return html(changeCodePage(DELETED), 410)
-      case 'failed':
-        return html(errorPage(NOT_CHANGED, 'Try again in a few minutes.'), 500)
-    }
+    const made = await startMove(env, oldKeys.walletId, opened.walletKey)
+    if (made === 'gone') return html(changeCodePage(NO_MATCH), 400)
+    if (made === 'moving') return html(changeCodePage(MOVING), 409)
+    const moved =
+      made === 'failed' ? made : await finishMove(env, made, '/change-code')
+    if (made === 'failed' || moved === 'failed')
+      return html(errorPage(NOT_CHANGED, 'Try again in a few minutes.'), 500)
+    if (moved === 'deleted') return html(changeCodePage(DELETED), 410)
+    return html(
+      changedCodePage(made.code, made.change),
+      200,
+      new Headers({ 'Set-Cookie': sentCookie(made.change) }),
+      { posts: true },
+    )
   }
 
   // The pass earnrate.dev's own Worker asks for with this browser's sign-in,

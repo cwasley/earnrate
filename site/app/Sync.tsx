@@ -1,10 +1,14 @@
 import { useState } from 'preact/hooks'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { shortName } from './format.ts'
+import { load, save } from './settings.ts'
 import {
+  changeAfterStop,
   changedDay,
+  monthDay,
   signInStarted,
   type SignIn,
+  type SyncSaved,
   walletDifferences,
 } from './sync.ts'
 
@@ -209,6 +213,31 @@ export function SyncStatus({
         </p>
       )}
     </div>
+  )
+}
+
+// After Stop syncing. It offers no new code: that would sync this browser again.
+export function CodeChanged() {
+  const [at, setAt] = useState(() =>
+    changeAfterStop(load<SyncSaved>('sync', { on: false })),
+  )
+  if (at === null) return null
+  return (
+    <p class="callout code-changed">
+      <span>
+        Your recovery code changed on {monthDay(at).replace(' ', '\u00a0')}.
+      </span>
+      <button
+        type="button"
+        class="link"
+        onClick={() => {
+          save('sync', { on: false })
+          setAt(null)
+        }}
+      >
+        Dismiss
+      </button>
+    </p>
   )
 }
 

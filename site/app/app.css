@@ -474,12 +474,17 @@ input::-webkit-list-button {
   font-size: 13.5px;
 }
 
-.install-hint {
+.install-hint,
+.code-changed {
   display: flex;
   gap: 12px;
   align-items: flex-start;
   justify-content: space-between;
   margin-top: 14px;
+}
+
+.code-changed {
+  margin: 0;
 }
 
 html[data-android='added'] .install-hint {
@@ -569,7 +574,8 @@ html[data-android='added'] .install-hint {
   text-decoration: none;
 }
 
-.install-hint .link {
+.install-hint .link,
+.code-changed .link {
   flex: none;
   background: none;
   border: 0;

@@ -35,6 +35,7 @@ import {
   countsForRepeat,
   type MonthAsk,
 } from '../../src/engine/repeat-bonus.ts'
+import { CODE_NOTICE_DAYS } from '../../remote/src/policy.ts'
 import { SYNC_HEADER } from '../api.ts'
 import { normalizeWallet } from './saved-wallet.ts'
 
@@ -558,15 +559,29 @@ export function takeSignInStarted(): SignIn | null {
   }
 }
 
-// "today", or "Dec 25", in the reader's own time.
-export function changedDay(at: string, now = new Date()): string {
-  const day = new Date(at)
-  return day.toDateString() === now.toDateString()
-    ? 'today'
-    : new Intl.DateTimeFormat('en-US', {
-        month: 'short',
-        day: 'numeric',
-      }).format(day)
+// "Dec 25", in the reader's own time.
+export const monthDay = (at: string): string =>
+  new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(
+    new Date(at),
+  )
+
+// "today", or "Dec 25".
+export const changedDay = (at: string, now = new Date()): string =>
+  new Date(at).toDateString() === now.toDateString() ? 'today' : monthDay(at)
+
+// `earnrate:sync` in this browser: whether it syncs, and when the recovery code
+// last changed, as the server last said.
+export type SyncSaved = { on: boolean; codeChanged?: string | null }
+
+// The change to still tell someone about once this browser stopped syncing.
+export function changeAfterStop(
+  { on, codeChanged }: SyncSaved,
+  now = Date.now(),
+): string | null {
+  const at = codeChanged ?? ''
+  return !on && now - Date.parse(at) < CODE_NOTICE_DAYS * 24 * 60 * 60 * 1000
+    ? at
+    : null
 }
 
 // Whether My wallet can be changed right now, and what to say if not.

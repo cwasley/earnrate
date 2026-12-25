@@ -226,13 +226,15 @@
           The new code is shown only on earnrate's sign-in page, at
           mcp.earnrate.dev: earnrate.dev never receives it. To open that page,
           earnrate.dev sets a second cookie its scripts can't read. It works
-          once, for two minutes. This browser is signed in again before the code
-          is shown. Until you leave the page, or for 10 minutes, the server
-          keeps the new code encrypted, and only a cookie in this browser opens
-          it. The old code then stops working, everything else connected to the
-          wallet is signed out, and My wallet says the code changed for 30 days.
-          So anyone who can use your unlocked browser could get a code too: if
-          you see that notice and didn't change it, get a new one.
+          once, for two minutes. The server keeps the new code encrypted until
+          you leave the page, and only a cookie in this browser opens it, for up
+          to 10 minutes. If you don't leave with its button, that copy is
+          deleted the next time the wallet is used. This browser is signed in
+          again before the code is shown. The old code then stops working,
+          everything else connected to the wallet is signed out, and My wallet
+          says the code changed for 30 days, even if you stop syncing. So anyone
+          who can use your unlocked browser could get a code too: if you see
+          that notice and didn't change it, get a new one.
         </p>
         <p>
           Using the wallet from the site counts as use, so a synced wallet is

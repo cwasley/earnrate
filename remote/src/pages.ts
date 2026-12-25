@@ -99,16 +99,17 @@ button.plain { background: none; border: 0; color: var(--muted); font-weight: 50
 // Shows the hidden copy button and copies the code above it, and marks a
 // pressed button as working while the next page loads. On "Connected" it goes
 // back to the app once, two seconds in or at a tap on the link: the same
-// address sent twice can sign the app out. A tap after that is left out while
-// the app's page loads; an app opened by its own scheme leaves this page up, so
-// there the tap asks the server for another. So does a page brought back. On
+// address sent twice can sign the app out. A tap in the next five seconds is
+// left out while the app's page loads; after that it was stopped, so the tap
+// asks the server for another. An app opened by its own scheme leaves this page
+// up, so there every tap does. So does a page brought back. On
 // the page with a changed code it says that page loaded, which ends the old
 // code, again until it's heard. Changing a single character changes its hash:
 // update PAGE_SCRIPT_HASH (a test checks).
 export const PAGE_SCRIPT =
-  "for(const b of document.querySelectorAll('.copy')){b.hidden=false;b.onclick=()=>navigator.clipboard.writeText(document.querySelector('.code').textContent).then(()=>{b.textContent='Copied'})};const busy=(b,on)=>{b.classList.toggle('busy',on);if(on)b.setAttribute('aria-busy','true');else b.removeAttribute('aria-busy')};for(const f of document.forms)f.addEventListener('submit',e=>{if(e.submitter)busy(e.submitter,true);setTimeout(()=>{for(const b of document.querySelectorAll('button'))b.disabled=true})});for(const a of document.querySelectorAll('a.button'))a.addEventListener('click',()=>{busy(a,true);setTimeout(()=>busy(a,false),8000)});addEventListener('pageshow',e=>{if(e.persisted)for(const b of document.querySelectorAll('button,a.button')){b.disabled=false;busy(b,false)}});const go=document.querySelector('a.return');if(go){let gone=false;const t=setTimeout(()=>{gone=true;location.replace(go.href)},2000);go.addEventListener('click',e=>{clearTimeout(t);if(gone){e.preventDefault();if(!/^https?:/.test(go.href))location.assign(location.href+'&now')}gone=true});addEventListener('pageshow',e=>{if(e.persisted&&gone)location.reload()})};const end=document.querySelector('.end');if(end){const show=c=>{end.hidden=c!=='end';document.querySelector('.'+c).hidden=false};end.hidden=true;const tell=n=>fetch('/change-code/seen',{method:'POST',body:new URLSearchParams(new FormData(end)),keepalive:true}).then(r=>{if(r.ok)show('ended');else if(r.status===410)show('undone');else throw r}).catch(()=>{if(n===3)show('end');if(n<9)setTimeout(()=>tell(n+1),1000*2**n)});tell(0)}"
+  "for(const b of document.querySelectorAll('.copy')){b.hidden=false;b.onclick=()=>navigator.clipboard.writeText(document.querySelector('.code').textContent).then(()=>{b.textContent='Copied'})};const busy=(b,on)=>{b.classList.toggle('busy',on);if(on)b.setAttribute('aria-busy','true');else b.removeAttribute('aria-busy')};for(const f of document.forms)f.addEventListener('submit',e=>{if(e.submitter)busy(e.submitter,true);setTimeout(()=>{for(const b of document.querySelectorAll('button'))b.disabled=true})});for(const a of document.querySelectorAll('a.button'))a.addEventListener('click',()=>{busy(a,true);setTimeout(()=>busy(a,false),8000)});addEventListener('pageshow',e=>{if(e.persisted)for(const b of document.querySelectorAll('button,a.button')){b.disabled=false;busy(b,false)}});const go=document.querySelector('a.return');if(go){let gone=null;const t=setTimeout(()=>{gone=Date.now();location.replace(go.href)},2000);go.addEventListener('click',e=>{clearTimeout(t);if(gone!==null){e.preventDefault();if(/^https?:/.test(go.href)&&Date.now()-gone<5000)return;location.assign(location.href+'&now')}gone=Date.now()});addEventListener('pageshow',e=>{if(e.persisted&&gone!==null)location.reload()})};const end=document.querySelector('.end');if(end){const show=c=>{end.hidden=c!=='end';document.querySelector('.'+c).hidden=false};end.hidden=true;const tell=n=>fetch('/change-code/seen',{method:'POST',body:new URLSearchParams(new FormData(end)),keepalive:true}).then(r=>{if(r.ok)show('ended');else if(r.status===410)show('undone');else throw r}).catch(()=>{if(n===3)show('end');if(n<9)setTimeout(()=>tell(n+1),1000*2**n)});tell(0)}"
 export const PAGE_SCRIPT_HASH =
-  'sha256-IjBd8nse9VV25kIvO4vP3Fn2NVle42EQxH9b1uyr6sM='
+  'sha256-DF3N46DacSX13JqNI8m1rXYbZ1E86SdjaQ9coXMuP1w='
 
 const PAGE_HEADERS = {
   'Content-Type': 'text/html; charset=utf-8',

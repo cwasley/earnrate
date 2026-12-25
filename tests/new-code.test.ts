@@ -229,6 +229,160 @@ describe('a new recovery code from a synced browser', () => {
     expect(await reload()).toBeNull()
   })
 
+  test('going back to earnrate.dev never fails: late, or tapped twice', async () => {
+    const { b } = await synced()
+    const home = `${SITE}/#wallet&sync=on`
+    const back = async () =>
+      (await b.hosted('/new-code?done')).headers.get('location')
+    await newCode(b)
+    const jar = new Map(b.hostedJar)
+    expect(await back()).toBe(home)
+    expect(await back()).toBe(home)
+    for (const [name, value] of jar) b.hostedJar.set(name, value)
+    expect(await back()).toBe(home)
+
+    await newCode(b)
+    wait(10 * 60 * SECOND + 1)
+    expect(await back()).toBe(home)
+    b.hostedJar.clear()
+    b.shared.clear()
+    expect(await back()).toBe(home)
+    expect(await cards(b)).toEqual(['amex-gold'])
+  })
+
+  test.each(['server', 'browser'])(
+    'stopping sync ends the page with the code, in the %s alone too',
+    async (where) => {
+      const { b } = await synced()
+      const made = await newCode(b)
+      await made.arrives()
+      const shared = new Map(b.shared)
+      if (where === 'browser')
+        b.env.MCP = { fetch: () => Promise.reject(new Error('down')) }
+      const up = { fetch: (r: Request) => b.d.fetch(r) }
+      const res = await b.fetch('/api/disconnect', {
+        method: 'POST',
+        headers: PAGE,
+      })
+      expect(res.status).toBe(204)
+      b.env.MCP = up
+      if (where === 'server')
+        for (const [name, value] of shared) b.shared.set(name, value)
+      const again = await b.follow(await b.hosted('/new-code'))
+      expect(shownCode(await again.text())).toBeNull()
+      expect(await cards(b)).toBe(401)
+      expect(await claudeReads(b, await claude(b, made.code ?? ''))).toBe(200)
+    },
+  )
+
+  test('stopping sync between the tap and the page: no code is shown', async () => {
+    const { b, code } = await synced()
+    const { location } = await b.askNewCode()
+    const { choose } = await b.signInPage(location)
+    const tapped = await choose('new-code')
+    await b.fetch('/api/disconnect', { method: 'POST', headers: PAGE })
+    const page = await b.follow(tapped)
+    expect(shownCode(await page.text())).toBeNull()
+    expect(await cards(b)).toBe(401)
+    b.hostedJar.clear()
+    wait(61 * SECOND)
+    expect(await claudeReads(b, await claude(b, code))).toBe(200)
+  })
+
+  test('a tap whose answer is lost changes nothing', async () => {
+    const { b, code } = await synced()
+    const app = await claude(b, code)
+    const { location } = await b.askNewCode()
+    const { choose } = await b.signInPage(location)
+    const before = new Map(b.hostedJar)
+    await choose('new-code')
+    b.hostedJar.clear()
+    for (const [name, value] of before) b.hostedJar.set(name, value)
+
+    expect(await cards(b)).toEqual(['amex-gold'])
+    expect(await claudeReads(b, app)).toBe(200)
+    wait(61 * SECOND)
+    expect(
+      (await b.change('add_card', { cardId: 'chase-freedom-flex' })).status,
+    ).toBe(200)
+    expect(await claudeReads(b, await claude(b, code))).toBe(200)
+    expect((await newCode(b)).code).not.toBeNull()
+    expect(await cards(b)).toEqual(['amex-gold', 'chase-freedom-flex'])
+  })
+
+  test('the answer to its page lost: loading it again shows the code', async () => {
+    const { b } = await synced()
+    const { location } = await b.askNewCode()
+    const { choose } = await b.signInPage(location)
+    await choose('new-code')
+    await b.hosted('/new-code')
+    const again = await (await b.follow(await b.hosted('/new-code'))).text()
+    expect(shownCode(again)).not.toBeNull()
+    expect(await cards(b)).toEqual(['amex-gold'])
+  })
+
+  test('a page opened over a minute after the tap changes nothing', async () => {
+    const { b, code } = await synced()
+    const { location } = await b.askNewCode()
+    const { choose } = await b.signInPage(location)
+    await choose('new-code')
+    wait(61 * SECOND)
+    expect(
+      (await b.change('add_card', { cardId: 'chase-freedom-flex' })).status,
+    ).toBe(200)
+    const late = await b.hosted('/new-code')
+    expect(late.status).toBe(500)
+    const page = await late.text()
+    expect(shownCode(page)).toBeNull()
+    expect(page).toContain('Your current code still works.')
+    expect(await cards(b)).toEqual(['amex-gold', 'chase-freedom-flex'])
+    expect(await claudeReads(b, await claude(b, code))).toBe(200)
+    const kept = [...b.d.storages.values()].filter((s) => s.values.size > 0)
+    expect(kept).toHaveLength(1)
+  })
+
+  test('a wallet deleted between the tap and the page stays deleted', async () => {
+    const { b, code } = await synced()
+    const app = await claude(b, code)
+    const { location } = await b.askNewCode()
+    const { choose } = await b.signInPage(location)
+    await choose('new-code')
+    await b.d.fetch('/', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${app}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'delete_wallet',
+          arguments: { confirm: true, cards: 1 },
+        },
+      }),
+    })
+    const gone = await b.hosted('/new-code')
+    expect(gone.status).toBe(410)
+    expect(shownCode(await gone.text())).toBeNull()
+    expect([...b.d.storages.values()].every((s) => s.values.size === 0)).toBe(
+      true,
+    )
+  })
+
+  test('its page never undoes a new code already in use', async () => {
+    const { b } = await synced()
+    const made = await newCode(b)
+    await made.arrives()
+    const theirs = await claude(b, made.code ?? '')
+    b.shared.clear()
+    await b.hosted('/new-code')
+    expect(await claudeReads(b, theirs)).toBe(200)
+    expect(await cards(b)).toEqual(['amex-gold'])
+  })
+
   test('only the browser it was made in can open it', async () => {
     const { b } = await synced()
     await newCode(b)
@@ -790,6 +944,7 @@ describe('the end of a sign-in', () => {
       const on: Record<string, (e: { persisted?: boolean }) => void> = {}
       const taps: ((e: { preventDefault: () => void }) => void)[] = []
       let reloads = 0
+      let now = 0
       const link = {
         href,
         addEventListener: (_: string, f: (typeof taps)[number]) => taps.push(f),
@@ -802,6 +957,7 @@ describe('the end of a sign-in', () => {
       const delays: number[] = []
       new Script(PAGE_SCRIPT).runInNewContext({
         document,
+        Date: { now: () => now },
         location: {
           href: '/connected?t=1',
           replace: (to: string) => sent.push(to),
@@ -838,6 +994,7 @@ describe('the end of a sign-in', () => {
           for (const f of timers.values()) f()
         },
         show: (persisted: boolean) => on.pageshow?.({ persisted }),
+        later: (ms: number) => (now += ms),
         reloads: () => reloads,
       }
     }
@@ -859,6 +1016,14 @@ describe('the end of a sign-in', () => {
     expect(tapped.sent).toEqual(['https://claude.ai/x'])
     tapped.show(true)
     expect(tapped.reloads()).toBe(1)
+
+    // Stopped on the way: a later tap asks for another, once.
+    const stopped = run()
+    stopped.tap()
+    stopped.later(5001)
+    stopped.tap()
+    stopped.tap()
+    expect(stopped.sent).toEqual(['https://claude.ai/x', '/connected?t=1&now'])
 
     const native = run('cursor://x')
     native.time()

@@ -300,13 +300,13 @@ export class WalletVault {
         list[await grantHash(g.id)] =
           g.expiresAt ?? now + CONNECTION_IDLE_DAYS * DAY_MS
       await this.storage.put('signed-out', list)
-      // A browser that stopped syncing can't have a pass still waiting.
+      // A browser that stopped syncing can't have a pass or a code waiting.
       const tickets = await this.storage.get<Tickets>('tickets')
       if (tickets)
         await this.storage.put(
           'tickets',
           Object.fromEntries(
-            Object.entries(tickets).filter(([, t]) => t.kind !== 'pass'),
+            Object.entries(tickets).filter(([, t]) => t.kind === 'sign-in'),
           ),
         )
     })
@@ -493,15 +493,18 @@ export class WalletVault {
   // Parks the wallet once it has moved to wallet `to`, only if this move
   // still holds it: 'deleted' when it was deleted meanwhile, 'expired' when
   // the move's minute ran out (it may have taken changes since) or another
-  // move took over. Without `to`, as an older Worker calls it, the wallet is
-  // deleted.
+  // move took over. Said again once it's parked, it's still 'finished'.
+  // Without `to`, as an older Worker calls it, the wallet is deleted.
   finishMove(
     token: string,
     to?: string,
   ): Promise<'finished' | 'deleted' | 'expired'> {
     return this.serialized(async () => {
       const meta = await this.storage.get<Meta>('meta')
-      if (!meta) return 'deleted' as const
+      if (!meta) {
+        const parked = await this.storage.get<Parked>('parked')
+        return parked?.token === token ? 'finished' : 'deleted'
+      }
       if ((await this.move())?.token !== token) return 'expired' as const
       if (to === undefined) {
         await this.erase()
