@@ -309,17 +309,20 @@ export function cardFields(
         ),
       )
       fields.chosen = Object.keys(picks).length > 0 ? { period, picks } : null
-      if (held?.next_chosen?.period === period) {
+      const was = held?.next_chosen
+      if (was?.period === period) {
         const ahead = on?.next_chosen
         const waiting = Object.entries(ahead?.picks ?? {}).filter(
           ([id]) => !Object.hasOwn(given, id) && !Object.hasOwn(picks, id),
         )
-        fields.next_chosen = nextChosen(
-          period,
-          Object.fromEntries(waiting),
-          ahead?.starts,
-        )
-      }
+        // With none waiting, the last period's stay for its own purchases.
+        const last =
+          held?.chosen && held.chosen.period < period ? held.chosen : null
+        fields.next_chosen =
+          nextChosen(period, Object.fromEntries(waiting), ahead?.starts) ??
+          (fields.chosen ? last : null)
+      } else if (was && was.period < period && !fields.chosen)
+        fields.next_chosen = null
     }
   }
   if (input.nextChosen !== undefined) fields.next_chosen = input.nextChosen

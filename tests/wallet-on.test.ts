@@ -318,7 +318,6 @@ describe('next picks', () => {
     for (const day of YEAR) expect(walletOn(catalog, base, day)).toBe(base)
     const wallet = waiting()
     expect(walletOn(catalog, wallet, '2027-03-31')).toBe(wallet)
-    expect(walletOn(catalog, wallet, '2027-07-01')).toBe(wallet)
     const unknown = WalletSchema.parse({
       cards: [
         { id: 'not-a-card', next_chosen: { period: '2027-Q2', picks: NEXT } },
@@ -327,10 +326,39 @@ describe('next picks', () => {
     expect(walletOn(catalog, unknown, '2027-04-01')).toBe(unknown)
   })
 
+  test('once its quarter ends, the newer set stands as the latest picks', () => {
+    const late = { starts: { 'two-percent': '2027-04-02' } }
+    for (const wallet of [waiting(), waiting(late)])
+      for (const day of ['2027-07-01', '2027-12-31', '2028-03-31']) {
+        const latest = cash({ chosen: { period: '2027-Q2', picks: NEXT } })
+        expect(walletOn(catalog, wallet, day)).toEqual(latest)
+      }
+    const five = { 'five-percent': NEXT['five-percent'] }
+    const one = walletOn(catalog, waiting({ picks: five }), '2027-07-01')
+    expect(one.cards[0]?.chosen).toEqual({ period: '2027-Q2', picks: five })
+  })
+
+  test('an older set never takes the place of newer picks', () => {
+    const wallet = waiting(
+      {},
+      {
+        chosen: { period: '2027-Q3', picks: { 'five-percent': ['fast-food'] } },
+      },
+    )
+    for (const day of ['2027-07-01', '2027-10-01'])
+      expect(walletOn(catalog, wallet, day)).toBe(wallet)
+    expect(counted(wallet, '2027-06-20')).toEqual(NEXT)
+  })
+
   test('asking twice gives the same, and the saved wallet is untouched', () => {
     const wallet = waiting({ starts: { 'two-percent': '2027-04-02' } })
     const before = structuredClone(wallet)
-    for (const day of ['2027-04-01', '2027-04-02', '2027-06-30']) {
+    for (const day of [
+      '2027-04-01',
+      '2027-04-02',
+      '2027-06-30',
+      '2027-07-01',
+    ]) {
       const once = walletOn(catalog, wallet, day)
       expect(walletOn(catalog, once, day)).toEqual(once)
     }
@@ -417,6 +445,38 @@ describe('saving next picks', () => {
     const after = saved(wallet, { nextPicks: july }, '2027-05-20')
     expect(counted(after, '2027-06-30')).toEqual(NEXT)
     expect(counted(after, '2027-07-01')).toEqual(july)
+  })
+
+  test('a save keeps the picks last quarter’s purchases need', () => {
+    const two = cash({
+      chosen: { period: '2027-Q1', picks: NOW },
+      next_chosen: { period: '2027-Q2', picks: NEXT },
+    })
+    const five = { 'five-percent': ['fast-food'] }
+    const fourth = saved(two, { nextPicks: five }, '2027-08-20')
+    expect(counted(fourth, '2027-06-20')).toEqual(NEXT)
+    expect(counted(fourth, '2027-10-01')).toEqual(five)
+    const third = saved(two, { picks: five }, '2027-07-10')
+    expect(counted(third, '2027-06-20')).toEqual(NEXT)
+    expect(counted(third, '2027-07-10')).toEqual(five)
+    const second = saved(two, { picks: five }, '2027-04-10')
+    expect(counted(second, '2027-03-20')).toEqual(NOW)
+    expect(counted(second, '2027-04-10')).toEqual({ ...NEXT, ...five })
+    expect(walletOn(catalog, second, '2027-07-01').cards[0]?.chosen).toEqual({
+      period: '2027-Q2',
+      picks: { ...NEXT, ...five },
+    })
+  })
+
+  test('clearing this quarter’s picks brings back no older ones', () => {
+    const none = { 'five-percent': [], 'two-percent': [] }
+    for (const day of ['2027-04-10', '2027-07-10']) {
+      const two = cash({
+        chosen: { period: '2027-Q1', picks: NOW },
+        next_chosen: { period: '2027-Q2', picks: NEXT },
+      })
+      expect(saved(two, { picks: none }, day)).toEqual(cash())
+    }
   })
 
   test('replace a set whose quarter was missed', () => {

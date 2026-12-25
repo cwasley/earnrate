@@ -1,19 +1,21 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { periodKey } from './periods.ts'
+import { periodEnd, periodKey } from './periods.ts'
 
 type Picks = Record<string, string[]>
 
 // A held card as it stands on `date`: each choice picked ahead takes over in
 // its own period, from its own start day. A pick saved for that period itself
-// wins, and picks for any other period stay as they are. An until_changed
-// choice has no period to pick ahead for, so one is never read.
+// wins. Once its period ends, a set newer than `chosen` stands as `chosen`,
+// out of date like any other; an older one is only for its own period's dates.
+// An until_changed choice has no period to pick ahead for, so one is never read.
 export function heldOn(card: Card, held: WalletCard, date: string): WalletCard {
   const next = held.next_chosen
   if (!next) return held
   const chosen = held.chosen
   const same = chosen?.period === next.period
+  const older = chosen !== undefined && next.period < chosen.period
   const picks: Picks = {}
   const waiting: Picks = {}
   let applied = false
@@ -25,8 +27,10 @@ export function heldOn(card: Card, held: WalletCard, date: string): WalletCard {
     if (own) picks[choice.id] = own
     const ahead = next.picks[choice.id]
     if (own || !ahead || choice.period === 'until_changed') continue
-    if (periodKey(choice.period, date, null) !== next.period) continue
-    if ((next.starts?.[choice.id] ?? date) > date) {
+    const end = periodEnd(choice.period, next.period, null)
+    const day = end !== null && end < date && !older ? end : date
+    if (periodKey(choice.period, day, null) !== next.period) continue
+    if ((next.starts?.[choice.id] ?? day) > day) {
       waiting[choice.id] = ahead
       continue
     }

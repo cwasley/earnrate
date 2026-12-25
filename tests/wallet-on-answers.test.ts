@@ -13,6 +13,7 @@ import { easyMode } from '../src/engine/easy-mode.ts'
 import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
 import { keepOrReplace } from '../src/engine/keep-or-replace.ts'
 import { currentPicks } from '../src/engine/link-codes.ts'
+import { decodeMove, encodeMove } from '../src/engine/move-link.ts'
 import { compareOffers } from '../src/engine/offers.ts'
 import { recommend } from '../src/engine/recommend.ts'
 import { bookPurchase } from '../src/engine/record.ts'
@@ -187,6 +188,43 @@ test('the 5% moves on April 1, and the late 2% on April 2', () => {
   expect(rates('Taco Bell')).toEqual([5, 1, 1, 1])
   expect(rates('Olive Garden')).toEqual([1, 1, 2, 1])
   expect(rates('Planet Fitness')).toEqual([1, 5, 5, 1])
+})
+
+test('after the quarter ends, a year is counted with its picks, not older ones', () => {
+  const [sapphire, cash] = wallet.cards
+  const { next_chosen, ...rest } = cash ?? { id: ID }
+  const latest = WalletSchema.parse({
+    ...wallet,
+    cards: [
+      sapphire,
+      {
+        ...rest,
+        chosen: { period: '2027-Q2', picks: next_chosen?.picks },
+      },
+    ],
+  })
+  for (const [name, answer] of ANSWERS)
+    expect(answer(wallet, '2027-07-01'), name).toEqual(
+      answer(latest, '2027-07-01'),
+    )
+})
+
+test('a link never brings back a set older than picks it leaves out', () => {
+  const picks = { 'five-percent': ['fast-food'] }
+  const next_chosen = { period: '2027-Q1', picks }
+  const cash = {
+    id: ID,
+    chosen: { period: '2027-Q2', picks: { 'five-percent': ['cell-phone'] } },
+    next_chosen,
+  }
+  const linked = (day: string) => {
+    const mine = WalletSchema.parse({ cards: [cash] })
+    const read = decodeMove(catalog, encodeMove(catalog, mine, day))
+    if (!read.ok) throw new Error(read.message)
+    return read.link.wallet.cards[0]
+  }
+  expect(linked('2027-06-30')).toMatchObject(cash)
+  expect(linked('2027-07-01')).not.toHaveProperty('next_chosen')
 })
 
 test('an answer asked in March about a day in April uses April’s picks', () => {

@@ -152,11 +152,18 @@ function cardToken(catalog: Catalog, held: WalletCard, made: string): string {
 }
 
 // Only what the card lists, which is all a reader keeps and what bounds the
-// link's length.
-function nextToken(catalog: Catalog, held: WalletCard): string[] {
+// link's length. An older set goes only with the newer picks, since alone it
+// would stand as the latest.
+function nextToken(catalog: Catalog, held: WalletCard, made: string): string[] {
   const card = catalog.cards.find((c) => c.id === held.id)
   const next = held.next_chosen
   if (!card || !next) return []
+  if (
+    held.chosen &&
+    next.period < held.chosen.period &&
+    Object.keys(currentPicks(card, held, made)).length === 0
+  )
+    return []
   const picks = card.choices.flatMap((choice) =>
     (next.picks[choice.id] ?? [])
       .filter((o) => o in choice.options)
@@ -233,7 +240,7 @@ export function encodeMove(
     past.join(','),
   ]
   while (sections.at(-1) === '') sections.pop()
-  const next = cards.flatMap((h) => nextToken(catalog, h))
+  const next = cards.flatMap((h) => nextToken(catalog, h, made))
   return `m=${[version, ...sections].join('/')}${next.length > 0 ? `&n=${next.join(',')}` : ''}`
 }
 
