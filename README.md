@@ -41,22 +41,20 @@ With the [example wallet](wallet.example.yaml), it prints:
 ```
 Whole Foods Market
 
-Use Blue Cash Preferred: 6% back. High confidence.
+Use Blue Cash Preferred: 6% back. earnrate knows Whole Foods Market, so this is a sure answer.
 
   1. Blue Cash Preferred  6%
-     6% cash back on supermarkets. ...
+     6% cash back on supermarkets. Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets.
   2. Prime Visa           5%
-     5% cash back on Whole Foods Market, with Amazon Prime. ...
+     5% cash back on Whole Foods Market, with your Amazon Prime. Online or in-store in the U.S., but not through Instacart or other third-party sites.
   3. Amex Gold            4%
-     4x Amex Membership Rewards on supermarkets. ...
-     Valued at 1¢ per point: 4% back.
+     4x Amex Membership Rewards on supermarkets, 4% back at 1¢ a point. Superstores, convenience stores, warehouse clubs and meal-kit delivery services are not supermarkets.
   + 6 more cards (--all lists them)
 
-Amex Gold beats Blue Cash Preferred here if Amex Membership Rewards (MR) points are worth more than 1.5¢ (valued here at 1¢).
-
+If Amex Membership Rewards points are worth more than 1.5¢ to you, Amex Gold earns more here. This answer counts them at 1¢.
 Assumes Whole Foods Market counts as a supermarket; for Blue Cash Preferred and Amex Gold, American Express names it as one.
-Point values: Amex Membership Rewards (MR) at 1¢, SoFi Member Rewards at 1¢ and Chase Ultimate Rewards (UR) at 1¢.
-Usually codes as MCC 5411.
+Points count at 1¢ for SoFi Member Rewards (your saved value), Amex Membership Rewards and Chase Ultimate Rewards.
+Category code: usually 5411.
 ```
 
 Options: `--online` or `--in-store`, `--paying card|apple-pay|google-pay|paypal`, `--valuation flat|points-heavy`, `--cards`, `--member`, `--category`, `--all`, `--json`, `--date`, `--country`. Run `earnrate --help` for details. To keep the wallet somewhere else, set `EARNRATE_WALLET` to its path.
@@ -65,7 +63,7 @@ Options: `--online` or `--in-store`, `--paying card|apple-pay|google-pay|paypal`
 
 `earnrate todo` lists what your saved cards need this quarter, soonest first: bonuses to activate (with Chase's deadline), categories to pick, caps running low, welcome bonuses to finish, spend bonuses you're close to, statement credits to enroll in or use, first-year rates ending, and a renewal check for each fee card in the month before its anniversary. After those, for 60 days, it lists any change an issuer made to one of your cards' terms (the old and new terms, with the issuer's page; a new welcome offer only while you're tracking a bonus from the old one), and one line per card for corrections earnrate made to its own data about it. `--ics earnrate.ics` also writes the dates as a calendar file with reminders. My wallet on earnrate.dev shows the same list as "To do now", with an "Add the dates to your calendar" button.
 
-The renewal check weighs your wallet with the card against your wallet without it, where your other cards pick up its spending: "Amex Gold renews around Nov 20 ($325 fee). At typical spending, it earns about $30 a year more than your other cards would, plus $184 in credits you use: about $111 a year short of the fee." A card that's well ahead gets one short line. It uses your spending from earnrate.dev's Best setups tab there and typical amounts elsewhere, and needs the card's anniversary (`earnrate update amex-gold --anniversary 11-20`) or its opening date. It gives the math, not a downgrade recommendation: issuers don't publish downgrade paths or retention offers.
+The renewal check weighs your wallet with the card against your wallet without it, where your other cards pick up its spending: "Amex Gold renews around Nov 20, 2026 ($325 fee). At typical spending, it earns about $32 a year more than your other cards would, plus $184 in credits you use: about $109 a year short of the fee." A card that's well ahead gets one short line. It uses your spending from earnrate.dev's Best setups tab there and typical amounts elsewhere, and needs the card's anniversary (`earnrate update amex-gold --anniversary 11-20`) or its opening date. It gives the math, not a downgrade recommendation: issuers don't publish downgrade paths or retention offers.
 
 `earnrate missed` lists the stores earnrate didn't recognize when you asked here, most asked about first. They're kept only on your computer; [open an issue](https://github.com/cwasley/earnrate/issues) to suggest one for the data.
 
@@ -114,7 +112,7 @@ Or tell your AI assistant ("I opened my Sapphire Preferred on October 1"), or ch
 
 ```yaml
 - id: chase-sapphire-preferred
-  bonus: { opened: 2026-10-01, spend: 5000, by: 2026-12-31, points: 75000 }
+  bonus: { opened: 2026-10-01, spent: 400 }
 ```
 
 While the bonus is open and you're behind an even pace to the deadline, that card wins wherever it's accepted, and the answer says how much is left, the weekly pace to finish on time, what the bonus is worth at your point values, and what using it costs compared with your best earner. On pace, it's the pick only where it earns as much as your best card, and it's mentioned where it comes within a point; otherwise your best card wins. Spend counts up as you record purchases from an AI assistant or import a statement with `--apply`; refunds count down. Once it's met or the deadline passes, the card goes back to the normal ranking. With two open bonuses, one behind pace comes first, then the one needing more spend per day.
@@ -174,7 +172,7 @@ A credit you don't use can be marked so: `earnrate update amex-gold --skipped-cr
 
 Some credits pay only on a purchase of a certain size (Citi Strata Premier's $100 off a Citi Travel hotel stay of $500 or more), and some end on a date the issuer sets (Sapphire Reserve's Lyft credit, through Sep 30, 2027). Card listings say so; a purchase too small earns no credit, and after the end date the credit counts nowhere. Rules work the same way: Amex Business Platinum's 2x on a purchase of $5,000 or more applies only when the amount is given, and an answer without one says what it would earn.
 
-Annual-fee math counts the credits you use on cards you hold, a full period's worth each period: simulating spending with your own cards says "Amex Gold's fee counts $204 a year of credits you use: Dunkin' and Uber." For a card you don't hold, the ranking leaves its credits out, since they're worth it only if you'd spend at those places anyway, and shows what it would net if you used them all beside it: in `simulate`, `offers`, the annual-fee math on each card's page and the site's Best setups tab. The cheat sheet picks by rate alone and leaves credits out.
+Annual-fee math counts the credits you use on cards you hold, a full period's worth each period: simulating spending with your own cards says "Amex Gold's credits you use (Dunkin' and Uber) count against its fee: $204 a year." For a card you don't hold, the ranking leaves its credits out, since they're worth it only if you'd spend at those places anyway, and shows what it would net if you used them all beside it: in `simulate`, `offers`, the annual-fee math on each card's page and the site's Best setups tab. The cheat sheet picks by rate alone and leaves credits out.
 
 "Is the annual fee worth it?" has the same answer in `earnrate cards` and the card search in Claude or ChatGPT as on the card's page: what covers the card's fee (its credits, its points, what it earns beyond a no-fee 2% card on typical spending, and a checked bag at the airline's own price), the result ("$136 ahead", "$134 short" or about even), for a points card that comes up short the point value that would cover the fee, and up to three perks it names but doesn't count. A search that finds 3 cards or fewer gives it with each card's rates; search for the card by name.
 
@@ -325,7 +323,7 @@ store name
 ```
 
 - **Card terms are data, not code.** Each card is a YAML file of rules (category, rate, cap, channel, dates, activation, required membership), validated with Zod. Every rule carries a short quote from the issuer's own page, and a test fails if one is missing. The engine has no card-specific branches.
-- **Stores resolve to a category plus the assumption behind it.** "Whole Foods counts as a supermarket (MCC 5411)" is stated in the answer, and venues that can code more than one way (a restaurant inside a stadium or hotel) come back at medium confidence with the alternative spelled out. Unknown stores fall back to base rates, or to an opt-in, cached and labeled Claude guess.
+- **Stores resolve to a category plus the assumption behind it.** "Assumes Whole Foods Market counts as a supermarket" is stated in the answer, and venues that can code more than one way (a restaurant inside a stadium or hotel) come back at medium confidence with the alternative spelled out. Unknown stores fall back to base rates, or to an opt-in, cached and labeled Claude guess.
 - **The engine is pure and deterministic.** Given a purchase, a date and a set of cards (yours, or every card), it checks every rule against network acceptance, the date window, caps already used (split when a purchase straddles one), quarterly picks and activations, then values points at your cents-per-point, including pooling (Freedom Unlimited points are worth Sapphire points when you hold both). Ties, the valuation at which the runner-up would win, stale data, and a rotating card whose new quarter isn't in the data yet all show up in the answer.
 - **Wallet edits keep your file intact.** Adding or changing a card, or recording a purchase, splices in only the lines that changed and checks the result before saving, so comments and formatting in your YAML survive.
 - **Issuer pages are watched.** A weekly GitHub Action opens each issuer page in a headless browser, checks every quote is still there, and opens an issue when terms move. It stores only hashes of issuer text. An hourly check confirms earnrate.dev and the hosted server are up, and a daily one checks them end to end (a browser load of the site, sign in, ask, save a card, delete the wallet, and the server's error counts), opening an issue if anything fails.
