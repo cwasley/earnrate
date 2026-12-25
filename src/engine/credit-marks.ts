@@ -7,8 +7,14 @@ import type { WalletCard } from '../schema/wallet.ts'
 
 export type Marks = { used: string[]; skipped: string[] }
 
+// What of a card says which of its credits are in use.
+export type MarkedCard = {
+  credits: Pick<Card['credits'][number], 'id' | 'enroll'>[]
+  free_nights: Pick<Card['free_nights'][number], 'id'>[]
+}
+
 // What the holder has said, by the rules the fee math uses.
-export function heldMarks(card: Card, held: WalletCard): Marks {
+export function heldMarks(card: MarkedCard, held: WalletCard): Marks {
   return {
     used: [
       ...card.credits.filter((c) => creditInUse(c, held)).map((c) => c.id),
@@ -20,6 +26,19 @@ export function heldMarks(card: Card, held: WalletCard): Marks {
     ],
   }
 }
+
+// What the holder says each of the card's free nights is worth, in dollars a
+// year; empty for none.
+export const heldNights = (
+  card: MarkedCard,
+  held: WalletCard,
+): Record<string, number> =>
+  Object.fromEntries(
+    card.free_nights.flatMap(({ id }) => {
+      const dollars = held.night_values?.[id]
+      return dollars === undefined ? [] : [[id, dollars]]
+    }),
+  )
 
 // One tap, or All / None, on a card's tiles: credits now used, now not
 // used, and back to unanswered. Credits it doesn't name keep their marks.

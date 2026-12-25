@@ -72,8 +72,15 @@ import { countedForKinds } from './travel-sites.ts'
 
 export type ReportInput = {
   // `used` and `skipped`: the card's credit and free night ids the wallet
-  // marks as used, or as not used.
-  cards: { id: string; picks: Picks; used?: string[]; skipped?: string[] }[]
+  // marks as used, or as not used. `nights`: what its owner says each free
+  // night is worth, in dollars; never in a link, so a shared report has none.
+  cards: {
+    id: string
+    picks: Picks
+    used?: string[]
+    skipped?: string[]
+    nights?: Record<string, number>
+  }[]
   memberships: string[]
   valuations: Record<string, number> // cents a point, by currency
 }
@@ -245,6 +252,9 @@ export function reportWallet(
           : {}),
         ...((marks.get(id)?.skipped ?? []).length > 0
           ? { skipped_credits: marks.get(id)?.skipped ?? [] }
+          : {}),
+        ...(Object.keys(marks.get(id)?.nights ?? {}).length > 0
+          ? { night_values: marks.get(id)?.nights ?? {} }
           : {}),
         ...(Object.keys(picked(id)).length > 0
           ? { chosen: { period: '', picks: picked(id) } }
