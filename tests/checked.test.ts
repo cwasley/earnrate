@@ -266,6 +266,8 @@ describe('the checked date', () => {
           'td-bank-target-circle-card',
           'verizon-visa-card',
           'chase-prime-visa',
+          'discover-it-cash-back',
+          'bilt-palladium',
           'amex-gold',
           'chase-sapphire-preferred',
         ].map((id) => [id, seen(id)]),
@@ -278,6 +280,8 @@ describe('the checked date', () => {
         "offer seen on the card's page Dec 10, 2026",
       'verizon-visa-card': "offer seen on the card's page Dec 10, 2026",
       'chase-prime-visa': "offer seen on Chase's page Dec 10, 2026",
+      'discover-it-cash-back': "offer seen on Discover's page Dec 10, 2026",
+      'bilt-palladium': "offer seen on Bilt's page Dec 10, 2026",
       'amex-gold': "offer seen on American Express' page Dec 10, 2026",
       'chase-sapphire-preferred': "offer seen on Chase's page Dec 10, 2026",
     })
