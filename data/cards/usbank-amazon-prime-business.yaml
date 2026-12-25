@@ -72,7 +72,16 @@ rules:
     # "Outside of Amazon": Amazon purchases never earn the 2%, even past
     # their own cap.
     exclude:
-      { merchants: [amazon, amazon-business, aws, whole-foods, amazon-fresh] }
+      {
+        merchants: [amazon, amazon-business, aws, whole-foods, amazon-fresh],
+        categories:
+          [
+            entertainment.zoos,
+            entertainment.aquariums,
+            entertainment.bowling,
+            entertainment.record_store,
+          ],
+      }
     rate: 2
     cap: top-three
     note: U.S. Bank applies 2% automatically to the 3 eligible categories with the most combined spending on the account each billing cycle, by category code, on the first $150,000 a calendar year; after the cap is reached, 1% from the next billing cycle. Entertainment includes most cinemas, theme parks, concert venues, professional sports venues and ticket sellers. U.S. Bank says the categories may change without notice.

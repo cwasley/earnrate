@@ -640,6 +640,9 @@ export const categoryAsMany = (catalog: Catalog, id: string) =>
 export function categoryReadsOn(catalog: Catalog, id: string): boolean {
   const category = catalog.categories.find((c) => c.id === id)
   if (category?.preposition === 'on') return true
+  // Places, though live entertainment itself is bought "on" (data can't say
+  // "at": a new category field makes installed iPhone apps refuse releases).
+  if (id.startsWith('entertainment.')) return false
   const dot = id.lastIndexOf('.')
   return dot !== -1 && categoryReadsOn(catalog, id.slice(0, dot))
 }
@@ -1182,6 +1185,10 @@ export function confidenceText(
     ? 'This is a sure answer.'
     : `earnrate knows ${name}, so this is a sure answer.`
 }
+
+// A card whose terms don't say whether a kind of place ("zoos") counts.
+export const unclearTermsText = (card: string, places: string, pct: number) =>
+  `${possessive(card)} terms don't say whether ${places} count. If they do, it ${earnsWords(pct)} here.`
 
 // The question under that notice, with kinds of places to pick from.
 export const placeKindAsk = (name: string) => `What kind of place is “${name}”?`

@@ -387,6 +387,24 @@
   name: Tourist attractions
   aliases: [tourist attraction, tourist attractions, attraction, attractions]
   mccs: [7991]
+# Some banks' entertainment rates name these four and others leave them out or
+# don't say, so a card whose terms don't name one excludes it.
+# No code for zoos: banks that list aquariums (7998) don't all list zoos.
+- id: entertainment.zoos
+  name: Zoos
+  aliases: [zoo, zoo tickets, zoo admission]
+- id: entertainment.aquariums
+  name: Aquariums
+  aliases: [aquarium, aquarium tickets, aquarium admission]
+  mccs: [7998]
+- id: entertainment.bowling
+  name: Bowling alleys
+  aliases: [bowling, bowling alley, bowling center, bowling lanes]
+  mccs: [7933]
+- id: entertainment.record_store
+  name: Record stores
+  aliases: [record store, record shop, vinyl store, vinyl records]
+  mccs: [5735]
 - id: fitness
   name: Gyms and fitness
   aliases: [gym, gyms, fitness]

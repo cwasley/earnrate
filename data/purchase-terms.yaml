@@ -1786,3 +1786,60 @@ milestones_without_gift_cards:
     evidence:
       - url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0#offer-terms
         quote: 'purchases of gift cards, person-to-person payments, or other cash equivalents'
+# Kinds of place a card's bonus might cover, where its terms list others and
+# don't say. `as` is the kind the bonus does cover. A card whose list is closed
+# (USAA's three Eagle cards) or names the place as left out isn't here.
+unclear:
+  - card: citi-custom-cash
+    categories: [entertainment.zoos, entertainment.aquariums]
+    as: entertainment
+    evidence:
+      - url: https://www.thankyou.com/ccterms
+        quote: 'concerts, live sporting events, live theatrical productions, amusement parks, and orchestras'
+      - url: https://www.thankyou.com/ccterms
+        quote: 'bowling alleys, movie theaters, tourist attractions, museums and art galleries'
+  - card: citi-strata
+    categories: [entertainment.zoos, entertainment.aquariums]
+    as: entertainment
+    evidence:
+      - url: https://online.citi.com/US/nga/cards/displayterms?app=UNSOL&HKOP=694a2bccaa4fab7c7710d9d9f1f36fbac5552a971559393761b722e87102c50f
+        quote: 'including concerts, live sporting events, live theatrical productions, amusement parks, and orchestras'
+      - url: https://online.citi.com/US/nga/cards/displayterms?app=UNSOL&HKOP=694a2bccaa4fab7c7710d9d9f1f36fbac5552a971559393761b722e87102c50f
+        quote: 'bowling alleys, movie theaters, tourist attractions, museums, and art galleries'
+  # Its list has tourist attractions and aquariums, not zoos.
+  - card: venmo-credit-card
+    categories: [entertainment.zoos]
+    as: entertainment
+    evidence:
+      - url: https://venmo.com/about/creditcard/rewards
+        quote: 'Amusement Parks / Circus Aquariums / Seaquariums Recreation Services Caterers'
+  - card: bank-of-america-customized-cash-rewards
+    categories: [entertainment.zoos]
+    as: entertainment.attractions
+    evidence:
+      - url: https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/cash-back-category-choices/
+        quote: 'airlines, cruises, hotels and resorts, amusement parks, aquariums, tourist attractions, travel agencies'
+  - card: usbank-amazon-business
+    categories:
+      [
+        entertainment.zoos,
+        entertainment.aquariums,
+        entertainment.bowling,
+        entertainment.record_store,
+      ]
+    as: entertainment
+    evidence:
+      - url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+        quote: 'most cinemas, theme parks, concert venues'
+  - card: usbank-amazon-prime-business
+    categories:
+      [
+        entertainment.zoos,
+        entertainment.aquariums,
+        entertainment.bowling,
+        entertainment.record_store,
+      ]
+    as: entertainment
+    evidence:
+      - url: https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html
+        quote: 'most cinemas, theme parks, concert venues'

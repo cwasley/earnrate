@@ -89,7 +89,19 @@ rules:
     match: { choice: top-category }
     # Gas at warehouse clubs and discount stores doesn't count as gas, nor
     # tourist attractions as live entertainment.
-    exclude: { categories: [dining, gas.superstore, entertainment.attractions] }
+    exclude:
+      {
+        categories:
+          [
+            dining,
+            gas.superstore,
+            entertainment.attractions,
+            entertainment.zoos,
+            entertainment.aquariums,
+            entertainment.bowling,
+            entertainment.record_store,
+          ],
+      }
     rate: 5
     cap: top-category
     note: Citi applies 5% automatically to your highest-spend eligible category each billing cycle (its decision is final), on the first $500 spent, then 1%. Grocery includes supermarkets, meat/seafood and dairy stores, bakeries and convenience stores, but not superstores, warehouse clubs or candy stores; online grocery and grocery delivery count only if the store codes as a supermarket. Select travel is airlines, hotels, cruise lines and travel agencies, not timeshares or campgrounds. Select transit includes car rentals, rail, subways, taxis and car services, tolls, parking, buses and EV charging, not bike or scooter rentals. Streaming bundled with another product or billed by a third party doesn't count. Live entertainment excludes movie theaters, museums and tourist attractions.
