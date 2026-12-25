@@ -16,6 +16,9 @@ export const CARD_NUMBER_LABEL =
 export const CARD_NUMBER_REDEMPTION =
   'The redemption note looks like it has a card number in it. earnrate never stores card numbers.'
 
+export const CARD_NUMBER_PICK =
+  'A category pick looks like it has a card number in it. earnrate never stores card numbers.'
+
 // For wallets saved before the schema refused card numbers: drop the field
 // instead of failing to load, since a wallet that can't load can't be fixed.
 export function withoutCardNumbers(raw: unknown): unknown {

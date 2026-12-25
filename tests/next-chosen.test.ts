@@ -33,10 +33,13 @@ import {
   addMoved,
   decodeMove,
   encodeMove,
+  MOVE_MAX_CARDS,
+  MOVE_MAX_LENGTH,
   replaceWithMoved,
 } from '../src/engine/move-link.ts'
 import { parseWalletYaml, walletYaml } from '../src/format/wallet-yaml.ts'
 import { walletApi } from '../src/mcp/wallet-api.ts'
+import { CARD_NUMBER_PICK } from '../src/schema/card-number.ts'
 import {
   WalletCardSchema,
   WalletSchema,
@@ -61,8 +64,13 @@ const NEXT = {
     'five-percent': ['gyms-fitness', 'cell-phone'],
     'two-percent': ['restaurants'],
   },
-  starts: '2027-01-05',
+  starts: { 'two-percent': '2027-01-05' },
 }
+// Fails the check digit, so this file holds no real card number.
+const CARD_NUMBER = '4111-1111-1111-1112'
+const ids = (count: number) =>
+  Array.from({ length: count }, (_, i) => `a${String(i)}`.padEnd(64, 'a'))
+const FULL = Object.fromEntries(ids(8).map((id) => [id, ids(24)]))
 const BONUS = {
   opened: '2026-09-02',
   spent: 100,
@@ -121,7 +129,7 @@ cards:
       picks:
         five-percent: [gyms-fitness, cell-phone]
         two-percent: [restaurants]
-      starts: 2027-01-05
+      starts: { two-percent: 2027-01-05 }
 `
 const STATEMENT = `Date,Description,Amount,Extended Details,Appears On Your Statement As,Address,City/State,Zip Code,Country,Reference,Category
 10/01/2026,WHOLEFDS SMO 10,100.00,,WHOLEFDS SMO 10,,,,UNITED STATES,'1',Merchandise & Supplies-Groceries
@@ -421,10 +429,144 @@ describe("next quarter's picks", () => {
     ['no picks', { ...NEXT, picks: {} }, false],
     ['an empty pick', { ...NEXT, picks: { 'five-percent': [] } }, false],
     ['a pick that is no id', { ...NEXT, picks: { x: ['Gyms!'] } }, false],
-    ['a bad date', { ...NEXT, starts: '2027-02-30' }, false],
+    [
+      'a start day for each choice',
+      {
+        ...NEXT,
+        starts: { 'five-percent': '2027-01-04', 'two-percent': '2027-01-05' },
+      },
+      true,
+    ],
+    ['a bad date', { ...NEXT, starts: { 'two-percent': '2027-02-30' } }, false],
+    ['one date for every choice', { ...NEXT, starts: '2027-01-05' }, false],
+    ['no start days', { ...NEXT, starts: {} }, false],
+    [
+      'a start day for a choice with no pick',
+      { ...NEXT, starts: { 'three-percent': '2027-01-05' } },
+      false,
+    ],
+    [
+      'an option the card doesn’t list',
+      {
+        ...NEXT,
+        picks: { 'five-percent': ['not-listed-yet'] },
+        starts: undefined,
+      },
+      true,
+    ],
+    ['as much as fits', { period: '2027-Q1', picks: FULL }, true],
+    ['too many options', { period: '2027-Q1', picks: { x: ids(25) } }, false],
+    [
+      'too many choices',
+      {
+        period: '2027-Q1',
+        picks: Object.fromEntries(ids(9).map((id) => [id, ['a']])),
+      },
+      false,
+    ],
+    [
+      'an option id too long',
+      { period: '2027-Q1', picks: { x: ['a'.repeat(65)] } },
+      false,
+    ],
+    [
+      'a choice id too long',
+      { period: '2027-Q1', picks: { ['a'.repeat(65)]: ['a'] } },
+      false,
+    ],
     ['a field it has no place for', { ...NEXT, until: '2027-03-31' }, false],
   ])('%s: read or refused', (_name, next_chosen, ok) => {
     expect(WalletCardSchema.safeParse({ id: ID, next_chosen }).success).toBe(ok)
+  })
+
+  test.each([
+    ['an option', { 'five-percent': [CARD_NUMBER] }],
+    ['a choice', { [CARD_NUMBER]: ['gyms-fitness'] }],
+  ])(
+    'a card number as %s is refused everywhere, and says so',
+    async (_name, picks) => {
+      const next_chosen = { period: '2027-Q1', picks }
+      const yaml = JSON.stringify({ cards: [{ id: ID, next_chosen }] })
+      expect(parseWalletYaml(yaml, catalog)).toBe(CARD_NUMBER_PICK)
+
+      const file = await walletFile()
+      await writeFile(file, yaml)
+      await expect(loadWallet(file)).rejects.toThrow("isn't valid")
+
+      const store = await vaultStore()
+      const imported = await (
+        await serve({ savedWallets: 'account', store })
+      ).callTool({ name: 'import_wallet', arguments: { yaml } })
+      expect(imported.isError).toBe(true)
+      expect(text(imported)).toContain(CARD_NUMBER_PICK)
+      const api = walletApi({ catalog, store, today: () => TODAY })
+      const added = await api.change({
+        tool: 'add_card',
+        input: { id: ID, nextChosen: next_chosen },
+      })
+      expect(added.status).toBe(400)
+      expect(added.body.error).toContain(CARD_NUMBER_PICK)
+      expect((await store.load())?.cards ?? []).toEqual([])
+    },
+  )
+
+  test('every link a wallet makes can be read, with every card’s picks at the limit', () => {
+    const choosers = catalog.cards.filter((c) => c.choices.length > 0)
+    const others = catalog.cards.filter((c) => c.choices.length === 0)
+    const cards = [...choosers, ...others]
+      .slice(0, MOVE_MAX_CARDS)
+      .map((card) => {
+        const listed = card.choices.map((c) => [
+          c.id,
+          Array.from(
+            { length: 24 },
+            (_, i) => Object.keys(c.options)[i % Object.keys(c.options).length],
+          ),
+        ])
+        const picks = Object.fromEntries([
+          ...listed,
+          ...Object.entries(FULL).slice(listed.length),
+        ]) as Record<string, string[]>
+        return {
+          id: card.id,
+          opened: '2026-01-02',
+          anniversary: '01-02',
+          enrolled: card.credits.map((c) => c.id),
+          next_chosen: {
+            period: '2027-Q1',
+            picks,
+            starts: Object.fromEntries(
+              Object.keys(picks).map((id) => [id, '2027-01-05']),
+            ),
+          },
+        }
+      })
+    const full = WalletSchema.parse({ version: 1, cards })
+    const link = encodeMove(catalog, full, TODAY)
+    expect(link.length).toBeLessThan(MOVE_MAX_LENGTH)
+    const read = moved(full)
+    for (const card of choosers) {
+      const ids = card.choices.map((c) => c.id)
+      const of = (w: Wallet) => w.cards.find((c) => c.id === card.id)
+      const next = of(read)?.next_chosen
+      expect(Object.keys(next?.picks ?? {}), card.id).toEqual(ids)
+      for (const id of ids) {
+        expect(next?.picks[id]).toEqual(of(full)?.next_chosen?.picks[id])
+        expect(next?.starts?.[id]).toBe('2027-01-05')
+      }
+    }
+  })
+
+  test('a link past the limits is refused', () => {
+    const [m = '', n = ''] = encodeMove(catalog, HELD, TODAY).split('&')
+    const pick = n.split('.').find((s) => s.startsWith('p')) ?? ''
+    const many = (count: number) =>
+      decodeMove(
+        catalog,
+        `${m}&${n.replace('.s', `${`.${pick}`.repeat(count)}.s`)}`,
+      ).ok
+    expect(many(22)).toBe(true)
+    expect(many(23)).toBe(false)
   })
 
   test('a link part that is damaged refuses the link; what it does not know is left out', () => {
@@ -438,7 +580,12 @@ describe("next quarter's picks", () => {
       `${code}.q2027-Q1`,
       `${code}.pabcd`,
       `${code}.q2027-Q5.pabcd`,
-      `${code}.q2027-Q1.s20270230.pabcd`,
+      `${code}.q2027-Q1.pabcd.s20270105`,
+      `${code}.q2027-Q1.pabcd.sabcd`,
+      `${code}.q2027-Q1.pabcd.sabcd~20270230`,
+      `${code}.q2027-Q1.pabcd.sabcd~20270105~1`,
+      `${code}.q2027-Q1.pabcd.sabcd~20270105.sabcd~20270106`,
+      `${code}.q2027-Q1.sabcd~20270105`,
       `${code}.q2027-Q1.q2027-Q1.pabcd`,
       `${code}.q2027-Q1.p<b>`,
       `${code}.q2027-Q1.zabcd`,
@@ -446,10 +593,18 @@ describe("next quarter's picks", () => {
       '%E0%A4%A',
     ])
       expect(read(bad).ok, bad).toBe(false)
-    for (const unknown of [`${code}.q2027-Q1.p0000`, '0000.q2027-Q1.p0000']) {
+    for (const unknown of [
+      `${code}.q2027-Q1.p0000`,
+      `${code}.q2027-Q1.p0000.s0000~20270105`,
+      '0000.q2027-Q1.p0000',
+    ]) {
       const d = read(unknown)
       expect(d.ok && held(d.link.wallet).next_chosen).toBeUndefined()
       expect(d.ok && held(d.link.wallet).chosen).toEqual(held(HELD).chosen)
     }
+    const known = n.slice(2).replace(/\.s.*$/, '')
+    const { starts: _, ...whole } = NEXT
+    const d = read(`${known}.s0000~20270105`)
+    expect(d.ok && held(d.link.wallet).next_chosen).toEqual(whole)
   })
 })

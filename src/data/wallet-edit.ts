@@ -143,11 +143,15 @@ function fieldLines(field: keyof CardFields, f: CardFields, indent: string) {
     case 'next_chosen': {
       const set = f[field]
       if (!set) return ''
-      const starts = field === 'next_chosen' ? f.next_chosen?.starts : undefined
+      const starts = Object.entries(
+        (field === 'next_chosen' && f.next_chosen?.starts) || {},
+      )
+        .map(([choice, day]) => `${indent}    ${choice}: ${scalar(day)}\n`)
+        .join('')
       const picks = Object.entries(set.picks)
         .map(([choice, ids]) => `${indent}    ${choice}: ${flowList(ids)}\n`)
         .join('')
-      return `${indent}${field}:\n${indent}  period: ${scalar(set.period)}\n${starts === undefined ? '' : `${indent}  starts: ${scalar(starts)}\n`}${indent}  picks:\n${picks}`
+      return `${indent}${field}:\n${indent}  period: ${scalar(set.period)}\n${indent}  picks:\n${picks}${starts === '' ? '' : `${indent}  starts:\n${starts}`}`
     }
   }
 }

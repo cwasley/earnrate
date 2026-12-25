@@ -3,6 +3,7 @@ import { walletProblems } from '../data/integrity.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import {
   CARD_NUMBER_LABEL,
+  CARD_NUMBER_PICK,
   CARD_NUMBER_REDEMPTION,
 } from '../schema/card-number.ts'
 import {
@@ -14,6 +15,12 @@ import {
   type Wallet,
   type WalletCard,
 } from '../schema/wallet.ts'
+
+const CARD_NUMBER_MESSAGES = [
+  CARD_NUMBER_LABEL,
+  CARD_NUMBER_REDEMPTION,
+  CARD_NUMBER_PICK,
+]
 
 // A wallet as the YAML file the CLI reads, for moving it between the
 // website, the remote server and the command line. Node-free.
@@ -89,7 +96,7 @@ export function parseWalletYaml(
     return (
       result.error.issues
         .map((i) => i.message)
-        .find((m) => m === CARD_NUMBER_LABEL || m === CARD_NUMBER_REDEMPTION) ??
+        .find((m) => CARD_NUMBER_MESSAGES.includes(m)) ??
       "That isn't an earnrate wallet."
     )
   if (hasFixedWelcomeCredit(result.data)) return FIXED_WELCOME_UNSUPPORTED

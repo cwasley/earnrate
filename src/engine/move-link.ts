@@ -16,12 +16,19 @@
 // picks are filed under the period they were made in. The site writes the
 // link and the app reads it, both with this code.
 // Picks for a later period go in a part of their own, which readers from
-// before it skip: `&n=<cards>`, each a card's code with .q<period>, maybe
-// .s<yyyymmdd> (the day they start) and .p<option> for each pick.
-import { WalletSchema, type Wallet, type WalletCard } from '../schema/wallet.ts'
+// before it skip: `&n=<cards>`, each a card's code with .q<period>, then
+// .p<option> for each pick and .s<choice>~<yyyymmdd> for the day a choice's
+// picks start.
+import {
+  WalletCardSchema,
+  WalletSchema,
+  type Wallet,
+  type WalletCard,
+} from '../schema/wallet.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import {
   activationByCode,
+  choiceByCode,
   codeTables,
   creditByCode,
   creditIds,
@@ -144,18 +151,27 @@ function cardToken(catalog: Catalog, held: WalletCard, made: string): string {
   return parts.join('.')
 }
 
-function nextToken(held: WalletCard): string[] {
+// Only what the card lists, which is all a reader keeps and what bounds the
+// link's length.
+function nextToken(catalog: Catalog, held: WalletCard): string[] {
+  const card = catalog.cards.find((c) => c.id === held.id)
   const next = held.next_chosen
-  if (!next) return []
-  const picks = Object.entries(next.picks).flatMap(([choice, options]) =>
-    options.map((o) => `p${shortCode('option', optionKey(choice, o))}`),
+  if (!card || !next) return []
+  const picks = card.choices.flatMap((choice) =>
+    (next.picks[choice.id] ?? [])
+      .filter((o) => o in choice.options)
+      .map((o) => `p${shortCode('option', optionKey(choice.id, o))}`),
   )
+  if (picks.length === 0) return []
   return [
     [
       shortCode('card', held.id),
       `q${next.period}`,
-      ...(next.starts ? [`s${compactDay(next.starts)}`] : []),
       ...picks,
+      ...card.choices.flatMap(({ id }) => {
+        const day = next.starts?.[id]
+        return day ? [`s${shortCode('choice', id)}~${compactDay(day)}`] : []
+      }),
     ].join('.'),
   ]
 }
@@ -217,7 +233,7 @@ export function encodeMove(
     past.join(','),
   ]
   while (sections.at(-1) === '') sections.pop()
-  const next = cards.flatMap(nextToken)
+  const next = cards.flatMap((h) => nextToken(catalog, h))
   return `m=${[version, ...sections].join('/')}${next.length > 0 ? `&n=${next.join(',')}` : ''}`
 }
 
@@ -261,18 +277,24 @@ function addNext(catalog: Catalog, wallet: Wallet, text: string): void {
   const seen = new Set<string>()
   for (const token of text.split(',')) {
     const [cardCode = '', period = '', ...rest] = token.split('.')
-    const starts = rest[0]?.startsWith('s') ? rest.shift() : undefined
+    const at = rest.findIndex((s) => s.startsWith('s'))
+    const days = (at === -1 ? [] : rest.splice(at)).map((s) => s.split('~'))
     if (
       !CODE.test(cardCode) ||
       seen.has(cardCode) ||
       !period.startsWith('q') ||
       !PERIOD.test(period.slice(1)) ||
       rest.length === 0 ||
-      !rest.every((s) => s.startsWith('p') && CODE.test(s.slice(1)))
+      !rest.every((s) => s.startsWith('p') && CODE.test(s.slice(1))) ||
+      !days.every(
+        ([c = '', , ...more]) =>
+          c.startsWith('s') && CODE.test(c.slice(1)) && more.length === 0,
+      ) ||
+      new Set(days.map(([c]) => c)).size !== days.length
     )
       throw new Refused(MOVE_DAMAGED)
     seen.add(cardCode)
-    const from = starts === undefined ? {} : { starts: dayOf(starts.slice(1)) }
+    const from = days.map(([c = '', day = '']) => [c.slice(1), dayOf(day)])
     const id = codes.get(cardCode)
     const card = catalog.cards.find((c) => c.id === id)
     const held = wallet.cards.find((c) => c.id === id)
@@ -282,8 +304,20 @@ function addNext(catalog: Catalog, wallet: Wallet, text: string): void {
       const found = optionByCode(card, segment.slice(1))
       if (found) (picks[found.choice.id] ??= []).push(found.option)
     }
-    if (Object.keys(picks).length > 0)
-      held.next_chosen = { period: period.slice(1), picks, ...from }
+    if (Object.keys(picks).length === 0) continue
+    const starts = Object.fromEntries(
+      from.flatMap(([c = '', day]) => {
+        const choice = choiceByCode(card, c)
+        return choice !== null && choice in picks ? [[choice, day]] : []
+      }),
+    ) as Record<string, string>
+    const parsed = WalletCardSchema.shape.next_chosen.safeParse({
+      period: period.slice(1),
+      picks,
+      ...(Object.keys(starts).length > 0 ? { starts } : {}),
+    })
+    if (!parsed.success) throw new Refused(MOVE_DAMAGED)
+    held.next_chosen = parsed.data
   }
 }
 
