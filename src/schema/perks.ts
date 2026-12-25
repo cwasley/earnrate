@@ -289,6 +289,12 @@ export const UsOnlyCreditSchema = z.strictObject({
 // gets it. Each quote says so in the issuer's words.
 export const OnlineOnlyCreditSchema = UsOnlyCreditSchema
 
+// A card's matched credit paid back later whose issuer says the part of a
+// purchase it covers earns nothing: the card is charged all of it but earns
+// only on the rest. Each quote says so in the issuer's words. One taken off
+// at checkout goes in `checkout`, which already means this.
+export const UnrewardedCreditSchema = UsOnlyCreditSchema
+
 // A card rule whose note says only which places count, or a caveat true of
 // every card (a restaurant inside a hotel codes as the hotel), not
 // something the shopper must do: a pick under it needn't wait for the
@@ -503,6 +509,7 @@ export const PerksFileSchema = z.strictObject({
   brand_only: z.array(BrandOnlySchema).optional(),
   us_only_credits: z.array(UsOnlyCreditSchema).optional(),
   online_only_credits: z.array(OnlineOnlyCreditSchema).optional(),
+  unrewarded_credits: z.array(UnrewardedCreditSchema).optional(),
   plain_rule_notes: z.array(PlainRuleNoteSchema).optional(),
   payment_rule_notes: z.array(PaymentRuleNoteSchema).optional(),
   offer_days: z.array(OfferDaysSchema).optional(),

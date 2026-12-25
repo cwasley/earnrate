@@ -52,8 +52,9 @@ export type MerchantResolution = {
   // that's typed.
   giftCard?: { words: string; of: string; own: boolean; how?: 'app' | 'web' }
   // A payment many banks don't count as a purchase ("venmo", "lottery"): the
-  // kind, in data/purchase-terms.yaml, and its name to start a sentence.
-  cashLike?: { kind: string; what: string; plural?: true }
+  // kind, in data/purchase-terms.yaml, its name to start a sentence, and how
+  // it's paid when the words say so ("paypal to mom").
+  cashLike?: { kind: string; what: string; plural?: true; through?: 'paypal' }
   // The store this one is inside ("starbucks in target"), and the cards whose
   // terms pay that store's rate here.
   inside?: { at: string; cards: string[] }
@@ -73,7 +74,9 @@ export type RankedCard = {
   currency: string // after pooling
   centsPerUnit: number
   effectiveReturnPct: number // net of a foreign transaction fee abroad
-  earned: number | null // dollars, when the amount is known: on `charged`
+  // Dollars, when the amount is known: on `charged`, less what a credit with
+  // `earnsOnRest` pays.
+  earned: number | null
   // What the card is charged when the amount is known: the amount, less a
   // credit taken off at checkout (`credit.checkout`), which earns nothing.
   charged: number | null
@@ -93,6 +96,9 @@ export type RankedCard = {
     // Taken off at checkout, not paid back later: the card earns only on
     // `charged`.
     checkout: boolean
+    // Paid back later, so `charged` includes it, but the part it covers earns
+    // nothing.
+    earnsOnRest?: true
     // A balance any card on this card's network spends (Uber Cash): what
     // each held card adds to it this period. Every such card's row has the
     // same balance, and `left` and `dollars` are all of it.

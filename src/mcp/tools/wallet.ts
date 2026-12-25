@@ -60,6 +60,7 @@ import {
   cardInput,
   ChannelInput,
   CountryInput,
+  countryOf,
   DateInput,
   Merchant,
   PastCardsInput,
@@ -357,7 +358,7 @@ export function walletHandlers(
           `Many cards don't count "${merchant}" as a purchase. Nothing was recorded. If it paid a business, call record_purchase again with that business's category; if the card's statement shows it as a purchase, with category "other".`,
         )
       const { country: where } = placedPurchase(
-        { country: (country ?? 'US').toUpperCase() },
+        { country: countryOf(country) },
         resolved.merchant,
       )
       const result = await store.record(purchase, resolved.merchant, where)

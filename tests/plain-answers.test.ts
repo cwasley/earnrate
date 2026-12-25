@@ -143,6 +143,46 @@ describe('answers in plain words', () => {
       cardDetails(catalog, [id], null, TODAY)?.[0]?.welcomeOffer ?? ''
     expect(offer('amex-gold')).toContain('if you have or have had this Card')
     expect(offer('amex-gold')).not.toContain('American Express says')
+    for (const [id, once, others] of [
+      ['chase-sapphire-preferred', 'previously held this card', ''],
+      ['chase-ink-business-preferred', 'ever had this card', ''],
+      [
+        'chase-ink-business-cash',
+        'ever had this card',
+        'Ink Business Unlimited',
+      ],
+      ['capital-one-rei-co-op-mastercard', 'Existing or previous REI', ''],
+      [
+        'capital-one-spark-cash-plus',
+        'existing or previous account holders',
+        'Capital One Venture X Business',
+      ],
+      [
+        'capital-one-spark-cash',
+        'existing or previous Capital One Business card holders',
+        'Capital One Spark Cash Plus or Capital One Venture X Business',
+      ],
+      ['citi-strata-premier', 'currently have or previously had', ''],
+    ] as const) {
+      const text = offer(id)
+      expect(text, id).toContain(once)
+      expect(text, id).not.toContain('have or have had')
+      if (others === '') expect(text, id).not.toContain('rule you out')
+      else
+        expect(text, id).toContain(`Having had ${others} can rule you out too.`)
+    }
+    // A note firmer or looser than the rule doesn't stand in for it.
+    for (const id of [
+      'barclays-carnival-rewards-mastercard',
+      'barclays-jetblue-plus',
+      'barclays-princess-rewards-visa',
+      'barclays-wyndham-rewards-earner',
+    ])
+      expect(offer(id), id).toContain(
+        'Barclays says the bonus may not be available if you have or have had this card.',
+      )
+    // A rule its note doesn't state is still said.
+    expect(offer('usbank-cash-plus')).toContain('have or have had this card')
     // The rule left out names no card the terms leave out.
     const named = (text: string) => text.toLowerCase().replaceAll('®', '')
     for (const card of catalog.cards.filter(noteStatesRule)) {

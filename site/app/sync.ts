@@ -267,6 +267,7 @@ export function heldToInput(
   if (held.opened) input.opened = held.opened
   if (held.activated.length > 0) input.activated = held.activated
   if (held.enrolled && held.enrolled.length > 0) input.enrolled = held.enrolled
+  if (held.next_chosen) input.nextChosen = held.next_chosen
   const card = catalog.cards.find((c) => c.id === held.id)
   if (held.bonus_received !== undefined)
     input.bonusReceived =
@@ -425,7 +426,7 @@ const differs = (a: unknown, b: unknown) =>
   JSON.stringify(canonical(a)) !== JSON.stringify(canonical(b))
 
 const CARD_PARTS: [string, (keyof WalletCard)[]][] = [
-  ['picks', ['chosen']],
+  ['picks', ['chosen', 'next_chosen']],
   ['activations', ['activated']],
   ['credits', ['enrolled', 'credit_usage', 'skipped_credits', 'night_values']],
   ['bonus progress', ['bonus', 'bonus_received', 'milestone_usage']],

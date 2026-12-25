@@ -35,7 +35,11 @@ export type WalletApiDeps = {
 
 export type ApiAnswer = { status: number; body: Record<string, unknown> }
 
-const RestoreCard = CardChange.extend({
+// Only earnrate.dev gives it, when putting back a card it removed. Claude's
+// add_card doesn't take it.
+const nextChosen = WalletCardSchema.shape.next_chosen
+const AddCard = CardChange.extend({ nextChosen })
+const RestoreCard = AddCard.extend({
   bonus: WalletCardSchema.shape.bonus
     .unwrap()
     .refine((bonus) => !bonus.statement_credit, FIXED_WELCOME_UNSUPPORTED),
@@ -68,6 +72,10 @@ export function walletApi(deps: WalletApiDeps) {
       ),
   }
   const tools = walletHandlers(server, ctx, makeInputs(deps.catalog))
+  const add: Handler<typeof AddCard> = {
+    input: AddCard,
+    run: (args) => tools.add_card.run(args),
+  }
   const RemoveCard = tools.remove_card.input.extend({
     // A cached tab without a snapshot can only remove a plain card.
     expectedBonus: WalletCardSchema.shape.bonus.nullable().default(null),
@@ -94,6 +102,7 @@ export function walletApi(deps: WalletApiDeps) {
   }
   const handlers: Record<WalletChangeName, Handler<z.ZodType>> = {
     ...tools,
+    add_card: add,
     update_card: update,
     remove_card: remove,
     restore_card: restore,

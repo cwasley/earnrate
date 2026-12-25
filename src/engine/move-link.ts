@@ -15,10 +15,20 @@
 // with .o, .c (closed), .g and .m (bonus spend reached), all months. The date is the day the link was made, so
 // picks are filed under the period they were made in. The site writes the
 // link and the app reads it, both with this code.
-import { WalletSchema, type Wallet, type WalletCard } from '../schema/wallet.ts'
+// Picks for a later period go in a part of their own, which readers from
+// before it skip: `&n=<cards>`, each a card's code with .q<period>, then
+// .p<option> for each pick and .s<choice>~<yyyymmdd> for the day a choice's
+// picks start.
+import {
+  WalletCardSchema,
+  WalletSchema,
+  type Wallet,
+  type WalletCard,
+} from '../schema/wallet.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import {
   activationByCode,
+  choiceByCode,
   codeTables,
   creditByCode,
   creditIds,
@@ -81,6 +91,7 @@ const dollarsOf = (s: string) => {
   if (!DOLLARS.test(s)) throw new Refused(MOVE_DAMAGED)
   return Number(s.replace('_', '.'))
 }
+const CODE = /^[0-9a-z]{4}$/
 const PERIOD = /^\d{4}(-Q[1-4]|-H[12]|-(0[1-9]|1[0-2]))?$/
 
 const valueOf = (v: Wallet['valuations'][string]) =>
@@ -140,6 +151,31 @@ function cardToken(catalog: Catalog, held: WalletCard, made: string): string {
   return parts.join('.')
 }
 
+// Only what the card lists, which is all a reader keeps and what bounds the
+// link's length.
+function nextToken(catalog: Catalog, held: WalletCard): string[] {
+  const card = catalog.cards.find((c) => c.id === held.id)
+  const next = held.next_chosen
+  if (!card || !next) return []
+  const picks = card.choices.flatMap((choice) =>
+    (next.picks[choice.id] ?? [])
+      .filter((o) => o in choice.options)
+      .map((o) => `p${shortCode('option', optionKey(choice.id, o))}`),
+  )
+  if (picks.length === 0) return []
+  return [
+    [
+      shortCode('card', held.id),
+      `q${next.period}`,
+      ...picks,
+      ...card.choices.flatMap(({ id }) => {
+        const day = next.starts?.[id]
+        return day ? [`s${shortCode('choice', id)}~${compactDay(day)}`] : []
+      }),
+    ].join('.'),
+  ]
+}
+
 // Whether a wallet can be moved by link: some card earnrate knows, and not
 // more than a link holds.
 export function movable(catalog: Catalog, wallet: Wallet): boolean {
@@ -197,17 +233,20 @@ export function encodeMove(
     past.join(','),
   ]
   while (sections.at(-1) === '') sections.pop()
-  return `m=${[version, ...sections].join('/')}`
+  const next = cards.flatMap((h) => nextToken(catalog, h))
+  return `m=${[version, ...sections].join('/')}${next.length > 0 ? `&n=${next.join(',')}` : ''}`
 }
 
 export const moveUrl = (catalog: Catalog, wallet: Wallet, made: string) =>
   `${MOVE_ORIGIN}/move#${encodeMove(catalog, wallet, made)}`
 
 // The `m=` part of a fragment ("#m=1/…" or "m=1/…"), or null without one.
-export function movePart(fragment: string): string | null {
+export const movePart = (fragment: string) => partOf(fragment, 'm')
+
+function partOf(fragment: string, name: string): string | null {
   const text = fragment.replace(/^#/, '')
   for (const part of text.split('&'))
-    if (part.startsWith('m=')) return part.slice(2)
+    if (part.startsWith(`${name}=`)) return part.slice(name.length + 1)
   return null
 }
 
@@ -216,15 +255,69 @@ export function movePart(fragment: string): string | null {
 // (the site's card data can be newer than the app's) are left out.
 export function decodeMove(catalog: Catalog, fragment: string): DecodedMove {
   const part = movePart(fragment)
-  if (part === null || part.length > MOVE_MAX_LENGTH)
+  const next = partOf(fragment, 'n')
+  if (part === null || part.length + (next?.length ?? 0) > MOVE_MAX_LENGTH)
     return { ok: false, message: MOVE_DAMAGED }
   try {
-    return { ok: true, link: readMove(catalog, decodeURIComponent(part)) }
+    const link = readMove(catalog, decodeURIComponent(part))
+    if (next !== null) addNext(catalog, link.wallet, decodeURIComponent(next))
+    return { ok: true, link }
   } catch (e) {
     return {
       ok: false,
       message: e instanceof Refused ? e.message : MOVE_DAMAGED,
     }
+  }
+}
+
+// Puts the `n=` part's picks on the wallet's cards. Cards and options this
+// copy doesn't know are left out, as in the rest of the link.
+function addNext(catalog: Catalog, wallet: Wallet, text: string): void {
+  const codes = codeTables(catalog).card
+  const seen = new Set<string>()
+  for (const token of text.split(',')) {
+    const [cardCode = '', period = '', ...rest] = token.split('.')
+    const at = rest.findIndex((s) => s.startsWith('s'))
+    const days = (at === -1 ? [] : rest.splice(at)).map((s) => s.split('~'))
+    if (
+      !CODE.test(cardCode) ||
+      seen.has(cardCode) ||
+      !period.startsWith('q') ||
+      !PERIOD.test(period.slice(1)) ||
+      rest.length === 0 ||
+      !rest.every((s) => s.startsWith('p') && CODE.test(s.slice(1))) ||
+      !days.every(
+        ([c = '', , ...more]) =>
+          c.startsWith('s') && CODE.test(c.slice(1)) && more.length === 0,
+      ) ||
+      new Set(days.map(([c]) => c)).size !== days.length
+    )
+      throw new Refused(MOVE_DAMAGED)
+    seen.add(cardCode)
+    const from = days.map(([c = '', day = '']) => [c.slice(1), dayOf(day)])
+    const id = codes.get(cardCode)
+    const card = catalog.cards.find((c) => c.id === id)
+    const held = wallet.cards.find((c) => c.id === id)
+    if (!card || !held) continue
+    const picks: Record<string, string[]> = {}
+    for (const segment of rest) {
+      const found = optionByCode(card, segment.slice(1))
+      if (found) (picks[found.choice.id] ??= []).push(found.option)
+    }
+    if (Object.keys(picks).length === 0) continue
+    const starts = Object.fromEntries(
+      from.flatMap(([c = '', day]) => {
+        const choice = choiceByCode(card, c)
+        return choice !== null && choice in picks ? [[choice, day]] : []
+      }),
+    ) as Record<string, string>
+    const parsed = WalletCardSchema.shape.next_chosen.safeParse({
+      period: period.slice(1),
+      picks,
+      ...(Object.keys(starts).length > 0 ? { starts } : {}),
+    })
+    if (!parsed.success) throw new Refused(MOVE_DAMAGED)
+    held.next_chosen = parsed.data
   }
 }
 

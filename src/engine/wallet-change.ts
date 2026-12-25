@@ -56,6 +56,8 @@ export type CardInput = {
   added?: string
   checkoutLabel?: string | null // null goes back to the card's name
   picks?: Record<string, string[]> // choice id → option ids; [] clears one
+  // The wallet's own next_chosen, when a card is put back.
+  nextChosen?: NonNullable<WalletCard['next_chosen']>
   anniversary?: string // MM-DD
   // YYYY-MM-DD the account opened, for intro rates; null removes it.
   opened?: string | null
@@ -134,6 +136,7 @@ export type CardFields = {
   anniversary?: string
   opened?: string | null // null removes it
   chosen?: { period: string; picks: Record<string, string[]> } | null // null removes it
+  next_chosen?: NonNullable<WalletCard['next_chosen']>
   activated?: string[]
   cap_usage?: Record<string, { period: string; spent: number }>
   milestone_usage?: Record<string, { period: string; spent: number }>
@@ -297,6 +300,7 @@ export function cardFields(
       fields.chosen = Object.keys(picks).length > 0 ? { period, picks } : null
     }
   }
+  if (input.nextChosen !== undefined) fields.next_chosen = input.nextChosen
   if (input.capSpent !== undefined) {
     const usage = { ...held?.cap_usage }
     const anniversary = fields.anniversary ?? held?.anniversary ?? null
@@ -654,6 +658,7 @@ const withFields = (
   ...(f.anniversary === undefined ? {} : { anniversary: f.anniversary }),
   ...(chosen && f.chosen === undefined ? { chosen } : {}),
   ...(f.chosen ? { chosen: f.chosen } : {}),
+  ...(f.next_chosen === undefined ? {} : { next_chosen: f.next_chosen }),
   ...(f.activated === undefined ? {} : { activated: f.activated }),
   ...(f.cap_usage === undefined ? {} : { cap_usage: f.cap_usage }),
   ...(f.milestone_usage === undefined

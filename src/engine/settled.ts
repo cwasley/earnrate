@@ -465,12 +465,14 @@ export function comparisonValues(
   return (range ?? [])
     .filter((value) => value !== pick.centsPerUnit)
     .map((centsPerUnit) => {
-      const effectiveReturnPct =
-        pick.rate * centsPerUnit - (pick.foreignFee ?? 0)
+      const points = pick.rate * centsPerUnit
+      const effectiveReturnPct = points - (pick.foreignFee ?? 0)
+      const unpaid = pick.credit?.earnsOnRest ? (pick.credit.dollars ?? 0) : 0
       const earned =
         pick.charged === null
           ? null
-          : Math.round(pick.charged * effectiveReturnPct) / 100
+          : Math.round(pick.charged * effectiveReturnPct - unpaid * points) /
+            100
       const condition: SettlementCondition = {
         kind: 'valuation',
         cardId,

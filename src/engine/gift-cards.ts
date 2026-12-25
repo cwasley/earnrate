@@ -83,7 +83,8 @@ export function saidTerms(
     nothing: new Set(),
     sent:
       merchant.cashLike?.kind === 'sending-money' &&
-      sentToSomeone(catalog, merchant.input ?? ''),
+      (merchant.cashLike.through === 'paypal' ||
+        sentToSomeone(catalog, merchant.input ?? '')),
     unpaid: new Set(),
     open: new Map(),
     credits: new Set(),

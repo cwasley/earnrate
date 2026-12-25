@@ -142,6 +142,11 @@
   url: https://onboarding.usbank.com/access/terms-NGVSG0TK3HOH3D8
   quote: 'Annual Membership Fee None'
 
+# PayPal Cashback's 3% on money sent through PayPal, which its rule's note says.
+- rule: paypal-cashback-mastercard.paypal-checkout
+  url: https://www.synchronycredit.com/gecrbterms/html/PayPalCashbackRewardsTerms.htm
+  quote: 'or when you send money to other PayPal users through your PayPal account will earn 3% Cash Rewards'
+
 # Cruise lines and ports.
 - rule: viking-cruises
   url: https://www.vikingcruises.com/oceans/my-trip/frequently-asked-questions/index.html

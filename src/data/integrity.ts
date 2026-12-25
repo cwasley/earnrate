@@ -758,6 +758,10 @@ const ONLINE_ONLY =
 const OTHER_CHANNEL =
   /\b(?:phone|call|in[- ](?:person|store)|at the counter|by mail)\b|\bonline or\b|\bor online\b/i
 
+// The part a credit covers "will not earn points", in the issuer's words.
+const EARNS_NOTHING =
+  /\b(?:will not|won[’']t|do(?:es)? not|don[’']t|doesn[’']t|not be) earn(?:ed)?\b/i
+
 // "May not" leaves it unsure, so it's no term.
 const MAY_NOT = /\bmay not\b|\bmight not\b/i
 
@@ -1078,6 +1082,24 @@ function perksProblems(
       )
     )
       problems.push(`${where}: no quote says it's bought online`)
+  }
+  const unrewarded = new Set<string>()
+  for (const u of perks.unrewarded_credits ?? []) {
+    const where = `perks unrewarded_credits ${u.card} ${u.credit}`
+    if (unrewarded.has(`${u.card} ${u.credit}`))
+      problems.push(`${where}: listed twice`)
+    unrewarded.add(`${u.card} ${u.credit}`)
+    evidence(where, u.card, u.evidence)
+    const card = catalog.cards.find((x) => x.id === u.card)
+    const credit = card?.credits.find((x) => x.id === u.credit)
+    if (card && !credit)
+      problems.push(`${where}: ${u.card} has no credit '${u.credit}'`)
+    else if (credit && credit.match === undefined)
+      problems.push(`${where}: a listed credit covers no purchase`)
+    if (seen.has(`${u.card} ${u.credit}`))
+      problems.push(`${where}: already taken off at checkout`)
+    if (!u.evidence.some((e) => EARNS_NOTHING.test(e.quote)))
+      problems.push(`${where}: no quote says the part it covers earns nothing`)
   }
   for (const list of ['plain_rule_notes', 'payment_rule_notes'] as const) {
     const listed = new Set<string>()

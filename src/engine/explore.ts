@@ -945,12 +945,23 @@ function placesBy(a: ExploreEntry, b: ExploreEntry): number {
   return Math.abs(byReturn) > EPSILON ? byReturn : 1
 }
 
+// The first `n` of the ranking whose rate here isn't 0, or the first `n` when
+// every one is.
+export function topRanked(
+  ranked: readonly ExploreEntry[],
+  n: number,
+): ExploreEntry[] {
+  const top = ranked.slice(0, n)
+  const earning = top.filter((e) => e.rate > EPSILON)
+  return earning.length > 0 ? earning : top
+}
+
 // The first `n` of the ranking, with the members-only cards that would have
 // placed among them; `beats`: only those ranked above the last one.
 export function topOf(r: Exploration, n: number, beats = false): Exploration {
   return {
     ...r,
-    ranked: r.ranked.slice(0, n),
+    ranked: topRanked(r.ranked, n),
     membersOnly: placedAmong(
       r.membersOnly,
       r.ranked,
@@ -1130,6 +1141,7 @@ function exploreAssumptions(
   ifLarger: Map<string, LargerUpgrade>,
 ): string[] {
   const assumptions: string[] = []
+  const shown = topRanked(ranked, SHOWN)
   if (likelyName(catalog, merchant)) assumptions.push(LIKELY_ANSWER)
   if (merchant.source === 'category') {
     assumptions.push(categoryScope(catalog, merchant.category))
@@ -1141,7 +1153,7 @@ function exploreAssumptions(
         namedBy(
           catalog,
           merchant,
-          ranked.slice(0, SHOWN).flatMap((e) => {
+          shown.flatMap((e) => {
             const card = catalog.cards.find((c) => c.id === e.cardId)
             return card
               ? [
@@ -1163,27 +1175,18 @@ function exploreAssumptions(
     'Each card is counted at its best: bonus picked, activated, limit not used up. Yours may be set up differently.',
   )
   assumptions.push(membershipsAssumed(catalog, options.memberships))
-  const values = pointValuesText(
-    catalog,
-    ranked.slice(0, SHOWN),
-    options.savedValues,
-  )
+  const values = pointValuesText(catalog, shown, options.savedValues)
   if (values !== null) assumptions.push(values)
   assumptions.push(
-    ...pooledNotes(
-      catalog,
-      options.valuations,
-      options.heldCards ?? [],
-      ranked.slice(0, SHOWN),
-    ),
-    ...unpooledNotes(catalog, options.valuations, ranked.slice(0, SHOWN)),
+    ...pooledNotes(catalog, options.valuations, options.heldCards ?? [], shown),
+    ...unpooledNotes(catalog, options.valuations, shown),
   )
   const place = placeAssumption(merchant, isForeign(purchase))
   if (place !== null) assumptions.push(place)
   assumptions.push(...bookedThroughAssumptions(catalog, merchant))
   if (isForeign(purchase))
     assumptions.push(foreignFeeAssumption(purchase.country))
-  if (ranked.slice(0, SHOWN).some((e) => e.through !== undefined))
+  if (shown.some((e) => e.through !== undefined))
     assumptions.push(TRAVEL_SITES_ASSUMPTION)
   if (purchase.payment) assumptions.push(paidText(purchase.payment))
   const top = ranked[0]

@@ -43,7 +43,7 @@ export function purchaseContext(
   category: string,
   purchase: Pick<Purchase, 'amount' | 'date' | 'country' | 'payment'>,
 ): PurchaseContext {
-  const payment = purchase.payment ?? null
+  const payment = merchant.cashLike?.through ?? purchase.payment ?? null
   // A category from the caller or Claude can be one bought only online.
   const channel = settledChannel(
     catalog,
@@ -471,7 +471,11 @@ export function paymentUpgrade(
   ctx: PurchaseContext,
   rate: number,
 ): { payment: PaymentMethod; rate: number; nominalRate: number } | null {
-  if (ctx.payment !== null || ctx.terms?.nothing.has(card.id)) return null
+  if (
+    ctx.payment !== null ||
+    (ctx.terms?.nothing.has(card.id) && !ctx.terms.sent)
+  )
+    return null
   let best: {
     payment: PaymentMethod
     rate: number
