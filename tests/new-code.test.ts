@@ -376,6 +376,36 @@ describe('the one-time pass', () => {
     expect(keys).toEqual(['198.51.100.4'])
     expect(b.shared.has(PASS_COOKIE)).toBe(false)
   })
+
+  test('counts against the wallet’s own limit too', async () => {
+    const { b } = await synced()
+    const keys: string[] = []
+    Object.assign(b.d.env, {
+      LIMITER: {
+        limit: ({ key }: { key: string }) => {
+          keys.push(key)
+          return Promise.resolve({ success: false })
+        },
+      },
+    })
+    const { res } = await b.askNewCode()
+    expect(res.status).toBe(429)
+    expect(keys.length).toBeGreaterThan(0)
+    expect(keys).not.toContain('198.51.100.4')
+    expect(b.shared.has(PASS_COOKIE)).toBe(false)
+  })
+
+  test('has no daily cap, so the owner can always undo a change', async () => {
+    const { b } = await synced()
+    for (let n = 0; n < 12; n++) {
+      const made = await newCode(b)
+      expect(made.code, String(n)).not.toBeNull()
+      await made.arrives()
+      await b.goOn(made.html)
+      wait(61 * SECOND)
+    }
+    expect(await cards(b)).toEqual(['amex-gold'])
+  })
 })
 
 describe('at the same moment as /change-code', () => {
