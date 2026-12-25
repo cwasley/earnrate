@@ -55,6 +55,10 @@
       costco vacations,
       costco vacation package,
       costco vacation packages,
+      cosco vacation,
+      cosco vacations,
+      cosco vacation package,
+      cosco vacation packages,
     ]
   domains: [costcotravel.com]
   category: travel
@@ -190,7 +194,7 @@
 # Warehouse clubs and superstores: excluded from issuers' grocery and gas bonuses.
 - id: costco
   name: Costco
-  aliases: [costco wholesale, cosco]
+  aliases: [costco wholesale, cosco wholesale, cosco tires]
   domains: [costco.com]
   category: warehouse_club
   in_store:

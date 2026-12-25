@@ -57,7 +57,7 @@
       summary: These cards' terms don't say whether zoos count, so they show their everyday rate there, and an answer that could change says so.
     - cause: correction
       merchants: [costco, costco-gas, costco-travel]
-      summary: '"cosco" is Costco, which takes only Visa in store, and "Costco vacation package" is Costco Travel, not the warehouse.'
+      summary: '"cosco", "cosco gas" and "cosco tires" are Costco, which takes only Visa in store, and "Costco vacation package" is Costco Travel, not the warehouse, with either spelling.'
     - cause: addition
       merchants: [amazon, netflix, chase-travel]
       summary: '"amazn", "netflx" and "chasetravel.com" now find Amazon, Netflix and Chase Travel.'

@@ -17,10 +17,10 @@ The iPhone app's Card for here answers for zoos, aquariums and bowling alleys ne
 
 More of the ways people type a name:
 
-- "cosco" is Costco, which takes only Visa in store, so Amex Gold is no longer picked there. "cosco gas" and "cosco travel" work too.
+- "cosco", "cosco gas" and "cosco tires" are Costco, which takes only Visa in store, so Amex Gold is no longer picked there. Other words after it stay unknown, since Cosco is also a brand of car seats and a shipping company.
 - "amazn" is Amazon, and "netflx" is Netflix.
 - "chasetravel.com" is Chase Travel, where Chase Sapphire Reserve earns 8x.
-- "Costco vacation package" is Costco Travel, not the warehouse, so Costco Anywhere earns 3%.
+- "Costco vacation package" and "cosco vacation package" are Costco Travel, not the warehouse, so Costco Anywhere earns 3%.
 - A card search for "amazon" lists Prime Visa first.
 
 Two notes tidied: Citi Custom Cash's `todo` about its network is gone, and the AAdvantage Executive offer change in 2026.11.02.1 has the day it was seen, 2026-11-01. A card opened that day now gets the 80,000-mile offer's terms.

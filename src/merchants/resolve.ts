@@ -90,9 +90,11 @@ function lookup(
 // an alias also matches the start of a longer name, in installed iPhone
 // apps too.
 const WHOLE_NAMES: Record<string, string> = {
+  'at cosco': 'costco',
   'b&h': 'bh-photo',
   'blue bottle': 'blue-bottle-coffee',
   budget: 'budget',
+  cosco: 'costco',
   iberia: 'iberia-airlines',
   knotts: 'knotts-berry-farm',
   national: 'national-car-rental',

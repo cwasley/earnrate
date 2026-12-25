@@ -38,8 +38,14 @@ const DOUBLE = 'citi-double-cash'
 describe('a few more spellings', () => {
   goldenTest.each([
     ['cosco', 'costco'],
+    ['at cosco', 'costco'],
+    ['cosco tires', 'costco'],
+    ['cosco wholesale', 'costco'],
     ['cosco gas', 'costco-gas'],
     ['cosco travel', 'costco-travel'],
+    ['cosco vacation', 'costco-travel'],
+    ['cosco vacation package', 'costco-travel'],
+    ['cosco vacation packages to hawaii', 'costco-travel'],
     ['amazn', 'amazon'],
     ['amazn fresh', 'amazon-fresh'],
     ['amazn music', 'amazon-music'],
@@ -52,6 +58,16 @@ describe('a few more spellings', () => {
     ['costco tires', 'costco'],
   ])('%s is %s', (typed, id) => {
     expect(resolvePlace(catalog, typed, null).merchantId).toBe(id)
+  })
+
+  goldenTest.each([
+    'cosco car seat',
+    'cosco stroller',
+    'cosco shipping',
+    'COSCO SHIPPING LINES',
+  ])('%s is the brand or the freight company, never Costco', (typed) => {
+    const found = resolvePlace(catalog, typed, null)
+    expect([found.merchantId, found.source]).toEqual([null, 'none'])
   })
 
   goldenTest('cosco takes only Visa in store, so never Amex Gold', () => {
