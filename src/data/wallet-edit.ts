@@ -2,7 +2,14 @@ import { readFile } from 'node:fs/promises'
 import { writeFileAtomic } from './atomic-write.ts'
 import { parseWalletText, unreadableWalletText } from './load.ts'
 import { isDeepStrictEqual } from 'node:util'
-import { isMap, isSeq, parseDocument, stringify, type Node } from 'yaml'
+import {
+  isMap,
+  isSeq,
+  parseDocument,
+  stringify,
+  type Node,
+  type YAMLMap,
+} from 'yaml'
 import {
   applyBonusBooking,
   applyBooking,
@@ -252,6 +259,69 @@ export function removeCardText(text: string, cardId: string): string {
   return text.slice(0, start) + text.slice(end)
 }
 
+function mapAt(text: string, cardId: string, path: string[]): YAMLMap {
+  const map = findCard(text, cardId).getIn(path, true)
+  if (!isMap(map))
+    throw new Error(`card '${cardId}' has no ${path.join(' ')}; ${BY_HAND}`)
+  return map
+}
+
+type SetValue = string | string[] | { [key: string]: SetValue | undefined }
+
+const flowText = (value: SetValue): string =>
+  typeof value === 'string'
+    ? scalar(value)
+    : Array.isArray(value)
+      ? flowList(value)
+      : `{ ${Object.entries(value)
+          .flatMap(([k, v]) => (v === undefined ? [] : `${k}: ${flowText(v)}`))
+          .join(', ')} }`
+
+// Makes a block map inside a card hold exactly `want`, one key at a time, so
+// comments beside or between keys that stay are kept.
+function setMapText(
+  text: string,
+  cardId: string,
+  path: string[],
+  want: { [key: string]: SetValue | undefined },
+): string {
+  let out = text
+  const pairs = () => mapAt(out, cardId, path).items
+  for (const [key, value] of Object.entries(want)) {
+    if (value === undefined) continue
+    const pair = pairs().find((p) => keyOf(p) === key)
+    if (!pair) {
+      const map = mapAt(out, cardId, path)
+      const indent = ' '.repeat(column(out, range(map.items[0]?.key)[0]))
+      const at = afterLine(out, range(map)[1] - 1)
+      out = insertLines(out, at, `${indent}${key}: ${flowText(value)}\n`)
+      continue
+    }
+    const old = pair.value as Node | null
+    if (isDeepStrictEqual(old?.toJSON(), value)) continue
+    if (isMap(old) && !old.flow && typeof value === 'object') {
+      if (!Array.isArray(value))
+        out = setMapText(out, cardId, [...path, key], value)
+    } else if (isSeq(old) && !old.flow) {
+      const [start] = range(pair.key)
+      const end = afterLine(out, range(old)[1] - 1)
+      out = `${out.slice(0, start)}${key}: ${flowText(value)}\n${out.slice(end)}`
+    } else {
+      const [start, end] = range(old)
+      out = out.slice(0, start) + flowText(value) + out.slice(end)
+    }
+  }
+  // Last, so a map never empties on the way to its new keys.
+  for (const key of pairs().map(keyOf)) {
+    if (typeof key !== 'string' || want[key] !== undefined) continue
+    const pair = pairs().find((p) => keyOf(p) === key)
+    const start = lineStart(out, range(pair?.key)[0])
+    const end = afterLine(out, range(pair?.value ?? pair?.key)[1] - 1)
+    out = out.slice(0, start) + out.slice(end)
+  }
+  return out
+}
+
 // Replaces each given field in place, or adds it after the card's last line.
 export function updateCardText(
   text: string,
@@ -265,7 +335,11 @@ export function updateCardText(
     const indent = ' '.repeat(column(out, range(card)[0]))
     const lines = fieldLines(field, fields, indent)
     const pair = card.items.find((p) => keyOf(p) === field)
-    if (pair && lines === '') {
+    const set =
+      field === 'chosen' || field === 'next_chosen' ? fields[field] : null
+    if (set && isMap(pair?.value) && !pair.value.flow) {
+      out = setMapText(out, cardId, [field], { starts: undefined, ...set })
+    } else if (pair && lines === '') {
       const start = lineStart(out, range(pair.key)[0])
       const end = afterLine(out, range(pair.value)[1] - 1)
       out = out.slice(0, start) + out.slice(end)

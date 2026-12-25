@@ -2,7 +2,7 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { WalletCard } from '../schema/wallet.ts'
 import { introWindows, withIntro } from './intro.ts'
-import { addDays, currentPeriodEnd, periodEnd } from './periods.ts'
+import { addDays, currentPeriodEnd, periodEnd, periodKey } from './periods.ts'
 import { bareRate, listed } from './text.ts'
 
 // When a card's dated actions count, from data/perks.yaml: the issuer's
@@ -74,6 +74,41 @@ export function chooseAskDays(
     day = addDays(end, 1)
   }
   return days
+}
+
+// The holidays that can fall within a late start: windows close days before a
+// quarter begins, and it takes only a few business days.
+const HOLIDAYS = ['01-01', '07-04']
+
+const isBusinessDay = (date: string) => {
+  const day = new Date(`${date}T00:00:00Z`).getUTCDay()
+  return day !== 0 && day !== 6 && !HOLIDAYS.includes(date.slice(5))
+}
+
+// The day picks made on `day` start counting: that many business days later.
+export function businessDaysAfter(day: string, count: number): string {
+  let date = day
+  for (let left = count; left > 0;) {
+    date = addDays(date, 1)
+    if (isBusinessDay(date)) left--
+  }
+  return date
+}
+
+// The quarter picks saved on `today` are for, and the day they count from
+// when the issuer's last day to choose has passed and that isn't the
+// quarter's first day. Null for a card with no window on file.
+export function picksAhead(catalog: Catalog, cardId: string, today: string) {
+  const window = nextChooseWindow(catalog, cardId, today)
+  if (window === null) return null
+  const late =
+    today > window.by ? businessDaysAfter(today, window.lateBusinessDays) : null
+  return {
+    from: window.from,
+    open: today >= window.from,
+    period: periodKey('quarter', window.quarterStart, null) ?? '',
+    starts: late !== null && late > window.quarterStart ? late : null,
+  }
 }
 
 // Business days a late pick takes to start, for a card with a window.

@@ -12,6 +12,7 @@ import {
   type WalletCard,
 } from '../schema/wallet.ts'
 import { addMonths, bonusTerms } from './bonus.ts'
+import { picksAhead } from './dated-actions.ts'
 import { capByKey } from './evaluate.ts'
 import {
   openingDeadline,
@@ -42,6 +43,7 @@ import {
   money,
   shortDate,
 } from './text.ts'
+import { heldOn, nextChosen } from './wallet-on.ts'
 
 // Node-free: earnrate.dev runs these on the wallet it keeps in the browser.
 
@@ -56,6 +58,8 @@ export type CardInput = {
   added?: string
   checkoutLabel?: string | null // null goes back to the card's name
   picks?: Record<string, string[]> // choice id → option ids; [] clears one
+  // The same for next quarter, once the issuer lets it be chosen.
+  nextPicks?: Record<string, string[]>
   // The wallet's own next_chosen, when a card is put back.
   nextChosen?: NonNullable<WalletCard['next_chosen']>
   anniversary?: string // MM-DD
@@ -136,7 +140,7 @@ export type CardFields = {
   anniversary?: string
   opened?: string | null // null removes it
   chosen?: { period: string; picks: Record<string, string[]> } | null // null removes it
-  next_chosen?: NonNullable<WalletCard['next_chosen']>
+  next_chosen?: NonNullable<WalletCard['next_chosen']> | null // null removes it
   activated?: string[]
   cap_usage?: Record<string, { period: string; spent: number }>
   milestone_usage?: Record<string, { period: string; spent: number }>
@@ -260,8 +264,11 @@ export function cardFields(
     }
     fields.activated = [...new Set(input.activated)]
   }
-  if (input.picks !== undefined) {
-    for (const [choiceId, picks] of Object.entries(input.picks)) {
+  // The picks in force today, which may have been made ahead: saving over
+  // either set must not lose or bring back the other's.
+  const on = held && heldOn(card, held, today)
+  const checkPicks = (given: Record<string, string[]>) => {
+    for (const [choiceId, picks] of Object.entries(given)) {
       const choice = card.choices.find((c) => c.id === choiceId)
       if (!choice) {
         problems.push(
@@ -285,22 +292,71 @@ export function cardFields(
         )
       }
     }
+  }
+  if (input.picks !== undefined) {
+    const given = input.picks
+    checkPicks(given)
     const period = pickKey(card, today)
     if (period === null) {
       problems.push(
         `${card.id} has picks on different schedules; edit the wallet by hand.`,
       )
     } else {
-      const kept = held?.chosen?.period === period ? held.chosen.picks : {}
+      const kept = on?.chosen?.period === period ? on.chosen.picks : {}
       const picks = Object.fromEntries(
-        Object.entries({ ...kept, ...input.picks }).filter(
+        Object.entries({ ...kept, ...given }).filter(
           ([, ids]) => ids.length > 0,
         ),
       )
       fields.chosen = Object.keys(picks).length > 0 ? { period, picks } : null
+      if (held?.next_chosen?.period === period) {
+        const ahead = on?.next_chosen
+        const waiting = Object.entries(ahead?.picks ?? {}).filter(
+          ([id]) => !Object.hasOwn(given, id) && !Object.hasOwn(picks, id),
+        )
+        fields.next_chosen = nextChosen(
+          period,
+          Object.fromEntries(waiting),
+          ahead?.starts,
+        )
+      }
     }
   }
   if (input.nextChosen !== undefined) fields.next_chosen = input.nextChosen
+  if (input.nextPicks !== undefined) {
+    const given = input.nextPicks
+    const ahead = picksAhead(catalog, card.id, today)
+    if (ahead === null)
+      problems.push(`${card.id} has no categories to pick ahead.`)
+    else if (!ahead.open)
+      problems.push(
+        `${card.id}'s categories for next quarter can be picked from ${shortDate(ahead.from)}.`,
+      )
+    else {
+      checkPicks(given)
+      const { period, starts } = ahead
+      const was = fields.next_chosen ?? held?.next_chosen
+      const before = was?.period === period ? was : undefined
+      const picks = Object.entries({ ...before?.picks, ...given })
+        .filter(([, ids]) => ids.length > 0)
+        .map(([id, ids]): [string, string[]] => [id, [...new Set(ids)]])
+      const days = picks.flatMap(([id, ids]): [string, string][] => {
+        const had = before?.picks[id] ?? []
+        // Picks already saved keep their day.
+        const day = ids.every((p) => had.includes(p))
+          ? before?.starts?.[id]
+          : starts
+        return day ? [[id, day]] : []
+      })
+      fields.next_chosen = nextChosen(
+        period,
+        Object.fromEntries(picks),
+        Object.fromEntries(days),
+      )
+      if (on?.chosen && on !== held && fields.chosen === undefined)
+        fields.chosen = on.chosen
+    }
+  }
   if (input.capSpent !== undefined) {
     const usage = { ...held?.cap_usage }
     const anniversary = fields.anniversary ?? held?.anniversary ?? null
@@ -632,6 +688,7 @@ const withFields = (
     opened,
     night_values,
     chosen,
+    next_chosen,
     bonus_received,
     ...held
   }: WalletCard,
@@ -658,7 +715,8 @@ const withFields = (
   ...(f.anniversary === undefined ? {} : { anniversary: f.anniversary }),
   ...(chosen && f.chosen === undefined ? { chosen } : {}),
   ...(f.chosen ? { chosen: f.chosen } : {}),
-  ...(f.next_chosen === undefined ? {} : { next_chosen: f.next_chosen }),
+  ...(next_chosen && f.next_chosen === undefined ? { next_chosen } : {}),
+  ...(f.next_chosen ? { next_chosen: f.next_chosen } : {}),
   ...(f.activated === undefined ? {} : { activated: f.activated }),
   ...(f.cap_usage === undefined ? {} : { cap_usage: f.cap_usage }),
   ...(f.milestone_usage === undefined
