@@ -7792,6 +7792,7 @@
       field: welcome_offer
       was: { points: 125000, spend: 15000, months: 5 }
       now: { points: 80000, spend: 8000, months: 3 }
+      detected: 2026-11-01
       source: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
     - cause: review
       cards:
