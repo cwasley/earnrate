@@ -191,9 +191,10 @@ const verified = <T extends { clientName: string }>(
 type Resent = { resent: string } // the change's token
 
 // The change whose page this browser was sent, so loading that page again
-// never undoes it. It opens nothing.
+// never undoes it: a day is far past its last try to say it loaded. It opens
+// nothing.
 const SENT_COOKIE = '__Host-earnrate-code-sent'
-const sentCookie = (change: string, seconds = 396 * DAY_SECONDS) =>
+const sentCookie = (change: string, seconds = DAY_SECONDS) =>
   `${SENT_COOKIE}=${change}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${String(seconds)}`
 const PROOF = /^([0-9a-f]{64})\.([\w-]{36})$/
 
@@ -550,8 +551,6 @@ export function makeAuth<Env extends AuthEnv>(
     if (request.method !== 'POST')
       return new Response('Method not allowed', { status: 405 })
     const form = await readForm(request)
-    const proof = form.get('seen')
-    if (proof !== null) return seen(request, env, proof)
     const code = normalizeRecoveryCode(form.get('code') ?? '')
     if (!code) return html(changeCodePage(NOT_A_CODE), 400)
     const oldKeys = await keysFromCode(code)
@@ -569,6 +568,12 @@ export function makeAuth<Env extends AuthEnv>(
     const keys = await keysFromCode(next)
     const walletKey = newWalletKey()
     const vault = vaultFor(env, keys.walletId)
+    // An object still on the version before wouldn't remember the old wallet,
+    // so nothing could delete it later: it's deleted at the end of the move.
+    const remembers = await onNewWallets(
+      async () => (await vault.parked()) === null,
+      false,
+    )
     const failed = async () => {
       await oldVault.reopen(moving.token)
       return html(
@@ -591,7 +596,10 @@ export function makeAuth<Env extends AuthEnv>(
       await vault.destroy()
       return failed()
     }
-    const finished = await oldVault.finishMove(moving.token, keys.walletId)
+    const finished = await oldVault.finishMove(
+      moving.token,
+      remembers ? keys.walletId : undefined,
+    )
     if (finished !== 'finished') {
       await vault.destroy()
       if (finished === 'deleted') return html(changeCodePage(DELETED), 410)
@@ -622,11 +630,10 @@ export function makeAuth<Env extends AuthEnv>(
   // The page with the new code, saying it loaded: its script does, or its
   // button with scripts off. The proof is only on that page, so nothing else
   // can say it, and it opens nothing.
-  async function seen(
-    request: Request,
-    env: Env,
-    proof: string,
-  ): Promise<Response> {
+  async function seen(request: Request, env: Env): Promise<Response> {
+    if (request.method !== 'POST')
+      return new Response('Method not allowed', { status: 405 })
+    const proof = (await readForm(request)).get('seen') ?? ''
     const [, walletId, token] = PROOF.exec(proof) ?? []
     const settled =
       walletId && token ? await settle(env, walletId, token) : null
@@ -642,6 +649,7 @@ export function makeAuth<Env extends AuthEnv>(
     authorize,
     settle,
     changeCode,
+    seen,
     validate,
     clientKind,
     signOutEverywhere,

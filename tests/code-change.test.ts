@@ -65,7 +65,9 @@ const beforeParking = (vault: WalletVault): WalletVault =>
 // object finishes one call before the next, so calls are where two requests
 // can meet.
 // `older` gives wallet objects from the version before parking.
-function server({ older = false } = {}) {
+function server({
+  older = () => false,
+}: { older?: (id: string) => boolean } = {}) {
   const storages = new Map<string, ReturnType<typeof memoryStorage>>()
   const kv = memoryKv()
   let vaults = new Map<string, WalletVault>()
@@ -122,7 +124,7 @@ function server({ older = false } = {}) {
           vault = meeting(
             new WalletVault(stepped<VaultStorage>(storage), catalog),
           )
-          if (older) vault = beforeParking(vault)
+          if (older(walletId)) vault = beforeParking(vault)
           vaults.set(walletId, vault)
         }
         return vault
@@ -246,8 +248,9 @@ const post = (
   d: Server,
   fields: Record<string, string>,
   headers: Record<string, string> = {},
+  path = '/change-code',
 ) =>
-  d.fetch('/change-code', {
+  d.fetch(path, {
     method: 'POST',
     headers: {
       'content-type': 'application/x-www-form-urlencoded',
@@ -256,7 +259,7 @@ const post = (
     body: new URLSearchParams(fields).toString(),
   })
 const seen = (d: Server, proof: string, headers?: Record<string, string>) =>
-  post(d, { seen: proof }, headers)
+  post(d, { seen: proof }, headers, '/change-code/seen')
 
 async function wallet(d: Server) {
   const first = await startWallet(d)
@@ -554,11 +557,9 @@ describe('once the page with the new code has loaded', () => {
       `${'0'.repeat(64)}.${token}`,
     ])
       expect((await seen(d, wrong, { cookie: next.cookie })).status).toBe(410)
-    expect(
-      (await d.fetch(`/change-code?seen=${next.proof}`)).headers.get(
-        'set-cookie',
-      ),
-    ).toBeNull()
+    expect((await d.fetch(`/change-code/seen?seen=${next.proof}`)).status).toBe(
+      405,
+    )
     wait(MINUTE)
     expect(await opens(d, first.code)).toEqual(['amex-gold'])
 
@@ -576,6 +577,7 @@ describe('once the page with the new code has loaded', () => {
     expect(next.page).toContain(
       '<span class="ended" hidden>Your old code no longer works.</span>',
     )
+    expect(next.page).toContain('action="/change-code/seen"')
     const pressed = await seen(d, next.proof, { accept: 'text/html,*/*' })
     expect(pressed.status).toBe(200)
     expect(await pressed.text()).toContain('Your old code no longer works')
@@ -589,7 +591,7 @@ describe('the page with the new code, loaded again', () => {
     const d = server()
     const first = await wallet(d)
     const next = await change(d, first.code)
-    for (const later of [0, MINUTE, 60 * DAY]) {
+    for (const later of [0, MINUTE, DAY / 2]) {
       wait(later)
       const reloaded = await post(
         d,
@@ -601,6 +603,66 @@ describe('the page with the new code, loaded again', () => {
     }
     expect(await opens(d, next.code ?? '')).toEqual(['amex-gold'])
     expect(await opens(d, first.code)).toBeNull()
+  })
+
+  test('after the code was changed again: it sends nobody to a dead code', async () => {
+    const d = server()
+    const first = await wallet(d)
+    const second = await change(d, first.code)
+    await second.arrives()
+    const third = await change(d, second.code ?? '')
+    await third.arrives()
+    const old = await seen(d, second.proof, { accept: 'text/html' })
+    expect(old.status).toBe(410)
+    expect(await old.text()).toContain(
+      'If you changed it again, use the newer one. If not, your old one still works.',
+    )
+    expect(await opens(d, third.code ?? '')).toEqual(['amex-gold'])
+  })
+
+  test('the browser remembers the change for a day, by an id and not the code', async () => {
+    const d = server()
+    const first = await wallet(d)
+    const res = await changeCode(d, first.code)
+    const [cookie = ''] = res.headers.getSetCookie()
+    expect(cookie).toMatch(
+      /^__Host-earnrate-code-sent=[\w.-]+; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400$/,
+    )
+    expect(cookie).not.toContain(first.code)
+    expect(cookie).not.toContain(shownCode(await res.text()) ?? 'none')
+  })
+
+  test('sign-ins at the same address never use up its limit', async () => {
+    const d = server()
+    const first = await wallet(d)
+    const next = await change(d, first.code)
+    const full = {
+      limit: () => Promise.resolve({ success: false }),
+    }
+    const keys: string[] = []
+    const said = await d.fetch(
+      '/change-code/seen',
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          'cf-connecting-ip': '198.51.100.4',
+        },
+        body: new URLSearchParams({ seen: next.proof }).toString(),
+      },
+      {
+        LIMITER: full,
+        SIGN_IN_LIMITER: full,
+        SEEN_LIMITER: {
+          limit: ({ key }) => {
+            keys.push(key)
+            return Promise.resolve({ success: true })
+          },
+        },
+      },
+    )
+    expect(said.status).toBe(204)
+    expect(keys).toEqual(['198.51.100.4'])
   })
 
   test('a page that never arrived: typing the old code again gives another', async () => {
@@ -789,12 +851,26 @@ describe('across a deploy and a rollback', () => {
   })
 
   test('wallets still on the version before sign in and change codes as they did', async () => {
-    const d = server({ older: true })
+    const d = server({ older: () => true })
     const first = await wallet(d)
     expect(await opens(d, first.code)).toEqual(['amex-gold'])
     const next = await change(d, first.code)
     expect(next.status).toBe(200)
     expect(await next.arrives()).toBe(true)
+    expect(await opens(d, first.code)).toBeNull()
+    expect(await opens(d, next.code ?? '')).toEqual(['amex-gold'])
+  })
+
+  test('a new wallet still on the version before: the old one is deleted, not kept', async () => {
+    let old = ''
+    const d = server({ older: (id) => old !== '' && id !== old })
+    const first = await wallet(d)
+    old = (await keysFromCode(first.code)).walletId
+    const next = await change(d, first.code)
+    expect(next.status).toBe(200)
+    expect(d.storages.get(old)?.values.size).toBe(0)
+    expect(await next.arrives()).toBe(true)
+    wait(MINUTE)
     expect(await opens(d, first.code)).toBeNull()
     expect(await opens(d, next.code ?? '')).toEqual(['amex-gold'])
   })

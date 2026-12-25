@@ -45,6 +45,7 @@ export type Env = AuthEnv & {
   // Per IP, a credential not yet accepted: the grant a token names is the
   // caller's to choose, so made-up ones would otherwise never be limited.
   UNCHECKED_LIMITER?: RateLimit
+  SEEN_LIMITER?: RateLimit // per IP: a changed code's page saying it loaded
   // Counts only: the method or tool name and the kind of app, never
   // arguments, wallets or people.
   USAGE?: Dataset
@@ -215,6 +216,10 @@ const SIGN_IN_PATHS = new Set([
   '/oauth/register',
   '/oauth/token',
 ])
+
+// The page with a changed code, saying it loaded. Its limit is its own, so
+// nobody sharing the person's address can use it up by signing in.
+const SEEN_PATH = '/change-code/seen'
 
 // Sign-in steps an app's servers call, not the person's browser.
 const CLAUDE_CALLS = new Set(['/oauth/register', '/oauth/token'])
@@ -520,6 +525,11 @@ export function makeWorker<E extends Env>(
       // A request with a credential counts against the wallet or grant it
       // names, so users of one app don't share its servers' limit.
       let key: string | null = null
+      if (pathname === SEEN_PATH) {
+        if (await limited(env.SEEN_LIMITER, request, null, false))
+          return tooMany()
+        return signInStep(env, pathname, () => auth.seen(request, env), true)
+      }
       if (pathname === '/oauth/token' && request.method === 'POST') {
         const text = await readBody(request)
         if (text === null)

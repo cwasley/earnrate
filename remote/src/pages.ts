@@ -53,9 +53,9 @@ button:disabled { opacity: 0.7; }
 // is. Changing a single character changes its hash: update PAGE_SCRIPT_HASH (a
 // test checks).
 export const PAGE_SCRIPT =
-  "for(const b of document.querySelectorAll('.copy')){b.hidden=false;b.onclick=()=>navigator.clipboard.writeText(document.querySelector('.code').textContent).then(()=>{b.textContent='Copied'})};const busy=(b,on)=>{b.classList.toggle('busy',on);if(on)b.setAttribute('aria-busy','true');else b.removeAttribute('aria-busy')};for(const f of document.forms)f.addEventListener('submit',e=>{if(e.submitter)busy(e.submitter,true);setTimeout(()=>{for(const b of document.querySelectorAll('button'))b.disabled=true})});for(const a of document.querySelectorAll('a.button'))a.addEventListener('click',()=>{busy(a,true);setTimeout(()=>busy(a,false),8000)});addEventListener('pageshow',e=>{if(e.persisted)for(const b of document.querySelectorAll('button,a.button')){b.disabled=false;busy(b,false)}});const end=document.querySelector('.end');if(end){const show=c=>{end.hidden=c!=='end';document.querySelector('.'+c).hidden=false};end.hidden=true;const tell=n=>fetch('/change-code',{method:'POST',body:new URLSearchParams(new FormData(end)),keepalive:true}).then(r=>{if(r.ok)show('ended');else if(r.status===410)show('undone');else throw r}).catch(()=>{if(n===3)show('end');if(n<9)setTimeout(()=>tell(n+1),1000*2**n)});tell(0)}"
+  "for(const b of document.querySelectorAll('.copy')){b.hidden=false;b.onclick=()=>navigator.clipboard.writeText(document.querySelector('.code').textContent).then(()=>{b.textContent='Copied'})};const busy=(b,on)=>{b.classList.toggle('busy',on);if(on)b.setAttribute('aria-busy','true');else b.removeAttribute('aria-busy')};for(const f of document.forms)f.addEventListener('submit',e=>{if(e.submitter)busy(e.submitter,true);setTimeout(()=>{for(const b of document.querySelectorAll('button'))b.disabled=true})});for(const a of document.querySelectorAll('a.button'))a.addEventListener('click',()=>{busy(a,true);setTimeout(()=>busy(a,false),8000)});addEventListener('pageshow',e=>{if(e.persisted)for(const b of document.querySelectorAll('button,a.button')){b.disabled=false;busy(b,false)}});const end=document.querySelector('.end');if(end){const show=c=>{end.hidden=c!=='end';document.querySelector('.'+c).hidden=false};end.hidden=true;const tell=n=>fetch('/change-code/seen',{method:'POST',body:new URLSearchParams(new FormData(end)),keepalive:true}).then(r=>{if(r.ok)show('ended');else if(r.status===410)show('undone');else throw r}).catch(()=>{if(n===3)show('end');if(n<9)setTimeout(()=>tell(n+1),1000*2**n)});tell(0)}"
 export const PAGE_SCRIPT_HASH =
-  'sha256-sJDkLwbQRds+KKKpJYI6RGZiGvltyxLi+Mi6ZLxx840='
+  'sha256-u7zD0+QVghuKIb1R6Iql7f63wYQXXyi2L0CHlp4KJks='
 
 const PAGE_HEADERS = {
   'Content-Type': 'text/html; charset=utf-8',
@@ -202,9 +202,9 @@ export function changedCodePage(code: string, proof: string): string {
     'Your new earnrate recovery code',
     `<h1>Your new recovery code</h1>
 <p>Keep it somewhere safe, like a password manager. Apps that were connected need to reconnect with this one. <span class="ended" hidden>Your old code no longer works.</span></p>
-<p class="error undone" hidden>This code doesn't work: the change was undone with your old one.</p>
+<p class="error undone" hidden>This code doesn't work. If you changed it again, use the newer one. If not, your old one still works.</p>
 ${shownCode(code)}
-<form class="end" method="post" action="/change-code"><input type="hidden" name="seen" value="${escape(proof)}"><p>Saved it? End your old code. It may still work until you do.</p><button>End my old code</button></form>
+<form class="end" method="post" action="/change-code/seen"><input type="hidden" name="seen" value="${escape(proof)}"><p>Saved it? End your old code. It may still work until you do.</p><button>End my old code</button></form>
 <p class="muted">Don't paste it into a chat. Type it only on the earnrate page that opens when you connect an app.</p>`,
   )
 }
@@ -216,8 +216,8 @@ export const codeEndedPage = (ended: boolean) =>
         `<h1>Your old code no longer works</h1><p>Use the new one from now on.</p>`,
       )
     : page(
-        "That code change didn't finish",
-        `<h1>That code change didn't finish</h1><p>Use your old code to try again.</p><p><a href="/change-code">Change your recovery code</a></p>`,
+        "That code doesn't work",
+        `<h1>That code doesn't work</h1><p>If you changed it again, use the newer one. If not, your old one still works.</p>`,
       )
 
 // The same mark as earnrate.dev's favicon (site/public/favicon.svg; a test

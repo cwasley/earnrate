@@ -30,6 +30,12 @@
       "namespace_id": "1107",
       "simple": { "limit": 120, "period": 60 },
     },
+    // Per IP: a changed code's page saying it loaded (remote/src/app.ts).
+    {
+      "name": "SEEN_LIMITER",
+      "namespace_id": "1108",
+      "simple": { "limit": 120, "period": 60 },
+    },
   ],
   // Counts by method, tool or path and kind of app, never content
   // (Workers Analytics Engine).
