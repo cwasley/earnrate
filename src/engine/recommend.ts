@@ -1733,8 +1733,8 @@ function pickedText(
   return `${pickName(catalog, card, choice.id, option)} is ${as}`
 }
 
-// The other card whose category choice, with nothing picked, would earn
-// more than the pick here once the option that covers it is picked.
+// The card whose category choice, with nothing picked, would earn more than
+// the pick here once the option that covers it is picked: the pick too.
 function pickFirstLine(
   catalog: Catalog,
   entries: Entry[],
@@ -1743,7 +1743,6 @@ function pickFirstLine(
   const best = entries
     .filter(
       (e) =>
-        e !== pick &&
         e.ifPicked !== null &&
         earnsSomething(e.ifPicked.rateReturnPct) &&
         e.ifPicked.returnPct - e.irsFee > kept(pick) + EPSILON,
