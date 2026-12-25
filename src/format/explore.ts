@@ -2,6 +2,7 @@ import {
   membersOnlyLines,
   shownCategoryNote,
   topOf,
+  topRanked,
   type Exploration,
   type ExploreEntry,
   type Picks,
@@ -92,7 +93,7 @@ export function formatExploration(
       : null
   const likely = r.assumptions.includes(LIKELY_ANSWER) ? LIKELY_ANSWER : null
   const leftOut = leftOutLines(r.excluded)
-  const shown = all ? r.ranked : r.ranked.slice(0, TOP_BEST)
+  const shown = all ? r.ranked : topRanked(r.ranked, TOP_BEST)
   const categoryNote = shownCategoryNote(catalog, r, shown)
   const lead = [
     ...(categoryNote === null ? [] : [categoryNote, '']),

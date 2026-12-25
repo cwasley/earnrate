@@ -5,6 +5,7 @@ import {
   ALL_PERSONAL_CARDS,
   exploreCards,
   idealHolding,
+  topOf,
   type ExploreOptions,
   type ExploreQuery,
 } from '../src/engine/explore.ts'
@@ -126,6 +127,24 @@ describe('best cards for a purchase', () => {
       'Best cards for an Apple Store gift card',
     )
     expect(titled('target')).toBe('Best cards for Target')
+  })
+
+  test('cards that earn nothing are listed only with every card', () => {
+    const result = exploreCards(
+      catalog,
+      query({ merchant: 'draftkings' }),
+      casual,
+    )
+    const rows = (all: boolean) =>
+      formatExploration(result, catalog, all).match(/^ *\d+\. .*%/gm) ?? []
+    expect(rows(false).length).toBeGreaterThan(3)
+    expect(rows(false).join('\n')).not.toMatch(/ 0%/)
+    expect(rows(true)).toHaveLength(result.ranked.length)
+    const top = topOf(result, 10)
+    expect(top.ranked).toHaveLength(rows(false).length)
+    expect(result.assumptions.join(' ')).not.toContain('Norwegian')
+    const none = { ...result, ranked: result.ranked.slice(-3) }
+    expect(topOf(none, 10).ranked).toHaveLength(3)
   })
 
   test('a bonus with no activation deadline ranks where its rate puts it', () => {
