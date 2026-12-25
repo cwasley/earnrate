@@ -1016,6 +1016,17 @@ describe('paying abroad', () => {
     expect(bad.stderr).toMatch(/"GBR" isn't a country code/)
   })
 
+  test('--country takes UK as GB and refuses a code that is no country', async () => {
+    expect(parseCliArgs(['etsy', '--country', 'uk'])).toMatchObject({
+      options: { country: 'GB' },
+    })
+    for (const argv of [['etsy'], ['best', 'groceries']]) {
+      const bad = await cli([...argv, '--country', 'XX'])
+      expect(bad.code).toBe(2)
+      expect(bad.stderr).toContain('"XX" isn\'t a country code')
+    }
+  })
+
   test('earnrate best --country and earnrate cards show the fee', async () => {
     const best = await cli(['best', 'groceries', '--country', 'JP', '--all'])
     expect(best.code).toBe(0)

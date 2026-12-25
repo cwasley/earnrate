@@ -9,6 +9,7 @@ import { PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { IsoDate, YearMonth } from '../schema/common.ts'
 import { COUNTRY_CODE } from '../schema/common.ts'
+import { countryCode } from '../schema/country-code.ts'
 import {
   WelcomeDollarsInput,
   WelcomePointsInput,
@@ -58,9 +59,11 @@ export const DateInput = IsoDate.optional().describe(
   'Purchase date, YYYY-MM-DD. Defaults to today.',
 )
 
+const NO_COUNTRY = 'Use a two-letter country code, like US or FR.'
 export const CountryInput = z
   .string()
-  .regex(COUNTRY_CODE, 'Use a two-letter country code, like US or FR.')
+  .regex(COUNTRY_CODE, NO_COUNTRY)
+  .refine((code) => countryCode(code) !== null, NO_COUNTRY)
   .optional()
   .describe(
     'Where the purchase is made, as a two-letter country code (FR, GB, JP), for a purchase abroad or in another currency: abroad, cards are ranked after their foreign transaction fees. Default US. A cruise line’s onboard account is usually billed in U.S. dollars. For purchases in port, the country is the port’s. For onboard charges, it’s where the line processes the charge, when known. Even a dollar charge processed abroad can incur a foreign transaction fee.',
@@ -69,6 +72,10 @@ export const CountryInput = z
 export const PaymentInput = PaymentMethod.optional().describe(
   "How the user says the purchase is paid: card (the card itself or its number), apple-pay, google-pay or paypal (PayPal checkout). Optional: without it, no way of paying is assumed, so a rate that needs one isn't counted (Apple Card's 2% with Apple Pay, PayPal Cashback's 3% through PayPal checkout), and the answer's assumptions say when paying another way would change the pick.",
 )
+
+// A CountryInput as the engine takes it.
+export const countryOf = (given: string | undefined): string =>
+  countryCode(given ?? 'US') ?? 'US'
 
 const MonthInput = YearMonth.describe('A month, YYYY-MM.')
 
