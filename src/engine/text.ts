@@ -1001,9 +1001,18 @@ export function codesAs(
       ? withArticle(`${name} gift card`)
       : name
   const as = categoryAs(catalog, merchant.category)
+  // "a hotel booked through Chase Travel", "cruises booked through …".
+  const booking = bought === name && name !== merchant.resolvedName
+  const several = booking && /^[a-z ]+s through /.test(name)
+  const said = booking
+    ? (several ? bought : withArticle(bought)).replace(
+        ' through ',
+        ' booked through ',
+      )
+    : bought
   return leftOut
-    ? `Assumes most cards count ${bought} ${as}${named}.`
-    : `Assumes ${bought} counts ${as}${named}.`
+    ? `Assumes most cards count ${said} ${as}${named}.`
+    : `Assumes ${said} ${several ? 'count' : 'counts'} ${as}${named}.`
 }
 
 export const MERCHANT_CODE_LEAD = 'Category code:'
