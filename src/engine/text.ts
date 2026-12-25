@@ -1187,8 +1187,13 @@ export function confidenceText(
 }
 
 // A card whose terms don't say whether a kind of place ("zoos") counts.
-export const unclearTermsText = (card: string, places: string, pct: number) =>
-  `${possessive(card)} terms don't say whether ${places} count. If they do, it ${earnsWords(pct)} here.`
+export const unclearTermsText = (
+  card: string,
+  places: string,
+  pct: number,
+  picked: string | null,
+) =>
+  `${possessive(card)} terms don't say whether ${places} count. If they do, it ${earnsWords(pct)} here${picked === null ? '' : ` when ${picked}`}.`
 
 // The question under that notice, with kinds of places to pick from.
 export const placeKindAsk = (name: string) => `What kind of place is “${name}”?`

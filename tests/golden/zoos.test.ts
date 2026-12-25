@@ -110,6 +110,22 @@ describe('zoos, aquariums, bowling alleys and record stores', () => {
     )
   })
 
+  goldenTest('nor is one they could change once a category is picked', () => {
+    const zoo = answer('zoo', [DOUBLE, 'citi-custom-cash'])
+    expect([zoo.decision?.cardId, zoo.decision?.confidence]).toEqual([
+      DOUBLE,
+      'medium',
+    ])
+    expect(zoo.warnings).toContain(
+      "Citi Custom Cash's terms don't say whether zoos count. If they do, it earns 5% here when live entertainment and events is your 5% category.",
+    )
+    const onDining = {
+      id: 'citi-custom-cash',
+      chosen: { period: '2026-10', picks: { 'top-category': ['dining'] } },
+    }
+    expect(pick('zoo', [DOUBLE, onDining])).toEqual([DOUBLE, 2, 'high'])
+  })
+
   goldenTest('and stays sure where they couldn’t', () => {
     expect(pick('zoo', [SAVOR, 'venmo-credit-card'])).toEqual([
       SAVOR,

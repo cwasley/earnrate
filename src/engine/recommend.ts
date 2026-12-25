@@ -1045,7 +1045,7 @@ function giftCardDoubt(
 }
 
 // A card whose terms don't say whether this kind of place gets its bonus,
-// where the bonus would beat the pick.
+// where the bonus would beat the pick, or would once a category is picked.
 function unclearTermsDoubt(
   catalog: Catalog,
   wallet: Wallet,
@@ -1057,25 +1057,23 @@ function unclearTermsDoubt(
   const could = (catalog.purchaseTerms?.unclear ?? [])
     .filter((u) => u.categories.includes(merchant.category))
     .flatMap((u) =>
-      rankEntries(
-        catalog,
-        wallet,
-        purchase,
-        merchant,
-        u.as,
-        options,
-      ).entries.filter(
-        (e) =>
-          e.card.id === u.card &&
-          e.effectiveReturnPct > chosen.effectiveReturnPct + EPSILON,
-      ),
+      rankEntries(catalog, wallet, purchase, merchant, u.as, options)
+        .entries.filter((e) => e.card.id === u.card)
+        .map((e) => ({
+          card: displayName(e),
+          returnPct: e.ifPicked?.returnPct ?? e.effectiveReturnPct,
+          ratePct: e.ifPicked?.rateReturnPct ?? e.rateReturnPct,
+          picked: e.ifPicked && pickedText(catalog, e.card, e.ifPicked),
+        })),
     )
-    .sort((a, b) => b.effectiveReturnPct - a.effectiveReturnPct)[0]
+    .filter((e) => e.returnPct > chosen.effectiveReturnPct + EPSILON)
+    .sort((a, b) => b.returnPct - a.returnPct)[0]
   return could
     ? unclearTermsText(
-        displayName(could),
+        could.card,
         categoryPhrase(catalog, merchant.category),
-        could.rateReturnPct,
+        could.ratePct,
+        could.picked,
       )
     : null
 }
@@ -1719,6 +1717,22 @@ function activateFirstLine(
   }
 }
 
+// "Live entertainment is your 5% category". "is" reads for a list name too:
+// "TV, internet & streaming is one of your 5% picks".
+function pickedText(
+  catalog: Catalog,
+  card: Card,
+  { choice, option, categoryPct }: NonNullable<Entry['ifPicked']>,
+): string {
+  // A category the bank assigns (Custom Cash's top one) isn't a pick.
+  const kind = choice.automatic ? 'category' : 'pick'
+  const as =
+    choice.pick === 1
+      ? `your ${returnWords(categoryPct)} ${kind}`
+      : `one of your ${returnWords(categoryPct)} ${kind === 'pick' ? 'picks' : 'categories'}`
+  return `${pickName(catalog, card, choice.id, option)} is ${as}`
+}
+
 // The other card whose category choice, with nothing picked, would earn
 // more than the pick here once the option that covers it is picked.
 function pickFirstLine(
@@ -1740,19 +1754,11 @@ function pickFirstLine(
   const upgrade = best?.ifPicked
   if (!best || !upgrade) return null
   const { choice, option } = upgrade
-  // "is" reads for a list name too: "TV, internet & streaming is one of
-  // your 5% picks".
-  // A category the bank assigns (Custom Cash's top one) isn't a pick.
-  const kind = choice.automatic ? 'category' : 'pick'
-  const as =
-    choice.pick === 1
-      ? `your ${returnWords(upgrade.categoryPct)} ${kind}`
-      : `one of your ${returnWords(upgrade.categoryPct)} ${kind === 'pick' ? 'picks' : 'categories'}`
   return {
     cardId: best.card.id,
     choiceId: choice.id,
     option,
-    text: `${firstLineName(best)} ${earnsWords(upgrade.rateReturnPct)} here if ${pickName(catalog, best.card, choice.id, option)} is ${as}.`,
+    text: `${firstLineName(best)} ${earnsWords(upgrade.rateReturnPct)} here if ${pickedText(catalog, best.card, upgrade)}.`,
   }
 }
 
