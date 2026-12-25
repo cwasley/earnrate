@@ -83,7 +83,8 @@ const metadataUrl = (resource: string) =>
   `${ORIGIN}/.well-known/oauth-protected-resource${new URL(resource).pathname.replace(/^\/$/, '')}`
 
 // What a grant carries, encrypted by the OAuth library for the token holder.
-type Grant = { walletId: string; walletKey: string }
+// `returns` is the wallet's count of that name (vault.ts), left out at zero.
+type Grant = { walletId: string; walletKey: string; returns?: number }
 
 export type AuthEnv = { OAUTH_KV: unknown }
 
@@ -316,16 +317,52 @@ export function makeAuth<Env extends AuthEnv>(
     request: AuthRequest,
     walletId: string,
     walletKey: string,
+    returns = 0,
   ) {
     return oauth.completeAuthorization({
       request,
       userId: walletId,
       metadata: {},
       scope: [SCOPE],
-      props: { walletId, walletKey } satisfies Grant,
+      props: {
+        walletId,
+        walletKey,
+        ...(returns > 0 ? { returns } : {}),
+      } satisfies Grant,
       // One wallet can be connected from several apps and accounts.
       revokeExistingGrants: false,
     })
+  }
+
+  // What a typed code opens: null for nothing, 'moving' while the wallet's
+  // code is being changed. A changed code settles here, before anything is
+  // signed in or moved: the new code's first use deletes the old wallet, and
+  // the old code brings its wallet back only while the new one is unused.
+  async function unlock(
+    env: Env,
+    keys: Awaited<ReturnType<typeof keysFromCode>>,
+  ): Promise<{ walletKey: string; returns: number } | 'moving' | null> {
+    const vault = vaultFor(env, keys.walletId)
+    const parked = await vault.parked()
+    if (parked) {
+      if (!(await unwrapWalletKey(parked.wrappedKey, keys))) return null
+      if (parked.recent) return 'moving'
+      if (!(await vaultFor(env, parked.to).giveUp(parked.token))) {
+        await vault.forget(parked.token)
+        return null
+      }
+      await vault.takeBack(parked.token)
+    }
+    const wrapped = await vault.wrappedKey()
+    const walletKey = wrapped && (await unwrapWalletKey(wrapped, keys))
+    if (!walletKey) return null
+    const claim = await vault.claim()
+    if (!claim) return null
+    if (claim.from) {
+      await vaultFor(env, claim.from.walletId).forget(claim.from.token)
+      await vault.claimed()
+    }
+    return { walletKey, returns: claim.returns }
   }
 
   // Shows the page again after a wrong code. The form posts back to the
@@ -412,9 +449,9 @@ export function makeAuth<Env extends AuthEnv>(
       if (!code) return chooseAgain(env, request, handle, NOT_A_CODE)
       const keys = await keysFromCode(code)
       at('recover-vault')
-      const wrapped = await vaultFor(env, keys.walletId).wrappedKey()
-      const walletKey = wrapped && (await unwrapWalletKey(wrapped, keys))
-      if (!walletKey) return chooseAgain(env, request, handle, NO_MATCH)
+      const opened = await unlock(env, keys)
+      if (!opened || opened === 'moving')
+        return chooseAgain(env, request, handle, opened ? MOVING : NO_MATCH)
       at('recover-consent')
       const approved = await oauth.approveConsent(request, handle, {
         scope: [SCOPE],
@@ -424,7 +461,8 @@ export function makeAuth<Env extends AuthEnv>(
         oauth,
         approved.request,
         keys.walletId,
-        walletKey,
+        opened.walletKey,
+        opened.returns,
       )
       approved.headers.set('Location', redirectTo)
       return new Response(null, { status: 302, headers: approved.headers })
@@ -447,10 +485,11 @@ export function makeAuth<Env extends AuthEnv>(
   }
 
   // The wallet moves to a new object under the new code and a new key; the
-  // old object is deleted, which signs out every app connected with the old
+  // old object is parked, which signs out every app connected with the old
   // code. The old wallet is closed to changes from the moment it's read, so
-  // a card saved during the move is refused, not lost. Once the old object is
-  // deleted the new code must be shown: it's the only way back in.
+  // a card saved during the move is refused, not lost. It's deleted when the
+  // new code is first used (unlock); until then the old code brings it back,
+  // in case the new one was never seen.
   async function changeCode(request: Request, env: Env): Promise<Response> {
     if (request.method === 'GET') return html(changeCodePage())
     if (request.method !== 'POST')
@@ -461,11 +500,11 @@ export function makeAuth<Env extends AuthEnv>(
     if (!code) return html(changeCodePage(NOT_A_CODE), 400)
     const oldKeys = await keysFromCode(code)
     const oldVault = vaultFor(env, oldKeys.walletId)
-    const wrapped = await oldVault.wrappedKey()
-    const oldKey = wrapped && (await unwrapWalletKey(wrapped, oldKeys))
-    if (!oldKey) return html(changeCodePage(NO_MATCH), 400)
+    const opened = await unlock(env, oldKeys)
+    if (!opened) return html(changeCodePage(NO_MATCH), 400)
+    if (opened === 'moving') return html(changeCodePage(MOVING), 409)
 
-    const moving = await oldVault.moveOut(oldKey)
+    const moving = await oldVault.moveOut(opened.walletKey)
     if (!moving) return html(changeCodePage(NO_MATCH), 400)
     if (moving === 'moving') return html(changeCodePage(MOVING), 409)
     const next = newRecoveryCode()
@@ -483,14 +522,18 @@ export function makeAuth<Env extends AuthEnv>(
       )
     }
     if (
-      !(await vault.create(keys.walletId, await wrapWalletKey(walletKey, keys)))
+      !(await vault.create(
+        keys.walletId,
+        await wrapWalletKey(walletKey, keys),
+        { walletId: oldKeys.walletId, token: moving.token },
+      ))
     )
       return failed()
     if (moving.wallet && !(await vault.replace(walletKey, moving.wallet)).ok) {
       await vault.destroy()
       return failed()
     }
-    const finished = await oldVault.finishMove(moving.token)
+    const finished = await oldVault.finishMove(moving.token, keys.walletId)
     if (finished !== 'finished') {
       await vault.destroy()
       if (finished === 'deleted') return html(changeCodePage(DELETED), 410)
@@ -506,7 +549,7 @@ export function makeAuth<Env extends AuthEnv>(
           new SignInFailure('change-sign-out', e),
         )
       } catch {
-        // The old wallet is gone: nothing here may stop the new code being shown.
+        // The wallet has moved: nothing here may stop the new code being shown.
       }
     }
     return html(changedCodePage(next))

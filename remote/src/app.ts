@@ -337,7 +337,7 @@ export function makeWorker<E extends Env>(
     const vault = vaultFor(env, grant.walletId)
     let checked
     try {
-      checked = await vault.checkIn(used, grantId)
+      checked = await vault.checkIn(used, grantId, grant.returns)
     } catch {
       return whenDown()
     }
