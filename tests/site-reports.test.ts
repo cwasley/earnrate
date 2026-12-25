@@ -442,6 +442,23 @@ describe('short report links', () => {
     expect(reportKeys(s.entries)).toHaveLength(1)
   })
 
+  test('opening a link counts once toward each limit', async () => {
+    const s = site()
+    const { made } = await s.make()
+    const keys: string[] = []
+    s.env.LIMITER = {
+      limit: ({ key }) => {
+        keys.push(key)
+        return Promise.resolve({ success: true })
+      },
+    }
+    const id = made?.id ?? ''
+    expect((await s.call(`/r/${id}`)).status).toBe(200)
+    expect((await s.call(`/r/${id}/data`)).status).toBe(200)
+    expect(keys).toHaveLength(2)
+    expect(new Set(keys).size).toBe(2)
+  })
+
   test('the link itself serves the rate page, marked noindex', async () => {
     const s = site()
     const { made } = await s.make()
