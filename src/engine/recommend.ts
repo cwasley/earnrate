@@ -2440,6 +2440,12 @@ export function recommend(
   const chosen = noPick
     ? undefined
     : (leader ?? bonus?.entry ?? creditEntry ?? winner)
+  // The ranking with every card booked direct, no travel site counted.
+  const directEntries = () =>
+    rankEntries(catalog, wallet, purchase, merchant, merchant.category, {
+      ...options,
+      travelSites: false,
+    }).entries
   // The card's terms leave this kind of payment out but name this one way of
   // making it, so its rate is no guess.
   const termsPay =
@@ -2461,7 +2467,10 @@ export function recommend(
     chosen.through === null &&
     takenFewerPlaces(chosen.card.network)
   ) {
-    const backup = entries.find((e) => e.card.network !== chosen.card.network)
+    // Paid where the pick is, not through a backup's own travel site.
+    const backup = (
+      entries.some((e) => e.through !== null) ? directEntries() : entries
+    ).find((e) => e.card.network !== chosen.card.network)
     if (backup && !earnsNothing(backup))
       warnings.splice(
         notEverywhereAt,
@@ -2497,17 +2506,7 @@ export function recommend(
   // A pick that needs its travel site: the best card booked direct, for the
   // desk or the hotel's own site.
   if (chosen?.through) {
-    const booked = rankEntries(
-      catalog,
-      wallet,
-      purchase,
-      merchant,
-      merchant.category,
-      {
-        ...options,
-        travelSites: false,
-      },
-    ).entries[0]
+    const [booked] = directEntries()
     if (booked)
       notes.push(
         bookedDirectText(

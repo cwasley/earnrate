@@ -216,3 +216,52 @@ describe('#68 points count only on what a travel credit leaves', () => {
     )
   })
 })
+
+describe('#69 a backup for a declined Amex counts what it earns booked direct', () => {
+  const backup = (
+    cards: Held[],
+    place: string,
+    channel: Channel | null = null,
+    amount: number | null = null,
+  ) => {
+    const { rec } = answer(cards, place, amount, channel)
+    const line = rec.warnings.find((w) => w.includes("If it's declined"))
+    return {
+      pick: rec.decision?.cardId,
+      card: /declined, (.+?) (?:is your|costs|earns)/.exec(line ?? '')?.[1],
+    }
+  }
+  const flyers = [
+    { id: 'amex-platinum' },
+    { id: 'chase-freedom-unlimited' },
+    { id: 'wells-fargo-autograph-journey' },
+  ]
+
+  test.each([null, 'online', 'in_store'] as const)(
+    '#69a flights, typed channel %s',
+    (channel) => {
+      expect(backup(flyers, 'flights', channel)).toEqual({
+        pick: 'amex-platinum',
+        card: 'Wells Fargo Autograph Journey',
+      })
+    },
+  )
+
+  test.each([
+    [['chase-freedom-flex', 'citi-double-cash'], 'Citi Double Cash'],
+    [
+      ['capital-one-venture', 'chase-sapphire-preferred'],
+      'Chase Sapphire Preferred',
+    ],
+    [['chase-freedom-flex'], 'Chase Freedom Flex'],
+  ])('#69b flights, an Amex Platinum beside %j', (others, card) => {
+    expect(
+      backup(
+        ['amex-platinum', ...others].map((id) => ({ id })),
+        'flights',
+        null,
+        400,
+      ),
+    ).toEqual({ pick: 'amex-platinum', card })
+  })
+})
