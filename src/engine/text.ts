@@ -1104,8 +1104,12 @@ export const EVERY_CARD_TOO =
 
 // A store earnrate can't place, said once: as the engine's answers say it,
 // and as a screen with kinds of places to tap says it instead.
+const PREPAID_GIFT_CARD =
+  /^(?:an? )?(?:(?:visa|mastercard|amex|american express|prepaid) )*gift ?cards?$/i
 export const unknownStoreWarning = (input: string) =>
-  `earnrate doesn't know "${input}" yet, so these are each card's everyday rates. Say what kind of place it is for bonus rates.`
+  PREPAID_GIFT_CARD.test(input.trim())
+    ? "A gift card earns what the store selling it does, so these are each card's everyday rates. Say where you're buying it for bonus rates."
+    : `earnrate doesn't know "${input}" yet, so these are each card's everyday rates. Say what kind of place it is for bonus rates.`
 // A store earnrate doesn't know, answered for the kind of place the asker
 // gave.
 export const callerCategoryWarning = (input: string, as: string) =>
