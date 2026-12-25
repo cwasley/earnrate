@@ -21,6 +21,7 @@ import {
   type ExploreQuery,
 } from '../src/engine/explore.ts'
 import { EPSILON } from '../src/engine/compare.ts'
+import { afterIrsFee } from '../src/engine/irs-fee.ts'
 import { noteOnly } from '../src/engine/recommend.ts'
 import {
   membershipText,
@@ -68,6 +69,8 @@ import {
   NETWORK_NAMES,
   freeNightText,
   freeNightValueText,
+  costsBelowZero,
+  returnFigure,
   NIGHT_NO_CAP,
   midSentence,
   onlineAssumption,
@@ -171,6 +174,7 @@ import {
 } from './pages/year-end.ts'
 import {
   chipLinks,
+  costHtml,
   esc,
   fitDescription,
   fitSentences,
@@ -660,16 +664,17 @@ function siteCredit(e: ExploreEntry) {
     : null
 }
 
-function table(shown: ExploreEntry[]): string {
+function table(r: Exploration, shown: ExploreEntry[]): string {
   const rows = shown
     .map((e, i) => {
       const lines = [
         ...(e.reminder === undefined ? [] : [e.reminder]),
         ...requirementLines(e.cardId, e.requirements, untilShort(e)),
       ]
-      const upgrade = membershipUpgradeText(catalog, e.withMembership)
+      const left = afterIrsFee(catalog, r.merchant, e, null)
+      const upgrade = membershipUpgradeText(catalog, left.withMembership)
       if (upgrade) lines.push(upgrade)
-      return `<li><span class="rank">${String(i + 1)}</span>${art(e.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a> <span class="rate">${pct(e.effectiveReturnPct)}</span></span><span class="muted row-note">${esc(issuerName(e.issuer))} · ${esc(feeLabel(e.cardId))}</span>${lines.length > 0 ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div></li>`
+      return `<li><span class="rank">${String(i + 1)}</span>${art(e.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a> <span class="rate">${costHtml(returnFigure(left.effectiveReturnPct), costsBelowZero(left.effectiveReturnPct))}</span></span><span class="muted row-note">${esc(issuerName(e.issuer))} · ${esc(feeLabel(e.cardId))}</span>${lines.length > 0 ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div></li>`
     })
     .join('')
   return `<ol class="cards">${rows}</ol>`
@@ -875,8 +880,11 @@ const ranked = (r: Exploration) =>
 // "With a Verizon wireless or Fios account, Verizon Visa earns 4%." for
 // the cards that need one and would have placed in the table.
 function membersOnly(r: Exploration): string {
-  const lines = membersOnlyLines(catalog, membersShown(r), (e) =>
-    shortName(e.cardId),
+  const lines = membersOnlyLines(
+    catalog,
+    membersShown(r),
+    (e) => shortName(e.cardId),
+    { payment: r.merchant, amount: null },
   )
   return lines.map((l) => `<p class="small">${esc(l)}</p>`).join('')
 }
@@ -1114,7 +1122,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
       ])}
       ${creditGroup(r)}
       <h2>Top ${String(shown.length)} cards${r.credits.length > 0 ? ' by rate' : ''} ${page.merchant === null ? 'for' : 'at'} ${esc(subject)}</h2>
-      ${table(shown)}
+      ${table(r, shown)}
       ${travelSiteLines(page, r)}
       ${membersOnly(r)}
       ${r.perks.map((p) => `<p>${esc(p.text)}</p>`).join('')}

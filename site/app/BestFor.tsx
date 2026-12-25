@@ -11,6 +11,7 @@ import {
   type Exploration,
   type ExploreEntry,
 } from '../../src/engine/explore.ts'
+import { afterIrsFee } from '../../src/engine/irs-fee.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { siteCreditLines } from '../../src/engine/travel-sites.ts'
 import { walletProblems } from '../../src/data/integrity.ts'
@@ -148,12 +149,15 @@ function title(m: MerchantResolution): string {
 // analytics reports the element path behind its speed figures.
 function CardRow({
   entry,
+  left,
   country,
   rank,
   held,
   notes = [],
 }: {
   entry: ExploreEntry
+  // The same, less the IRS fee on a federal tax: the figures shown.
+  left: ExploreEntry
   country: string
   rank: number
   held: boolean
@@ -163,7 +167,7 @@ function CardRow({
 }) {
   const card = cards.get(entry.cardId)
   const reason = card ? answerReason(catalog, card, entry, localToday()) : null
-  const upgrade = membershipUpgrade(entry.withMembership)
+  const upgrade = membershipUpgrade(left.withMembership)
   const siteCredit =
     card && entry.through
       ? siteCreditLines(
@@ -192,10 +196,12 @@ function CardRow({
             })}
           </span>
         </div>
-        <span class="rate" data-cost={returnCostMark(entry.effectiveReturnPct)}>
-          {returnText(entry.effectiveReturnPct)}
-          {entry.earned === null ? null : (
-            <small class="first-year">{dollarsAndCents(entry.earned)}</small>
+        <span class="rate" data-cost={returnCostMark(left.effectiveReturnPct)}>
+          {returnText(left.effectiveReturnPct)}
+          {left.earned === null ? null : (
+            <small class="first-year">
+              {dollarsAndCents(Math.abs(left.earned))}
+            </small>
           )}
         </span>
       </div>
@@ -740,6 +746,7 @@ export function BestFor({
               <WalletAnswer
                 wallet={wallet}
                 rec={rec}
+                amount={amount}
                 onPayment={(p) => onPurchase({ ...purchase, payment: p })}
                 kinds={kinds}
               />
@@ -785,6 +792,7 @@ export function BestFor({
                   {shown.map((e, i) => (
                     <CardRow
                       entry={e}
+                      left={afterIrsFee(catalog, result.merchant, e, amount)}
                       country={abroad ? ABROAD : 'US'}
                       rank={i + 1}
                       held={heldIds.has(e.cardId)}
@@ -806,6 +814,7 @@ export function BestFor({
                   catalog,
                   all ? result.membersOnly : topOf(result, TOP).membersOnly,
                   (e) => shortName(e.cardId),
+                  { payment: result.merchant, amount },
                 ).map((m) => (
                   <p class="muted small" key={m}>
                     <CardText text={m} ids={MEMBER_CARDS} />

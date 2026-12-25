@@ -1396,6 +1396,20 @@ describe('the built static pages', () => {
     )
   })
 
+  test("the taxes page's rows show what its first line says the IRS fee leaves", () => {
+    const html = readFileSync(path.join(out, 'best', 'tax.html'), 'utf8')
+    const ahead = /comes out about ([\d.]+%) ahead/.exec(html)?.[1]
+    const rows = [
+      ...(/<ol class="cards">.*?<\/ol>/s.exec(html)?.[0] ?? '').matchAll(
+        /<span class="rate">(.*?)<\/span><\/span><span class="muted/g,
+      ),
+    ].map((m) => m[1])
+    expect(rows).toHaveLength(10)
+    expect(rows[0]).toBe(ahead)
+    for (const row of rows)
+      expect(row).toMatch(/^([\d.]+%|<span data-cost>Costs [\d.]+%<\/span>)$/)
+  })
+
   test("a store page's How it codes reads as its ranking does", () => {
     const page = (slug: string) =>
       unescape(
