@@ -7,6 +7,7 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { WalletCard } from '../schema/wallet.ts'
 import { choicePeriod, periodKey } from './periods.ts'
+import { heldOn } from './wallet-on.ts'
 
 // Codes never change once a link carries them. If a new id's code is taken
 // in its kind (tests/rate-link.test.ts fails), pin the new id to an unused
@@ -123,7 +124,7 @@ export function currentPicks(
   held: WalletCard,
   date: string,
 ): Record<string, string[]> {
-  const chosen = held.chosen
+  const { chosen } = heldOn(card, held, date)
   if (!chosen) return {}
   return Object.fromEntries(
     card.choices.flatMap((choice) => {

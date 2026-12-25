@@ -12,6 +12,7 @@ import { checklistRows } from '../src/engine/checklist.ts'
 import { easyMode } from '../src/engine/easy-mode.ts'
 import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
 import { keepOrReplace } from '../src/engine/keep-or-replace.ts'
+import { currentPicks } from '../src/engine/link-codes.ts'
 import { compareOffers } from '../src/engine/offers.ts'
 import { recommend } from '../src/engine/recommend.ts'
 import { bookPurchase } from '../src/engine/record.ts'
@@ -111,6 +112,14 @@ const ANSWERS: [string, (w: Wallet, day: string) => unknown][] = [
         ],
         { date },
       ),
+  ],
+  [
+    'a link',
+    (w, day) =>
+      w.cards.map((held) => {
+        const card = catalog.cards.find((c) => c.id === held.id)
+        return card && currentPicks(card, held, day)
+      }),
   ],
   ['score', (w, day) => walletScoreInput(catalog, w, day)],
   [
