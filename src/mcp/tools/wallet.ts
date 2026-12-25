@@ -94,6 +94,11 @@ function startedText(started: string, now: number): string {
   return `It was started ${ago}.`
 }
 
+// Said for 30 days after a change, the user's own included: someone else may
+// have made it.
+const codeChangedText = (at: string) =>
+  `The wallet's recovery code changed on ${shortDate(at.slice(0, 10))}. Tell the user; if it wasn't them, they can get a new one at https://earnrate.dev/connect, which ends the other.`
+
 // What update_card changed, so the reply confirms the values it saved, in
 // words rather than the ids it was given. `enrolledBefore` is the card's
 // list before the change, so credits already enrolled aren't news; `has`
@@ -237,10 +242,13 @@ export async function walletListing(deps: ServerDeps, ctx: Context) {
   if (typeof read === 'string') return read
   const started =
     deps.savedWallets === 'account' ? await deps.store.started() : null
+  const codeChanged =
+    deps.savedWallets === 'account' ? await deps.store.codeChanged() : null
   const base = walletSummary(deps.catalog, read.wallet, deps.today())
   const summary = {
     ...base,
     started,
+    ...(codeChanged === null ? {} : { codeChanged }),
     checklist: checklist(
       deps.catalog,
       read.wallet,
@@ -273,11 +281,15 @@ export function walletHandlers(
         summary.started === null
           ? `This is ${ctx.walletName}.${running}\n`
           : `This is ${ctx.walletName}. ${startedText(summary.started, Date.now())}${running}\n`
+      const changed =
+        summary.codeChanged === undefined
+          ? ''
+          : `${codeChangedText(summary.codeChanged)}\n`
       return {
         content: [
           {
             type: 'text',
-            text: `${when}${start === null ? '' : `${start}\n`}${summary.cards.length === 0 ? '' : formatChecklist(summary.checklist)}${formatWalletSummary(summary, found.wallet)}`,
+            text: `${when}${changed}${start === null ? '' : `${start}\n`}${summary.cards.length === 0 ? '' : formatChecklist(summary.checklist)}${formatWalletSummary(summary, found.wallet)}`,
           },
         ],
         structuredContent: summary,

@@ -4,7 +4,8 @@
 // scripts can't read; nothing is stored here. Searches never come here:
 // only the wallet and changes to it.
 import { CONNECTION_IDLE_DAYS } from '../remote/src/policy.ts'
-import { readBody } from '../remote/src/requests.ts'
+import { readBody, readCookie } from '../remote/src/requests.ts'
+import { passCookie } from '../remote/src/tickets.ts'
 import { SITE_CLIENT_ID, SITE_HOSTS } from '../remote/src/site-client.ts'
 
 type Service = { fetch(request: Request): Promise<Response> }
@@ -53,14 +54,6 @@ async function challengeFor(verifier: string): Promise<string> {
     new TextEncoder().encode(verifier),
   )
   return base64url(new Uint8Array(digest))
-}
-
-function readCookie(request: Request, name: string): string | null {
-  for (const part of (request.headers.get('cookie') ?? '').split(';')) {
-    const [key, ...rest] = part.trim().split('=')
-    if (key === name) return rest.join('=')
-  }
-  return null
 }
 
 const cookie = (
@@ -170,32 +163,50 @@ async function refresh(
   return (await issued(response)) ?? 'unreachable'
 }
 
-function connect(request: Request): Promise<Response> | Response {
-  const url = new URL(request.url)
+// Sign-in on earnrate's page, opened by one of My wallet's buttons (`start`):
+// its address, the cookie that finishes it here and its PKCE challenge.
+async function signIn(request: Request, start: string | null) {
+  const state = random()
+  const verifier = random()
+  const challenge = await challengeFor(verifier)
+  const query = new URLSearchParams({
+    response_type: 'code',
+    client_id: SITE_CLIENT_ID,
+    redirect_uri: `${new URL(request.url).origin}/api/callback`,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    state,
+    scope: 'wallet',
+    resource: SERVER,
+    ...(start === null ? {} : { start }),
+  })
+  return {
+    location: `${SERVER}/authorize?${query.toString()}`,
+    challenge,
+    setCookie: cookie(
+      SIGN_IN,
+      encode({ state, verifier }),
+      SIGN_IN_SECONDS,
+      'Lax',
+    ),
+  }
+}
+
+async function connect(request: Request): Promise<Response> {
   if (request.method !== 'GET') return json({ error: 'Use GET.' }, 405)
-  return (async () => {
-    const state = random()
-    const verifier = random()
-    const query = new URLSearchParams({
-      response_type: 'code',
-      client_id: SITE_CLIENT_ID,
-      redirect_uri: `${url.origin}/api/callback`,
-      code_challenge: await challengeFor(verifier),
-      code_challenge_method: 'S256',
-      state,
-      scope: 'wallet',
-      resource: SERVER,
-    })
-    const headers = new Headers({
-      location: `${SERVER}/authorize?${query.toString()}`,
+  const asked = new URL(request.url).searchParams.get('start')
+  const { location, setCookie } = await signIn(
+    request,
+    asked === 'new' || asked === 'code' ? asked : null,
+  )
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location,
       'cache-control': 'no-store',
-    })
-    headers.append(
-      'set-cookie',
-      cookie(SIGN_IN, encode({ state, verifier }), SIGN_IN_SECONDS, 'Lax'),
-    )
-    return new Response(null, { status: 302, headers })
-  })()
+      'set-cookie': setCookie,
+    },
+  })
 }
 
 async function callback(
@@ -335,6 +346,51 @@ async function wallet(
   return json(parsed, response.status, setCookie)
 }
 
+// "Get a new code": the hosted server gives a pass for this browser's wallet,
+// good once, for two minutes and only for the sign-in made here. It goes in a
+// cookie the page can't read; the page gets just the address to open. The
+// code itself never comes here.
+async function newCode(
+  request: Request,
+  env: Required<ApiEnv>,
+): Promise<Response> {
+  if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405)
+  if (!fromThePage(request)) return json({ error: 'forbidden' }, 403)
+  const next = await signIn(request, 'new-code')
+  let result
+  try {
+    result = await withToken(request, env, (access) =>
+      env.MCP.fetch(
+        new Request(`${SERVER}/wallet/new-code`, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${access}`,
+            'content-type': 'application/json',
+            ...visitor(request),
+          },
+          body: JSON.stringify({ challenge: next.challenge }),
+        }),
+      ),
+    )
+  } catch {
+    return json(UNREACHABLE, 503)
+  }
+  const { response, setCookie, ended } = result
+  if (ended) return json(NOT_SYNCED, 401, setCookie)
+  if (response?.status === 429)
+    return json({ error: 'rate-limited' }, 429, setCookie)
+  const body = (await response?.json().catch(() => null)) as {
+    pass?: unknown
+  } | null
+  if (!response?.ok || typeof body?.pass !== 'string')
+    return json(UNREACHABLE, 503, setCookie)
+  return json({ location: next.location }, 200, [
+    ...setCookie,
+    next.setCookie,
+    passCookie(body.pass),
+  ])
+}
+
 async function disconnect(
   request: Request,
   env: Required<ApiEnv>,
@@ -382,6 +438,8 @@ export async function api(request: Request, env: ApiEnv): Promise<Response> {
       return callback(request, bound)
     case '/api/wallet':
       return wallet(request, bound)
+    case '/api/new-code':
+      return newCode(request, bound)
     case '/api/disconnect':
       return disconnect(request, bound)
     default:

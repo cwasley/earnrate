@@ -14,6 +14,7 @@ import type {
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import {
+  CODE_NOTICE_DAYS,
   CONNECTION_IDLE_DAYS,
   RETENTION_MONTHS,
   UNUSED_NEW_WALLET,
@@ -42,6 +43,7 @@ type Meta = {
   // How many times the wallet came back from an unfinished code change. A
   // sign-in from before that no longer counts.
   returns?: number
+  codeChanged?: number // when this wallet's code replaced another
 }
 
 type Origin = { walletId: string; token: string; claimed?: true }
@@ -80,6 +82,20 @@ export function weekStart(now: number): number {
   )
 }
 
+// A step someone's browser is in the middle of (tickets.ts): content only the
+// browser's own cookie can open, by the ticket's id. A used one keeps nothing
+// but the fact, so coming back to its page can say so.
+export type TicketKind = 'pass' | 'sign-in'
+type Ticket = {
+  kind: TicketKind
+  hash: string
+  until: number
+  sealed: string | null
+}
+type Tickets = Record<string, Ticket>
+const USED_TICKET_MS = 60 * 60 * 1000
+const MAX_TICKETS = 20
+
 // Signed-out sign-in grants: a SHA-256 hash of each grant id, never a token,
 // with when the grant would have expired anyway (ms since 1970).
 type SignedOut = Record<string, number>
@@ -96,6 +112,9 @@ async function grantHash(grantId: string): Promise<string> {
 
 const unexpired = (list: SignedOut, now: number): SignedOut =>
   Object.fromEntries(Object.entries(list).filter(([, until]) => until > now))
+
+const openTickets = (list: Tickets, now: number): Tickets =>
+  Object.fromEntries(Object.entries(list).filter(([, t]) => t.until > now))
 
 function retentionEnd(lastUsed: number): number {
   const end = new Date(lastUsed)
@@ -207,7 +226,7 @@ export class WalletVault {
         wrappedKey,
         created: now,
         lastUsed: now,
-        ...(from ? { from } : {}),
+        ...(from ? { from, codeChanged: now } : {}),
       } satisfies Meta)
       await this.storage.setAlarm(now + UNUSED_NEW_WALLET_MS)
       return true
@@ -236,6 +255,13 @@ export class WalletVault {
           await this.storage.put('signed-out', kept)
         if (grantId !== null && (await grantHash(grantId)) in kept)
           return 'refused'
+      }
+      const tickets = await this.storage.get<Tickets>('tickets')
+      if (tickets) {
+        const kept = openTickets(tickets, now)
+        if (Object.keys(kept).length === 0) await this.storage.delete('tickets')
+        else if (Object.keys(kept).length < Object.keys(tickets).length)
+          await this.storage.put('tickets', kept)
       }
       const week = weekStart(now)
       const firstToday =
@@ -271,6 +297,63 @@ export class WalletVault {
         list[await grantHash(g.id)] =
           g.expiresAt ?? now + CONNECTION_IDLE_DAYS * DAY_MS
       await this.storage.put('signed-out', list)
+      // A browser that stopped syncing can't have a pass still waiting.
+      const tickets = await this.storage.get<Tickets>('tickets')
+      if (tickets)
+        await this.storage.put(
+          'tickets',
+          Object.fromEntries(
+            Object.entries(tickets).filter(([, t]) => t.kind !== 'pass'),
+          ),
+        )
+    })
+  }
+
+  // False when the wallet is gone. A new pass replaces the one before it.
+  putTicket(
+    id: string,
+    kind: TicketKind,
+    hash: string,
+    sealed: string,
+    ms: number,
+  ): Promise<boolean> {
+    return this.serialized(async () => {
+      if (!(await this.storage.get<Meta>('meta'))) return false
+      const now = this.now()
+      const kept = Object.entries(
+        openTickets((await this.storage.get<Tickets>('tickets')) ?? {}, now),
+      ).filter(([, t]) => kind !== 'pass' || t.kind !== 'pass')
+      await this.storage.put(
+        'tickets',
+        Object.fromEntries([
+          ...kept.slice(1 - MAX_TICKETS),
+          [id, { kind, hash, until: now + ms, sealed } satisfies Ticket],
+        ]),
+      )
+      return true
+    })
+  }
+
+  // A ticket's content, once: 'used' after that, null when it isn't one, ran
+  // out or the wallet is gone.
+  takeTicket(
+    id: string,
+    kind: TicketKind,
+    hash: string,
+  ): Promise<{ sealed: string } | 'used' | null> {
+    return this.serialized(async () => {
+      if (!(await this.storage.get<Meta>('meta'))) return null
+      const now = this.now()
+      const tickets = openTickets(
+        (await this.storage.get<Tickets>('tickets')) ?? {},
+        now,
+      )
+      const ticket = Object.hasOwn(tickets, id) ? tickets[id] : undefined
+      if (ticket?.kind !== kind || ticket.hash !== hash) return null
+      if (ticket.sealed === null) return 'used' as const
+      tickets[id] = { ...ticket, sealed: null, until: now + USED_TICKET_MS }
+      await this.storage.put('tickets', tickets)
+      return { sealed: ticket.sealed }
     })
   }
 
@@ -524,6 +607,14 @@ export class WalletVault {
     return (await this.storage.get<Meta>('meta'))?.created ?? null
   }
 
+  // When the recovery code last changed, for as long as it's worth saying.
+  async codeChanged(): Promise<number | null> {
+    const at = (await this.storage.get<Meta>('meta'))?.codeChanged
+    return at !== undefined && this.now() - at < CODE_NOTICE_DAYS * DAY_MS
+      ? at
+      : null
+  }
+
   // Everything, including the recovery code's wrapped key.
   destroy(): Promise<void> {
     return this.serialized(() => this.erase())
@@ -562,5 +653,23 @@ export type VaultApi = Pick<
   | 'claim'
   | 'claimed'
   | 'started'
+  | 'putTicket'
+  | 'takeTicket'
+  | 'codeChanged'
   | 'destroy'
 >
+
+// While a deploy spreads, a wallet's object can still run the version before,
+// which lacks the newest methods and does without them.
+export async function onNewWallets<T, F>(
+  call: () => Promise<T>,
+  before: F,
+): Promise<T | F> {
+  try {
+    return await call()
+  } catch (e) {
+    if (e instanceof Error && /does not implement the method/.test(e.message))
+      return before
+    throw e
+  }
+}

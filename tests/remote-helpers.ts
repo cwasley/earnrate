@@ -122,12 +122,34 @@ export const base64url = (bytes: Uint8Array) =>
     .replace(/\//g, '_')
     .replace(/=+$/, '')
 
+// The page that ends a sign-in, and the address back to the app on it.
+export async function finishSignIn(
+  d: Pick<ReturnType<typeof deployment>, 'fetch'>,
+  step: Response, // the answer to a choice: a code page, or on to "Connected"
+): Promise<string> {
+  const to =
+    step.headers.get('location') ??
+    unescape(
+      /class="button" href="([^"]+)"/.exec(await step.clone().text())?.[1] ??
+        '',
+    )
+  if (!to.startsWith('/connected?')) return to
+  const res = await d.fetch(to, { headers: { cookie: cookiesOf(step) } })
+  return (
+    res.headers.get('location') ??
+    unescape(/class="return" href="([^"]+)"/.exec(await res.text())?.[1] ?? '')
+  )
+}
+
 // What Claude does: register, send the user to /authorize, trade the code.
 export async function signIn(
   d: ReturnType<typeof deployment>,
   choose: (
     page: string,
-    post: (fields: Record<string, string>) => Promise<Response>,
+    post: (
+      fields: Record<string, string>,
+      moreCookies?: string,
+    ) => Promise<Response>,
   ) => Promise<string>, // returns the redirect back to Claude
   clientName = 'Claude',
   resource = RESOURCE,
@@ -166,18 +188,15 @@ export async function signIn(
   const path = `/authorize?${query.toString()}`
   const shown = await d.fetch(path)
   expect(shown.status).toBe(200)
-  const cookie = shown.headers
-    .getSetCookie()
-    .map((c) => c.split(';')[0])
-    .join('; ')
+  const cookie = cookiesOf(shown)
   const page = await shown.text()
   const handle = unescape(/name="handle" value="([^"]+)"/.exec(page)?.[1] ?? '')
-  const post = (fields: Record<string, string>) =>
+  const post = (fields: Record<string, string>, moreCookies = '') =>
     d.fetch(path, {
       method: 'POST',
       headers: {
         'content-type': 'application/x-www-form-urlencoded',
-        cookie,
+        cookie: `${cookie}; ${moreCookies}`,
       },
       body: new URLSearchParams({ handle, ...fields }).toString(),
       redirect: 'manual',
@@ -206,9 +225,8 @@ export async function startWallet(d: ReturnType<typeof deployment>) {
   const token = await signIn(d, async (_page, post) => {
     const res = await post({ choice: 'new' })
     expect(res.status).toBe(200)
-    const html = await res.text()
-    code = /<div class="code">([^<]+)<\/div>/.exec(html)?.[1] ?? ''
-    return unescape(/class="button" href="([^"]+)"/.exec(html)?.[1] ?? '')
+    code = shownCode(await res.clone().text()) ?? ''
+    return finishSignIn(d, res)
   })
   return { token, code }
 }

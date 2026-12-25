@@ -15,6 +15,7 @@ import {
   catalog,
   changeCode,
   cookiesOf,
+  finishSignIn,
   memoryKv,
   memoryStorage,
   ORIGIN,
@@ -22,6 +23,7 @@ import {
   signIn,
   startWallet,
 } from './remote-helpers.ts'
+import { browser } from './site-browser.ts'
 
 const MINUTE = 61 * 1000
 const DAY = 24 * 60 * 60 * 1000
@@ -41,9 +43,17 @@ const beforeParking = (vault: WalletVault): WalletVault =>
   new Proxy(vault, {
     get(of, name) {
       if (
-        ['parked', 'giveUp', 'takeBack', 'forget', 'claim', 'claimed'].includes(
-          String(name),
-        )
+        [
+          'parked',
+          'giveUp',
+          'takeBack',
+          'forget',
+          'claim',
+          'claimed',
+          'putTicket',
+          'takeTicket',
+          'codeChanged',
+        ].includes(String(name))
       )
         return () =>
           Promise.reject(
@@ -213,12 +223,12 @@ async function type(
         armed()
         const res = await post({ choice: 'recover', code })
         status = res.status
-        if (status !== 302) throw new Error('refused')
-        return res.headers.get('location') ?? ''
+        if (status !== 303) throw new Error('refused')
+        return finishSignIn(d, res)
       }),
     }
   } catch (e) {
-    if (status === 0 || status === 302) throw e
+    if (status === 0 || status === 303) throw e
     return { status }
   }
 }
@@ -384,6 +394,91 @@ describe('a server that dies while a recovery code changes', () => {
         expect(await opens(d, next)).toBeNull()
         expect(await cardsOf(d, first.token)).toBe(401)
         expect(live(d)).toHaveLength(1)
+      },
+    )
+  })
+})
+
+describe('a server that dies while a synced browser gets a new code', () => {
+  // As far as the page that asks, then the tap and what the page does next.
+  async function asked(d: Server) {
+    const b = browser(undefined, undefined, d)
+    const { code } = await b.syncOn()
+    await b.change('add_card', { cardId: 'amex-gold' })
+    const { location } = await b.askNewCode()
+    const { choose } = await b.signInPage(location)
+    const tap = async () => {
+      const html = await (await choose('new-code')).text()
+      const proof = /name="seen" value="([^"]+)"/.exec(html)?.[1] ?? ''
+      return { html, code: shownCode(html), proof }
+    }
+    return { b, code, tap }
+  }
+
+  test('at the tap: whichever code the person has opens the wallet', async () => {
+    let old = ''
+    let shown: string | null = null
+    const steps = await everyKill(
+      async (d) => {
+        const { code, tap } = await asked(d)
+        old = code
+        shown = null
+        return async (armed) => {
+          armed()
+          shown = (await tap()).code
+        }
+      },
+      async (d) => {
+        wait(MINUTE)
+        expect(await opens(d, shown ?? old)).toEqual(['amex-gold'])
+        if (shown) expect(await opens(d, old)).toBeNull()
+        expect(live(d)).toHaveLength(1)
+      },
+    )
+    expect(steps).toBeGreaterThan(15)
+  })
+
+  test('as the page says it loaded: the page repeats it, and only the new code works', async () => {
+    let old = ''
+    let made = { code: null as string | null, proof: '' }
+    await everyKill(
+      async (d) => {
+        const { code, tap } = await asked(d)
+        old = code
+        made = await tap()
+        return (armed) => {
+          armed()
+          return seen(d, made.proof)
+        }
+      },
+      async (d) => {
+        expect((await seen(d, made.proof)).status).toBe(204)
+        wait(MINUTE)
+        expect(await opens(d, old)).toBeNull()
+        expect(await opens(d, made.code ?? '')).toEqual(['amex-gold'])
+      },
+    )
+  })
+
+  test('on the way back to earnrate.dev: the new code works', async () => {
+    let old = ''
+    let next: string | null = null
+    await everyKill(
+      async (d) => {
+        const { b, code, tap } = await asked(d)
+        old = code
+        const made = await tap()
+        next = made.code
+        return async (armed) => {
+          await seen(d, made.proof)
+          armed()
+          await b.goOn(made.html)
+        }
+      },
+      async (d) => {
+        wait(MINUTE)
+        expect(await opens(d, old)).toBeNull()
+        expect(await opens(d, next ?? '')).toEqual(['amex-gold'])
       },
     )
   })

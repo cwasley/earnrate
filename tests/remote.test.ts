@@ -28,10 +28,12 @@ import { TODAY } from './golden/fixtures.ts'
 import { text } from './helpers.ts'
 import {
   base64url,
+  finishSignIn,
   BUILD,
   CALLBACK,
   catalog,
   changeCode,
+  cookiesOf,
   deployment,
   memoryKv,
   memoryStorage,
@@ -137,7 +139,7 @@ function hookedDeployment(
 async function cardsUnder(d: ReturnType<typeof deployment>, code: string) {
   const token = await signIn(d, async (_page, post) => {
     const res = await post({ choice: 'recover', code })
-    return res.headers.get('location') ?? ''
+    return finishSignIn(d, res)
   })
   const listed = await (
     await connect(d, token)
@@ -631,16 +633,13 @@ async function chatgptSignIn(
   expect(shown.status).toBe(200)
   const page = await shown.text()
   expect(page).toContain('<strong>ChatGPT</strong>')
-  expect(page).toContain('Reconnecting an app?')
+  expect(page).toContain('Where are your cards now?')
   if (registration === 'cimd') {
-    expect(page).toContain('published by <strong>chatgpt.com</strong>')
-    expect(page).not.toContain('If someone sent you this link')
+    expect(page).toContain('Access goes to <strong>chatgpt.com</strong>.')
+    expect(page).not.toContain('class="warn"')
   } else expect(page).toContain('If someone sent you this link')
   const handle = unescape(/name="handle" value="([^"]+)"/.exec(page)?.[1] ?? '')
-  const cookie = shown.headers
-    .getSetCookie()
-    .map((c) => c.split(';')[0])
-    .join('; ')
+  const cookie = cookiesOf(shown)
   const started = await d.fetch(path, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', cookie },
@@ -649,11 +648,12 @@ async function chatgptSignIn(
   expect(started.status).toBe(200)
   const csp = started.headers.get('content-security-policy') ?? ''
   expect(csp).not.toMatch(/form-action|navigate-to/)
-  const html = await started.text()
+  const html = await started.clone().text()
   const recoveryCode = /<div class="code">([^<]+)<\/div>/.exec(html)?.[1] ?? ''
-  const back = new URL(
-    unescape(/class="button" href="([^"]+)"/.exec(html)?.[1] ?? ''),
+  expect(html).toContain(
+    registration === 'cimd' ? '>Continue to ChatGPT</a>' : '>Continue</a>',
   )
+  const back = new URL(await finishSignIn(d, started))
   expect(back.origin + back.pathname).toBe(redirect)
   expect(back.searchParams.get('state')).toBe('chatgpt-state')
   expect(back.searchParams.get('iss')).toBe(ORIGIN)
@@ -803,7 +803,7 @@ describe('ChatGPT', () => {
     expect((await refresh(tokens.refresh_token)).status).toBe(400)
     const token = await signIn(d, async (_page, post) => {
       const res = await post({ choice: 'recover', code: recoveryCode })
-      return res.headers.get('location') ?? ''
+      return finishSignIn(d, res)
     })
     const listed = await (
       await connect(d, token)
@@ -1303,8 +1303,8 @@ describe('anonymous saved wallets', () => {
         expect(wrong.status).toBe(400)
         expect(await wrong.text()).toContain('No saved wallet matches')
         const res = await post({ choice: 'recover', code: typed })
-        expect(res.status).toBe(302)
-        return res.headers.get('location') ?? ''
+        expect(res.status).toBe(303)
+        return finishSignIn(d, res)
       },
       'Claude Code',
     )
@@ -1406,7 +1406,7 @@ describe('anonymous saved wallets', () => {
     )
     const again = await signIn(d, async (_page, post) => {
       const res = await post({ choice: 'recover', code })
-      return res.headers.get('location') ?? ''
+      return finishSignIn(d, res)
     })
     const listed = await (
       await connect(d, again)
@@ -1421,7 +1421,7 @@ describe('anonymous saved wallets', () => {
       d,
       async (_page, post) => {
         const res = await post({ choice: 'recover', code })
-        return res.headers.get('location') ?? ''
+        return finishSignIn(d, res)
       },
       'Another app',
     )
@@ -1488,9 +1488,7 @@ describe('anonymous saved wallets', () => {
     const token = await signIn(
       d,
       async (_page, post) => {
-        const res = await post({ choice: 'new' })
-        const html = await res.text()
-        return unescape(/class="button" href="([^"]+)"/.exec(html)?.[1] ?? '')
+        return finishSignIn(d, await post({ choice: 'new' }))
       },
       'Claude',
       ALIAS_RESOURCE,
@@ -1554,7 +1552,7 @@ describe('anonymous saved wallets', () => {
 
     const token = await signIn(d, async (_page, post) => {
       const res = await post({ choice: 'recover', code: next ?? '' })
-      return res.headers.get('location') ?? ''
+      return finishSignIn(d, res)
     })
     const listed = await (
       await connect(d, token)
@@ -2193,10 +2191,7 @@ async function siteSignIn(
   const path = `/authorize?${query.toString()}`
   const shown = await d.fetch(path)
   expect(shown.status).toBe(200)
-  const cookie = shown.headers
-    .getSetCookie()
-    .map((c) => c.split(';')[0])
-    .join('; ')
+  const cookie = cookiesOf(shown)
   const page = await shown.text()
   const handle = unescape(/name="handle" value="([^"]+)"/.exec(page)?.[1] ?? '')
   const post = (fields: Record<string, string>) =>
@@ -2230,13 +2225,14 @@ async function siteSignIn(
 
 type Post = (fields: Record<string, string>) => Promise<Response>
 
-const newWallet = async (_page: string, post: Post) => {
-  const html = await (await post({ choice: 'new' })).text()
-  return unescape(/class="button" href="([^"]+)"/.exec(html)?.[1] ?? '')
-}
+const newWallet =
+  (d: ReturnType<typeof deployment>) => async (_page: string, post: Post) =>
+    finishSignIn(d, await post({ choice: 'new' }))
 
-const recover = (code: string) => async (_page: string, post: Post) =>
-  (await post({ choice: 'recover', code })).headers.get('location') ?? ''
+const recover =
+  (d: ReturnType<typeof deployment>, code: string) =>
+  async (_page: string, post: Post) =>
+    finishSignIn(d, await post({ choice: 'recover', code }))
 
 type WalletBody = {
   wallet?: { cards: { id: string }[]; memberships: string[] }
@@ -2283,30 +2279,30 @@ const changeWallet = async (
 async function siteAndClaude(d: ReturnType<typeof deployment>) {
   let code = ''
   const site = await siteSignIn(d, async (_page, post) => {
-    const html = await (await post({ choice: 'new' })).text()
-    code = /<div class="code">([^<]+)<\/div>/.exec(html)?.[1] ?? ''
-    return unescape(/class="button" href="([^"]+)"/.exec(html)?.[1] ?? '')
+    const res = await post({ choice: 'new' })
+    code = shownCode(await res.clone().text()) ?? ''
+    return finishSignIn(d, res)
   })
-  const claudeToken = await signIn(d, recover(code))
+  const claudeToken = await signIn(d, recover(d, code))
   return { site, code, claude: await connect(d, claudeToken), claudeToken }
 }
 
 describe('earnrate.dev sync', () => {
-  test('the site signs in with its fixed client, named as earnrate.dev on the page', async () => {
+  test('the site signs in with its fixed client, on a page of its own', async () => {
     const d = deployment()
     let shown = ''
     const site = await siteSignIn(d, async (page, post) => {
       shown = page
-      return newWallet(page, post)
+      return newWallet(d)(page, post)
     })
-    expect(shown).toContain('published by <strong>earnrate.dev</strong>')
+    expect(shown).toContain('<b>On earnrate.dev</b><small>Get a code</small>')
     expect(shown).not.toContain('class="warn"')
     const { status, body } = await getWallet(d, site.access_token)
     expect(status).toBe(200)
     expect(body.wallet?.cards).toEqual([])
     expect(body.summary?.started).toMatch(/^\d{4}-/)
 
-    const preview = await siteSignIn(d, newWallet, SITE_CALLBACKS[1])
+    const preview = await siteSignIn(d, newWallet(d), SITE_CALLBACKS[1])
     expect((await getWallet(d, preview.access_token)).status).toBe(200)
   })
 
@@ -2660,7 +2656,7 @@ describe('earnrate.dev sync', () => {
   test("signing out one browser ends only that browser's connection, at once", async () => {
     const d = deployment({ kvLag: true })
     const { site, code, claudeToken } = await siteAndClaude(d)
-    const phone = await siteSignIn(d, recover(code))
+    const phone = await siteSignIn(d, recover(d, code))
     const out = await d.fetch('/wallet/sign-out', {
       method: 'POST',
       headers: { authorization: `Bearer ${site.access_token}` },
@@ -2717,7 +2713,7 @@ describe('earnrate.dev sync', () => {
     const points: { blobs?: string[]; indexes?: string[] }[] = []
     const d = deployment()
     d.env.USAGE = { writeDataPoint: (p) => points.push(p) }
-    const site = await siteSignIn(d, newWallet)
+    const site = await siteSignIn(d, newWallet(d))
     await changeWallet(d, site.access_token, 'add_card', {
       cardId: 'amex-gold',
       checkoutLabel: 'Secret Label',

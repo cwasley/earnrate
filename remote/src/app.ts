@@ -147,6 +147,7 @@ async function limited(
 type Connection = {
   store: VaultWalletStore
   signOutThis: () => Promise<void>
+  newCodePass: (challenge: unknown) => Promise<string | null>
 }
 
 const json = (body: unknown, status = 200) =>
@@ -212,6 +213,7 @@ async function signInStep(
 
 const SIGN_IN_PATHS = new Set([
   '/authorize',
+  '/connected',
   '/change-code',
   '/oauth/register',
   '/oauth/token',
@@ -376,7 +378,12 @@ export function makeWorker<E extends Env>(
       await vault.signOutGrants([{ id: grantId, expiresAt: null }])
       await auth.signOutGrant(env, grant.walletId, grantId)
     }
-    return { store, signOutThis }
+    return {
+      store,
+      signOutThis,
+      newCodePass: (challenge) =>
+        auth.newCodePass(env, clientId, grant, challenge),
+    }
   }
 
   async function answer(
@@ -425,7 +432,8 @@ export function makeWorker<E extends Env>(
 
   // earnrate.dev's synced wallet, reached through its own Worker: GET
   // /wallet reads it, POST /wallet/changes makes one change with the MCP
-  // tools' rules, POST /wallet/sign-out ends this connection only.
+  // tools' rules, POST /wallet/new-code gives the pass for a new recovery
+  // code, POST /wallet/sign-out ends this connection only.
   async function walletRequest(
     request: Request,
     env: E,
@@ -436,10 +444,16 @@ export function makeWorker<E extends Env>(
     if (
       route !== 'GET /wallet' &&
       route !== 'POST /wallet/changes' &&
+      route !== 'POST /wallet/new-code' &&
       route !== 'POST /wallet/sign-out'
     )
       return json({ error: 'Not found.' }, 404)
     if (!token) return challenge(RESOURCE)
+    if (
+      route === 'POST /wallet/new-code' &&
+      (await limited(env.SIGN_IN_LIMITER, request, null, false))
+    )
+      return tooMany()
     let body: unknown
     if (request.method === 'POST') {
       const text = await readBody(request)
@@ -458,7 +472,7 @@ export function makeWorker<E extends Env>(
         env,
         token,
         RESOURCE,
-        route !== 'POST /wallet/sign-out',
+        route !== 'POST /wallet/sign-out' && route !== 'POST /wallet/new-code',
         false,
         tally,
         unavailable,
@@ -467,6 +481,14 @@ export function makeWorker<E extends Env>(
       if (route === 'POST /wallet/sign-out') {
         await connected.signOutThis()
         return new Response(null, { status: 204 })
+      }
+      if (route === 'POST /wallet/new-code') {
+        const pass = await connected.newCodePass(
+          (body as { challenge?: unknown } | null)?.challenge,
+        )
+        return pass === null
+          ? json({ error: 'Only earnrate.dev can ask for this.' }, 403)
+          : json({ pass })
       }
       const api = walletApi({
         catalog: bundle.catalog,
@@ -575,9 +597,11 @@ export function makeWorker<E extends Env>(
       const page =
         pathname === '/authorize'
           ? auth.authorize
-          : pathname === '/change-code'
-            ? auth.changeCode
-            : null
+          : pathname === '/connected'
+            ? auth.connected
+            : pathname === '/change-code'
+              ? auth.changeCode
+              : null
       return signInStep(
         env,
         pathname,

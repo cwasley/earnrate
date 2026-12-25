@@ -395,6 +395,7 @@ export const WalletSummarySchema = z.object({
     }),
   ),
   started: z.string().nullable(),
+  codeChanged: z.string().optional(),
   checklist: z
     .array(
       z.object({

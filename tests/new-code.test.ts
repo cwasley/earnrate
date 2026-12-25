@@ -1,0 +1,700 @@
+import { Script } from 'node:vm'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { trustedName } from '../remote/src/auth.ts'
+import { CODE_NOTICE_DAYS } from '../remote/src/policy.ts'
+import { PAGE_SCRIPT } from '../remote/src/pages.ts'
+import { PASS_COOKIE } from '../remote/src/tickets.ts'
+import { keysFromCode } from '../remote/src/vault-crypto.ts'
+import {
+  changeCode,
+  cookiesOf,
+  finishSignIn,
+  memoryKv,
+  shownCode,
+  signIn,
+  startWallet,
+} from './remote-helpers.ts'
+import { browser, PAGE, TOKENS } from './site-browser.ts'
+
+const SECOND = 1000
+const DAY = 24 * 60 * 60 * SECOND
+const START = Date.UTC(2026, 11, 25, 18)
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: START })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const wait = (ms: number) => {
+  vi.setSystemTime(Date.now() + ms)
+}
+
+type Browser = ReturnType<typeof browser>
+type Listed = {
+  wallet: { cards: { id: string }[] }
+  summary: { codeChanged?: string }
+}
+
+const read = async (b: Browser) => {
+  const res = await b.wallet()
+  return res.status === 200 ? ((await res.json()) as Listed) : res.status
+}
+const cards = async (b: Browser) => {
+  const found = await read(b)
+  return typeof found === 'number' ? found : found.wallet.cards.map((c) => c.id)
+}
+
+// Synced, with a card, and the code lost.
+async function synced() {
+  const b = browser()
+  const { code } = await b.syncOn()
+  expect((await b.change('add_card', { cardId: 'amex-gold' })).status).toBe(200)
+  return { b, code }
+}
+
+const claude = (b: Browser, code: string) =>
+  signIn(b.d, async (_page, post) => {
+    const res = await post({ choice: 'recover', code })
+    if (res.status !== 303) throw new Error('refused')
+    return finishSignIn(b.d, res)
+  })
+
+const claudeReads = (b: Browser, token: string) =>
+  b.d
+    .fetch('/wallet', { headers: { authorization: `Bearer ${token}` } })
+    .then((r) => r.status)
+
+async function newCode(b: Browser) {
+  const { location } = await b.askNewCode()
+  const page = await b.signInPage(location)
+  const res = await page.choose('new-code')
+  const html = await res.text()
+  const seen = /name="seen" value="([^"]+)"/.exec(html)?.[1] ?? ''
+  // What the page does as soon as it has loaded.
+  const arrives = () => b.hosted('/change-code/seen', { seen })
+  return { location, page, res, html, code: shownCode(html), arrives }
+}
+
+describe('a new recovery code from a synced browser', () => {
+  test('replaces the code, signs everything else out and keeps this browser synced', async () => {
+    const { b, code } = await synced()
+    const app = await claude(b, code)
+    expect(await claudeReads(b, app)).toBe(200)
+
+    const made = await newCode(b)
+    expect(made.page.page).toContain('<h1>Get a new recovery code?</h1>')
+    expect(made.html).toContain('<h1>Save your new code</h1>')
+    expect(made.html).toContain('>Back to earnrate.dev</a>')
+    expect(made.code).not.toBeNull()
+    expect(await claudeReads(b, app)).toBe(401)
+    expect((await made.arrives()).status).toBe(204)
+
+    const back = await b.goOn(made.html)
+    expect(back.headers.get('location')).toBe('/#wallet&sync=on')
+    expect(await cards(b)).toEqual(['amex-gold'])
+
+    await expect(claude(b, code)).rejects.toThrow('refused')
+    wait(61 * SECOND)
+    await expect(claude(b, code)).rejects.toThrow('refused')
+    const again = await claude(b, made.code ?? '')
+    expect(await claudeReads(b, again)).toBe(200)
+  })
+
+  test('the code never reaches earnrate.dev, an address, a cookie or a count', async () => {
+    const { b } = await synced()
+    const points: unknown[] = []
+    Object.assign(b.d.env, {
+      USAGE: { writeDataPoint: (p: unknown) => points.push(p) },
+    })
+    const made = await newCode(b)
+    await b.goOn(made.html)
+    await b.wallet()
+    const code = made.code ?? ''
+    const forms = [code, code.replaceAll('-', ''), encodeURIComponent(code)]
+    const site = JSON.stringify([
+      b.pageSaw,
+      b.setCookies,
+      [...b.jar],
+      b.forwarded.map((r) => [r.url, [...r.headers]]),
+      await Promise.all(b.forwarded.map((r) => r.clone().text())),
+    ])
+    const hosted = JSON.stringify([
+      made.location,
+      cookiesOf(made.res),
+      [...b.hostedJar],
+      [...b.shared],
+      points,
+      [...b.d.storages.values()].map((s) => [...s.values]),
+    ])
+    for (const form of forms) {
+      expect(site).not.toContain(form)
+      expect(hosted).not.toContain(form)
+    }
+  })
+
+  test('nothing changes until the tap on the sign-in page', async () => {
+    const { b, code } = await synced()
+    const { location } = await b.askNewCode()
+    const { page, choose } = await b.signInPage(location)
+    expect(shownCode(page)).toBeNull()
+    expect(await cards(b)).toEqual(['amex-gold'])
+    const canceled = await choose('deny')
+    const back = await b.comeBack(canceled.headers.get('location') ?? '')
+    expect(back.headers.get('location')).toBe('/#wallet&sync=canceled')
+    expect(await cards(b)).toEqual(['amex-gold'])
+    expect(await claudeReads(b, await claude(b, code))).toBe(200)
+  })
+
+  test('a page closed before the code is saved: the old code is dead and this browser signed out', async () => {
+    const { b, code } = await synced()
+    const made = await newCode(b)
+    await made.arrives()
+    expect(await cards(b)).toBe(401)
+    expect(b.jar.has(TOKENS)).toBe(false)
+    wait(61 * SECOND)
+    await expect(claude(b, code)).rejects.toThrow('refused')
+    const oldId = (await keysFromCode(code)).walletId
+    expect(b.d.storages.get(oldId)?.values.size).toBe(0)
+    expect(await claudeReads(b, await claude(b, made.code ?? ''))).toBe(200)
+  })
+
+  test('a page that never arrived: the old code still opens the wallet, and no app stays signed in', async () => {
+    const { b, code } = await synced()
+    const app = await claude(b, code)
+    const lost = await newCode(b)
+    await expect(claude(b, code)).rejects.toThrow('refused')
+    wait(61 * SECOND)
+    expect(await claudeReads(b, await claude(b, code))).toBe(200)
+    expect(await claudeReads(b, app)).toBe(401)
+    expect(await cards(b)).toBe(401)
+    await expect(claude(b, lost.code ?? '')).rejects.toThrow('refused')
+    expect((await lost.arrives()).status).toBe(410)
+  })
+
+  test('the page says the old code ended only once it has, or that going on ends it', async () => {
+    const { b } = await synced()
+    const { html, res } = await newCode(b)
+    expect(html).toContain(
+      '<span class="ended" hidden>Your old code no longer works.</span>',
+    )
+    expect(html).toContain(
+      '<noscript>Your old code stops working when you go back to earnrate.dev.</noscript>',
+    )
+    expect(res.headers.get('content-security-policy')).toMatch(
+      /; connect-src 'self'$/,
+    )
+  })
+
+  test('the owner can undo a stranger’s code with another one', async () => {
+    const { b } = await synced()
+    const stranger = await newCode(b)
+    await b.goOn(stranger.html)
+    const theirs = await claude(b, stranger.code ?? '')
+    const mine = await newCode(b)
+    await b.goOn(mine.html)
+    expect(await claudeReads(b, theirs)).toBe(401)
+    await expect(claude(b, stranger.code ?? '')).rejects.toThrow('refused')
+    expect(await cards(b)).toEqual(['amex-gold'])
+  })
+})
+
+describe('the one-time pass', () => {
+  test('goes in a cookie scripts can’t read, for the sign-in page alone', async () => {
+    const { b } = await synced()
+    const before = b.setCookies.length
+    const { res, location } = await b.askNewCode()
+    const set = b.setCookies.slice(before).filter((c) => c.includes('new-code'))
+    expect(set).toHaveLength(1)
+    expect(set[0]).toMatch(
+      /^__Secure-earnrate-new-code=[\w.-]+; Domain=earnrate\.dev; Path=\/authorize; HttpOnly; Secure; SameSite=Strict; Max-Age=120$/,
+    )
+    const pass = b.shared.get(PASS_COOKIE)?.value ?? ''
+    const secret = pass.split('.')[2] ?? ''
+    expect(secret).toHaveLength(43)
+    expect(await res.text()).not.toContain(secret)
+    expect(location).not.toContain(secret)
+    expect(location).not.toContain(pass.split('.')[0])
+    expect(
+      JSON.stringify([...b.d.storages.values()].map((s) => [...s.values])),
+    ).not.toContain(secret)
+  })
+
+  test('works once: a replay is refused and changes nothing', async () => {
+    const { b } = await synced()
+    const { location } = await b.askNewCode()
+    const pass = b.shared.get(PASS_COOKIE)
+    if (!pass) throw new Error('no pass')
+    const first = await b.signInPage(location)
+    const second = await b.signInPage(location)
+    const made = await first.choose('new-code')
+    const html = await made.text()
+    expect(shownCode(html)).not.toBeNull()
+    expect(b.shared.has(PASS_COOKIE)).toBe(false)
+
+    b.shared.set(PASS_COOKIE, pass)
+    const replay = await second.choose('new-code')
+    expect(replay.status).toBe(400)
+    expect(shownCode(await replay.text())).toBeNull()
+    await b.goOn(html)
+    expect(await cards(b)).toEqual(['amex-gold'])
+  })
+
+  test('two at the same moment: one new code', async () => {
+    const { b } = await synced()
+    const { location } = await b.askNewCode()
+    const pages = [await b.signInPage(location), await b.signInPage(location)]
+    const made = await Promise.all(
+      pages.map(async (p) => (await p.choose('new-code')).text()),
+    )
+    expect(made.map(shownCode).filter(Boolean)).toHaveLength(1)
+  })
+
+  test('runs out after two minutes', async () => {
+    const { b, code } = await synced()
+    const { location } = await b.askNewCode()
+    const { choose } = await b.signInPage(location)
+    wait(121 * SECOND)
+    const late = await choose('new-code')
+    expect(late.status).toBe(400)
+    expect(await late.text()).toContain('That took too long.')
+    expect(await cards(b)).toEqual(['amex-gold'])
+    expect(await claudeReads(b, await claude(b, code))).toBe(200)
+  })
+
+  test('stolen, it opens nothing in a sign-in it wasn’t made for', async () => {
+    const { b } = await synced()
+    await b.askNewCode()
+    const pass = b.shared.get(PASS_COOKIE)
+    if (!pass) throw new Error('no pass')
+
+    const thief = browser()
+    Object.assign(thief.env, b.env)
+    thief.shared.set(PASS_COOKIE, pass)
+    const start = await thief.fetch('/api/connect')
+    const own = `${start.headers.get('location') ?? ''}&start=new-code`
+    const { page, choose } = await b.signInPage(own)
+    expect(page).toContain('Get a new recovery code?')
+    const refused = await choose('new-code')
+    expect(refused.status).toBe(400)
+    expect(shownCode(await refused.text())).toBeNull()
+    expect(await cards(b)).toEqual(['amex-gold'])
+  })
+
+  test('without one, the page asks to start again', async () => {
+    const b = browser()
+    const start = await b.fetch('/api/connect')
+    const res = await b.hosted(
+      `${start.headers.get('location') ?? ''}&start=new-code`,
+    )
+    expect(res.status).toBe(400)
+    expect(await res.text()).toContain('tap Get a new code again')
+  })
+
+  test('stopping sync ends a pass still waiting', async () => {
+    const { b } = await synced()
+    const { location } = await b.askNewCode()
+    const { choose } = await b.signInPage(location)
+    await b.fetch('/api/disconnect', { method: 'POST', headers: PAGE })
+    expect((await choose('new-code')).status).toBe(400)
+  })
+
+  test('only earnrate.dev’s own sign-in can ask for one', async () => {
+    const { b, code } = await synced()
+    const ask = (token: string) =>
+      b.d.fetch('/wallet/new-code', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}` },
+        body: JSON.stringify({ challenge: 'x'.repeat(43) }),
+      })
+    const refused = await ask(await claude(b, code))
+    expect(refused.status).toBe(403)
+    expect(await refused.text()).not.toContain('pass')
+    expect((await ask(b.tokens()?.access ?? '')).status).toBe(200)
+    const none = await b.d.fetch('/wallet/new-code', { method: 'POST' })
+    expect(none.status).toBe(401)
+  })
+
+  test('another app’s sign-in page can’t use one', async () => {
+    const { b } = await synced()
+    await b.askNewCode()
+    const pass = b.shared.get(PASS_COOKIE)?.value ?? ''
+    let status = 0
+    await expect(
+      signIn(b.d, async (page, post) => {
+        expect(page).toContain('Where are your cards now?')
+        const res = await post({ choice: 'new-code' }, `${PASS_COOKIE}=${pass}`)
+        status = res.status
+        expect(shownCode(await res.text())).toBeNull()
+        throw new Error('stop')
+      }),
+    ).rejects.toThrow('stop')
+    expect(status).toBe(400)
+    expect(await cards(b)).toEqual(['amex-gold'])
+  })
+
+  test('another site can’t ask, or press the button', async () => {
+    const { b } = await synced()
+    const tries: RequestInit[] = [
+      { method: 'POST' },
+      { method: 'POST', headers: { ...PAGE, 'sec-fetch-site': 'same-site' } },
+      {
+        method: 'POST',
+        headers: { ...PAGE, origin: 'https://pass.earnrate.dev' },
+      },
+    ]
+    for (const init of tries)
+      expect((await b.fetch('/api/new-code', init)).status).toBe(403)
+    expect((await b.fetch('/api/new-code', { headers: PAGE })).status).toBe(405)
+    expect(b.shared.has(PASS_COOKIE)).toBe(false)
+
+    // The pass alone, posted with no page of its own.
+    const { location } = await b.askNewCode()
+    const forged = await b.hosted(location, {
+      handle: 'made-up',
+      choice: 'new-code',
+    })
+    expect(forged.status).toBe(400)
+    expect(shownCode(await forged.text())).toBeNull()
+    expect(await cards(b)).toEqual(['amex-gold'])
+  })
+
+  test('counts against the sign-in limit, per address', async () => {
+    const { b } = await synced()
+    const keys: string[] = []
+    Object.assign(b.d.env, {
+      SIGN_IN_LIMITER: {
+        limit: ({ key }: { key: string }) => {
+          keys.push(key)
+          return Promise.resolve({ success: false })
+        },
+      },
+    })
+    const { res } = await b.askNewCode()
+    expect(res.status).toBe(429)
+    expect(keys).toEqual(['198.51.100.4'])
+    expect(b.shared.has(PASS_COOKIE)).toBe(false)
+  })
+})
+
+describe('at the same moment as /change-code', () => {
+  test('one wins and the other is refused', async () => {
+    const { b, code } = await synced()
+    const { location } = await b.askNewCode()
+    const { choose } = await b.signInPage(location)
+    const [mine, theirs] = await Promise.all([
+      choose('new-code').then((r) => r.text()),
+      changeCode(b.d, code).then((r) => r.text()),
+    ])
+    const made = [mine, theirs].map(shownCode).filter((c) => c !== null)
+    expect(made).toHaveLength(1)
+    wait(61 * SECOND)
+    expect(await claudeReads(b, await claude(b, made[0] ?? ''))).toBe(200)
+    await expect(claude(b, code)).rejects.toThrow('refused')
+  })
+
+  test.each(['change-code first', 'new code first'])('%s', async (order) => {
+    const { b, code } = await synced()
+    const { location } = await b.askNewCode()
+    const { choose } = await b.signInPage(location)
+    if (order === 'change-code first') {
+      const changed = shownCode(await (await changeCode(b.d, code)).text())
+      const late = await choose('new-code')
+      expect(shownCode(await late.text())).toBeNull()
+      expect(await claudeReads(b, await claude(b, changed ?? ''))).toBe(200)
+    } else {
+      const made = shownCode(await (await choose('new-code')).text())
+      const late = await changeCode(b.d, code)
+      expect(shownCode(await late.text())).toBeNull()
+      expect(await claudeReads(b, await claude(b, made ?? ''))).toBe(200)
+    }
+  })
+})
+
+describe('"Recovery code changed"', () => {
+  test('is said for 30 days, by the site and list_wallet, then stops', async () => {
+    const { b } = await synced()
+    const before = await read(b)
+    expect(before).toMatchObject({ summary: {} })
+    expect((before as Listed).summary.codeChanged).toBeUndefined()
+    const made = await newCode(b)
+    await b.goOn(made.html)
+    const app = await claude(b, made.code ?? '')
+    const listed = async () => {
+      const res = await b.d.fetch('/', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          authorization: `Bearer ${app}`,
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'list_wallet', arguments: {} },
+        }),
+      })
+      return res.text()
+    }
+    expect(((await read(b)) as Listed).summary.codeChanged).toBe(
+      new Date(START).toISOString(),
+    )
+    expect(await listed()).toContain('recovery code changed on Dec 25')
+
+    const [storage] = [...b.d.storages.values()].filter((s) =>
+      s.values.has('meta'),
+    )
+    const meta = storage?.values.get('meta') as { codeChanged: number }
+    const ago = (days: number) =>
+      storage?.values.set('meta', {
+        ...meta,
+        codeChanged: START - days * DAY,
+      })
+    ago(CODE_NOTICE_DAYS - 1)
+    expect(((await read(b)) as Listed).summary.codeChanged).toBeDefined()
+    expect(await listed()).toContain('recovery code changed')
+    ago(CODE_NOTICE_DAYS)
+    expect(((await read(b)) as Listed).summary.codeChanged).toBeUndefined()
+    expect(await listed()).not.toContain('recovery code changed')
+  })
+
+  test('is said after /change-code too', async () => {
+    const b = browser()
+    const first = await startWallet(b.d)
+    const next = shownCode(await (await changeCode(b.d, first.code)).text())
+    await b.syncOn(next)
+    expect(((await read(b)) as Listed).summary.codeChanged).toBeDefined()
+  })
+})
+
+describe('the end of a sign-in', () => {
+  // What a browser does with the page that says Connected.
+  async function connected(d: Browser['d'], code: string | null = null) {
+    const steps: Response[] = []
+    await expect(
+      signIn(d, async (_page, post) => {
+        steps.push(
+          await post(
+            code === null ? { choice: 'new' } : { choice: 'recover', code },
+          ),
+        )
+        throw new Error('stop')
+      }),
+    ).rejects.toThrow('stop')
+    const [res] = steps
+    if (!res) throw new Error('no step')
+    const html = await res.clone().text()
+    const to =
+      res.headers.get('location') ??
+      /class="button" href="([^"]+)"/.exec(html)?.[1] ??
+      ''
+    const cookie = cookiesOf(res)
+    return {
+      to,
+      html,
+      cookie,
+      get: (headers: Record<string, string> = {}) =>
+        d.fetch(to, { headers: { cookie, ...headers } }),
+    }
+  }
+  const sentTo = (html: string) =>
+    /class="return" href="([^"]+)"/.exec(html)?.[1]
+
+  test('a new wallet and a typed code both end there, and it sends once', async () => {
+    const { d } = browser()
+    const { code } = await startWallet(d)
+    for (const typed of [null, code]) {
+      const end = await connected(d, typed)
+      expect(end.to).toMatch(/^\/connected\?t=[\w-]+$/)
+      expect(end.html).not.toContain('claude.ai/api')
+      const res = await end.get()
+      expect(res.status).toBe(200)
+      expect(res.headers.get('cache-control')).toContain('no-store')
+      expect(res.headers.get('referrer-policy')).toBe('no-referrer')
+      const page = await res.text()
+      const to = sentTo(page) ?? ''
+      expect(to).toContain('https://claude.ai/api/mcp/auth_callback?')
+      expect(page).toContain(
+        `<noscript><meta http-equiv="refresh" content="2;url=${to}"></noscript>`,
+      )
+      expect(page.match(/Connected/g)).toHaveLength(1)
+
+      const again = await (await end.get()).text()
+      expect(again).toContain('<h1>Connected</h1>')
+      expect(sentTo(again)).toBeUndefined()
+      expect(again).not.toContain('http-equiv="refresh"')
+      expect(again).not.toContain('claude.ai')
+    }
+  })
+
+  test('needs the browser that signed in, within ten minutes', async () => {
+    const { d } = browser()
+    const end = await connected(d)
+    expect((await d.fetch(end.to)).status).toBe(400)
+    expect((await d.fetch('/connected')).status).toBe(400)
+    const [name = '', value = ''] =
+      end.cookie
+        .split('; ')
+        .find((c) => c.startsWith('__Host-earnrate-sign-in'))
+        ?.split('=') ?? []
+    const [walletId, id] = value.split('.')
+    const forged = `${name}=${String(walletId)}.${String(id)}.${'A'.repeat(43)}`
+    expect(
+      (await d.fetch(end.to, { headers: { cookie: forged } })).status,
+    ).toBe(400)
+    expect((await end.get({ 'sec-purpose': 'prefetch' })).status).toBe(503)
+    wait(10 * 60 * SECOND + 1)
+    const late = await end.get()
+    expect(late.status).toBe(400)
+    expect(await late.text()).toContain('That took too long.')
+  })
+
+  test('the app has ten minutes to use what it is sent, not two seconds', async () => {
+    const { d } = browser()
+    const end = await connected(d)
+    wait(9 * 60 * SECOND)
+    const page = await (await end.get()).text()
+    const code = new URL(
+      (sentTo(page) ?? '').replaceAll('&#38;', '&'),
+    ).searchParams.get('code')
+    wait(9 * 60 * SECOND)
+    const [user = '', grant = ''] = (code ?? '').split(':')
+    const stored = await (d.env.OAUTH_KV as ReturnType<typeof memoryKv>).get(
+      `grant:${user}:${grant}`,
+    )
+    expect(stored).not.toBeNull()
+  })
+
+  test('two apps at once each go back to their own', async () => {
+    const { d } = browser()
+    const [one, two] = [await connected(d), await connected(d)]
+    const cookie = `${one.cookie}; ${two.cookie}`
+    const pages = await Promise.all(
+      [one, two].map(async (e) =>
+        (await d.fetch(e.to, { headers: { cookie } })).text(),
+      ),
+    )
+    expect(new Set(pages.map(sentTo)).size).toBe(2)
+  })
+
+  test('a failure as it ends can be tried again', async () => {
+    const { d } = browser()
+    const end = await connected(d)
+    const failed = await d.fetch(
+      end.to,
+      { headers: { cookie: end.cookie } },
+      {
+        OAUTH_KV: {
+          ...(d.env.OAUTH_KV as ReturnType<typeof memoryKv>),
+          put: () => Promise.reject(new Error('KV is down')),
+        },
+      },
+    )
+    expect(failed.status).toBe(503)
+    expect(sentTo(await (await end.get()).text())).toBeDefined()
+  })
+
+  test('the page sends once, two seconds in or at a tap, and not when brought back', () => {
+    const run = () => {
+      const sent: string[] = []
+      const timers = new Map<number, () => void>()
+      const on: Record<string, (e: { persisted?: boolean }) => void> = {}
+      const taps: (() => void)[] = []
+      let reloads = 0
+      const link = {
+        href: 'https://claude.ai/x',
+        addEventListener: (_: string, f: () => void) => taps.push(f),
+      }
+      const document = {
+        querySelectorAll: () => [],
+        querySelector: (q: string) => (q === 'a.return' ? link : null),
+        forms: [],
+      }
+      const delays: number[] = []
+      new Script(PAGE_SCRIPT).runInNewContext({
+        document,
+        location: {
+          replace: (to: string) => sent.push(to),
+          reload: () => reloads++,
+        },
+        setTimeout: (f: () => void, ms: number) => {
+          delays.push(ms)
+          timers.set(delays.length, f)
+          return delays.length
+        },
+        clearTimeout: (id: number) => timers.delete(id),
+        addEventListener: (
+          name: string,
+          f: (e: { persisted?: boolean }) => void,
+        ) => {
+          const before = on[name]
+          on[name] = (e) => {
+            before?.(e)
+            f(e)
+          }
+        },
+      })
+      return {
+        sent,
+        delays,
+        tap: () => {
+          for (const f of taps) f()
+        },
+        time: () => {
+          for (const f of timers.values()) f()
+        },
+        show: (persisted: boolean) => on.pageshow?.({ persisted }),
+        reloads: () => reloads,
+      }
+    }
+    const waited = run()
+    expect(waited.delays).toEqual([2000])
+    waited.time()
+    expect(waited.sent).toEqual(['https://claude.ai/x'])
+    waited.show(false)
+    expect(waited.reloads()).toBe(0)
+    waited.show(true)
+    expect(waited.reloads()).toBe(1)
+
+    const tapped = run()
+    tapped.tap()
+    tapped.time()
+    expect(tapped.sent).toEqual([])
+    tapped.show(true)
+    expect(tapped.reloads()).toBe(1)
+  })
+})
+
+describe('the name on the way back', () => {
+  test('is Claude or ChatGPT only when their own domain publishes and receives', () => {
+    const name = (clientDomain: string | undefined, redirectHost: string) =>
+      trustedName({ clientDomain, redirectHost })
+    expect(name('claude.ai', 'claude.ai')).toBe('Claude')
+    expect(name('chatgpt.com', 'chatgpt.com')).toBe('ChatGPT')
+    expect(name(undefined, 'claude.ai')).toBeNull()
+    expect(name('evil.example', 'claude.ai')).toBeNull()
+    expect(name('claude.ai', 'evil.example')).toBeNull()
+    expect(name('claude.ai', '127.0.0.1')).toBeNull()
+    expect(name('notclaude.ai', 'notclaude.ai')).toBeNull()
+    expect(name('claude.ai.evil.example', 'claude.ai')).toBeNull()
+  })
+
+  test('an app that registered itself gets the warning, no motion and "Continue"', async () => {
+    const { d } = browser()
+    let first = ''
+    let codes = ''
+    await signIn(d, async (page, post) => {
+      first = page
+      const res = await post({ choice: 'new' })
+      codes = await res.clone().text()
+      return finishSignIn(d, res)
+    })
+    expect(first).toContain('Welcome to earnrate')
+    expect(first).toContain('class="warn"')
+    expect(first).not.toContain('class="mark settle"')
+    expect(codes).toContain('>Continue</a>')
+    expect(codes).not.toContain('Welcome')
+  })
+})

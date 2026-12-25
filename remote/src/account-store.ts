@@ -12,7 +12,7 @@ import type {
   PastCardInput,
 } from '../../src/engine/wallet-change.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
-import type { VaultApi } from './vault.ts'
+import { onNewWallets, type VaultApi } from './vault.ts'
 
 const WHERE = 'your saved wallet'
 
@@ -98,6 +98,11 @@ export class VaultWalletStore implements AccountStore {
     const created = await this.vault.started()
     return created === null ? null : new Date(created).toISOString()
   }
+
+  async codeChanged(): Promise<string | null> {
+    const at = await onNewWallets(() => this.vault.codeChanged(), null)
+    return at === null ? null : new Date(at).toISOString()
+  }
 }
 
 // Only while sign-in itself is down: questions are still answered, and the
@@ -117,6 +122,7 @@ export const signedOutStore: AccountStore = {
   erase: () => Promise.reject(new Error('Connect a saved wallet first.')),
   disconnect: () => Promise.reject(new Error('Connect a saved wallet first.')),
   started: () => Promise.resolve(null),
+  codeChanged: () => Promise.resolve(null),
 }
 
 function refuse() {

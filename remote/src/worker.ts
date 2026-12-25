@@ -87,6 +87,15 @@ export class WalletObject extends DurableObject<Env> implements VaultApi {
   started(...a: Parameters<VaultApi['started']>) {
     return this.vault.started(...a)
   }
+  putTicket(...a: Parameters<VaultApi['putTicket']>) {
+    return this.vault.putTicket(...a)
+  }
+  takeTicket(...a: Parameters<VaultApi['takeTicket']>) {
+    return this.vault.takeTicket(...a)
+  }
+  codeChanged(...a: Parameters<VaultApi['codeChanged']>) {
+    return this.vault.codeChanged(...a)
+  }
   destroy(...a: Parameters<VaultApi['destroy']>) {
     return this.vault.destroy(...a)
   }

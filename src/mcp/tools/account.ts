@@ -205,7 +205,7 @@ export function registerAccountTools(
         content: [
           {
             type: 'text',
-            text: `Deleted the saved wallet${held} and its recovery code, and signed out every app connected to it, this one included. To keep using earnrate here, the user connects again on earnrate's page: call list_wallet now so the sign-in prompt appears in this turn. There they start a new wallet, or choose "Already have a wallet?" to reconnect another one with its recovery code, typed only on earnrate's sign-in page, never in this chat.`,
+            text: `Deleted the saved wallet${held} and its recovery code, and signed out every app connected to it, this one included. To keep using earnrate here, the user connects again on earnrate's page: call list_wallet now so the sign-in prompt appears in this turn. There they start a new wallet, or choose "In Claude or ChatGPT" to reconnect another one with its recovery code, typed only on earnrate's sign-in page, never in this chat.`,
           },
         ],
         structuredContent: { deleted: true },
@@ -237,7 +237,7 @@ export function registerAccountTools(
         content: [
           {
             type: 'text',
-            text: "Disconnected from this saved wallet; nothing was deleted. earnrate's sign-in page opens on the next earnrate request: call list_wallet now so the user gets the sign-in prompt in this turn (or they can reconnect earnrate in the app's connector settings). There the user chooses \"Already have a wallet?\" and types the other wallet's recovery code, or starts a new wallet. Other accounts connected to this wallet through the same app are signed out too.",
+            text: 'Disconnected from this saved wallet; nothing was deleted. earnrate\'s sign-in page opens on the next earnrate request: call list_wallet now so the user gets the sign-in prompt in this turn (or they can reconnect earnrate in the app\'s connector settings). There the user chooses "In Claude or ChatGPT" and types the other wallet\'s recovery code, or "Nowhere yet" for a new wallet. Other accounts connected to this wallet through the same app are signed out too.',
           },
         ],
         structuredContent: { disconnected: true },
