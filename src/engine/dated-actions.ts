@@ -77,12 +77,15 @@ export function chooseAskDays(
 }
 
 // The holidays that can fall within a late start: windows close days before a
-// quarter begins, and it takes only a few business days.
+// quarter begins, and it takes only a few business days. One on a Sunday is
+// kept on the Monday after; one on a Saturday closes no Friday.
 const HOLIDAYS = ['01-01', '07-04']
 
 const isBusinessDay = (date: string) => {
   const day = new Date(`${date}T00:00:00Z`).getUTCDay()
-  return day !== 0 && day !== 6 && !HOLIDAYS.includes(date.slice(5))
+  const holiday = (d: string) => HOLIDAYS.includes(d.slice(5))
+  if (day === 0 || day === 6 || holiday(date)) return false
+  return day !== 1 || !holiday(addDays(date, -1))
 }
 
 // The day picks made on `day` start counting: that many business days later.

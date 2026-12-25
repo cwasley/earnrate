@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
+import { businessDaysAfter } from '../src/engine/dated-actions.ts'
 import { idealHolding } from '../src/engine/explore.ts'
 import { pickedCategories } from '../src/engine/evaluate.ts'
 import { addDays, periodKey } from '../src/engine/periods.ts'
@@ -454,6 +455,14 @@ describe('saving next picks', () => {
     expect(starts('2026-12-30')).toBe('2027-01-05')
     expect(starts('2026-12-31')).toBe('2027-01-06')
     expect(starts('2028-06-30')).toBe('2028-07-06')
+  })
+
+  test('a holiday on a Sunday closes the Monday after, one on a Saturday no Friday', () => {
+    expect(businessDaysAfter('2027-06-29', 3)).toBe('2027-07-02')
+    expect(businessDaysAfter('2027-06-30', 3)).toBe('2027-07-06')
+    expect(businessDaysAfter('2033-12-30', 3)).toBe('2034-01-05')
+    expect(businessDaysAfter('2026-06-30', 3)).toBe('2026-07-03')
+    expect(businessDaysAfter('2027-12-28', 3)).toBe('2027-12-31')
   })
 
   test('for the quarter after next, they keep the ones in use now', () => {
