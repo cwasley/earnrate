@@ -97,6 +97,8 @@ type Ticket = {
 }
 type Tickets = Record<string, Ticket>
 const USED_TICKET_MS = 60 * 60 * 1000
+// From a pass being used to its move starting (moveOut), at the very most.
+const TAP_MS = 5 * 1000
 const MAX_TICKETS = 20
 
 // Signed-out sign-in grants: a SHA-256 hash of each grant id, never a token,
@@ -312,7 +314,9 @@ export class WalletVault {
     })
   }
 
-  // False when the wallet is gone. A new pass replaces the one before it.
+  // False when the wallet is gone. A new pass replaces the one before it, and
+  // none is given while a tap is moving the wallet: its sign-in would take the
+  // place of the one that tap has to finish.
   putTicket(
     id: string,
     kind: TicketKind,
@@ -324,9 +328,23 @@ export class WalletVault {
     return this.serialized(async () => {
       if (!(await this.storage.get<Meta>('meta'))) return false
       const now = this.now()
-      const kept = Object.entries(
+      const tickets = Object.entries(
         openTickets((await this.storage.get<Tickets>('tickets')) ?? {}, now),
-      ).filter(([, t]) => kind !== 'pass' || t.kind !== 'pass')
+      )
+      if (
+        kind === 'pass' &&
+        ((await this.move()) ||
+          tickets.some(
+            ([, t]) =>
+              t.kind === 'pass' &&
+              t.sealed === null &&
+              t.until - now > USED_TICKET_MS - TAP_MS,
+          ))
+      )
+        return false
+      const kept = tickets.filter(
+        ([, t]) => kind !== 'pass' || t.kind !== 'pass',
+      )
       await this.storage.put(
         'tickets',
         Object.fromEntries([
