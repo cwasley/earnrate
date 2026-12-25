@@ -69,6 +69,18 @@ describe('an activation that would beat the pick', () => {
     )
   })
 
+  test('keeps the year of a deadline in another year', () => {
+    const r = ask(
+      wallet(GOLD_AND_FLEX),
+      'whole foods',
+      '2027-01-05',
+      '2026-12-20',
+    )
+    expect(r.activateFirst?.text).toBe(
+      "Activate Freedom Flex's bonus by Mar 14, 2027 to earn 5% here.",
+    )
+  })
+
   test('waits for activation to open before suggesting the next quarter', () => {
     const nextBonus = (today: string) =>
       ask(
