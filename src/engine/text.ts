@@ -584,9 +584,14 @@ export function askedWords(
   return cased === undefined ? asked : `${cased}${asked.slice(cased.length)}`
 }
 
-// Asked words as a title: "Groceries", "EV" for "ev".
+// Asked words as a title: "Groceries", "EV" for "ev". A web address keeps
+// its small letters.
 export const askedTitle = (asked: string) =>
-  /^[a-z]{1,2}$/.test(asked) ? asked.toUpperCase() : capitalize(asked)
+  /^[a-z]{1,2}$/.test(asked)
+    ? asked.toUpperCase()
+    : /^\S+\.[a-z]{2,}\S*$/.test(asked)
+      ? asked
+      : capitalize(asked)
 
 // An answer's title for a kind of purchase: the asked words, else the
 // category's name. "Groceries", "Supermarkets".

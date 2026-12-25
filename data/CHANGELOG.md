@@ -7,6 +7,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 More of the ways people type a name. No rate changes.
 
 - "Cashapp", "draft kings", "fan duel", "bet mgm", "casinos", "online casino" and "scratch off" now find sending money, betting and lottery tickets, as "Cash App" and "DraftKings" did. BetRivers is new. A casino's hotel or restaurant isn't a bet.
+- "irs.gov" and "irs taxes" now find taxes, with the IRS fee. "Franchise Tax Board", "Department of Revenue" and "taxes 2025" find taxes too, with the warning that a tax office may charge a fee.
 
 ## 2026.12.24.5
 

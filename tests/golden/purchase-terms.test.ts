@@ -214,6 +214,12 @@ describe('taxes where the bank leaves them out', () => {
     'local income tax',
     'income tax in new york city',
     'taxes in washington state',
+    'franchise tax board',
+    'California Franchise Tax Board',
+    'ftb.ca.gov',
+    'department of revenue',
+    'taxes 2025',
+    '2025 taxes',
   ])('%s gives the rate and a fee warning, never a net figure', (typed) => {
     for (const [card, pct] of [
       [DOUBLE, 2],
@@ -280,14 +286,23 @@ describe('taxes where the bank leaves them out', () => {
     expect(a.warnings.includes(TAX_OFFICES)).toBe(!federal)
   })
 
-  test.each(['irs', 'taxes', 'federal taxes', 'income tax', 'estimated tax'])(
-    '%s still says the IRS fee',
-    (typed) => {
-      expect(answer(typed, [DOUBLE], 1000).taxNet?.headline).toBe(
-        'Nets about $2.50 after the IRS fee',
-      )
-    },
-  )
+  test.each([
+    'irs',
+    'taxes',
+    'federal taxes',
+    'income tax',
+    'estimated tax',
+    'irs.gov',
+    'www.irs.gov',
+    'www.irs.gov/payments',
+    'irs taxes',
+    'pay irs taxes',
+    'irs estimated taxes',
+  ])('%s says the IRS fee', (typed) => {
+    expect(answer(typed, [DOUBLE], 1000).taxNet?.headline).toBe(
+      'Nets about $2.50 after the IRS fee',
+    )
+  })
 
   test.each([
     'robinhood-gold-card',

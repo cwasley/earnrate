@@ -9,6 +9,9 @@
     - cause: correction
       categories: [other]
       summary: '"Cashapp", "draft kings", "fan duel", "bet mgm", "casinos" and other ways to type them now count as sending money and betting, as "Cash App" and "DraftKings" did.'
+    - cause: addition
+      categories: [government.taxes]
+      summary: '"irs.gov", "irs taxes", "Franchise Tax Board", "Department of Revenue" and "taxes 2025" now find taxes.'
 
 - version: '2026.12.24.5'
   date: 2026-12-24
