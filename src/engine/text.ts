@@ -472,9 +472,13 @@ export const siteCreditText = (card: string, credit: string) =>
   `${card} also gives ${credit}.`
 
 // The same pick's rate is counted on the whole booking, though the part the
-// credit pays may earn nothing (earnrate can't split a purchase).
-export const siteCreditAssumption = (card: string, amount: string) =>
-  `Counts ${possessive(card)} rate on the whole booking; the part its ${amount} credit pays may earn nothing.`
+// credit pays earns nothing where the bank says so, and may anywhere else.
+export const siteCreditAssumption = (
+  card: string,
+  amount: string,
+  earnsOnRest: boolean,
+) =>
+  `Counts ${possessive(card)} rate on the whole booking; the part its ${amount} credit pays ${earnsOnRest ? 'earns' : 'may earn'} nothing.`
 
 // One of a category, from its name: "Gas station" for "Gas stations", "Gym"
 // for "Gyms and fitness", "Bakery" for "Bakeries", "Tax" for "Taxes", but
@@ -1872,6 +1876,16 @@ export const creditOwned = (c: CreditCalled & { from?: unknown[] | null }) =>
 
 type CreditDollarWords = CreditCalled & { from?: unknown[] | null }
 
+// A credit that pays for the whole purchase and leaves nothing to earn on,
+// as "$300 off with its Citi Travel hotel credit covers all of it" says.
+export const creditCoversAll = (r: {
+  charged: number | null
+  credit: { dollars: number | null; earnsOnRest?: true } | null
+}): boolean =>
+  r.charged !== null &&
+  (r.credit?.dollars ?? 0) > 0 &&
+  r.charged - (r.credit?.earnsOnRest ? (r.credit.dollars ?? 0) : 0) <= 0
+
 // "$15 back from its Lululemon credit", "$45 of your Uber Cash", "$15 off
 // with its DoorDash credit".
 export const creditPlus = (c: CreditDollarWords, dollars: number) =>
@@ -1970,6 +1984,7 @@ export type CreditWords = {
   name: string // "lululemon"
   called?: string | null // the bank's name for it: "Uber Cash"
   checkout?: boolean // taken off at checkout: the card is charged the rest
+  earnsOnRest?: boolean // the part it covers earns nothing, as at checkout
   // A balance every card on a network spends (Uber Cash), with what each
   // held card adds to it this period.
   from?: CreditSource[] | null
@@ -2131,8 +2146,8 @@ export function balanceAmountText(
 // Past the credit: another card earns more, or the leader earns the most anyway.
 export const creditThenText = (card: string, returnPct: number) =>
   `Once it's used up, ${card} earns ${pct(returnPct)}.`
-export const creditOwnRateText = (returnPct: number) =>
-  `It earns ${pct(returnPct)} on the purchase too, as much as any of your cards here.`
+export const creditOwnRateText = (returnPct: number, earnsOnRest: boolean) =>
+  `It earns ${pct(returnPct)} on ${earnsOnRest ? 'the rest' : 'the purchase too'}, as much as any of your cards here.`
 
 export const creditLeadText = (
   card: string,
@@ -2260,7 +2275,7 @@ export function creditAnswerText(
     return `Its ${credit} needs ${minPurchase(min)}, so it doesn't count here.`
   const plus = c.checkout
     ? `${money(dollars)} off at checkout with its ${credit}, so it earns only on the rest`
-    : `${money(dollars)} back from its ${credit}, on top of what it earns`
+    : `${money(dollars)} back from its ${credit}, ${c.earnsOnRest ? 'so it earns only on the rest' : 'on top of what it earns'}`
   return dollars < c.left
     ? `${plus}; ${creditLeft(roundCents(c.left - dollars), c.period)} after this.`
     : `${plus}: all that's left ${CREDIT_THIS_PERIOD[c.period]}.`

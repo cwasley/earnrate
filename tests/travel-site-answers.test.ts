@@ -74,14 +74,14 @@ describe("a travel site's own credit in an answer about a booking there", () => 
     )
   })
 
-  test('a tracked credit is counted as before, with no assumption', () => {
+  test('a tracked credit is counted, with no assumption', () => {
     const { rec, text } = answer(
       [{ id: 'chase-sapphire-preferred', anniversary: '03-15' }],
       'hotels booked through Chase Travel',
     )
     expect(rec.ranked[0]?.credit?.assumedUsed).toBeUndefined()
     expect(text).toContain(
-      'Use Chase Sapphire Preferred Card: 5% back, about $5.00, plus $100 back from its Chase Travel hotel credit.',
+      'Use Chase Sapphire Preferred Card: $100 back from its Chase Travel hotel credit covers all of it.',
     )
   })
 

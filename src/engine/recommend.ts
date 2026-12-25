@@ -277,6 +277,9 @@ type Entry = {
   // What the card is charged: the amount less a credit taken off at
   // checkout, which earns nothing. Null without an amount.
   charged: number | null
+  // The share of the purchase that earns points: all of it but what a credit
+  // covers when the issuer pays nothing on that part.
+  earningShare: number
   effectiveReturnPct: number // net of `fee`, with `creditPct`
   upside: number // return at the top of the currency's value range
   // With no opening date on file: what an intro rate would make this
@@ -648,9 +651,17 @@ function rankEntries(
         : credit?.checkout
           ? roundCents(Math.max(0, purchase.amount - (back ?? 0)))
           : purchase.amount
-    // The share of the purchase the card is charged, which is all it earns on.
+    // The share of the purchase the card is charged, and its fee is on, and
+    // the share it earns on.
     const share =
       purchase.amount && charged !== null ? charged / purchase.amount : 1
+    const earningShare =
+      purchase.amount && back !== null && credit?.earnsOnRest
+        ? Math.max(0, purchase.amount - back) / purchase.amount
+        : 1
+    const fee = foreignFeeFor(card, purchase)
+    const net = (rate: number, cents = valuation.centsPerUnit) =>
+      rate * cents * earningShare - fee * share
     const milestones = unpaid
       ? []
       : milestonesReached(card, held, purchase.date, charged).filter((m) =>
@@ -660,7 +671,6 @@ function rankEntries(
     const perDollar =
       evaluation.best.rate +
       (bonusPoints > 0 && purchase.amount ? bonusPoints / purchase.amount : 0)
-    const fee = foreignFeeFor(card, purchase)
     const fresh =
       card.intro_rates.length > 0 && openedOn(held) === null
         ? evaluateCard(card, { ...held, opened: purchase.date }, used).best
@@ -721,16 +731,17 @@ function rankEntries(
       creditDollars: back,
       creditPct,
       charged,
+      earningShare,
       effectiveReturnPct:
-        (evaluation.best.rate * valuation.centsPerUnit - fee) * share +
+        net(evaluation.best.rate) +
         (perDollar - evaluation.best.rate) * valuation.centsPerUnit +
         creditPct,
       rateReturnPct: evaluation.best.rate * valuation.centsPerUnit - fee,
       upside:
-        (evaluation.best.rate *
-          (valuation.range?.[1] ?? valuation.centsPerUnit) -
-          fee) *
-          share +
+        net(
+          evaluation.best.rate,
+          valuation.range?.[1] ?? valuation.centsPerUnit,
+        ) +
         (perDollar - evaluation.best.rate) *
           (valuation.range?.[1] ?? valuation.centsPerUnit) +
         creditPct,
@@ -761,7 +772,7 @@ function rankEntries(
           ? {
               rule: activated.rule,
               returnPct:
-                (activated.rate * valuation.centsPerUnit - fee) * share +
+                net(activated.rate) +
                 (perDollar - evaluation.best.rate) * valuation.centsPerUnit +
                 creditPct,
               rateReturnPct: activated.rate * valuation.centsPerUnit - fee,
@@ -771,7 +782,7 @@ function rankEntries(
         choice: picked.choice,
         option: picked.option,
         returnPct:
-          (picked.rate * valuation.centsPerUnit - fee) * share +
+          net(picked.rate) +
           (perDollar - evaluation.best.rate) * valuation.centsPerUnit +
           creditPct,
         rateReturnPct: picked.rate * valuation.centsPerUnit - fee,
@@ -1350,8 +1361,18 @@ function warningsFor(
   return warnings
 }
 
-const earnedHere = (entry: Entry, rate = entry.rateReturnPct) =>
-  entry.charged === null ? null : Math.round(entry.charged * rate) / 100
+// `rate` is net of the foreign fee, which is on all the card is charged.
+const earnedHere = (entry: Entry, rate = entry.rateReturnPct) => {
+  const { charged, credit, creditDollars, fee } = entry
+  if (charged === null) return null
+  const unpaid = paidBackUnrewarded(credit) ? (creditDollars ?? 0) : 0
+  return Math.round(charged * rate - unpaid * (rate + fee)) / 100
+}
+
+// A credit paid back later whose part earns nothing. One taken off at
+// checkout was never charged.
+const paidBackUnrewarded = (c: CreditState | null) =>
+  c?.earnsOnRest === true && c.checkout !== true
 
 // A spend milestone can move to a later purchase. Only ordinary earnings
 // and credits are lost by putting this purchase on another card. `irsFee` is
@@ -1427,6 +1448,7 @@ function toRanked(
       name: entry.credit.name,
       called: entry.credit.called ?? null,
       checkout: entry.credit.checkout === true,
+      ...(paidBackUnrewarded(entry.credit) ? { earnsOnRest: true } : {}),
       from: entry.credit.from ?? null,
       amount: entry.credit.amount,
       month_amounts: entry.credit.month_amounts,
@@ -1562,6 +1584,12 @@ function brandValueComparison(
   return `At ${num(fixed.centsPerUnit)}¢ per ${unit}, ${text}.`
 }
 
+// What a dollar of the purchase earns and costs once its credit has paid.
+const pointsPerDollar = (e: Entry) =>
+  e.perDollar - e.evaluation.best.rate * (1 - e.earningShare)
+const feeOn = (e: Entry) =>
+  e.credit?.checkout ? e.fee * e.earningShare : e.fee
+
 // Finds the closest point inside a currency's value range where the winner
 // stops winning, varying one currency at a time. Returns are linear in the
 // cents-per-point value, so each pair of cards flips at most once.
@@ -1578,14 +1606,14 @@ function sensitivity(catalog: Catalog, entries: Entry[]): string | null {
     const w = winner.valuation
     const o = other.valuation
     if (w.currency === o.currency) continue
-    const wRate = winner.perDollar
-    const oRate = other.perDollar
+    const wRate = pointsPerDollar(winner)
+    const oRate = pointsPerDollar(other)
 
     // Net return is rate × value − fees + credit, so each flip point adds the
     // fees back and takes the credit off.
     if (w.range && wRate > 0) {
       const threshold =
-        (kept(other) + winner.fee + winner.irsFee - winner.creditPct) / wRate
+        (kept(other) + feeOn(winner) + winner.irsFee - winner.creditPct) / wRate
       if (threshold < w.centsPerUnit && threshold >= w.range[0]) {
         const worth = `${pointsName(currencyName(catalog, w.currency))} are worth less than ${roundDown(threshold)}¢`
         consider(
@@ -1601,7 +1629,7 @@ function sensitivity(catalog: Catalog, entries: Entry[]): string | null {
     }
     if (o.range && oRate > 0) {
       const threshold =
-        (kept(winner) + other.fee + other.irsFee - other.creditPct) / oRate
+        (kept(winner) + feeOn(other) + other.irsFee - other.creditPct) / oRate
       if (threshold > o.centsPerUnit && threshold <= o.range[1]) {
         const worth = `${pointsName(currencyName(catalog, o.currency))} are worth ${worthAbove(threshold)}`
         consider(
@@ -2733,7 +2761,10 @@ export function recommend(
       then === undefined
         ? null
         : leader.rateReturnPct >= then.rateReturnPct - EPSILON
-          ? creditOwnRateText(leader.rateReturnPct)
+          ? creditOwnRateText(
+              leader.rateReturnPct,
+              leadCredit.earnsOnRest === true,
+            )
           : creditThenText(displayName(then), then.rateReturnPct)
     creditLead = {
       cardId: leader.card.id,

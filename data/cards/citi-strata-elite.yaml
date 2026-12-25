@@ -43,7 +43,7 @@ rules:
 # Not modeled: the Global Entry/TSA PreCheck credit.
 todo:
   - Citi Nights 6x at restaurants depends on the authorization time, which the schema can't express. Modeled at 3x.
-  - "The issuer's terms don't say whether purchases a credit pays for earn rewards. Its credits are modeled as earning the card's rate on the whole purchase, with the credit on top."
+  - "For the Blacklane credit, Citi's terms don't say whether the part it pays for earns points, so it's modeled as earning the card's rate on the whole purchase, with the credit on top. The hotel benefit's do (data/perks.yaml)."
 # Merchant statement credits, on top of what the purchase earns.
 credits:
   - id: blacklane

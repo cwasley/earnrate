@@ -7,6 +7,7 @@ import {
   brandOnlyHeadline,
   cantUseLines,
   CREDIT_LEFT,
+  creditCoversAll,
   creditLeadLine,
   creditPlus,
   creditShort,
@@ -189,7 +190,7 @@ export function WalletAnswer({
           </p>
           {lead.after === null ? null : <p class="muted">{lead.after}</p>}
         </>
-      ) : decided && held && top?.charged === 0 && top.credit?.dollars ? (
+      ) : decided && held && top?.credit?.dollars && creditCoversAll(top) ? (
         <p class="verdict">
           {USE_CARD}{' '}
           <strong>

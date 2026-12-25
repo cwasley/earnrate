@@ -2,6 +2,15 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.25
+
+Points count only on what a travel credit leaves, on six cards whose banks say the part it covers earns nothing. Every quote was read on the bank's own page on 2026-12-25. No rate or credit amount changed.
+
+- Taken off when you book, so the card is never charged that part (`checkout` in `data/perks.yaml`): Venture X's and Venture X Business's $300 travel credit ("Rewards will not be earned on the Credit.", [Venture X terms](https://disclosures.capitalone.com/disclosure.43203.en-US.html), [Venture X Business terms](https://disclosures.capitalone.com/disclosure.42243.en-US.html)), Citi Strata Elite's $300 hotel benefit and Citi Strata Premier's $100 one ("you won’t earn points on the portion of the purchase that is offset by the benefit", [ThankYou terms](https://www.thankyou.com/terms)).
+- Paid back later, so the card is charged in full but earns only on the rest (`unrewarded_credits`, new): Chase Sapphire Reserve's $300 travel credit ("Any portion of your purchase that qualifies for the $300 Annual Travel Credit will not earn points.", [card page](https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve)) and Chase Sapphire Preferred's $100 Chase Travel hotel credit ("the first $100 in Chase Travel hotel purchases will not earn rewards points", [card page](https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred)).
+
+Cards whose terms don't say keep their rate on the whole purchase, with the credit on top.
+
 ## 2026.12.24.5
 
 One more card, bringing the catalog to 156, read from Capital One's own pages on 2026-12-24.
