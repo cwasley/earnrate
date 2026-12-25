@@ -1396,6 +1396,24 @@ describe('the built static pages', () => {
     )
   })
 
+  test('a card page that opens on a member rate says the rate without it', () => {
+    const opening = (id: string) =>
+      unescape(
+        /<p class="answer">(.*?)<\/p>/s
+          .exec(
+            readFileSync(path.join(out, 'cards', `${id}.html`), 'utf8'),
+          )?.[1]
+          ?.replace(/<[^>]+>/g, '') ?? '',
+      )
+    expect(opening('chase-prime-visa')).toContain(
+      'with Amazon Prime, 3% at Amazon and Whole Foods Market without it, 2% at',
+    )
+    expect(opening('onepay-cashrewards-mastercard')).toContain(
+      'with Walmart+ membership, 3% without it and 1.5% on everything else',
+    )
+    expect(opening('amazon-store-card')).not.toContain('without')
+  })
+
   test("the taxes page's rows show what its first line says the IRS fee leaves", () => {
     const html = readFileSync(path.join(out, 'best', 'tax.html'), 'utf8')
     const ahead = /comes out about ([\d.]+%) ahead/.exec(html)?.[1]

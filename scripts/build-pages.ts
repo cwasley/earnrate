@@ -1805,6 +1805,33 @@ type Clause = {
   kind: 'bonus' | 'site' | 'base' | 'partner'
 }
 
+// What the stores of a member's rate earn without the membership: "3%
+// without it", or, where only some of them do, one store from each rule that
+// says so: "3% at Amazon and Whole Foods Market without it".
+function withoutMembership(card: Card, rules: Rule[], member: Rule[]) {
+  const stores = new Set(member.flatMap((r) => r.match.merchants ?? []))
+  const found = rules.filter(
+    (r) =>
+      r.requires === undefined &&
+      !r.match.categories?.length &&
+      r.match.merchants?.length &&
+      r.match.merchants.every((id) => stores.has(id)) &&
+      r.rate > card.base_rate,
+  )
+  const rate = Math.max(...found.map((r) => r.rate))
+  const pays = found.filter((r) => r.rate === rate)
+  if (pays.length === 0) return null
+  const covered = new Set(pays.flatMap((r) => r.match.merchants ?? []))
+  const names = pays.flatMap((r) => r.match.merchants?.slice(0, 1) ?? [])
+  return {
+    rate,
+    what:
+      covered.size === stores.size
+        ? 'without it'
+        : `at ${listed(names.map((id) => merchantName(id) ?? id))} without it`,
+  }
+}
+
 // The card's best everyday categories, its best single-store bonus (Prime
 // Visa at Amazon) and its best rate through its own travel site, which
 // answers about a kind of travel count; the rest stay in the full list
@@ -1877,6 +1904,8 @@ function headlineFor(card: Card): Clause[] {
       rate: best.rate,
       what: `at ${listed(names)}${membership ? ` with ${membershipName(membership)}` : ''}${payment ? ` ${PAYMENT_PHRASES[payment]}` : ''}`,
     })
+    const plain = membership ? withoutMembership(card, current, same) : null
+    if (plain) clauses.splice(1, 0, plain)
   }
   const sites = current
     .filter(
