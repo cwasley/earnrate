@@ -163,7 +163,10 @@ const cardFields = {
     ),
   anniversary: z
     .string()
-    .regex(/^\d{2}-\d{2}$/)
+    .regex(
+      /^\d{2}-\d{2}$/,
+      'Give the anniversary as the month and day only, like 03-15.',
+    )
     .optional()
     .describe(
       "The account's anniversary as MM-DD, as the user gives it: for cards whose cap resets on it, and for a fee card's renewal check (whether it still pays for itself before the fee comes due). Optional; the opening date stands in.",
