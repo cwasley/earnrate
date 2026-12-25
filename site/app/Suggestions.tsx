@@ -9,11 +9,10 @@ export function Suggestions({
   onPick: (name: string) => void
 }) {
   return (
-    <div class="chips" role="list" aria-label="Suggestions">
+    <div class="chips" role="group" aria-label="Suggestions">
       {names.map((name) => (
         <button
           type="button"
-          role="listitem"
           class="chip"
           key={name}
           onClick={() => onPick(name)}

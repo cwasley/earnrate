@@ -89,7 +89,7 @@ const QUICK = EVERYDAY_PURCHASES.map((item) => ({
 // The link to every store's page sits fourth, where a phone still shows it.
 const EVERY_AT = 3
 const EVERY_CHIP = (
-  <a class="chip" role="listitem" href="/best/">
+  <a class="chip" href="/best/">
     Everywhere
   </a>
 )
@@ -678,13 +678,12 @@ export function BestFor({
                 </p>
               ) : null
             ) : (
-              <div class="chips" role="list">
+              <div class="chips" role="group" aria-label="Suggestions">
                 {QUICK.map((q, i) => (
                   <Fragment key={q.search}>
                     {i === EVERY_AT ? EVERY_CHIP : null}
                     <button
                       type="button"
-                      role="listitem"
                       class={
                         q.search.toLowerCase() === query.toLowerCase()
                           ? 'chip on'
