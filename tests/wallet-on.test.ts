@@ -447,6 +447,19 @@ describe('saving next picks', () => {
     }
   })
 
+  test('picks saved once the quarter has begun count at once', () => {
+    const late = saved(MARCH, { nextPicks: NEXT }, '2027-03-31')
+    for (const wallet of [cash(), MARCH, late])
+      for (const day of ['2027-04-01', '2027-04-04', '2027-06-30']) {
+        const after = saved(wallet, { picks: NOW }, day)
+        expect(counted(after, day), day).toEqual(NOW)
+        expect(after.cards[0]?.chosen).toEqual({
+          period: '2027-Q2',
+          picks: NOW,
+        })
+      }
+  })
+
   test('a late start skips weekends, New Year’s Day and July 4', () => {
     const starts = (today: string) =>
       saved(cash(), { nextPicks: NEXT }, today).cards[0]?.next_chosen?.starts?.[
