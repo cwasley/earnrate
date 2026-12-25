@@ -11,6 +11,8 @@ Points count only on what a travel credit leaves, on six cards whose banks say t
 
 Cards whose terms don't say keep their rate on the whole purchase, with the credit on top.
 
+Citi Strata Elite's hotel benefit isn't limited to one stay, as its note said: "the remaining amount of the annual hotel benefit will be available for your next qualifying purchase in that same calendar year" ([card page](https://www.citi.com/credit-cards/citi-strata-elite-credit-card), Additional Information).
+
 ## 2026.12.24.5
 
 One more card, bringing the catalog to 156, read from Capital One's own pages on 2026-12-24.

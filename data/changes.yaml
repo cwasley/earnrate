@@ -17,6 +17,10 @@
           citi-strata-premier,
         ]
       summary: Travel paid by one of these cards' travel credits no longer counts as earning points too, as each bank's terms say. Points count only on what's left after the credit.
+    - cause: correction
+      card: citi-strata-elite
+      field: credits.hotel
+      summary: If a stay costs less than Citi Strata Elite's $300 hotel credit, the rest goes toward the next stay that year. earnrate had said it couldn't be split across stays.
 
 - version: '2026.12.24.5'
   date: 2026-12-24

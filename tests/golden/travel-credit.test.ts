@@ -240,6 +240,21 @@ describe('#68 points count only on what a travel credit leaves', () => {
     expect(rec.ranked[0]?.credit?.dollars).toBe(amount)
     expect(text).not.toContain('only on the rest')
   })
+
+  test("#68l what a stay leaves of Citi Strata Elite's hotel credit goes to the next", () => {
+    const { rec, text } = answer(
+      [
+        {
+          id: 'citi-strata-elite',
+          credit_usage: { hotel: { period: '2026', used: 200 } },
+        },
+      ],
+      'hotel through Citi Travel',
+      500,
+    )
+    expect(rec.ranked[0]?.credit?.dollars).toBe(100)
+    expect(text).toContain('the rest goes toward your next one that year.')
+  })
 })
 
 describe('#69 a backup for a declined Amex counts what it earns booked direct', () => {
