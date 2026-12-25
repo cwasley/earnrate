@@ -493,18 +493,15 @@ export class WalletVault {
   // Parks the wallet once it has moved to wallet `to`, only if this move
   // still holds it: 'deleted' when it was deleted meanwhile, 'expired' when
   // the move's minute ran out (it may have taken changes since) or another
-  // move took over. Said again once it's parked, it's still 'finished'.
-  // Without `to`, as an older Worker calls it, the wallet is deleted.
+  // move took over. Without `to`, as an older Worker calls it, the wallet is
+  // deleted.
   finishMove(
     token: string,
     to?: string,
   ): Promise<'finished' | 'deleted' | 'expired'> {
     return this.serialized(async () => {
       const meta = await this.storage.get<Meta>('meta')
-      if (!meta) {
-        const parked = await this.storage.get<Parked>('parked')
-        return parked?.token === token ? 'finished' : 'deleted'
-      }
+      if (!meta) return 'deleted' as const
       if ((await this.move())?.token !== token) return 'expired' as const
       if (to === undefined) {
         await this.erase()

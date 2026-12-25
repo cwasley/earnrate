@@ -289,25 +289,46 @@ describe('a new recovery code from a synced browser', () => {
     expect(await claudeReads(b, await claude(b, code))).toBe(200)
   })
 
-  test('a tap whose answer is lost changes nothing', async () => {
-    const { b, code } = await synced()
-    const app = await claude(b, code)
+  // Everything the tap's answer would have left in this browser is missing.
+  async function lostTap(b: Browser) {
     const { location } = await b.askNewCode()
     const { choose } = await b.signInPage(location)
     const before = new Map(b.hostedJar)
-    await choose('new-code')
+    expect((await choose('new-code')).status).toBe(303)
     b.hostedJar.clear()
     for (const [name, value] of before) b.hostedJar.set(name, value)
+  }
 
+  test('a tap whose answer is lost: the old code opens the wallet again after a minute', async () => {
+    const { b, code } = await synced()
+    const app = await claude(b, code)
+    await lostTap(b)
+
+    expect(await cards(b)).toBe(401)
+    expect(await claudeReads(b, app)).toBe(401)
+    const page = await b.hosted('/new-code')
+    expect(page.status).toBe(400)
+    expect(shownCode(await page.text())).toBeNull()
+
+    wait(59 * SECOND)
+    await expect(claude(b, code)).rejects.toThrow('refused')
+    wait(2 * SECOND)
+    await b.syncOn(code)
     expect(await cards(b)).toEqual(['amex-gold'])
-    expect(await claudeReads(b, app)).toBe(200)
-    wait(61 * SECOND)
-    expect(
-      (await b.change('add_card', { cardId: 'chase-freedom-flex' })).status,
-    ).toBe(200)
-    expect(await claudeReads(b, await claude(b, code))).toBe(200)
     expect((await newCode(b)).code).not.toBeNull()
-    expect(await cards(b)).toEqual(['amex-gold', 'chase-freedom-flex'])
+    expect(await cards(b)).toEqual(['amex-gold'])
+  })
+
+  test('without the old code too, nothing opens it, and it’s deleted unused after 13 months', async () => {
+    const { b } = await synced()
+    await lostTap(b)
+    wait(61 * SECOND)
+    expect(await cards(b)).toBe(401)
+    expect((await b.askNewCode()).res.status).toBe(401)
+    const kept = [...b.d.storages.values()].filter((s) => s.values.size > 0)
+    expect(kept).toHaveLength(2)
+    for (const { alarm } of kept)
+      expect(new Date(alarm ?? 0).toISOString().slice(0, 10)).toBe('2028-01-25')
   })
 
   test('the answer to its page lost: loading it again shows the code', async () => {
@@ -321,55 +342,16 @@ describe('a new recovery code from a synced browser', () => {
     expect(await cards(b)).toEqual(['amex-gold'])
   })
 
-  test('a page opened over a minute after the tap changes nothing', async () => {
+  test('a page opened over a minute after the tap still shows the code', async () => {
     const { b, code } = await synced()
     const { location } = await b.askNewCode()
     const { choose } = await b.signInPage(location)
     await choose('new-code')
     wait(61 * SECOND)
-    expect(
-      (await b.change('add_card', { cardId: 'chase-freedom-flex' })).status,
-    ).toBe(200)
-    const late = await b.hosted('/new-code')
-    expect(late.status).toBe(500)
-    const page = await late.text()
-    expect(shownCode(page)).toBeNull()
-    expect(page).toContain('Your current code still works.')
-    expect(await cards(b)).toEqual(['amex-gold', 'chase-freedom-flex'])
-    expect(await claudeReads(b, await claude(b, code))).toBe(200)
-    const kept = [...b.d.storages.values()].filter((s) => s.values.size > 0)
-    expect(kept).toHaveLength(1)
-  })
-
-  test('a wallet deleted between the tap and the page stays deleted', async () => {
-    const { b, code } = await synced()
-    const app = await claude(b, code)
-    const { location } = await b.askNewCode()
-    const { choose } = await b.signInPage(location)
-    await choose('new-code')
-    await b.d.fetch('/', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-        authorization: `Bearer ${app}`,
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: {
-          name: 'delete_wallet',
-          arguments: { confirm: true, cards: 1 },
-        },
-      }),
-    })
-    const gone = await b.hosted('/new-code')
-    expect(gone.status).toBe(410)
-    expect(shownCode(await gone.text())).toBeNull()
-    expect([...b.d.storages.values()].every((s) => s.values.size === 0)).toBe(
-      true,
-    )
+    const late = await (await b.follow(await b.hosted('/new-code'))).text()
+    expect(shownCode(late)).not.toBeNull()
+    expect(await cards(b)).toEqual(['amex-gold'])
+    await expect(claude(b, code)).rejects.toThrow('refused')
   })
 
   test('its page never undoes a new code already in use', async () => {
