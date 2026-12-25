@@ -9,6 +9,7 @@ import {
 } from './common.ts'
 import {
   CARD_NUMBER_LABEL,
+  CARD_NUMBER_PICK,
   CARD_NUMBER_REDEMPTION,
   hasCardNumber,
   labelHasCardNumber,
@@ -45,6 +46,18 @@ export const WelcomeDollarsInput = z
   .max(9_999_999.99)
   .refine((n) => Number(n.toFixed(2)) === n, 'Give whole cents.')
 
+// Far past any card's own list (at most 2 choices, 14 options and 32
+// characters today), so a wallet stays small enough to move by link.
+const PickId = KebabId.max(64)
+const NextPicks = z
+  .record(PickId, z.array(PickId).min(1).max(24))
+  .refine((p) => Object.keys(p).length > 0, 'expected a pick')
+  .refine((p) => Object.keys(p).length <= 8, 'expected at most 8 choices')
+  .refine(
+    (p) => !Object.entries(p).flat(2).some(hasCardNumber),
+    CARD_NUMBER_PICK,
+  )
+
 export const WalletCardSchema = z.strictObject({
   id: KebabId,
   // The day the card was saved to this wallet: the to-do list's notes about
@@ -72,6 +85,25 @@ export const WalletCardSchema = z.strictObject({
       period: PeriodKey,
       picks: z.record(KebabId, z.array(KebabId).min(1)),
     })
+    .optional(),
+  // Picks made before their period begins; no answer reads them. `starts` is
+  // the day a choice's picks count from when it isn't the period's first. Ids
+  // the card doesn't list aren't refused: the bank's list can change before
+  // then, and a refusal costs the whole wallet.
+  next_chosen: z
+    .strictObject({
+      period: PeriodKey,
+      picks: NextPicks,
+      starts: z
+        .record(KebabId, IsoDate)
+        .refine((s) => Object.keys(s).length > 0, 'expected a start day')
+        .optional(),
+    })
+    .refine(
+      (n) =>
+        Object.keys(n.starts ?? {}).every((id) => Object.hasOwn(n.picks, id)),
+      'expected start days only for choices with picks',
+    )
     .optional(),
   activated: z.array(KebabId).default([]),
   // Keyed by milestone id: every purchase on the card this period.

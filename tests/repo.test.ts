@@ -295,6 +295,7 @@ test("the privacy page says everything a saved wallet's card can hold", async ()
     opened: 'opening date',
     cap_usage: 'spending cap',
     chosen: 'bonus picks',
+    next_chosen: 'bonus picks',
     activated: 'activated offers',
     milestone_usage: 'yearly spend bonus',
     enrolled: "statement credits you've enrolled in",

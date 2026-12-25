@@ -139,12 +139,19 @@ function fieldLines(field: keyof CardFields, f: CardFields, indent: string) {
         ? ''
         : `${indent}bonus_received: ${value === false ? 'false' : scalar(value)}\n`
     }
-    case 'chosen': {
-      if (!f.chosen) return ''
-      const picks = Object.entries(f.chosen.picks)
+    case 'chosen':
+    case 'next_chosen': {
+      const set = f[field]
+      if (!set) return ''
+      const starts = Object.entries(
+        (field === 'next_chosen' && f.next_chosen?.starts) || {},
+      )
+        .map(([choice, day]) => `${indent}    ${choice}: ${scalar(day)}\n`)
+        .join('')
+      const picks = Object.entries(set.picks)
         .map(([choice, ids]) => `${indent}    ${choice}: ${flowList(ids)}\n`)
         .join('')
-      return `${indent}chosen:\n${indent}  period: ${scalar(f.chosen.period)}\n${indent}  picks:\n${picks}`
+      return `${indent}${field}:\n${indent}  period: ${scalar(set.period)}\n${indent}  picks:\n${picks}${starts === '' ? '' : `${indent}  starts:\n${starts}`}`
     }
   }
 }
@@ -155,6 +162,7 @@ const FIELDS = [
   'anniversary',
   'opened',
   'chosen',
+  'next_chosen',
   'activated',
   'cap_usage',
   'milestone_usage',

@@ -206,6 +206,8 @@ describe('report links', () => {
         Object.keys(c.options).map((o) => shortCode('option', `${c.id}/${o}`)),
       )
       expect(new Set(codes).size, card.id).toBe(codes.length)
+      const choices = card.choices.map((c) => shortCode('choice', c.id))
+      expect(new Set(choices).size, card.id).toBe(choices.length)
       const credits = [
         ...card.credits.map((c) => c.id),
         ...card.free_nights.map((n) => n.id),
