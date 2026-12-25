@@ -471,7 +471,11 @@ export function paymentUpgrade(
   ctx: PurchaseContext,
   rate: number,
 ): { payment: PaymentMethod; rate: number; nominalRate: number } | null {
-  if (ctx.payment !== null || ctx.terms?.nothing.has(card.id)) return null
+  if (
+    ctx.payment !== null ||
+    (ctx.terms?.nothing.has(card.id) && !ctx.terms.sent)
+  )
+    return null
   let best: {
     payment: PaymentMethod
     rate: number

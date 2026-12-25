@@ -573,6 +573,21 @@ describe('sending money, betting, money orders and crypto', () => {
     expect(paid('send money', UNLIMITED)?.rate).toBe(0)
   })
 
+  test('with no way of paying given, its 3% through PayPal is still said', () => {
+    const ids = ['paypal-cashback-mastercard']
+    for (const typed of ['send money', 'send money to mom']) {
+      const a = answer(typed, ids)
+      expect(a.decision, typed).toBeNull()
+      expect(a.assumptions, typed).toContain(
+        "Sent through PayPal, PayPal Cashback Mastercard would earn 3% cash back here, instead of the 0% cash back it's ranked at. Say how you're paying to count it.",
+      )
+    }
+    for (const typed of ['zelle', 'venmo', 'send money to mom via zelle'])
+      expect(answer(typed, ids).assumptions.join(' '), typed).not.toContain(
+        '3%',
+      )
+  })
+
   test("a rate the card's terms state for sending money isn't a guess", () => {
     const asked = (ids: string[]) =>
       recommend(

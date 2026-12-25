@@ -15,6 +15,11 @@
     - cause: wording
       card: chase-prime-visa
       summary: A card search for "amazon card" or "prime card" now lists Prime Visa first.
+    - cause: quote
+      card: paypal-cashback-mastercard
+      field: rules.paypal-checkout
+      summary: The 3% on money sent to other PayPal users has a quote of its own from Synchrony's rewards terms. The rate was right.
+      source: https://www.synchronycredit.com/gecrbterms/html/PayPalCashbackRewardsTerms.htm
 
 - version: '2026.12.24.5'
   date: 2026-12-24

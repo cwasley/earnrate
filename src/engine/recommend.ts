@@ -1820,7 +1820,13 @@ function assumptionsFor(
   const winner = entries[0]
   for (const p of ifPaying(catalog, entries))
     assumptions.push(
-      paymentUnknownText(p.cardName, p.payment, p.earn, p.standard),
+      paymentUnknownText(
+        p.cardName,
+        p.payment,
+        p.earn,
+        p.standard,
+        p.payment === 'paypal' && merchant.cashLike?.kind === 'sending-money',
+      ),
     )
   for (const e of entries) {
     if (!e.ifLarger || !winner) continue

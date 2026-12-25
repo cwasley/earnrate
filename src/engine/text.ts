@@ -1382,8 +1382,9 @@ export const paymentUnknownText = (
   payment: PaymentMethod,
   earn: string,
   standard: string,
+  sent = false,
 ) =>
-  `${capitalize(PAYMENT_PHRASES[payment])}, ${name} would earn ${earn} here, instead of the ${standard} it's ranked at. Say how you're paying to count it.`
+  `${sent ? 'Sent through PayPal' : capitalize(PAYMENT_PHRASES[payment])}, ${name} would earn ${earn} here, instead of the ${standard} it's ranked at. Say how you're paying to count it.`
 
 export const amountUnknownText = (
   name: string,
