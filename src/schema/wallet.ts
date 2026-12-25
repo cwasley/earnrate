@@ -73,6 +73,19 @@ export const WalletCardSchema = z.strictObject({
       picks: z.record(KebabId, z.array(KebabId).min(1)),
     })
     .optional(),
+  // Picks made before their period begins; no answer reads them. `starts` is
+  // the day they count from when it isn't the period's first. Ids the card
+  // doesn't list aren't refused: the bank's list can change before then, and
+  // a refusal costs the whole wallet.
+  next_chosen: z
+    .strictObject({
+      period: PeriodKey,
+      picks: z
+        .record(KebabId, z.array(KebabId).min(1))
+        .refine((p) => Object.keys(p).length > 0, 'expected a pick'),
+      starts: IsoDate.optional(),
+    })
+    .optional(),
   activated: z.array(KebabId).default([]),
   // Keyed by milestone id: every purchase on the card this period.
   milestone_usage: z.record(KebabId, CapUsage).optional(),

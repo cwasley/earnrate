@@ -150,6 +150,7 @@ cards:
     bonus_received: '2025-06'
   - id: usbank-cash-plus
     chosen: { period: 2026-Q4, picks: { five-percent: [fast-food, cell-phone] } }
+    next_chosen: { period: 2027-Q1, picks: { five-percent: [gyms-fitness] }, starts: '2027-01-05' }
   - id: discover-it-cash-back
     activated: [q4-2026-restaurants]
   - id: chase-ihg-one-rewards-premier
