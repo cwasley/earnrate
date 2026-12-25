@@ -49,6 +49,7 @@ import {
   heldCardsEarn,
   rowDollars,
   nameInSentence,
+  withArticle,
 } from '../engine/text.ts'
 import { pickName } from '../engine/rule-text.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -75,6 +76,10 @@ export function formatExploration(
       : m.source === 'none'
         ? `"${m.input}"`
         : m.resolvedName
+  const bought =
+    m.giftCard?.own && m.merchantId !== null
+      ? withArticle(`${title} gift card`)
+      : title
   const midSentence =
     m.source === 'category' || m.source === 'none'
       ? title
@@ -99,7 +104,7 @@ export function formatExploration(
     return `${[...lead, `No cards match at ${midSentence}.`, ...membersOnlyLines(catalog, r.membersOnly)].join('\n')}\n`
   const width = Math.max(...shown.map((e) => e.cardName.length))
   const lines = [
-    `Best cards for ${title}`,
+    `Best cards for ${bought}`,
     ...(scope === null ? [] : [scope]),
     ...(likely === null ? [] : [likely]),
     '',

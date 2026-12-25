@@ -114,6 +114,20 @@ describe('best cards for a purchase', () => {
     },
   )
 
+  test('a gift card is titled as one', () => {
+    const titled = (merchant: string) =>
+      formatExploration(
+        exploreCards(catalog, query({ merchant }), casual),
+        catalog,
+        false,
+      ).split('\n')[0]
+    expect(titled('target gift card')).toBe('Best cards for a Target gift card')
+    expect(titled('apple gift card')).toBe(
+      'Best cards for an Apple Store gift card',
+    )
+    expect(titled('target')).toBe('Best cards for Target')
+  })
+
   test('a bonus with no activation deadline ranks where its rate puts it', () => {
     const entries = top({ merchant: 'Lyft' })
     const bilt = entries.find((e) => e.cardId === 'bilt-blue')
