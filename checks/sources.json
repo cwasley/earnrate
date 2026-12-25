@@ -610,26 +610,26 @@
     },
     "capital-one-venture-x": {
       "offers": {
-        "passed": "2026-12-24",
+        "passed": "2026-12-25",
         "hash": "11cd88a46efde9de",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
-        "hash": "0327820452e6546d",
-        "by": "automatic"
+        "passed": "2026-12-25",
+        "hash": "c8365f52255548e3",
+        "by": "hand"
       }
     },
     "capital-one-venture-x-business": {
       "offers": {
-        "passed": "2026-12-24",
+        "passed": "2026-12-25",
         "hash": "401e3d1649a10319",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
-        "hash": "2e37628f14fe87ee",
-        "by": "automatic"
+        "passed": "2026-12-25",
+        "hash": "fedf0b1afab23a96",
+        "by": "hand"
       }
     },
     "capital-one-ventureone": {
@@ -900,25 +900,25 @@
     },
     "chase-sapphire-preferred": {
       "offers": {
-        "passed": "2026-12-24",
+        "passed": "2026-12-25",
         "hash": "8adbd78a514a2b85",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-23",
-        "hash": "be3d5f3917798feb",
+        "passed": "2026-12-25",
+        "hash": "52576878c8d68f72",
         "by": "hand"
       }
     },
     "chase-sapphire-reserve": {
       "offers": {
-        "passed": "2026-12-24",
+        "passed": "2026-12-25",
         "hash": "d0e07b760572187b",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-23",
-        "hash": "aec7ad152165cb3b",
+        "passed": "2026-12-25",
+        "hash": "93bb82eb421a0ca8",
         "by": "hand"
       }
     },
@@ -1187,26 +1187,26 @@
     },
     "citi-strata-elite": {
       "offers": {
-        "passed": "2026-12-24",
+        "passed": "2026-12-25",
         "hash": "3fa4157bd9e2c368",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
-        "hash": "12ec781c42104c8e",
-        "by": "automatic"
+        "passed": "2026-12-25",
+        "hash": "e830ca6414ec5060",
+        "by": "hand"
       }
     },
     "citi-strata-premier": {
       "offers": {
-        "passed": "2026-12-24",
+        "passed": "2026-12-25",
         "hash": "2643dffd9347be34",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
-        "hash": "609b9ea245ed744e",
-        "by": "automatic"
+        "passed": "2026-12-25",
+        "hash": "5a98fbc5ac0332a3",
+        "by": "hand"
       }
     },
     "credit-one-amex-rebuilding": {
