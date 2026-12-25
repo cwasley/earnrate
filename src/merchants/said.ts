@@ -316,13 +316,15 @@ function cashLike(
   const whole = typed.replace(NEARBY, '')
   const text = whole.replace(LEAD, '').replace(/^(\S+)\.com\b/, '$1')
   const isStore = knownStore(catalog, typed, true) !== null
-  // Whether only words that leave the name's meaning follow it.
+  // Whether only words that leave the name's meaning follow it. Money goes
+  // "to" someone, even where the name starts with a store's ("apple cash").
   const follows = (rest: string, place: boolean) => {
     const next = rest.split(' ').find((w) => !terms.after.includes(w))
     return (
       rest === '' ||
       next === undefined ||
-      (place && /^(?:to|for|from|at|on|in|via|through)$/.test(next))
+      next === 'to' ||
+      (place && /^(?:for|from|at|on|in|via|through)$/.test(next))
     )
   }
   for (const kind of terms.kinds) {

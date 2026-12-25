@@ -586,6 +586,32 @@ describe('sending money, betting, money orders and crypto', () => {
     },
   )
 
+  test.each([
+    ['apple cash to mom', 'Apple Cash'],
+    ['Apple Cash payment to my landlord', 'Apple Cash'],
+    ['walmart money transfer to mom', 'Money transfer'],
+    ['venmo to mom', 'Venmo'],
+    ['zelle to mom', 'Zelle'],
+    ['cash app to mom', 'Cash App'],
+  ])('%s is sending money', (typed, name) => {
+    const a = answer(typed, [ACTIVE, UNSURE])
+    expect(a.merchant).toMatchObject({
+      resolvedName: name,
+      cashLike: { kind: 'sending-money' },
+    })
+    expect(a.ranked.find((r) => r.cardId === ACTIVE)?.earned).toBe(0)
+  })
+
+  test.each([
+    ['apple pay at target', 'apple-store'],
+    ['apple cash card', 'apple-store'],
+    ['apple cash at target', 'apple-store'],
+  ])('%s is still the store', (typed, id) => {
+    const place = resolvePlace(catalog, typed, null)
+    expect(place.merchantId).toBe(id)
+    expect(place.cashLike).toBeUndefined()
+  })
+
   test.each(['hard rock cafe', 'hard rock hotel', 'caesars palace', 'wynn'])(
     '%s is not a bet',
     (typed) => {
