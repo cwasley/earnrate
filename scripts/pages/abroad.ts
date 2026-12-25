@@ -1,6 +1,7 @@
 // /abroad: cards with no foreign transaction fee, ranked by what the engine
 // says each earns on a purchase outside the U.S., with the bonuses its
 // issuer limits to U.S. purchases and the cards that charge a fee.
+import { readFileSync } from 'node:fs'
 import { EPSILON } from '../../src/engine/compare.ts'
 import {
   ALL_PERSONAL_CARDS,
@@ -10,6 +11,12 @@ import {
   type ExploreEntry,
 } from '../../src/engine/explore.ts'
 import { membershipUpgradeText } from '../../src/engine/memberships.ts'
+import {
+  COMMON_TRIPS,
+  COUNTRIES,
+  countryOf,
+  flagOf,
+} from '../../src/engine/countries.ts'
 import { ABROAD } from '../../src/engine/recommend.ts'
 import { ruleWhat, shortenedKind } from '../../src/engine/rule-text.ts'
 import {
@@ -25,12 +32,19 @@ import {
   shortDate,
 } from '../../src/engine/text.ts'
 import type { Card, Rule } from '../../src/schema/card.ts'
+import {
+  HOW_WORKED_OUT,
+  NO_NETWORK_DATA,
+} from '../../site/abroad/your-cards-html.ts'
 import { ABROAD_LABEL } from '../../site/app/purchase-options.ts'
+import { whenVisitor } from './actions.ts'
 import type { GeneratedPage, PageContext } from './context.ts'
 import { costHtml, esc, fitDescription, fitTitle, SITE } from './site.ts'
 
 export const ABROAD_PATH = '/abroad'
 export const ABROAD_NAME = 'Cards for spending abroad'
+// Named by site/vite.config.ts, with no hash since this page names it.
+const YOUR_CARDS_SCRIPT = '/abroad-cards.js'
 
 // The kinds of purchase a trip is made of, as /best/ names them. The
 // ranking itself is everyday spending, the cheat sheet's Abroad line.
@@ -45,6 +59,83 @@ export const ABROAD_KINDS: { category: string; label: string }[] = [
 ]
 
 const SHOWN = 10
+
+// The site's one dropdown style, for this page's picker: app.css itself
+// isn't on it.
+const SELECT_CSS = (() => {
+  const css = readFileSync(
+    new URL('../../site/app/app.css', import.meta.url),
+    'utf8',
+  )
+  const rules =
+    /^select \{[^}]*\}\s*@media \(prefers-color-scheme: dark\) \{\s*select \{[^}]*\}\s*\}\s*select:focus-visible \{[^}]*\}/m.exec(
+      css,
+    )
+  if (!rules) throw new Error('app.css has no shared select rule')
+  return rules[0]
+})()
+
+const STYLES = `${SELECT_CSS}
+.where { border: 0; margin: 0; padding: 0; min-width: 0; }
+.where legend { padding: 0; margin-bottom: 8px; }
+.where > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.where label:not(.where-more) { position: relative; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 14px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 15px; font-weight: 600; cursor: pointer; }
+.where label:has(input:checked) { background: var(--accent); color: var(--surface); }
+.where label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.where input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.where-more { display: flex; flex: 1 1 8em; max-width: 15em; }
+.where select:has(option:checked:not([value=''])) { border-color: var(--accent); }
+.where select { width: 100%; min-height: 44px; border-radius: 999px; padding-left: 14px; font: inherit; font-size: 16px; }
+[data-answer] { container-type: inline-size; }
+[data-answer]:empty { min-height: 24em; }
+[data-answer] h3 { margin: 24px 0 10px; font-size: 17px; }
+[data-answer] ol.cards > li { grid-template-columns: auto minmax(0, 1fr); }
+[data-answer] h3:first-child + ol.cards .row-head { align-items: center; }
+[data-answer] h3:first-child + ol.cards .rate { font-size: 26px; line-height: 1; }
+@container (max-width: 250px) { [data-answer] .row-head { flex-wrap: wrap; } }
+[data-answer] .cover { padding: 3px 9px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 600; }`
+
+// What a visitor with saved cards sees first: a country to tap, and which
+// of their cards to use there. The answer is worked out in the browser by
+// site/abroad/main.ts, loaded only for them; everyone else, and a browser
+// with scripts off, sees the page without it.
+function yourCardsHtml(): string {
+  const tap = (code: string) =>
+    `<label><input type="radio" name="country" value="${code}" /><span aria-hidden="true">${flagOf(code)}</span> ${esc(countryOf(code)?.name ?? code)}</label>`
+  const rest = COUNTRIES.filter(
+    (c) => !(COMMON_TRIPS as readonly string[]).includes(c.code),
+  )
+  const html = `<h2>Your cards</h2>
+      <fieldset class="where"><legend>Where to?</legend><div>${COMMON_TRIPS.map(tap).join('')}<label class="where-more"><span class="visually-hidden">Another country</span><select><option value="">More</option>${rest.map((c) => `<option value="${c.code}">${esc(c.name)}</option>`).join('')}</select></label></div></fieldset>
+      <p class="visually-hidden" role="status" data-status></p>
+      <div data-answer></div>
+      <h2>Every card</h2>`
+  return `${whenVisitor(
+    [
+      { when: ['none'], html: '' },
+      { when: ['other'], html },
+    ],
+    '',
+    'your-cards',
+  )}<script>${LOAD_SCRIPT}</script>`
+}
+
+// After whenVisitor's own script, so a wallet saved in another tab shows
+// the section first and loads its answer next.
+const LOAD_SCRIPT = `(() => {
+  const box = document.getElementById('your-cards')
+  let asked = false
+  const load = () => {
+    if (asked || box.querySelector('[data-when="other"]').hidden) return
+    asked = true
+    import('${YOUR_CARDS_SCRIPT}').catch(() => {
+      box.hidden = true
+    })
+  }
+  load()
+  addEventListener('storage', load)
+  addEventListener('pageshow', load)
+})()`
 
 export function abroadPage(
   ctx: PageContext,
@@ -268,11 +359,12 @@ export function abroadPage(
   const body = `
       <h1>${esc(ABROAD_NAME)}</h1>
       <p class="updated">Updated ${esc(ctx.dayWords(lastmod))}</p>
+      ${yourCardsHtml()}
       <p>Personal cards with no foreign transaction fee, ranked by what each earns abroad outside its bonus categories.</p>
       <p>${esc(LOCAL_CURRENCY)}</p>
       ${tiles}
       ${ranking}
-      <details class="fine"><summary>How this is worked out</summary><p>From each bank's terms, on a purchase outside the U.S. that isn't in a bonus category. Points are counted at earnrate's default values. Each row names the card's network; earnrate has no data on where each network is taken abroad.</p>${restrictedNote}${storeNote}</details>
+      <details class="fine"><summary>${HOW_WORKED_OUT}</summary><p>From each bank's terms, on a purchase outside the U.S. that isn't in a bonus category. Points are counted at earnrate's default values. Each row names the card's network; ${NO_NETWORK_DATA}</p>${restrictedNote}${storeNote}</details>
       ${members}
       ${businessLine}
       <h2>Top three by kind of purchase</h2>
@@ -301,6 +393,7 @@ export function abroadPage(
       title,
       description,
       path: ABROAD_PATH,
+      styles: STYLES,
       body,
       crumbs: [{ name: ABROAD_NAME, path: ABROAD_PATH }],
       jsonLd: {

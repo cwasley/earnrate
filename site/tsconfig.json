@@ -9,6 +9,7 @@
     "jsxImportSource": "preact"
   },
   "include": [
+    "abroad",
     "app",
     "bills",
     "cards",
