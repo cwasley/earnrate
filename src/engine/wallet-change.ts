@@ -343,12 +343,10 @@ export function cardFields(
       const picks = Object.entries({ ...before?.picks, ...given })
         .filter(([, ids]) => ids.length > 0)
         .map(([id, ids]): [string, string[]] => [id, [...new Set(ids)]])
-      const days = picks.flatMap(([id, ids]): [string, string][] => {
-        const had = before?.picks[id] ?? []
-        // Picks already saved keep their day.
-        const day = ids.every((p) => had.includes(p))
-          ? before?.starts?.[id]
-          : starts
+      const days = picks.flatMap(([id]): [string, string][] => {
+        // The bank locks a choice after its last day, so a change then only
+        // corrects what was saved: the choice keeps its first start day.
+        const day = before?.picks[id] ? before.starts?.[id] : starts
         return day ? [[id, day]] : []
       })
       fields.next_chosen = nextChosen(

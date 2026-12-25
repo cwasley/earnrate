@@ -406,7 +406,6 @@ describe('saving next picks', () => {
       '2027-03-31',
     )
     expect(changed.cards[0]?.next_chosen?.starts).toEqual({
-      'five-percent': '2027-04-05',
       'two-percent': '2027-04-02',
     })
     const cleared = saved(
@@ -424,6 +423,27 @@ describe('saving next picks', () => {
       '2027-03-31',
     )
     expect(none).toEqual(MARCH)
+  })
+
+  test('a correction after the last day keeps the choice’s first start day', () => {
+    const grocery = { 'two-percent': ['grocery-stores'] }
+    const cases: [string, string, string | undefined][] = [
+      ['2027-03-26', '2027-03-31', undefined],
+      ['2027-03-27', '2027-03-31', undefined],
+      ['2027-03-30', '2027-03-31', '2027-04-02'],
+      ['2027-03-31', '2027-03-31', '2027-04-05'],
+    ]
+    for (const [first, then, day] of cases) {
+      const before = saved(MARCH, { nextPicks: NEXT }, first)
+      const after = saved(before, { nextPicks: grocery }, then)
+      const next = after.cards[0]?.next_chosen
+      expect(next?.starts?.['two-percent'], first).toBe(day)
+      expect(next?.picks['two-percent']).toEqual(['grocery-stores'])
+      expect(counted(after, day ?? '2027-04-01')).toEqual({
+        ...NEXT,
+        ...grocery,
+      })
+    }
   })
 
   test('a late start skips weekends, New Year’s Day and July 4', () => {

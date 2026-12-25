@@ -337,12 +337,7 @@ describe('saving next picks in a wallet file', () => {
         { nextPicks: { 'two-percent': ['grocery-stores'] } },
         '2027-03-31',
       ),
-    ).toBe(
-      YAML.replace('[restaurants] # lunch', '[grocery-stores] # lunch').replace(
-        '2027-04-02 # late',
-        '2027-04-05 # late',
-      ),
-    )
+    ).toBe(YAML.replace('[restaurants] # lunch', '[grocery-stores] # lunch'))
   })
 
   test('clearing one choice drops its lines, and the start days with it', async () => {
