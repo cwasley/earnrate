@@ -4,6 +4,7 @@ import {
   NO_RECENT_CHANGES,
   type CardDetails,
 } from '../engine/card-details.ts'
+import { closedText } from '../engine/closed.ts'
 import { effectiveMemberships, membershipName } from '../engine/memberships.ts'
 import { WORTH_TITLE } from '../engine/offer-worth-text.ts'
 import { choiceLabel } from '../engine/wallet-summary.ts'
@@ -43,6 +44,7 @@ export function formatCardInfo(
         : `, ${money(card.annualFee)} a year${card.firstYearFee === null ? '' : `, ${card.firstYearFee === 0 ? 'waived' : money(card.firstYearFee)} the first year`}`
   const full = catalog.cards.find((k) => k.id === card.id)
   const issuer = full ? issuerName(catalog, full.issuer) : 'the bank'
+  const closed = full ? closedText(catalog, full) : null
   const needs = [
     ...(details && details.earning.length > 0
       ? [`earns: ${details.earning.join('; ')}`]
@@ -112,7 +114,7 @@ export function formatCardInfo(
       ? [
           details.welcomeOffer
             ? `welcome offer (published): ${details.welcomeOffer}`
-            : `welcome offer: ${noPublishedOffer(issuer)}`,
+            : `welcome offer: ${closed ?? noPublishedOffer(issuer)}`,
           `welcome offer history: ${details.offerHigh?.text ?? NO_OFFER_HISTORY}`,
         ]
       : []),
