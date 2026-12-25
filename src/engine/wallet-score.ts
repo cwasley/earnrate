@@ -10,7 +10,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { EPSILON } from './compare.ts'
 import { creditChoices } from './credits.ts'
-import { heldMarks } from './credit-marks.ts'
+import { heldMarks, heldNights } from './credit-marks.ts'
 import { activationGroup, isActivated } from './evaluate.ts'
 import type { Picks } from './explore.ts'
 import { currentPeriodEnd, periodKey } from './periods.ts'
@@ -221,7 +221,8 @@ export function scratchBest(
 }
 
 // A saved wallet as the score reads it: its cards with this period's picks,
-// credit answers and activations, its memberships and point values.
+// credit answers, free night values and activations, its memberships and
+// point values.
 export function walletScoreInput(
   catalog: Catalog,
   wallet: Wallet,
@@ -245,12 +246,14 @@ export function walletScoreInput(
         if (ids.length > 0) picks[choice.id] = ids
       }
       const m = heldMarks(card, h)
+      const nights = heldNights(card, h)
       return [
         {
           id: h.id,
           picks,
           ...(m.used.length > 0 ? { used: m.used } : {}),
           ...(m.skipped.length > 0 ? { skipped: m.skipped } : {}),
+          ...(Object.keys(nights).length > 0 ? { nights } : {}),
           ...(h.activated.length > 0 ? { activated: h.activated } : {}),
         },
       ]
@@ -441,7 +444,7 @@ const searches = new WeakMap<Catalog, Map<string, Found<string>>>()
 // The best card to add, and the best from a bank the person hasn't skipped.
 type Found<T> = { best: T | null; next: T | null }
 
-const CREDIT_MARKS = new Set(['enrolled', 'skipped_credits'])
+const CREDIT_MARKS = new Set(['enrolled', 'skipped_credits', 'night_values'])
 
 function searchKey(
   wallet: Wallet,

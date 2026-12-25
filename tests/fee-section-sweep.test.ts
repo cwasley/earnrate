@@ -63,7 +63,8 @@ const unescape = (s: string) =>
     .replaceAll('&gt;', '>')
 
 // The text blocks a level shows with every dropdown closed: what it says,
-// not what its switches and dropdowns are called.
+// not what its switches and dropdowns are called. The line on credits not
+// yet marked has a limit of its own, `closedWordsMax`.
 function closedBlocks(view: FeeCheckView): string[] {
   const html = [
     feeTopHtml(view),
@@ -77,7 +78,7 @@ function closedBlocks(view: FeeCheckView): string[] {
   )
     .split(/<\/?(?:p|li)[^>]*>/)
     .map((t) => t.replace(/<[^>]+>/g, '').trim())
-    .filter((t) => t !== '')
+    .filter((t) => t !== '' && t !== view.ifMarkedLine)
 }
 
 // The "Earns" total over the first bar, counted in the word budget.
@@ -225,14 +226,14 @@ describe('the fee section on every surface', () => {
               const words = shownBlocks.join(' ').split(/\s+/).length
               if (words > FEE_CHECK_WORDS_MAX)
                 say(`${String(words)} words with every dropdown closed`)
-              const onRate =
+              const withLine =
                 words +
                 (view.ifMarkedLine === null
                   ? 0
                   : view.ifMarkedLine.split(/\s+/).length)
-              if (onRate > closedWordsMax(card.id, view.ifMarkedLine))
+              if (withLine > closedWordsMax(card.id, view.ifMarkedLine))
                 say(
-                  `${String(onRate)} words on /rate with every dropdown closed`,
+                  `${String(withLine)} words with the line on credits not yet marked`,
                 )
               for (const line of [...shownBlocks, ...feeCheckCollapsed(view)])
                 if (line.length > FEE_CHECK_LINE_MAX) say(`long line: ${line}`)

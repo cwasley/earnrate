@@ -1,9 +1,74 @@
-// A card page's credits: each one ticked adds its yearly value to every
-// amount's answer, on this page only. Nothing is saved or sent.
+// A card page's credits. For a card the visitor doesn't have, each one
+// ticked adds its yearly value to every amount's answer, on this page only.
+// For one they hold, the fee section counts those they've marked used, read
+// from what this browser has saved. Nothing is saved or sent.
+import {
+  feeCheckView,
+  type FeeCheckLevelId,
+} from '../../src/engine/fee-check.ts'
 import { cardWorthView } from '../../src/engine/offer-worth.ts'
 import { spendingLine } from '../../src/engine/spending-range.ts'
+import {
+  feeCountedHtml,
+  feeRestHtml,
+  feeTopHtml,
+  type HeldFeeData,
+} from '../../scripts/pages/fee-worth.ts'
 import type { WorthData } from '../../scripts/pages/worth.ts'
+import { loadRange } from '../app/spending-range.ts'
+import { SPENDING_KEY } from '../app/spending-rows.ts'
+import { savedRows } from '../rate/source.ts'
+import { heldFee, type SavedHere } from './held-fee.ts'
 import { worthNotesHtml, worthTopHtml } from './worth-html.ts'
+
+function savedHere(): SavedHere {
+  const range = loadRange()
+  try {
+    return {
+      wallet: JSON.parse(localStorage.getItem('earnrate:wallet') ?? 'null'),
+      rows: savedRows(localStorage.getItem(SPENDING_KEY)),
+      range,
+    }
+  } catch {
+    return { wallet: null, rows: null, range }
+  }
+}
+
+// The fee section of a card the visitor holds, out of sight until it's
+// theirs.
+function showHeldFee(): void {
+  const box = document.querySelector('[data-held-fee]')
+  const figures = box?.querySelector<HTMLElement>('[data-fee-figures]')
+  const raw = box?.querySelector('[data-fee-data]')?.textContent
+  if (!box || !figures || !raw) return
+  const data = JSON.parse(raw) as HeldFeeData
+  const draw = () => {
+    const fee = heldFee(data, savedHere())
+    for (const p of box.querySelectorAll<HTMLElement>('[data-fee-elsewhere]'))
+      p.hidden = p.dataset.feeElsewhere !== fee.kind
+    figures.hidden = fee.kind !== 'year'
+    if (fee.kind !== 'year') return
+    const at = (el: HTMLElement) =>
+      feeCheckView(fee.basis, { level: el.dataset.level as FeeCheckLevelId })
+    for (const el of figures.querySelectorAll<HTMLElement>('[data-fee-top]'))
+      el.innerHTML = feeTopHtml(at(el), fee.note)
+    for (const el of figures.querySelectorAll<HTMLElement>('[data-fee-rest]'))
+      el.innerHTML = feeRestHtml(at(el))
+    const view = feeCheckView(fee.basis)
+    const tap = figures.querySelector<HTMLElement>('.fee-tap')
+    if (tap) tap.hidden = view.tap === null
+    const counted = figures.querySelector('[data-fee-counted]')
+    if (counted) counted.innerHTML = feeCountedHtml(view)
+    figures.style.visibility = ''
+  }
+  draw()
+  addEventListener('storage', draw)
+  addEventListener('pageshow', (e) => {
+    if (e.persisted) draw()
+  })
+}
+
+showHeldFee()
 
 const box = document.querySelector('[data-worth]')
 const raw = box?.querySelector('[data-worth-data]')?.textContent

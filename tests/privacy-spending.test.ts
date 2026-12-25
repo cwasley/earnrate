@@ -94,6 +94,7 @@ test('only the pages that draw it can reach the monthly amount tapped, and no re
     'site/app/Spending.tsx',
     'site/app/saved-spending.ts',
     'site/app/spending-range.ts',
+    'site/cards/credits.ts',
     'site/index.html',
     'site/rate/Rate.tsx',
   ])

@@ -1580,6 +1580,8 @@ card_perks:
             quote: 'Points transfer to American Airlines, JetBlue, Virgin Atlantic, Cathay, EVA Air'
   - card: capital-one-quicksilverone
     perks: []
+  - card: capital-one-savorone
+    perks: []
   - card: capital-one-spark-cash
     perks: []
   - card: capital-one-spark-cash-plus
@@ -3834,6 +3836,8 @@ card_names:
       of: [princess-cruises]
     - id: barclays-wyndham-rewards-earner
       of: [wyndham]
+    - id: capital-one-savor
+      also: [SavorOne]
     - id: capital-one-venture-x
       also: [C1VX, VX]
     - id: chase-british-airways

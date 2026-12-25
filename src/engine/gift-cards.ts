@@ -1,5 +1,6 @@
 import type { Catalog } from '../schema/catalog.ts'
 import type { GiftCardTerm } from '../schema/perks.ts'
+import { normalizeMerchantName } from '../merchants/resolve.ts'
 import type { MerchantResolution } from './types.ts'
 
 type Terms = Pick<Catalog, 'perks' | 'purchaseTerms'>
@@ -24,7 +25,24 @@ export type SaidTerms = {
 export const termKey = (cardId: string, ruleId: string | null) =>
   `${cardId}/${ruleId ?? ''}`
 
-const SENDING = /^(send|sending|transfer) money( to .*)?$/i
+const SENDING = /^(?:send|sending|transfer) money(?: to (.*))?$/i
+
+// Money sent to a person or with no more said, not "to mom via zelle" or "to
+// western union": those are other services, by name or run together.
+function sentToSomeone(catalog: Terms, input: string): boolean {
+  const said = SENDING.exec(input.trim())
+  if (!said) return false
+  const to = ` ${normalizeMerchantName(said[1] ?? '')} `
+  return !(catalog.purchaseTerms?.cash_like.kinds ?? []).some((kind) =>
+    kind.names.some((name) => {
+      const words = normalizeMerchantName(name)
+      return (
+        to.includes(` ${words} `) ||
+        to.includes(` ${words.replaceAll(' ', '')} `)
+      )
+    }),
+  )
+}
 
 const termsOf = (catalog: Pick<Catalog, 'perks'>): GiftCardTerm[] =>
   catalog.perks?.purchase_words?.gift_cards.terms ?? []
@@ -65,7 +83,7 @@ export function saidTerms(
     nothing: new Set(),
     sent:
       merchant.cashLike?.kind === 'sending-money' &&
-      SENDING.test(merchant.input?.trim() ?? ''),
+      sentToSomeone(catalog, merchant.input ?? ''),
     unpaid: new Set(),
     open: new Map(),
     credits: new Set(),

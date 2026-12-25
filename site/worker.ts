@@ -107,6 +107,15 @@ async function appCatalog(request: Request, env: SiteEnv): Promise<Response> {
   return new Response(asset.body, { status: asset.status, headers })
 }
 
+// _headers caches these for a year, and Cloudflare sends that with a 404 too.
+async function fullCatalog(request: Request, env: SiteEnv): Promise<Response> {
+  const asset = await env.ASSETS.fetch(request)
+  if (asset.status !== 404) return asset
+  const headers = new Headers(asset.headers)
+  headers.set('cache-control', 'no-store')
+  return new Response(asset.body, { status: 404, headers })
+}
+
 export default {
   fetch(request: Request, env: SiteEnv): Promise<Response> {
     const { pathname } = new URL(request.url)
@@ -117,6 +126,7 @@ export default {
     if (pathname === '/statement') return statementPage(request, env)
     if (/^\/app\/catalog\/[\d.]+\.json$/.test(pathname))
       return appCatalog(request, env)
+    if (pathname.startsWith('/app/catalog/')) return fullCatalog(request, env)
     return env.ASSETS.fetch(request)
   },
 }

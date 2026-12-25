@@ -85,6 +85,7 @@ import {
   heldMarks,
   removeCard,
   sameMarks,
+  settledMarks,
   type Marks,
   type MarksChange,
   type SaveResult,
@@ -185,6 +186,7 @@ const NO_MARKS: Marks = { used: [], skipped: [] }
 const withMarks = (c: ReportCard, m: Marks | undefined): ReportCard => ({
   id: c.id,
   picks: c.picks,
+  ...(c.nights ? { nights: c.nights } : {}),
   ...(m && m.used.length > 0 ? { used: m.used } : {}),
   ...(m && m.skipped.length > 0 ? { skipped: m.skipped } : {}),
 })
@@ -233,9 +235,21 @@ function useAnswers(initial: ReportInput, save: Saver | null) {
     latest.current = next
     setMarks(next)
   }, [initial])
+  // A free night with a value goes from used to not used, as it's saved.
+  const settled = (cardId: string, m: Marks): Marks => {
+    const card = cards.get(cardId)
+    const nights = initial.cards.find((c) => c.id === cardId)?.nights
+    return card && nights
+      ? settledMarks(
+          card,
+          { id: cardId, cap_usage: {}, activated: [], night_values: nights },
+          m,
+        )
+      : m
+  }
   const set = (cardId: string, change: MarksChange) => {
     const was = latest.current[cardId] ?? NO_MARKS
-    const next = changedMarks(was, change)
+    const next = settled(cardId, changedMarks(was, change))
     setError(null)
     if (sameMarks(was, next)) return
     put(cardId, next)

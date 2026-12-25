@@ -8,7 +8,9 @@
   Strict-Transport-Security: max-age=31536000
 
 # Built scripts and styles are named by their contents, so a saved copy is
-# never stale.
+# never stale. The build turns this into a rule per file
+# (scripts/asset-headers.ts), because Cloudflare sends a rule's headers with
+# its 404s too.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 

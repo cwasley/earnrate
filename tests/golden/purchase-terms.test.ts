@@ -510,7 +510,20 @@ describe('sending money, betting, money orders and crypto', () => {
       termQuote(catalog, place, 'paypal-cashback-mastercard', rule)
     expect(quoted(sent?.matchedRule ?? null)).toBeNull()
     expect(quoted(null)?.quote).toContain('cash advances')
-    expect(paid('send money to a friend')?.rate).toBe(3)
+    for (const typed of [
+      'send money to a friend',
+      'send money to mom',
+      'send money to mom via paypal',
+    ])
+      expect(paid(typed)?.rate, typed).toBe(3)
+    for (const typed of [
+      'send money to mom via zelle',
+      'send money to western union',
+      'Sending money to mom with CashApp',
+      'send money to coinbase',
+      'send money to mom by wire transfer',
+    ])
+      expect(paid(typed)?.rate, typed).toBe(0)
     for (const typed of [
       'zelle',
       'venmo',
