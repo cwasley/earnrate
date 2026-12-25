@@ -331,13 +331,30 @@ describe('wallet errors', () => {
     )
   })
 
-  test('a card id not in the catalog is reported', async () => {
+  test('a saved card this version does not have is left out, in plain words', async () => {
+    const known = await walletFile('cards:\n  - id: citi-double-cash\n')
     const file = await walletFile(
-      'cards:\n  - id: amex-gold\n  - id: made-up-card\n',
+      'cards:\n  - id: citi-double-cash\n  - id: made-up-card\npast_cards:\n  - id: old-made-up-card\n',
     )
-    const { code, stderr } = await cli(['costco'], file)
-    expect(code).toBe(1)
-    expect(stderr).toMatch(/made-up-card: not in the card catalog/)
+    for (const argv of [
+      ['costco', '50'],
+      ['cheatsheet'],
+      ['todo'],
+      ['simulate', '--wallet', 'groceries=500'],
+    ]) {
+      const { code, stdout, stderr } = await cli(argv, file)
+      expect(code).toBe(0)
+      expect(stdout).toBe((await cli(argv, known)).stdout)
+      expect(stderr).toBe(
+        "Left out: card 2 in your wallet isn't in this version of earnrate.\nLeft out: past card 1 in your wallet isn't in this version of earnrate.\n",
+      )
+    }
+    const added = await cli(['add', 'amex-gold'], file)
+    expect(added.code).toBe(0)
+    expect(await readFile(file, 'utf8')).toMatch(
+      /- id: made-up-card\n[^]*- id: old-made-up-card/,
+    )
+    expect((await cli(['remove', 'made-up-card'], file)).code).toBe(0)
   })
 
   test('a wallet that fails the schema is reported', async () => {
@@ -377,11 +394,14 @@ describe('wallet errors', () => {
       })
   })
 
-  test('todo names a card id earnrate does not know', async () => {
+  test('todo says so when none of the saved cards are in this version', async () => {
     const file = await walletFile('cards:\n  - id: not-a-card\n')
     const { code, stdout, stderr } = await cli(['todo'], file)
     expect([code, stdout]).toEqual([1, ''])
-    expect(stderr).toContain('wallet card not-a-card: not in the card catalog')
+    expect(stderr).toContain(
+      "card 1 in your wallet isn't in this version of earnrate",
+    )
+    expect(stderr).not.toContain('not-a-card')
   })
 
   test("todo --ics says when it can't write the calendar", async () => {

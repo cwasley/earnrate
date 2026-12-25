@@ -564,7 +564,7 @@ cards:
   test('catches a card that is not in the catalog', () => {
     expect(
       walletProblems(wallet('cards: [{ id: amex-centurion }]'), catalog()),
-    ).toEqual(['wallet card amex-centurion: not in the card catalog'])
+    ).toEqual(["card 1 in your wallet isn't in this version of earnrate"])
   })
 })
 
