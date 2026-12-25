@@ -181,9 +181,9 @@ describe('searchCards', () => {
       expect(result.named).toBe(true)
       expect(result.cards.map((c) => c.id)).toEqual([
         'chase-ihg-one-rewards',
-        'chase-ihg-one-rewards-business',
         'chase-ihg-one-rewards-premier',
         'chase-ihg-one-rewards-premier-select',
+        'chase-ihg-one-rewards-business',
       ])
     }
     expect(ids('Nordstrom')).toEqual([
@@ -197,6 +197,25 @@ describe('searchCards', () => {
       'amex-delta-skymiles-gold',
       'amex-delta-skymiles-gold-business',
     ])
+  })
+
+  test("a bank's full name finds every card it issues", () => {
+    for (const issuer of catalog.issuers) {
+      const result = searchCards(catalog, issuer.name, null, TODAY)
+      expect(result.exact, issuer.name).toBe(true)
+      expect(
+        result.cards.map((c) => c.id),
+        issuer.name,
+      ).toEqual(
+        expect.arrayContaining(
+          catalog.cards.filter((c) => c.issuer === issuer.id).map((c) => c.id),
+        ),
+      )
+    }
+    expect(ids('PNC Bank')).toEqual(ids('PNC'))
+    expect(ids('PenFed Credit Union')).toEqual(ids('PenFed'))
+    expect(ids('Navy Federal Credit Union')).toEqual(ids('Navy Federal'))
+    expect(ids('PNC Bank credit card')).toEqual(ids('PNC'))
   })
 
   test('a brand word finds all its cards, and not too many', () => {
@@ -248,15 +267,25 @@ describe('searchCards', () => {
     expect(ids('cash+')).toContain('usbank-cash-plus')
   })
 
-  test('a brand search lists the common cards first, in the common-cards order, then the rest as before', () => {
+  test('a brand search lists the common cards first, in the common-cards order, then those with the fewest limits', () => {
     expect(ids('chase').slice(0, 6)).toEqual([
       'chase-sapphire-preferred',
       'chase-freedom-unlimited',
       'chase-freedom-flex',
       'chase-prime-visa',
-      'chase-aeroplan',
-      'chase-iberia',
+      'chase-freedom-rise',
+      'chase-sapphire-reserve',
     ])
+    const chase = ids('chase')
+    for (const id of [
+      'chase-iberia',
+      'chase-aeroplan',
+      'chase-united-business',
+    ])
+      expect(chase.indexOf(id), id).toBeGreaterThan(5)
+    expect(chase.indexOf('chase-united-business')).toBeGreaterThan(
+      chase.indexOf('chase-united-explorer'),
+    )
     expect(ids('amex').slice(0, 6)).toEqual([
       'amex-gold',
       'amex-platinum',

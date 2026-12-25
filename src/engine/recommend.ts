@@ -8,7 +8,7 @@ import {
   PAYPAL_ONLINE_ASSUMPTION,
 } from './checkout-channel.ts'
 import type { Exploration, ExploreEntry } from './explore.ts'
-import { milestoneCounts, termKey, termQuote } from './gift-cards.ts'
+import { milestoneCounts, saidTerms, termKey, termQuote } from './gift-cards.ts'
 import { supportingQuote } from './quotes.ts'
 import {
   byAmount,
@@ -92,7 +92,6 @@ import {
   balanceTradeText,
   bareRate,
   autoPayText,
-  billerFeeText,
   cashLikeNote,
   earnsNothingText,
   lowerFirst,
@@ -186,7 +185,14 @@ import {
   unpooledNotes,
   type PurchaseValuation,
 } from './valuation.ts'
-import { isTaxPayment, taxFeeLines, taxPaidAtHome } from './tax-payments.ts'
+import { isFederalTax } from './federal-tax.ts'
+import {
+  isOtherTax,
+  isTaxPayment,
+  taxFeeLines,
+  taxPaidAtHome,
+  unknownFeeText,
+} from './tax-payments.ts'
 import {
   assumedBooking,
   bookedThroughAssumptions,
@@ -393,7 +399,18 @@ export type RecommendOptions = {
   // Where a rental is driven when that isn't where it's paid for: a trip's
   // car is booked from the U.S., but its coverage has to hold there.
   coverCountry?: string
+  // Keeps the top card as `decision` beside `noneSpendable` when no card
+  // earns anything, for callers that compare figures or name a card anyway.
+  zeroPick?: boolean
 }
+
+// Neither earns nor costs anything. A card whose rewards are spendable only at
+// its own stores still earns, and where a foreign fee applies, which card
+// costs least still matters.
+const earnsNothing = (e: Entry) =>
+  e.evaluation.best.rate <= EPSILON &&
+  e.fee <= EPSILON &&
+  Math.abs(e.effectiveReturnPct) <= EPSILON
 
 // How an answer counts travel sites: as the ranking (a kind of travel) or
 // as an option beside it (a named hotel, airline or rental company).
@@ -930,6 +947,25 @@ function excludedBy(
     ) ?? null
   )
 }
+
+// Whether a card's own reason says its rate for this kind of store leaves this
+// one out.
+const leavesStoreOut = (
+  catalog: Catalog,
+  entry: Entry,
+  merchant: MerchantResolution,
+  purchase: Purchase,
+): boolean =>
+  !entry.evaluation.best.rule &&
+  excludedBy(catalog, entry.card, merchant) !== null &&
+  leftOutBy(
+    catalog,
+    entry.card,
+    merchant,
+    purchase.date,
+    purchase.channel ?? merchant.channel,
+    entry.held,
+  ) === null
 
 // Why a card earns its everyday rate, or nothing, on a gift card: its own
 // terms. `rule` is the rate it would have earned.
@@ -1724,6 +1760,7 @@ function assumptionsFor(
             name: displayName(e),
           })),
         ),
+        entries.some((e) => leavesStoreOut(catalog, e, merchant, purchase)),
       ),
     )
   }
@@ -2011,7 +2048,7 @@ export function recommend(
       `"${merchant.input}" isn't in earnrate's store list, so its category is Claude's guess (${merchant.inference.model}${saved}). Check how it codes on your statement.`,
     )
   }
-  const billerFee = billerFeeText(catalog, merchant.category)
+  const billerFee = unknownFeeText(catalog, merchant)
   if (billerFee !== null) warnings.push(billerFee)
   const cashNote = cashLikeNote(catalog, merchant)
   if (cashNote !== null) warnings.push(cashNote)
@@ -2054,9 +2091,10 @@ export function recommend(
         `${as}, ${displayName(alt)} ${earnsWords(alt.rateReturnPct)}${twin ? `, and so does ${displayName(twin)}` : ''}.`,
       )
     }
-    // A brand-only card worth nothing here isn't a pick to call the same.
+    // A card worth nothing here isn't a pick to call the same.
     const picked =
       winner &&
+      !entries.every(earnsNothing) &&
       !(
         winner.valuation.onlyAt !== null && winner.effectiveReturnPct <= EPSILON
       )
@@ -2344,21 +2382,43 @@ export function recommend(
       (e) => e.valuation.onlyAt !== null && e.effectiveReturnPct <= EPSILON,
     )
   // Terms leave this kind of payment out, and any other card's rewards can't
-  // be spent here: none is the pick.
-  const noneEarn =
+  // be spent here.
+  const cashLikeOut =
     merchant.cashLike !== undefined &&
-    !bonus &&
-    !noneSpendable &&
-    entries.length > 0 &&
     entries.every(
       (e) =>
         (!counted.includes(e) && e.evaluation.best.rate <= EPSILON) ||
         (e.valuation.onlyAt !== null && e.effectiveReturnPct <= EPSILON),
     )
-  const chosen =
-    noneSpendable || noneEarn
-      ? undefined
-      : (leader ?? bonus?.entry ?? creditEntry ?? winner)
+  const termsOut = saidTerms(catalog, merchant)
+  // No card earns anything: none is the pick. A federal tax's answer is its
+  // fee, an unknown store's kind may yet earn (unless the cards' terms leave
+  // the gift card itself out), and a purchase that counts toward an open
+  // welcome bonus is worth making on that card.
+  const noneEarn =
+    !bonus &&
+    !noneSpendable &&
+    entries.length > 0 &&
+    (cashLikeOut ||
+      (!leader &&
+        !open &&
+        !creditEntry &&
+        !isFederalTax(merchant) &&
+        (merchant.source !== 'none' ||
+          entries.every((e) => termsOut?.nothing.has(e.card.id))) &&
+        entries.every(earnsNothing)))
+  const noPick =
+    noneSpendable || (noneEarn && (cashLikeOut || options.zeroPick !== true))
+  const chosen = noPick
+    ? undefined
+    : (leader ?? bonus?.entry ?? creditEntry ?? winner)
+  // The card's terms leave this kind of payment out but name this one way of
+  // making it, so its rate is no guess.
+  const termsPay =
+    merchant.cashLike !== undefined &&
+    chosen !== undefined &&
+    Boolean(chosen.evaluation.best.rule) &&
+    termsOut?.nothing.has(chosen.card.id) === true
   const doubt =
     winner &&
     chosen &&
@@ -2374,7 +2434,7 @@ export function recommend(
     takenFewerPlaces(chosen.card.network)
   ) {
     const backup = entries.find((e) => e.card.network !== chosen.card.network)
-    if (backup)
+    if (backup && !earnsNothing(backup))
       warnings.splice(
         notEverywhereAt,
         0,
@@ -2383,6 +2443,7 @@ export function recommend(
           {
             card: displayName(backup),
             returnPct: backup.effectiveReturnPct,
+            brandOnly: backup.valuation.onlyAt !== null,
           },
         ),
       )
@@ -2539,16 +2600,18 @@ export function recommend(
     ...[activateFirst, pickFirst].flatMap((l) => (l ? [l.text] : [])),
   )
 
-  const note = categoryNote(
-    catalog,
-    merchant.category,
-    entries.map((entry) => entry.card),
-  )
+  const note = isOtherTax(merchant)
+    ? null
+    : categoryNote(
+        catalog,
+        merchant.category,
+        entries.map((entry) => entry.card),
+      )
   const taxFee =
     chosen && top
       ? taxFeeLines(
           catalog,
-          merchant.category,
+          merchant,
           {
             id: chosen.card.id,
             name: displayName(chosen),
@@ -2728,9 +2791,11 @@ export function recommend(
               heldWouldTake ? (passedAbroad?.entry ?? null) : null,
               ruleConfidence(
                 catalog,
-                (doubt || autoPay) && merchant.confidence === 'high'
-                  ? { ...merchant, confidence: 'medium' }
-                  : merchant,
+                termsPay
+                  ? { ...merchant, confidence: 'high' }
+                  : (doubt || autoPay) && merchant.confidence === 'high'
+                    ? { ...merchant, confidence: 'medium' }
+                    : merchant,
                 purchase.date,
                 chosen.card,
                 chosen.evaluation.best.rule,
@@ -2759,7 +2824,13 @@ export function recommend(
       ...(siteCredit ? [siteCredit.assumption] : []),
       ...(taxFee ? [taxFee.assumption] : []),
     ],
-    warnings,
+    // Naming a kind of place changes nothing where the cards' terms leave the
+    // gift card itself out.
+    warnings: noneEarn
+      ? warnings.filter((w) => w !== unknownStoreWarning(merchant.input))
+      : termsPay
+        ? warnings.filter((w) => w !== cashNote)
+        : warnings,
     notes,
     sensitivity:
       leader ||

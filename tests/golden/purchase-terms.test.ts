@@ -1,15 +1,22 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
+import { cheatSheet } from '../../src/engine/cheat-sheet.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
   membersOnlyLines,
+  shownCategoryNote,
 } from '../../src/engine/explore.ts'
 import { termQuote } from '../../src/engine/gift-cards.ts'
 import { recommend } from '../../src/engine/recommend.ts'
 import { bookPurchase } from '../../src/engine/record.ts'
+import { NONE_EARN } from '../../src/engine/text.ts'
+import { formatRecommendation } from '../../src/format/recommendation.ts'
 import { analyzeStatement } from '../../src/import/analyze.ts'
-import { resolvePlace } from '../../src/merchants/resolve.ts'
+import {
+  resolvePlace,
+  withCallerCategory,
+} from '../../src/merchants/resolve.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
 import { purchase, TODAY } from './fixtures.ts'
 
@@ -191,6 +198,96 @@ describe('taxes where the bank leaves them out', () => {
     expect(a.decision?.cardId).toBe(DOUBLE)
     expect(a.taxNet?.headline).toBe('Nets about $2.50 after the IRS fee')
   })
+
+  const TAX_OFFICES =
+    'Tax offices may charge a fee to pay by card, and it can be more than the card earns.'
+
+  test.each([
+    'state income tax',
+    'State taxes',
+    'property tax',
+    'real estate taxes',
+    'city tax',
+    'county taxes',
+    'local taxes',
+    'pay my local taxes',
+    'local income tax',
+    'income tax in new york city',
+    'taxes in washington state',
+  ])('%s gives the rate and a fee warning, never a net figure', (typed) => {
+    for (const [card, pct] of [
+      [DOUBLE, 2],
+      ['chase-sapphire-preferred', 1],
+      ['chase-ink-business-unlimited', 1.5],
+    ] as const)
+      for (const amount of [null, 100, 1000]) {
+        const a = answer(typed, [card], amount)
+        expect(a.decision).toMatchObject({
+          cardId: card,
+          effectiveReturnPct: pct,
+        })
+        expect(a.taxNet).toBeNull()
+        expect(a.categoryNote).toBeNull()
+        expect(a.warnings).toEqual([TAX_OFFICES])
+        expect(a.assumptions.join(' ')).not.toMatch(/IRS|federal|1\.75|2\.89/)
+      }
+    const all = exploreCards(
+      catalog,
+      { ...purchase(typed, { amount: 1000 }), category: null, payment: null },
+      { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+      resolvePlace(catalog, typed, null),
+    )
+    expect(all.taxNet).toBeNull()
+    expect(shownCategoryNote(catalog, all, all.ranked)).toBeNull()
+    expect(all.warnings).toEqual([TAX_OFFICES])
+    expect(all.assumptions.join(' ')).not.toMatch(/IRS|federal/)
+  })
+
+  test("a state's tax no card earns on has no pick, as at the DMV", () => {
+    for (const typed of ['state income tax', 'California DMV']) {
+      const a = answer(typed, ['robinhood-gold-card'], 1000)
+      expect(a.decision).toBeNull()
+      expect(a.noneSpendable).toBe(NONE_EARN)
+      expect(a.warnings).toHaveLength(1)
+    }
+    expect(answer('irs', ['robinhood-gold-card'], 1000).taxNet?.headline).toBe(
+      'Costs about $17.50 after the IRS fee',
+    )
+  })
+
+  test.each([
+    ['Franchise Tax Board', false],
+    ['dmv', false],
+    ['California estimated taxes', false],
+    ['IRS Form 1040', true],
+    ['my quarterly estimated tax payment', true],
+    ['federal tax in new york', true],
+    ['irs payment in texas', true],
+  ])('%s said to be a tax has the IRS fee: %s', (typed, federal) => {
+    const a = recommend(
+      catalog,
+      WalletSchema.parse({ cards: [{ id: DOUBLE }] }),
+      purchase(typed, { amount: 1000 }),
+      withCallerCategory(
+        resolvePlace(catalog, typed, null),
+        'government.taxes',
+        catalog,
+      ),
+    )
+    expect(a.taxNet?.headline ?? null).toBe(
+      federal ? 'Nets about $2.50 after the IRS fee' : null,
+    )
+    expect(a.warnings.includes(TAX_OFFICES)).toBe(!federal)
+  })
+
+  test.each(['irs', 'taxes', 'federal taxes', 'income tax', 'estimated tax'])(
+    '%s still says the IRS fee',
+    (typed) => {
+      expect(answer(typed, [DOUBLE], 1000).taxNet?.headline).toBe(
+        'Nets about $2.50 after the IRS fee',
+      )
+    },
+  )
 
   test.each([
     'robinhood-gold-card',
@@ -442,6 +539,37 @@ describe('sending money, betting, money orders and crypto', () => {
     expect(paid('send money', UNLIMITED)?.rate).toBe(0)
   })
 
+  test("a rate the card's terms state for sending money isn't a guess", () => {
+    const asked = (ids: string[]) =>
+      recommend(
+        catalog,
+        wallet(ids),
+        {
+          ...purchase('send money', { amount: 100 }),
+          date: TODAY,
+          payment: 'paypal',
+        },
+        resolvePlace(catalog, 'send money', null),
+        { today: TODAY },
+      )
+    const stated = asked(['paypal-cashback-mastercard', UNSURE])
+    expect(stated.decision).toMatchObject({
+      cardId: 'paypal-cashback-mastercard',
+      confidence: 'high',
+    })
+    expect(stated.warnings).not.toContain(NOTE)
+    expect(
+      formatRecommendation(
+        stated,
+        purchase('send money', { amount: 100 }),
+        catalog,
+      ),
+    ).toContain('about $3.00. This is a sure answer.')
+    const unstated = asked([UNSURE])
+    expect(unstated.decision?.confidence).toBe('low')
+    expect(unstated.warnings).toContain(NOTE)
+  })
+
   test("money sent through Venmo earns 1% on Venmo's own card", () => {
     expect(
       answer('venmo', ['venmo-credit-card', 'paypal-cashback-mastercard'])
@@ -464,6 +592,17 @@ describe('sending money, betting, money orders and crypto', () => {
       expect(resolvePlace(catalog, typed, null).cashLike).toBeUndefined()
     },
   )
+
+  test('no fallback is named that earns nothing on it', () => {
+    const declined = (typed: string, ids: string[]) =>
+      answer(typed, ids).warnings.filter((w) => w.startsWith('Not every'))
+    const csp = 'chase-sapphire-preferred'
+    expect(answer('lottery ticket', [GOLD, csp]).decision?.cardId).toBe(GOLD)
+    expect(declined('lottery ticket', [GOLD, csp])).toEqual([])
+    expect(declined('restaurants', [GOLD, csp])).toEqual([
+      "Not every business takes American Express. If it's declined, Chase Sapphire Preferred is your best card on another network.",
+    ])
+  })
 
   test('the row says why', () => {
     const why = (typed: string, id: string) =>
@@ -663,5 +802,134 @@ describe('a phone company that takes money off for paying another way', () => {
     expect(answer('verizon store', [ACTIVE]).warnings).toEqual([])
     expect(said('t-mobile gift card', [ACTIVE])).not.toContain('AutoPay')
     expect(said('at&t internet', [ACTIVE])).not.toContain('AutoPay')
+  })
+})
+
+describe('no pick where none of the cards earns anything', () => {
+  const NONE = 'None of your cards earn on this.'
+  const ROBINHOOD = 'robinhood-gold-card'
+  const EAGLE = 'usaa-eagle-ascend'
+  const CALTECH = 'caltech-efcu-platinum-mastercard'
+  const SECURED = 'credit-one-secured'
+  const REI = 'capital-one-rei-co-op-mastercard'
+  const text = (typed: string, cards: Held[], amount: number | null = 100) =>
+    formatRecommendation(
+      answer(typed, cards, amount),
+      purchase(typed, { amount }),
+      catalog,
+    )
+
+  test.each([
+    ['gift cards', [GOLD]],
+    ['target gift card', [GOLD, EAGLE]],
+    ['draftkings', [UNLIMITED, DOUBLE]],
+    ['venmo', [UNLIMITED, GOLD]],
+    ['california dmv', [ROBINHOOD]],
+    ['starbucks', [CALTECH, SECURED]],
+  ])('%s: one plain sentence, then every card', (typed, cards) => {
+    for (const amount of [100, null]) {
+      const a = answer(typed, cards, amount)
+      expect(a.decision).toBeNull()
+      expect(a.noneSpendable).toBe(NONE)
+      expect(a.ranked).toHaveLength(cards.length)
+      const said = text(typed, cards, amount)
+      expect(said).toContain(NONE)
+      expect(said).not.toMatch(/Use |nothing back|also earns 0%|the pick/)
+      for (const w of a.warnings) expect(said).toContain(w)
+    }
+  })
+
+  test("where the cards' terms leave gift cards out, no kind of place would change it", () => {
+    for (const zeroPick of [false, true]) {
+      const a = recommend(
+        catalog,
+        wallet([GOLD]),
+        purchase('gift cards', { amount: 100 }),
+        resolvePlace(catalog, 'gift cards', null),
+        { today: TODAY, zeroPick },
+      )
+      expect(a.noneSpendable).toBe(NONE)
+      expect(a.warnings.join()).not.toMatch(/everyday rates|kind of place/)
+    }
+    expect(answer('gift cards', [GOLD, DOUBLE]).warnings.join()).toContain(
+      "each card's everyday rates",
+    )
+  })
+
+  test('a card that earns 1% beside one that earns nothing is the pick', () => {
+    const a = answer('draftkings', [UNLIMITED, 'amex-business-gold'])
+    expect(a.decision).toMatchObject({
+      cardId: 'amex-business-gold',
+      effectiveReturnPct: 1,
+    })
+    expect(a.noneSpendable).toBeUndefined()
+  })
+
+  test('where a foreign fee makes one card cost less, that card is still named', () => {
+    const abroad = (typed: string, cards: string[]) =>
+      recommend(
+        catalog,
+        wallet(cards),
+        { ...purchase(typed, { amount: 100 }), country: 'FR' },
+        resolvePlace(catalog, typed, null),
+        { today: TODAY },
+      )
+    expect(abroad('restaurants', [ACTIVE]).decision?.effectiveReturnPct).toBe(
+      -1,
+    )
+    const two = abroad('government services', [ROBINHOOD, SECURED])
+    expect(two.ranked.map((r) => [r.cardId, r.effectiveReturnPct])).toEqual([
+      [SECURED, 0],
+      [ROBINHOOD, -3],
+    ])
+    expect(two.decision?.cardId).toBe(SECURED)
+  })
+
+  test('a card whose rewards are spendable only at its brand still earns', () => {
+    const a = answer('target gift card', [GOLD, REI])
+    expect(a.decision?.cardId).toBe(REI)
+    expect(a.noneSpendable).toBeUndefined()
+    expect(a.ranked[0]?.brandOnly?.short).toBe('1.5% · REI only')
+    expect(text('target gift card', [GOLD, REI])).toContain(
+      'Use REI Co-op Mastercard: 1.5% · REI only.',
+    )
+  })
+
+  test('nor does a foreign fee that takes back all a card earns make it nothing', () => {
+    const at = { ...purchase('restaurants', { amount: 100 }), country: 'FR' }
+    const a = recommend(
+      catalog,
+      wallet([UNLIMITED]),
+      at,
+      resolvePlace(catalog, 'restaurants', null),
+      { today: TODAY },
+    )
+    expect(a.decision).toMatchObject({
+      cardId: UNLIMITED,
+      effectiveReturnPct: 0,
+    })
+    expect(a.noneSpendable).toBeUndefined()
+    const row = cheatSheet(catalog, wallet([ROBINHOOD]), TODAY).rows.find(
+      (r) => r.label === 'Abroad',
+    )
+    expect(row).toMatchObject({ cardId: ROBINHOOD, effectiveReturnPct: 0 })
+    expect(row?.note).toContain('With its 3% fee, this one about breaks even')
+  })
+
+  test('a tax payment still says what the card costs after the fee', () => {
+    expect(text('taxes', [EAGLE])).toContain('costs about $2.50 after the IRS')
+  })
+
+  test("a store earnrate doesn't know keeps its answer", () => {
+    const a = answer('Zorbly Quux', [CALTECH])
+    expect(a.merchant.source).toBe('none')
+    expect(a.decision?.cardId).toBe(CALTECH)
+    expect(a.noneSpendable).toBeUndefined()
+  })
+
+  test('a card whose open welcome bonus counts the purchase stays the pick', () => {
+    const bonus = { opened: TODAY, spend: 500, by: '2027-03-01', dollars: 100 }
+    const a = answer('starbucks', [CALTECH, { id: SECURED, bonus }])
+    expect(a.decision?.cardId).toBe(SECURED)
   })
 })

@@ -266,6 +266,22 @@ test('protection stays separate and tax notes keep the processor terms without c
   expect(view.spoken).toContain('Wells Fargo Active Cash')
 })
 
+test("a state's tax gives each card's rate and no fee figure", () => {
+  const taxes = (typed: string) =>
+    compare(typed, [active], ['capital-one-spark-cash-plus'], { amount: 1000 })
+  expect(taxes('taxes').view.headline).toBe('Depends on IRS fees')
+  const { view, result } = taxes('state income tax')
+  expect(view.headline).toBe('Depends on the card fee')
+  expect(result.taxNet).toBeNull()
+  expect(view.rows.map((r) => r.figure)).toEqual(
+    taxes('dmv').view.rows.map((r) => r.figure),
+  )
+  expect(view.rows.map((r) => r.notes)).toEqual(
+    taxes('dmv').view.rows.map((r) => r.notes),
+  )
+  expect(JSON.stringify(view)).not.toMatch(/IRS|1\.75|Nets/)
+})
+
 test('foreign costs, payment methods and booking restrictions survive speech', () => {
   for (const amount of [80, null]) {
     const { view } = compare('Chipotle', [active], [savor], {
@@ -591,4 +607,54 @@ test("a rental abroad that a card's guide may leave out says to check the guide,
     "Your Wells Fargo Active Cash doesn't cover rental cars there.",
     "Friend’s Wells Fargo Active Cash doesn't cover rental cars there.",
   ])
+})
+
+test('cards that earn nothing on a purchase are said in a whole sentence', () => {
+  const { view } = compare(
+    'draftkings',
+    ['chase-freedom-unlimited', 'citi-double-cash'],
+    ['chase-freedom-unlimited'],
+  )
+  expect(view.conditions).toEqual([
+    'None of your cards earn on this.',
+    'None of Friend’s cards earn on this.',
+  ])
+})
+
+test('a side that earns nothing has no card, and the other side still pays', () => {
+  const { result, view } = compare(
+    'california dmv',
+    ['robinhood-gold-card'],
+    [active],
+  )
+  expect(result.outcome).toBe('undecided')
+  expect(view.rows.map((r) => r.owner)).toEqual(['Friend'])
+  expect(view.conditions).toContain('None of your cards earn on this.')
+  const coffee = compare('starbucks', ['caltech-efcu-platinum-mastercard'])
+  expect(coffee.result).toMatchObject({ outcome: 'other', delta: 1.6 })
+  expect(coffee.view.headline).toBe('Friend pays')
+  expect(coffee.view.rows).toHaveLength(1)
+})
+
+test('a foreign fee that takes back all a card earns still shows the card and its fee', () => {
+  const unlimited = 'chase-freedom-unlimited'
+  const { result, view } = compare(
+    'restaurants',
+    [unlimited],
+    ['capital-one-quicksilver'],
+    { country: 'FR' },
+  )
+  expect(result.outcome).toBe('other')
+  expect(result.rows[0].pick?.cardId).toBe(unlimited)
+  expect(view.rows).toHaveLength(2)
+  expect(JSON.stringify(view)).toContain('3% foreign transaction fee')
+  expect(JSON.stringify(view)).not.toContain('cards earn on this')
+})
+
+test("gift cards that neither side's cards earn on don't promise everyday rates", () => {
+  const { view } = compare('gift cards', ['amex-gold'], ['amex-gold'])
+  expect(view.conditions).toContain('None of your cards earn on this.')
+  expect(JSON.stringify(view)).not.toContain('everyday rates')
+  const { view: one } = compare('gift cards', ['amex-gold'])
+  expect(JSON.stringify(one)).toContain('Only everyday rates are shown.')
 })

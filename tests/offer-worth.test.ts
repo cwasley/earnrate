@@ -475,6 +475,41 @@ describe('a card page', () => {
   })
 })
 
+describe('a card that pays off only in year one', () => {
+  const view = (
+    id: string,
+    range: 'over-4000' | 'under-500' | '500-to-1000',
+    all = false,
+  ) => {
+    const basis = cardWorthBasis(
+      catalog,
+      holding(['capital-one-quicksilver', 'discover-it-cash-back']),
+      id,
+      DATE,
+      spendingAmounts(catalog, { range }),
+    )
+    if (basis === null) throw new Error(`no answer for ${id}`)
+    return cardWorthView(basis, all ? basis.credits.map((c) => c.id) : [])
+  }
+
+  test('says so, in the title and the sentence', () => {
+    const club = view('chase-united-club-business', '500-to-1000', true)
+    expect(club).toMatchObject({
+      verdict: 'even',
+      title: 'Good for the first year',
+      yearAfter: '$75 short',
+    })
+    expect(club.sentence).toMatch(/^Good for the first year\. /)
+  })
+
+  test('one about even both years, or ahead both, still says about even', () => {
+    expect(view('usbank-cash-plus', 'under-500')).toMatchObject({
+      title: 'About even',
+      yearAfter: 'About even',
+    })
+  })
+})
+
 describe('the words', () => {
   test('only the choice of having none says "credit card"', () => {
     expect(words.NO_CARD_YET).toBe("I don't have a credit card")
@@ -534,6 +569,7 @@ describe('the words', () => {
           expect(
             worthSentence({
               merit,
+              title: words.VERDICT_TITLES[merit],
               name: 'Test Card',
               spending,
               against,

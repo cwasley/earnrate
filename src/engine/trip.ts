@@ -364,13 +364,13 @@ export function heldRanking(
     wallet,
     { merchant: merchant.input, amount: null, channel: null, date, country },
     merchant,
-    { credits: false, today, travelSites, coverCountry },
+    { credits: false, today, travelSites, coverCountry, zeroPick: true },
   )
   return {
     ranked: rec.ranked,
     assumptions: rec.assumptions,
     confidence: rec.decision?.confidence ?? merchant.confidence,
-    noneSpendable: rec.noneSpendable ?? null,
+    noneSpendable: rec.decision ? null : (rec.noneSpendable ?? null),
     wallet,
   }
 }

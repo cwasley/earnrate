@@ -24,6 +24,7 @@ import {
 import {
   capitalize,
   choiceName,
+  pickCalled,
   creditGroupTitle,
   LIKELY_ANSWER,
   categoryScope,
@@ -167,7 +168,7 @@ function picksText(
     const { rate, withYour } = card
       ? pickRate(catalog, card, choice, members.has, members.today)
       : { rate: choiceName(choice), withYour: null }
-    return `${listed(options.map((o) => (card ? pickName(catalog, card, choice, o) : words(o))))} as its ${rate} ${options.length === 1 ? 'pick' : 'picks'}${withYour === null ? '' : `, ${withYour}`}`
+    return `${listed(options.map((o) => (card ? pickName(catalog, card, choice, o) : words(o))))} as its ${pickCalled(rate, options.length)}${withYour === null ? '' : `, ${withYour}`}`
   })
   return parts.length === 0 ? '' : ` (with ${parts.join('; ')})`
 }

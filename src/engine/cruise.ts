@@ -253,13 +253,13 @@ export function cruisePlan(
               country: 'US',
             },
             resolution,
-            { credits: false, today, travelSites: false },
+            { credits: false, today, travelSites: false, zeroPick: true },
           )
           return {
             ranked: rec.ranked,
             assumptions: rec.assumptions,
             confidence: rec.decision?.confidence ?? resolution.confidence,
-            noneSpendable: rec.noneSpendable ?? null,
+            noneSpendable: rec.decision ? null : (rec.noneSpendable ?? null),
             wallet,
           }
         })()

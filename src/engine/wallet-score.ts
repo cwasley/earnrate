@@ -5,6 +5,7 @@
 // adds CARD_TO_ADD_LINE a year or more. Credits count once marked used;
 // unanswered ones count as not used. Node-free: earnrate.dev and the iPhone
 // app run it on the device.
+import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { EPSILON } from './compare.ts'
@@ -18,6 +19,7 @@ import {
   projectedWallet,
   simulateAdditions,
   simulateWallet,
+  type Addition,
 } from './simulate.ts'
 import {
   capitalize,
@@ -28,6 +30,7 @@ import {
 } from './text.ts'
 import { currencyValuation } from './valuation.ts'
 import {
+  fromSkipped,
   reportBest,
   reportOptions,
   reportWallet,
@@ -64,6 +67,8 @@ export type ScoreInput = {
   cards: (ReportInput['cards'][number] & { activated?: string[] })[]
   memberships: string[]
   valuations: Record<string, number> // cents a point, by currency
+  // Changes only the card named to add, never the score.
+  skippedIssuers?: string[]
 }
 
 // The best one or two cards from every personal card earnrate knows for
@@ -261,6 +266,9 @@ export function walletScoreInput(
         .filter((id) => catalog.currencies.some((c) => c.id === id))
         .map((id) => [id, currencyValuation(catalog, wallet, id).centsPerUnit]),
     ),
+    ...(wallet.skipped_issuers?.length
+      ? { skippedIssuers: wallet.skipped_issuers }
+      : {}),
   }
 }
 
@@ -431,7 +439,10 @@ const activationsOpen = (catalog: Catalog, cardId: string, today: string) =>
 // under everything else the search reads. Keyed by catalog identity: a
 // catalog must never be changed in place.
 const SEARCHES_KEPT = 32
-const searches = new WeakMap<Catalog, Map<string, string | null>>()
+const searches = new WeakMap<Catalog, Map<string, Found<string>>>()
+
+// The best card to add, and the best from a bank the person hasn't skipped.
+type Found<T> = { best: T | null; next: T | null }
 
 const CREDIT_MARKS = new Set(['enrolled', 'skipped_credits', 'night_values'])
 
@@ -439,6 +450,7 @@ function searchKey(
   wallet: Wallet,
   lines: Spending['lines'],
   options: ReturnType<typeof reportOptions>,
+  skippedIssuers: string[],
 ): string {
   const unmarked = {
     ...wallet,
@@ -448,7 +460,7 @@ function searchKey(
       ),
     ),
   }
-  return JSON.stringify([options, unmarked, lines])
+  return JSON.stringify([options, unmarked, lines, skippedIssuers])
 }
 
 function bestToAdd(
@@ -456,37 +468,48 @@ function bestToAdd(
   wallet: Wallet,
   lines: Spending['lines'],
   options: ReturnType<typeof reportOptions>,
+  skippedIssuers: string[],
   memo: boolean,
-) {
-  if (!memo)
-    return simulateAdditions(catalog, wallet, lines, options).additions[0]
+): Found<Addition> {
+  const skipped = fromSkipped(catalog, { skippedIssuers })
+  const search = (consider?: (c: Card) => boolean): Found<Addition> => {
+    const { additions } = simulateAdditions(
+      catalog,
+      wallet,
+      lines,
+      options,
+      consider,
+    )
+    return {
+      best: additions[0] ?? null,
+      next: additions.find((a) => !skipped(a.cardId)) ?? null,
+    }
+  }
+  if (!memo) return search()
   let kept = searches.get(catalog)
   if (!kept) {
     kept = new Map()
     searches.set(catalog, kept)
   }
-  const key = searchKey(wallet, lines, options)
+  const key = searchKey(wallet, lines, options, skippedIssuers)
   const first = kept.get(key)
   if (first !== undefined) {
     kept.delete(key)
     kept.set(key, first)
-    return first === null
-      ? undefined
-      : simulateAdditions(
-          catalog,
-          wallet,
-          lines,
-          options,
-          (c) => c.id === first,
-        ).additions[0]
+    return first.best === null
+      ? { best: null, next: null }
+      : search((c) => c.id === first.best || c.id === first.next)
   }
-  const best = simulateAdditions(catalog, wallet, lines, options).additions[0]
-  kept.set(key, best?.cardId ?? null)
+  const found = search()
+  kept.set(key, {
+    best: found.best?.cardId ?? null,
+    next: found.next?.cardId ?? null,
+  })
   if (kept.size > SEARCHES_KEPT) {
     const oldest = kept.keys().next().value
     if (oldest !== undefined) kept.delete(oldest)
   }
-  return best
+  return found
 }
 
 // The card-to-add search for this input is kept already.
@@ -502,6 +525,7 @@ function searchKept(
     wallet,
     spending.lines,
     reportOptions(catalog, scored, today),
+    scored.skippedIssuers ?? [],
   )
   return searches.get(catalog)?.has(key) === true
 }
@@ -531,15 +555,17 @@ function scoreCore(
     simulateWallet(catalog, w, spending.lines, today, ids)
   const full = simulate(projected)
   const net = simulate(asSetUp(catalog, projected, report, scored, today)).net
-  // The best card to add, from one run (reportNext's).
-  const best = bestToAdd(
+  // The best card to add, from one run (reportAdditions').
+  const add = bestToAdd(
     catalog,
     wallet,
     spending.lines,
     reportOptions(catalog, scored, today),
+    scored.skippedIssuers ?? [],
     memo,
   )
-  const next = best !== undefined && Math.round(best.gain) > 0 ? best : null
+  const best =
+    add.best !== null && Math.round(add.best.gain) > 0 ? add.best : null
 
   const fromScratch =
     given === undefined ? scratchBest(catalog, scored, today, spending) : given
@@ -547,18 +573,19 @@ function scoreCore(
   let withYours = false
   // Beside one held card, the card to add makes a pair the catalog's
   // shortlist can miss, as in reportBest.
-  if (next !== null && cards.length === 1) {
-    const pairNet = next.simulation.net - next.simulation.heldCredits
+  if (best !== null && cards.length === 1) {
+    const pairNet = best.simulation.net - best.simulation.heldCredits
     if (scratch === null || pairNet > scratch.net + EPSILON) {
       scratch = {
-        cardIds: next.simulation.cards.map((c) => c.cardId),
+        cardIds: best.simulation.cards.map((c) => c.cardId),
         net: pairNet,
       }
       withYours = true
     }
   }
-  const counts = next !== null && Math.round(next.gain) >= CARD_TO_ADD_LINE
-  const withCard = full.net + (counts ? next.gain : 0)
+  const counts = (a: Addition | null) =>
+    a !== null && Math.round(a.gain) >= CARD_TO_ADD_LINE ? a : null
+  const withCard = full.net + (counts(best)?.gain ?? 0)
   const scratchNet = scratch?.net ?? -Infinity
   const yardstick = Math.max(scratchNet, withCard)
   if (!(yardstick > 0) || scratch === null) return null
@@ -571,7 +598,7 @@ function scoreCore(
     simulate,
     full,
     net,
-    next: counts ? next : null,
+    next: counts(add.next),
     fromScratch,
     scratch,
     withYours,

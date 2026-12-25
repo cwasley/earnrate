@@ -11,9 +11,9 @@ import {
   type FeeCheckBasis,
 } from '../../src/engine/fee-check.ts'
 import {
+  reportAdditions,
   reportBest,
   reportGaps,
-  reportNext,
   reportStart,
   reportWallet,
   type BestCards,
@@ -175,7 +175,7 @@ export function steps(catalog: Catalog, job: Job): (() => Part)[] {
     (id) => (catalog.cards.find((c) => c.id === id)?.annual_fee ?? 0) > 0,
   )
   let wallet: ReturnType<typeof reportWallet>['wallet'] | null = null
-  let next: Addition | null = null
+  let add: ReturnType<typeof reportAdditions> = { best: null, next: null }
   let best: BestCards | null = null
   const feePart = (cardId: string): Part => {
     wallet ??= reportWallet(catalog, input, today, spending).wallet
@@ -208,11 +208,11 @@ export function steps(catalog: Catalog, job: Job): (() => Part)[] {
           },
         ]),
     () => {
-      next = reportNext(catalog, input, today, spending)
-      return { part: 'next', value: next }
+      add = reportAdditions(catalog, input, today, spending)
+      return { part: 'next', value: add.next }
     },
     () => {
-      best = reportBest(catalog, input, today, spending, next)
+      best = reportBest(catalog, input, today, spending, add.best)
       return { part: 'best', value: best }
     },
     ...(score === null
@@ -238,7 +238,7 @@ export function steps(catalog: Catalog, job: Job): (() => Part)[] {
         today,
         spending,
         reportStart(catalog, input, today, spending).simulation,
-        next?.cardId ?? null,
+        add.next?.cardId ?? null,
       ),
     }),
     () => ({ part: 'done' }),

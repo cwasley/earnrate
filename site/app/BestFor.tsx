@@ -36,6 +36,7 @@ import {
   hostname,
   leftOutLines,
   money,
+  NONE_EARN,
   shortDate,
 } from '../../src/engine/text.ts'
 import {
@@ -608,13 +609,18 @@ export function BestFor({
       ? capitalize(title(answer.merchant))
       : `${yours ? 'Best of your cards' : 'Best cards'} for ${title(answer.merchant)}`
     : ''
-  const kinds = answer ? (
-    <PlaceKinds
-      merchant={answer.merchant}
-      kind={kind}
-      onKind={(k) => setPicked(k === null ? null : { query, kind: k })}
-    />
-  ) : null
+  // Where the cards' terms leave a gift card itself out, no kind of place
+  // changes the answer.
+  const settled =
+    answer?.merchant.source === 'none' && rec?.noneSpendable === NONE_EARN
+  const kinds =
+    answer && !settled ? (
+      <PlaceKinds
+        merchant={answer.merchant}
+        kind={kind}
+        onKind={(k) => setPicked(k === null ? null : { query, kind: k })}
+      />
+    ) : null
   return (
     <div>
       <div class="panel store-search" ref={panel}>

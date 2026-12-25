@@ -9,7 +9,8 @@ import {
   type AssessedRecommendation,
   type SettlementCondition,
 } from './settled.ts'
-import { isTaxPayment, type TaxNet } from './tax-payments.ts'
+import { isFederalTax } from './federal-tax.ts'
+import type { TaxNet } from './tax-payments.ts'
 import { exactNum, roundCents } from './text.ts'
 import type { Confidence, RankedCard, Recommendation } from './types.ts'
 import type { WhoPaysBill, WhoPaysRow } from './who-pays.ts'
@@ -68,6 +69,7 @@ export function ordinaryRecommendation(
     checkSettled: true,
     travelSites: bill.travelSites,
     today,
+    zeroPick: true,
   })
 }
 
@@ -258,7 +260,7 @@ function personalException(
   const { saved, today, local, other } = sides
   if (!saved || !local || !a.recommendation) return null
   const { merchant, travelSites } = bill
-  const options = { today, travelSites }
+  const options = { today, travelSites, zeroPick: true }
   const base = recommend(catalog, saved, bill.purchase, merchant, options)
   // Thresholds are private probes. Return only the action they change,
   // never a trial amount, a personal recommendation or a reward balance.
@@ -332,7 +334,7 @@ export function comparisonConditions(
         comparePicks(upper, lower, amount).outcome !== 'either'
   }
   const personal = personalException(catalog, bill, sides, a, b)
-  const tax = isTaxPayment(bill.merchant.category)
+  const tax = isFederalTax(bill.merchant)
   // A cap is taken to have room unless tracked spending says otherwise, and
   // another point value only adds a note, so neither holds the verdict back.
   const ready = (row: WhoPaysRow) =>
@@ -491,7 +493,9 @@ export function comparisonConditions(
   const levels = rows.map((row) => row.recommendation?.decision?.confidence)
   const confidence = !levels.some(Boolean)
     ? null
-    : bill.merchant.confidence === 'low' || levels.includes('low')
+    : // A payment like sending money is only as sure as the card's own terms.
+      (bill.merchant.confidence === 'low' && !bill.merchant.cashLike) ||
+        levels.includes('low')
       ? 'low'
       : conditions.some((c) => c.kind !== 'cap') ||
           capBounds.some((r) => r.mayChangePayer !== false) ||

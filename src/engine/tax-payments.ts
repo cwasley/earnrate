@@ -5,7 +5,15 @@
 import type { Catalog } from '../schema/catalog.ts'
 import type { TaxPayments } from '../schema/tax-payments.ts'
 import { bonusMerchantQualifies } from './bonus.ts'
-import { roundCents, taxFeeAssumption, taxFeeText, taxNetText } from './text.ts'
+import { isFederalTax, type Payment } from './federal-tax.ts'
+import {
+  billerFeeText,
+  cardFeeWarning,
+  roundCents,
+  taxFeeAssumption,
+  taxFeeText,
+  taxNetText,
+} from './text.ts'
 
 export type CardKind = 'credit_card' | 'commercial_card'
 type Processor = TaxPayments['processors'][number]
@@ -51,6 +59,18 @@ const TAXES = 'government.taxes'
 export const isTaxPayment = (category: string) =>
   category === TAXES || category.startsWith(`${TAXES}.`)
 
+export const isOtherTax = (payment: Payment) =>
+  isTaxPayment(payment.category) && !isFederalTax(payment)
+
+// The warning where a biller may add a card fee that isn't on file.
+export const unknownFeeText = (
+  catalog: Catalog,
+  payment: Payment,
+): string | null =>
+  isOtherTax(payment)
+    ? cardFeeWarning('Tax offices')
+    : billerFeeText(catalog, payment.category)
+
 // The IRS processors are in the U.S., so a tax payment made from abroad
 // charges no foreign transaction fee.
 export const taxPaidAtHome = <P extends { country: string }>(
@@ -70,22 +90,22 @@ export type TaxFeeLines = {
 }
 export type TaxNet = { headline: string; note: string }
 
-// For a tax payment: the line that says what the answer's card nets after
-// the lowest fee an IRS processor charges it, and the assumption behind it.
-// A business card is counted at the commercial card fee, as the taxes page
-// counts business offers. `gain` is what the card brings in on `amount`;
+// For a federal tax payment: the line that says what the answer's card nets
+// after the lowest fee an IRS processor charges it, and the assumption behind
+// it. A business card is counted at the commercial card fee, as the taxes
+// page counts business offers. `gain` is what the card brings in on `amount`;
 // without both, the line is in percent. Null for any other purchase, and
 // where the fees aren't bundled.
 export function taxFeeLines(
   catalog: Catalog,
-  category: string,
+  payment: Payment,
   card: { id: string; name: string; business: boolean; returnPct: number },
   amount: number | null,
   gain: number | null,
   forBonus = false,
 ): TaxFeeLines | null {
   const tax = catalog.taxPayments
-  if (!tax || !isTaxPayment(category)) return null
+  if (!tax || !isFederalTax(payment)) return null
   const kind: CardKind = card.business ? 'commercial_card' : 'credit_card'
   const paid =
     amount === null || gain === null ? null : cheapestFee(tax, amount, kind)
@@ -114,7 +134,7 @@ export function taxFeeLines(
         card.returnPct > 0 &&
         bonusMerchantQualifies(catalog, card.id, {
           merchantId: null,
-          category,
+          category: payment.category,
         }),
       figure,
     })

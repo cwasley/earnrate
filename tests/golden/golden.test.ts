@@ -6134,6 +6134,17 @@ describe('#50 the card to fall back on when the pick may be declined', () => {
     expect(declined(['amex-gold', 'amex-platinum'], 'FR')).toEqual([])
   })
 
+  goldenTest(
+    '#50d a card whose rewards are for its own stores is never said to earn nothing',
+    () => {
+      expect(
+        declined(['amex-gold', 'barclays-gap-encore-mastercard'], 'US'),
+      ).toEqual([
+        "Not every business takes American Express. If it's declined, Gap Encore Mastercard is your best card on another network.",
+      ])
+    },
+  )
+
   const forBonus = (bonusCard: string, other: string, store: string) =>
     recommend(
       catalog,

@@ -39,6 +39,7 @@ import {
   notWorthText,
   rangeEndText,
   thenText,
+  FIRST_YEAR_TITLE,
   VERDICT_TITLES,
   worthSentence,
   yearEndText,
@@ -806,9 +807,15 @@ export function cardWorthView(
     { kind: 'credits', label: 'Credits', value: now.credits },
   ]
   const verdict = b.refused === null ? merit : 'unlikely'
+  const title =
+    merit === 'even' &&
+    !isAhead(yearTwo) &&
+    LEVELS.every((l) => isAhead(now[l].yearOne))
+      ? FIRST_YEAR_TITLE
+      : VERDICT_TITLES[merit]
   return {
     verdict,
-    title: VERDICT_TITLES[verdict],
+    title: verdict === 'unlikely' ? VERDICT_TITLES.unlikely : title,
     amount:
       merit === 'credits' || merit === 'not' ? null : signedDollars(twoYears),
     detail:
@@ -851,6 +858,7 @@ export function cardWorthView(
           },
     sentence: worthSentence({
       merit,
+      title,
       name: b.name,
       spending: b.spending,
       against: b.against,

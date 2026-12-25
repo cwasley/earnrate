@@ -5,9 +5,12 @@ import { describe, expect, test } from 'vitest'
 import { FileWalletStore } from '../src/data/file-store.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { cardDetails } from '../src/engine/card-details.ts'
+import { checklistRows } from '../src/engine/checklist.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
+import { pickLegend } from '../src/engine/held-text.ts'
 import { recommend } from '../src/engine/recommend.ts'
 import { noteStatesRule } from '../src/engine/repeat-bonus.ts'
+import { searchCards, setupNotes } from '../src/engine/setup.ts'
 import { formatRecommendation } from '../src/format/recommendation.ts'
 import { resolvePlace } from '../src/merchants/resolve.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
@@ -46,6 +49,21 @@ describe('answers in plain words', () => {
     expect(out).toMatch(/^Target · \$100\n/)
     expect(out).toContain('Assumes Target counts')
     expect(out).not.toContain('Target gift card')
+  })
+
+  test("a store one card leaves out isn't said to count for every card", () => {
+    for (const [typed, line] of [
+      ['fandango', 'Assumes most cards count Fandango as a movie theater.'],
+      ['stubhub', 'Assumes most cards count StubHub as live entertainment.'],
+    ] as const) {
+      expect(say(typed, ['capital-one-savor'])).toContain(line)
+      expect(say(typed, ['capital-one-savor', 'citi-double-cash'])).toContain(
+        line,
+      )
+    }
+    expect(say('fandango', ['citi-double-cash'])).toContain(
+      'Assumes Fandango counts as a movie theater.',
+    )
   })
 
   test('a zero rate says it earns nothing', () => {
@@ -94,6 +112,29 @@ describe('answers in plain words', () => {
     const strata = ranked.find((r) => r.cardId === 'citi-strata')
     expect(strata?.conditions).toContain(
       'Needs gyms and fitness as its chosen category (kept until you change it).',
+    )
+  })
+
+  test("Citi Strata's pick is its chosen category everywhere", () => {
+    const card = catalog.cards.find((c) => c.id === 'citi-strata')
+    if (card === undefined) throw new Error('no Citi Strata')
+    const wallet = WalletSchema.parse({ cards: [{ id: card.id }] })
+    const [held] = wallet.cards
+    if (held === undefined) throw new Error('no card held')
+    const setup = setupNotes(catalog, wallet, held, TODAY)
+      .map((n) => n.text)
+      .join('\n')
+    expect(setup).toContain("Citi Strata Card's chosen category is assumed")
+    const todo = checklistRows(catalog, wallet, TODAY)
+      .map((i) => `${i.text} ${i.row.title}`)
+      .join('\n')
+    expect(todo).toContain("Citi Strata Card's chosen category is assumed")
+    expect(todo).toContain('Check chosen category')
+    const [info] = searchCards(catalog, 'citi strata', null, TODAY).cards
+    const [choice] = info?.choices ?? []
+    if (choice === undefined) throw new Error('no choice')
+    expect(pickLegend(catalog, card, wallet, choice, TODAY)).toBe(
+      'Chosen category',
     )
   })
 

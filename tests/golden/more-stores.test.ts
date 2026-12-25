@@ -152,6 +152,14 @@ describe('a store as people and card statements write it', () => {
   })
 
   test.each([
+    ['blue bottle', 'blue-bottle-coffee'],
+    ["Knott's", 'knotts-berry-farm'],
+    ['knotts', 'knotts-berry-farm'],
+  ])('%s alone is %s', (typed, id) => {
+    expect(find(typed).merchantId).toBe(id)
+  })
+
+  test.each([
     ['Puma Energy', 'puma-energy', 'gas'],
     ['Washington Post Office', 'usps', 'shipping'],
   ])('%s is another business, %s', (typed, merchantId, category) => {

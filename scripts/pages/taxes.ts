@@ -216,4 +216,4 @@ export function taxWorthSection(
 }
 
 export const taxEverydayNote = (tax: TaxPayments, rate: number) =>
-  `<p>At ${esc(num(lowestPercent(tax, 'credit_card')))}%, a card earning ${esc(pct(rate))} on taxes comes out ${esc(pastMinimum(tax, rate))}.</p>`
+  `<p>At ${esc(num(lowestPercent(tax, 'credit_card')))}%, a card earning ${esc(pct(rate))} on federal taxes comes out ${esc(pastMinimum(tax, rate))}.</p>`

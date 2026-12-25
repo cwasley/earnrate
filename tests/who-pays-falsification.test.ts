@@ -366,7 +366,12 @@ function oracle(trial: Trial, resolved: Resolution) {
       { ...wallet, cards: wallet.cards.filter((c) => ids.includes(c.id)) },
       resolved.purchase,
       resolved.merchant,
-      { credits: false, travelSites: false, today: resolved.purchase.date },
+      {
+        credits: false,
+        travelSites: false,
+        today: resolved.purchase.date,
+        zeroPick: true,
+      },
     )
     return {
       pick: result.ranked.find((r) => r.cardId === result.decision?.cardId),

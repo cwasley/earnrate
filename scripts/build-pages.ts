@@ -155,7 +155,7 @@ import {
   howStoresCodePage,
 } from './pages/coding.ts'
 import { TRANSFER_VALUES } from '../src/engine/fee-worth.ts'
-import { cardPills } from '../src/engine/card-pills.ts'
+import { cardPills, currencyKind } from '../src/engine/card-pills.ts'
 import { PILLS_CSS, pillsHtml } from './pages/card-pills.ts'
 import { cardWorthSection } from './pages/worth.ts'
 import { hasFeeCheck } from '../src/engine/fee-check.ts'
@@ -2123,19 +2123,21 @@ function renderCard(
   const closed = card.applications_closed !== undefined && !card.only_at
   // The figure Where it ranks switches to, where there is one.
   const transferCents = TRANSFER_VALUES[card.currency]
-  const transferred =
+  const more =
     transferCents !== undefined
       ? `; transferred to airlines or hotels, about ${num(transferCents)}¢`
       : currency?.range
-        ? `; transferred to airlines or hotels, up to about ${String(currency.range[1])}¢`
+        ? currencyKind(catalog, card.currency) === 'travel'
+          ? `; transferred to airlines or hotels, up to about ${String(currency.range[1])}¢`
+          : `; a published estimate is about ${String(currency.range[1])}¢`
         : ''
   const pointValue =
     currency && card.currency !== 'cash'
-      ? `${String(currency.value_cents)}¢ each as earnrate counts them${transferred}`
+      ? `${String(currency.value_cents)}¢ each as earnrate counts them${more}`
       : null
   const pointSentence =
     currency && card.currency !== 'cash'
-      ? `earnrate counts its points at ${String(currency.value_cents)}¢ each${transferred}.`
+      ? `earnrate counts its points at ${String(currency.value_cents)}¢ each${more}.`
       : null
   const annualFee = card.annual_fee
   const feeShort = feeText({ annualFee: annualFee ?? null, firstYearFee: null })
@@ -2430,7 +2432,16 @@ function valueText(c: Comparison): string {
     ).values(),
   ]
   if (programs.length === 0) return 'Both earn cash back.'
-  return `Points are counted at ${listed(programs.map((v) => `${num(v.centsPerUnit)}¢ each for ${currencyName(catalog, v.currency)}`))}, what they're worth as cash or travel credit; transferring them to airlines or hotels can be worth more.`
+  const kinds = programs.map((v) => currencyKind(catalog, v.currency))
+  const moving = programs.filter((_, i) => kinds[i] === 'travel')
+  const cash = kinds.some((k) => k === 'brand' || k === 'store')
+    ? ''
+    : ", what they're worth as cash or travel credit"
+  const more =
+    moving.length === 0
+      ? ''
+      : `; transferring ${moving.length === programs.length ? 'them' : listed(moving.map((v) => currencyName(catalog, v.currency)))} to airlines or hotels can be worth more`
+  return `Points are counted at ${listed(programs.map((v) => `${num(v.centsPerUnit)}¢ each for ${currencyName(catalog, v.currency)}`))}${cash}${more}.`
 }
 
 // The verdict in one sentence, then each card's year as a tile; for Amex

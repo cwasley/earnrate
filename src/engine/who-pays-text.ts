@@ -5,9 +5,11 @@ import { checkGuideText } from './protections.ts'
 import { supportingQuote } from './quotes.ts'
 import { pickName, ruleWhat } from './rule-text.ts'
 import type { SettlementCondition } from './settled.ts'
+import { isTaxPayment } from './tax-payments.ts'
 import {
   ACCEPTANCE_UNCHECKED,
   CAP_ADJECTIVES,
+  NONE_EARN,
   PAYMENT_PHRASES,
   brandOnlyHeadline,
   capitalize,
@@ -234,6 +236,8 @@ function missing(row: WhoPaysRow, other: string) {
   if (row.status === 'empty') return `Add ${whose} cards to compare.`
   if (row.status === 'invalid') return `Check ${whose} card list.`
   if (!rec) return 'Check the purchase details.'
+  if (rec.noneSpendable === NONE_EARN)
+    return `None of ${whose} cards earn on this.`
   if (rec.noneSpendable) {
     const brands = rec.ranked.flatMap((r) =>
       r.brandOnly
@@ -311,6 +315,13 @@ function headline(result: WhoPaysResult, other: string) {
         return 'Depends on the cap'
       if (result.personal?.mayChangePayer) return 'Depends on your cards'
       if (result.taxNet?.some(Boolean)) return 'Depends on IRS fees'
+      if (
+        !result.taxNet &&
+        result.conditions.some(
+          (c) => c.kind === 'processor' && isTaxPayment(c.evidence.category),
+        )
+      )
+        return 'Depends on the card fee'
       if (result.conditions.some((c) => c.kind === 'payment'))
         return 'Depends on checkout'
       return 'No clear winner'
@@ -343,7 +354,14 @@ export function whoPaysView(
     : `${capitalize(result.resolutionConfidence)} confidence in the category match.`
   if (result.rows[0].status !== 'invalid-bill') {
     lines.add(`Purchase on ${shortDate(bill.purchase.date)}.`)
-    lines.add(sources[bill.merchant.source])
+    const neitherEarns = result.rows.every(
+      (r) => r.recommendation?.noneSpendable === NONE_EARN,
+    )
+    lines.add(
+      bill.merchant.source === 'none' && neitherEarns
+        ? 'No merchant match.'
+        : sources[bill.merchant.source],
+    )
     if (bill.purchase.payment)
       conditions.add(`Pay ${PAYMENT_PHRASES[bill.purchase.payment]}.`)
   }

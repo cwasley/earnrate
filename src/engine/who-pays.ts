@@ -223,27 +223,31 @@ export function whoPays(
     findMerchant(catalog, id)?.online
       ? resolveMerchantById(catalog, id, 'online')
       : null
-  return {
-    rows,
-    resolutionConfidence: bill.merchant.confidence,
-    ...comparisonConditions(
-      catalog,
-      chargeAt,
-      {
-        local: mine,
-        other: theirs,
-        saved: Array.isArray(local) ? null : saved,
-        today,
-        elsewhere: online && {
-          ...chargeAt,
-          merchant: online,
-          purchase: placedPurchase(
-            { ...chargeAt.purchase, channel: 'online' },
-            online,
-          ),
-        },
+  const verdict = comparisonConditions(
+    catalog,
+    chargeAt,
+    {
+      local: mine,
+      other: theirs,
+      saved: Array.isArray(local) ? null : saved,
+      today,
+      elsewhere: online && {
+        ...chargeAt,
+        merchant: online,
+        purchase: placedPurchase(
+          { ...chargeAt.purchase, channel: 'online' },
+          online,
+        ),
       },
-      rows,
-    ),
+    },
+    rows,
+  )
+  // A side that earns nothing counts as 0% above, but has no card to use.
+  const shown = (row: WhoPaysRow): WhoPaysRow =>
+    row.recommendation?.noneSpendable ? { ...row, pick: null } : row
+  return {
+    rows: [shown(rows[0]), shown(rows[1])],
+    resolutionConfidence: bill.merchant.confidence,
+    ...verdict,
   }
 }

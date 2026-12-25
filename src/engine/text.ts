@@ -315,12 +315,13 @@ export const travelSiteOnly = (
 // (a foreign fee). With no card on another network there's nothing to say.
 export const notEverywhereText = (
   network: string,
-  backup: { card: string; returnPct: number },
+  // `brandOnly`: it earns here, but for its own stores.
+  backup: { card: string; returnPct: number; brandOnly: boolean },
 ): string =>
   `Not every business takes ${network}. If it's declined, ${backup.card} ${
     costsBelowZero(backup.returnPct)
       ? `${returnWords(backup.returnPct)} here`
-      : pct(backup.returnPct) === '0%'
+      : pct(backup.returnPct) === '0%' && !backup.brandOnly
         ? 'earns nothing here'
         : 'is your best card on another network'
   }.`
@@ -668,14 +669,16 @@ const CARD_FEE_BILLERS: Record<string, string> = {
   government: 'Government offices',
 }
 
+export const cardFeeWarning = (who: string) =>
+  `${who} may charge a fee to pay by card, and it can be more than the card earns.`
+
 // The warning on a purchase there. Null where the category's own note
 // already speaks to a fee (taxes).
 export function billerFeeText(catalog: Catalog, id: string): string | null {
   if (categoryNote(catalog, id) !== null) return null
   for (let at = id; ; at = at.slice(0, at.lastIndexOf('.'))) {
     const who = CARD_FEE_BILLERS[at]
-    if (who !== undefined)
-      return `${who} may charge a fee to pay by card, and it can be more than the card earns.`
+    if (who !== undefined) return cardFeeWarning(who)
     if (!at.includes('.')) return null
   }
 }
@@ -968,10 +971,12 @@ export const excludedRateText = (
 // "Assumes Vons counts as a supermarket; for Amex Gold, American Express
 // names it as one." `namedBy` is the issuers whose own lists name the store
 // as its category, with the cards in the answer that earn by those lists.
+// `leftOut`: a card in the answer says its rate there leaves the store out.
 export function codesAs(
   catalog: Catalog,
   merchant: MerchantResolution,
   namedBy: { issuer: string; cards: string[] }[] = [],
+  leftOut = false,
 ): string {
   if (
     merchant.channel === 'in_store' &&
@@ -986,7 +991,14 @@ export function codesAs(
     )
     .join('')
   const name = nameInSentence(catalog, merchant)
-  return `Assumes ${merchant.giftCard?.own && merchant.merchantId !== null ? withArticle(`${name} gift card`) : name} counts ${categoryAs(catalog, merchant.category)}${named}.`
+  const bought =
+    merchant.giftCard?.own && merchant.merchantId !== null
+      ? withArticle(`${name} gift card`)
+      : name
+  const as = categoryAs(catalog, merchant.category)
+  return leftOut
+    ? `Assumes most cards count ${bought} ${as}${named}.`
+    : `Assumes ${bought} counts ${as}${named}.`
 }
 
 export const MERCHANT_CODE_LEAD = 'Category code:'
@@ -1132,7 +1144,7 @@ export const LIKELY_ANSWER = 'This is a likely answer, not a sure one.'
 // How sure an answer is, said as a sentence rather than a label.
 export function confidenceText(
   confidence: Confidence,
-  merchant: Pick<MerchantResolution, 'source' | 'resolvedName'> & {
+  merchant: Pick<MerchantResolution, 'source' | 'resolvedName' | 'cashLike'> & {
     merchantId?: string | null
   },
   catalog?: Pick<Catalog, 'travelSites'>,
@@ -1140,8 +1152,11 @@ export function confidenceText(
   if (confidence === 'low') return 'This is a guess.'
   if (confidence === 'medium') return LIKELY_ANSWER
   const name = nameInSentence(catalog, merchant)
-  // A kind of booking on a travel site has no name of its own to know.
-  return merchant.source === 'category' || name !== merchant.resolvedName
+  // A kind of booking on a travel site has no name of its own to know, nor
+  // does a kind of payment.
+  return merchant.source === 'category' ||
+    merchant.cashLike ||
+    name !== merchant.resolvedName
     ? 'This is a sure answer.'
     : `earnrate knows ${name}, so this is a sure answer.`
 }
@@ -1397,14 +1412,20 @@ export const capSentence = (
 ) =>
   `Up to ${wholeDollars(cap.amount)} of ${of} ${CAP_PERIODS[cap.period]}${aside}, then ${then}`
 
-// "a Costco membership", "an Instacart credit", "an IHG card", "a Uber credit":
-// by sound, so a leading "you" or "won" takes "a" and a letter said with a
-// vowel sound ("an REI") takes "an".
+// "a Costco membership", "an Uber credit", "a United card", "an IHG card":
+// by sound. Capitals spelled aloud go by the letter's name ("an REI", "a U.S.
+// Bank"), those said as a word by the word ("a LEGO", "an UGG").
 export function withArticle(name: string): string {
-  const initialism = /^[A-Z][A-Z&.-]{1,5}(?![a-z])/.test(name)
-  const an = initialism
+  const [capitals] = /^[A-Z](?:[A-Z&.-]{1,5}(?![a-z])| )/.exec(name) ?? []
+  const spelled =
+    capitals !== undefined &&
+    !/^(UGG|[B-DF-HJ-NP-TV-Z]{1,2}([AEIOU]{1,2}[B-DF-HJ-NP-TV-Z]{1,2})+[AEIOU]?)$/.test(
+      capitals,
+    )
+  const an = spelled
     ? /^[AEFHILMNORSX]/.test(name)
-    : /^[aeiou]/i.test(name) && !/^(u[bnst]|u\.s\.|eu|one\b|once\b)/i.test(name)
+    : /^([aeiou]|x[^aeiouy])/i.test(name) &&
+      !/^(uni|us|ut|eu|one\b|once\b|onepay)/i.test(name)
   return `${an ? 'an' : 'a'} ${name}`
 }
 
@@ -1432,6 +1453,16 @@ export const shortCardName = (name: string) =>
 // "BofA Customized Cash Rewards".
 export const pickerName = (name: string) =>
   name.replace(/^Bank of America\b/, 'BofA')
+
+// A card with none, on its pill and in Next card's filter.
+export const NO_FEE_FILTER = 'No annual fee'
+
+// Under suggested cards, for the banks the person chose to skip.
+export const skippedIssuersText = (
+  catalog: Catalog,
+  issuers: readonly string[],
+) =>
+  `Leaves out cards from ${listed(issuers.map((i) => catalog.issuers.find((x) => x.id === i)?.name ?? i))}, as you asked.`
 
 // Whether a name already says a label, as whole words: "Costco Anywhere Visa
 // by Citi" says "Citi".
@@ -1490,8 +1521,11 @@ const NUMBERS: Record<string, string> = {
   six: '6',
 }
 
+const CHOSEN_CATEGORY = 'chosen category'
+
 // "five-percent" reads "5%" and "three-x" reads "3x"; other ids read as words.
 export function choiceName(id: string): string {
+  if (id === 'self-select') return CHOSEN_CATEGORY
   return words(
     id.replace(
       /\b(one|two|three|four|five|six)-(percent|x)\b/g,
@@ -1662,9 +1696,12 @@ export function pickCondition(
       ? `Counts when ${options} is the category you spend the most in${period}`
       : `Counts when ${options} is one of the ${String(c.pick)} categories you spend the most in${period}`
   }
-  // A rate names the pick ("3%"); an id like "self-select" doesn't.
-  return `Needs ${options} as its ${/\d/.test(name) ? `${name} pick` : 'chosen category'} (${c.period === 'until_changed' ? 'kept ' : 'picked '}${PICK_PERIODS[c.period]})`
+  return `Needs ${options} as its ${pickCalled(name)} (${c.period === 'until_changed' ? 'kept ' : 'picked '}${PICK_PERIODS[c.period]})`
 }
+
+// A pick by its choice's name or rate: "5% pick", "chosen category".
+export const pickCalled = (name: string, picks = 1) =>
+  name === CHOSEN_CATEGORY ? name : `${name} ${picks === 1 ? 'pick' : 'picks'}`
 
 // Intro rates (a card's first 365 days): "first year", "first 90 days".
 export const introPeriod = (days: number) =>
