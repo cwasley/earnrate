@@ -210,6 +210,39 @@ describe('output', () => {
 })
 
 describe('arguments', () => {
+  test.each(['12x', '$12x', '50usd'])(
+    'says %s was ignored, and still answers',
+    async (word) => {
+      const said = `Ignored "${word}": it isn't an amount. Use dollars, like 80 or 12.50.`
+      for (const argv of [
+        ['best', `costco ${word}`],
+        ['best', 'costco', word],
+        ['costco', word],
+      ]) {
+        const { code, stdout, stderr } = await cli(argv)
+        expect(code).toBe(0)
+        expect(stdout + stderr).toContain(said)
+      }
+      const json = await cli(['costco', word, '--json'])
+      expect(() => JSON.parse(json.stdout) as unknown).not.toThrow()
+      expect(json.stderr).toContain(said)
+    },
+  )
+
+  test('says nothing of a number that is part of the name', async () => {
+    for (const name of ['phillips 66', 'saks off 5th', 'studio 3b']) {
+      const { stdout, stderr } = await cli(['best', ...name.split(' ')])
+      expect(stdout + stderr).not.toContain('Ignored')
+    }
+  })
+
+  test('reads an amount inside the quotes', async () => {
+    for (const lead of [[], ['best']])
+      expect(await cli([...lead, 'costco 50'])).toEqual(
+        await cli([...lead, 'costco', '50']),
+      )
+  })
+
   test('a trailing number after the merchant is the amount', () => {
     expect(options(['whole', 'foods', '80'])).toMatchObject({
       merchant: 'whole foods',

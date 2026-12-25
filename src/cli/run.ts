@@ -51,6 +51,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { packageVersion } from '../version.ts'
 import {
+  ignoredAmountText,
   membershipProblem,
   PAYING_HELP,
   parseCliArgs,
@@ -405,6 +406,8 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
   )
   const portNote = maybeOnAccount ? { note: PORT_TEXT.maybeCruiseAccount } : {}
   const notices: string[] = maybeOnAccount ? [PORT_TEXT.maybeCruiseAccount] : []
+  const ignored = ignoredAmountText(catalog, purchase.merchant)
+  if (ignored !== null) notices.push(ignored)
   if (llmOn && merchant.source === 'none') {
     const opened = await openLlmSession({
       env: io.env,
