@@ -89,7 +89,19 @@ rules:
     match: { choice: top-category }
     # Gas at warehouse clubs and discount stores doesn't count as gas, nor
     # tourist attractions as live entertainment.
-    exclude: { categories: [dining, gas.superstore, entertainment.attractions] }
+    exclude:
+      {
+        categories:
+          [
+            dining,
+            gas.superstore,
+            entertainment.attractions,
+            entertainment.zoos,
+            entertainment.aquariums,
+            entertainment.bowling,
+            entertainment.record_store,
+          ],
+      }
     rate: 5
     cap: top-category
     note: Citi applies 5% automatically to your highest-spend eligible category each billing cycle (its decision is final), on the first $500 spent, then 1%. Grocery includes supermarkets, meat/seafood and dairy stores, bakeries and convenience stores, but not superstores, warehouse clubs or candy stores; online grocery and grocery delivery count only if the store codes as a supermarket. Select travel is airlines, hotels, cruise lines and travel agencies, not timeshares or campgrounds. Select transit includes car rentals, rail, subways, taxis and car services, tolls, parking, buses and EV charging, not bike or scooter rentals. Streaming bundled with another product or billed by a third party doesn't count. Live entertainment excludes movie theaters, museums and tourist attractions.
@@ -106,7 +118,6 @@ rules:
     rate: 5
     note: 4 extra points per $1 on top of the 1% base, for hotels, car rentals and attractions booked with Citi Travel. Only the part paid with the card earns, and canceled bookings don't. Citi's terms don't say whether the extra 4 also stacks on the 5% when travel or transit is the top category.
 todo:
-  - Network set to mastercard, but no current Citi page states it (the card page is now a "Not Available" stub). Check your card.
   - Travel agencies (MCC 4722) count toward select travel, but a choice option can only list categories or merchants, so they aren't in the option.
   - Citi Travel hotel bookings may also count toward select travel (Citi Travel is a travel agency). Possible 5% + 4% stacking is unconfirmed.
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.

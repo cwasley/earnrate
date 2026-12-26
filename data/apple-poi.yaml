@@ -24,5 +24,8 @@ MKPOICategoryHospital: medical
 MKPOICategoryPharmacy: drugstore
 MKPOICategoryMovieTheater: movie_theaters
 MKPOICategoryAmusementPark: entertainment.amusement_parks
+MKPOICategoryZoo: entertainment.zoos
+MKPOICategoryAquarium: entertainment.aquariums
+MKPOICategoryBowling: entertainment.bowling
 MKPOICategoryFitnessCenter: fitness
 MKPOICategoryGolf: golf

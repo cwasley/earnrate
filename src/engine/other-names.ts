@@ -158,7 +158,7 @@ export function familiarName(catalog: Catalog, cardId: string): string | null {
 }
 
 // Whether what was typed is exactly the name a list shows beside the card's
-// own ("amazon", "tj maxx"), and why the card has it.
+// own ("american airlines", "tj maxx"), and why the card has it.
 export function shownNameTyped(
   catalog: Catalog,
   card: Card,
@@ -193,8 +193,10 @@ function shortForms(catalog: Catalog, card: Card): string[] {
 export function exactNames(catalog: Catalog, card: Card): string[] {
   const shown = familiarName(catalog, card.id)
   return [
-    ...(shown === null ? [] : [plainName(shown)]),
-    ...shortForms(catalog, card),
+    ...new Set([
+      ...(shown === null ? [] : [plainName(shown)]),
+      ...shortForms(catalog, card),
+    ]),
   ]
 }
 

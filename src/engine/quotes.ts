@@ -89,7 +89,9 @@ export function supportingQuote(
     (category?.name ?? '')
       .split(/[^a-z]+/i)
       .map(word)
-      .filter((w) => w.length >= 4 && !COMMON.has(w)),
+      .filter(
+        (w, _, all) => (w.length >= 4 || all.length === 1) && !COMMON.has(w),
+      ),
   )
   const tier = (q: string) => {
     if (store.some((n) => mentions(q, n))) return 2

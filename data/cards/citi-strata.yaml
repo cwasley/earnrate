@@ -84,7 +84,17 @@ rules:
     note: Gas stations and EV charging, plus car rentals, ferries, commuter and passenger railways, subways, taxis and car services, tolls, parking, bus lines and RV rentals. Gas at warehouse clubs, superstores, discount, department and convenience stores doesn't count; neither do bike or scooter rentals.
   - id: self-select
     match: { choice: self-select }
-    exclude: { categories: [entertainment.attractions] }
+    exclude:
+      {
+        categories:
+          [
+            entertainment.attractions,
+            entertainment.zoos,
+            entertainment.aquariums,
+            entertainment.bowling,
+            entertainment.record_store,
+          ],
+      }
     rate: 3
     note: The Self-Select Category you chose (Select Streaming Services until you change it). Streaming bundled with another product, or billed through another platform, doesn't count. Live entertainment is tickets for concerts, live sports, theater and amusement parks, not movie theaters, tourist attractions, museums or golf. Cosmetics count only at stores that code as cosmetics stores, not department stores, drugstores or supermarkets, and salons inside spas or hotels may not count. Pet supplies count at pet supply stores, not drugstores, supermarkets, superstores or warehouse clubs, and vets don't count.
   - id: restaurants

@@ -1288,7 +1288,7 @@ function ruleRow(
   rule: Card['rules'][number] & { ids?: string[] },
   omit: RuleOmit,
 ) {
-  const excluded = exclusionLine(rule)
+  const excluded = exclusionLine(card, rule)
   const lines = ruleConditions(card, rule, omit).filter((l) => l !== excluded)
   const short = shortNote(rule.note)
   // A long list of stores of one kind is titled by the kind ("Select

@@ -3,6 +3,72 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.25.1'
+  date: 2026-12-25
+  changes:
+    - cause: addition
+      categories:
+        [
+          entertainment.zoos,
+          entertainment.aquariums,
+          entertainment.bowling,
+          entertainment.record_store,
+        ]
+      summary: Zoos, aquariums, bowling alleys and record stores are kinds of place now, each with its own ranking. They had been unknown stores at every card's everyday rate.
+    - cause: correction
+      card: capital-one-savor
+      field: rules.entertainment
+      summary: Zoos, aquariums, bowling alleys and record stores earn its 3%, as Capital One's page says. They had shown 1%.
+      source: https://www.capitalone.com/credit-cards/savor/
+    - cause: correction
+      card: capital-one-savorone
+      field: rules.entertainment
+      summary: Zoos, aquariums, bowling alleys and record stores earn its 3%, as Capital One's page says. They had shown 1%.
+      source: https://www.capitalone.com/credit-cards/savorone/
+    - cause: correction
+      card: discover-it-cash-back
+      field: rules.q4-2026-entertainment
+      summary: Zoos, aquariums, bowling alleys and record stores earn the October to December 5%, as Discover's calendar says. They had shown 1%.
+      source: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+    - cause: correction
+      card: venmo-credit-card
+      field: rules.entertainment-other
+      summary: Aquariums, bowling alleys and record stores earn its 3%, as Venmo's list says. They had shown 1%.
+      source: https://venmo.com/about/creditcard/rewards
+    - cause: correction
+      card: bank-of-america-premium-rewards
+      field: rules.travel-dining
+      summary: Zoos and aquariums earn the 2x on travel, as Bank of America's terms list them.
+    - cause: correction
+      card: bank-of-america-customized-cash-rewards
+      field: choices.three-percent.options.travel
+      summary: Amusement parks and aquariums count toward the travel pick, as the category choices page says.
+      source: https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/cash-back-category-choices/
+    - cause: addition
+      cards:
+        [
+          bank-of-america-customized-cash-rewards,
+          citi-custom-cash,
+          citi-strata,
+          usbank-amazon-business,
+          usbank-amazon-prime-business,
+          venmo-credit-card,
+        ]
+      summary: These cards' terms don't say whether zoos count, so they show their everyday rate there, and an answer that could change says so.
+    - cause: correction
+      merchants: [costco, costco-gas, costco-travel]
+      summary: '"cosco", "cosco gas" and "cosco tires" are Costco, which takes only Visa in store, and "Costco vacation package" is Costco Travel, not the warehouse, with either spelling.'
+    - cause: addition
+      merchants: [amazon, netflix, chase-travel]
+      summary: '"amazn", "netflx" and "chasetravel.com" now find Amazon, Netflix and Chase Travel.'
+    - cause: wording
+      card: chase-prime-visa
+      summary: A card search for "amazon" now lists Prime Visa first.
+    - cause: wording
+      card: citi-custom-cash
+      field: todo
+      summary: The note asking which network the card is on is gone.
+
 - version: '2026.12.25'
   date: 2026-12-25
   changes:
@@ -7792,6 +7858,7 @@
       field: welcome_offer
       was: { points: 125000, spend: 15000, months: 5 }
       now: { points: 80000, spend: 8000, months: 3 }
+      detected: 2026-11-01
       source: https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard
     - cause: review
       cards:

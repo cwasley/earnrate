@@ -2,6 +2,29 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.25.1
+
+Zoos, aquariums, bowling alleys and record stores are kinds of place now (`entertainment.zoos`, `entertainment.aquariums`, `entertainment.bowling`, `entertainment.record_store`). They had been unknown stores, so Citi Double Cash at 2% came before Savor at 3%. A card gets its bonus only where its bank's own terms name the place. Every page was read on 2026-12-25.
+
+- All four: Capital One Savor and SavorOne, 3% ("dance halls, record stores, pool halls or bowling alleys count.", [Savor](https://www.capitalone.com/credit-cards/savor/), [SavorOne](https://www.capitalone.com/credit-cards/savorone/)), and Discover it Cash Back's October to December 5% ([Cashback Calendar](https://www.discover.com/credit-cards/cash-back/cashback-calendar.html)).
+- Aquariums, bowling alleys and record stores: the Venmo card, 3% ([its list](https://venmo.com/about/creditcard/rewards), which doesn't name zoos).
+- Zoos and aquariums: Bank of America Premium Rewards, 2x ([terms](https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US)).
+- Aquariums and amusement parks: Bank of America Customized Cash Rewards' travel pick, 3% ("airlines, cruises, hotels and resorts, amusement parks, aquariums, tourist attractions, travel agencies", [category choices](https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/cash-back-category-choices/)). Amusement parks had shown its 1%.
+
+Where a card's terms list other places and don't say, it earns its everyday rate, and an answer its bonus would change says so and isn't called sure (`unclear` in `data/purchase-terms.yaml`): zoos on Venmo and Customized Cash Rewards, zoos and aquariums on Citi Custom Cash and Citi Strata, and all four on U.S. Bank's two Amazon business cards. Citi's terms leave bowling alleys out by name, and the list in USAA's Eagle card terms has none of the four.
+
+The iPhone app's Card for here answers for zoos, aquariums and bowling alleys near the phone, after an app update.
+
+More of the ways people type a name:
+
+- "cosco", "cosco gas" and "cosco tires" are Costco, which takes only Visa in store, so Amex Gold is no longer picked there. Other words after it stay unknown, since Cosco is also a brand of car seats and a shipping company.
+- "amazn" is Amazon, and "netflx" is Netflix.
+- "chasetravel.com" is Chase Travel, where Chase Sapphire Reserve earns 8x.
+- "Costco vacation package" and "cosco vacation package" are Costco Travel, not the warehouse, so Costco Anywhere earns 3%.
+- A card search for "amazon" lists Prime Visa first.
+
+Two notes tidied: Citi Custom Cash's `todo` about its network is gone, and the AAdvantage Executive offer change in 2026.11.02.1 has the day it was seen, 2026-11-01. A card opened that day now gets the 80,000-mile offer's terms.
+
 ## 2026.12.25
 
 Points count only on what a travel credit leaves, on six cards whose banks say the part it covers earns nothing. Every quote was read on the bank's own page on 2026-12-25. No rate or credit amount changed.
