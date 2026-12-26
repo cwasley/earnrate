@@ -1834,6 +1834,12 @@ function assumptionsFor(
     assumptions.push(categoryScope(catalog, merchant.category))
     const like = likeAssumption(merchant)
     if (like !== null) assumptions.push(like)
+  } else if (
+    merchant.category === 'other' &&
+    merchant.cashLike &&
+    entries.every((e) => e.evaluation.best.rate <= EPSILON)
+  ) {
+    // Every card's row already says it earns nothing on this.
   } else if (merchant.category === 'other') {
     // A card whose rule names this store by name (Audible on Amex's
     // streaming list) earns its bonus there anyway.
