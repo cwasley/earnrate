@@ -24,6 +24,8 @@ describe('Capital One SavorOne', () => {
     ['Safeway', 3],
     ['Chipotle', 3],
     ['Netflix', 3],
+    ['Hulu', 3],
+    ['Prime Video', 1],
     ['AMC Theatres', 3],
     ['Capital One Travel', 5],
     ['Capital One Entertainment', 8],

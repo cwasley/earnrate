@@ -3,6 +3,29 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.26.1'
+  date: 2026-12-26
+  changes:
+    - cause: addition
+      card: capital-one-platinum
+      summary: 'Capital One Platinum is new: a card for building credit that earns no rewards, with no annual fee or foreign transaction fee.'
+      source: https://www.capitalone.com/credit-cards/platinum/
+    - cause: addition
+      card: capital-one-platinum-secured
+      summary: 'Capital One Platinum Secured is new: a card for building credit that earns no rewards, opened with a refundable deposit of $49, $99 or $200. No annual fee or foreign transaction fee.'
+      source: https://www.capitalone.com/credit-cards/platinum-secured/
+    - cause: addition
+      card: capital-one-quicksilver-secured
+      summary: 'Capital One Quicksilver Secured is new: 1.5% everywhere with no annual fee, opened with a refundable deposit of $200 or more.'
+      source: https://www.capitalone.com/credit-cards/quicksilver-secured/
+    - cause: correction
+      cards: [capital-one-savor, capital-one-savorone]
+      summary: "Prime Video earns 1%, not 3%: Capital One's page leaves it out of streaming."
+      source: https://www.capitalone.com/credit-cards/savor/
+    - cause: correction
+      categories: [other]
+      summary: 'State lotteries by name, like "Florida Lottery" and "TX Lottery", now count as lottery tickets, as "lottery" did.'
+
 - version: '2026.12.26'
   date: 2026-12-26
   changes:

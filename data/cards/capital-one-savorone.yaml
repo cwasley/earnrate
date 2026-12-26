@@ -75,13 +75,16 @@ rules:
     note: Tickets at movie theaters, professional and semi-professional sports promoters, theatrical and concert promoters, amusement parks, tourist attractions, aquariums, zoos, dance halls, record stores, pool halls and bowling alleys. Golf courses, country clubs, collegiate sporting events, charities that put on live entertainment, cable, streaming and membership services don't count, and neither do tickets bought through a third-party site or packages coded as travel or hotel.
   - id: streaming
     match: { categories: [streaming] }
+    exclude: { merchants: [amazon-prime-video] }
     rate: 3
-    note: Eligible music and video streaming services. Verizon FIOS On Demand, audiobook subscriptions and fitness programming are excluded; Capital One doesn't list the eligible services.
+    note: Eligible music and video streaming services, like Netflix, Hulu and Disney+. Prime Video, AT&T TV, Verizon FIOS On Demand, audiobook subscriptions and fitness programming earn 1%; Capital One doesn't list every service.
+    named:
+      not_earning: [amazon-prime-video]
 todo:
   - Capital One's article on SavorOne counts activities booked through Capital One Travel at 5%. The card page and rewards FAQ name only hotels, vacation rentals and rental cars, so activities earn the base 1% here.
   - Capital One's 2022 newsroom page describes a SavorOne with no annual fee, and the Savor page's embedded data (not its visible text) says Savor was "previously marketed as the SavorOne card". This file is the $39 card open to applications.
   - Online grocery and delivery (grocery.online, e.g. Instacart) isn't addressed on the card page or in the rewards FAQ. Only grocery.supermarket is modeled.
-  - Which streaming services are eligible isn't listed on the card page or in the rewards FAQ, only some exclusions.
+  - The card page names Netflix, Hulu and Disney+ as streaming services that count and a few that don't, not every one.
   - Pool halls earn 3% as entertainment but have no earnrate category. Collegiate sporting events are excluded but can't be told apart from the entertainment category.
   - Capital One says purchases through third-party payment accounts, mobile card readers or digital wallets may not get the bonus rate. Not modeled.
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
@@ -134,6 +137,14 @@ evidence:
   - rule: streaming
     url: https://www.capitalone.com/credit-cards/savorone/
     quote: 'on dining, entertainment and popular streaming services, plus 1% cash back'
+  - rule: streaming
+    url: https://www.capitalone.com/credit-cards/savorone/
+    quote: 'Some services, such as Prime Video, AT&T TV and Verizon FIOS On Demand, are excluded'
+    in_popup: true
+  - rule: streaming.not_earning
+    url: https://www.capitalone.com/credit-cards/savorone/
+    quote: 'Some services, such as Prime Video, AT&T TV and Verizon FIOS On Demand, are excluded'
+    in_popup: true
   - rule: streaming
     url: https://disclosures.capitalone.com/disclosure.43595.en-US.html
     quote: 'Streaming includes purchases made from eligible music and video streaming services.'

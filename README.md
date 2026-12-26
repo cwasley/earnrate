@@ -236,7 +236,7 @@ On earnrate.dev, the [statement check](https://earnrate.dev/statement) runs the 
 - **Chase:** Sapphire Preferred, Sapphire Reserve, Freedom Unlimited, Freedom Flex, Freedom Rise, Ink Business Cash, Ink Business Unlimited, Ink Business Preferred, Ink Business Premier, Prime Visa, Disney Visa, Disney Premier Visa, Disney Inspire Visa
 - **Chase airline and hotel:** United Gateway, Explorer, Quest, Club, Business, Club Business; Southwest Plus, Premier, Priority, Premier Business, Performance Business; Aeroplan; British Airways, Aer Lingus, Iberia; IHG One Rewards, Premier, Premier Select, Business; World of Hyatt, World of Hyatt Business; Marriott Bonvoy Boundless, Bold, Bountiful
 - **Citi:** Strata Elite, Strata Premier, Strata, Double Cash, Custom Cash, My Best Buy Visa, Costco Anywhere Visa (personal and business); AAdvantage MileUp, Platinum Select, Globe, Executive, Business
-- **Capital One:** Venture X, Venture, VentureOne, Savor, SavorOne, Quicksilver, QuicksilverOne, Venture X Business, Spark Cash Plus, Spark Cash, Kohl's Card, Kohl's Rewards Visa, REI Co-op Mastercard
+- **Capital One:** Venture X, Venture, VentureOne, Savor, SavorOne, Quicksilver, QuicksilverOne, Quicksilver Secured, Platinum, Platinum Secured, Venture X Business, Spark Cash Plus, Spark Cash, Kohl's Card, Kohl's Rewards Visa, REI Co-op Mastercard
 - **Wells Fargo:** Active Cash, Autograph, Autograph Journey
 - **Bank of America:** Customized Cash Rewards, Unlimited Cash Rewards, Travel Rewards, Premium Rewards; Atmos Rewards Ascent, Summit, Business
 - **Cruise lines:** Royal ONE Visa Signature and Norwegian Cruise Line World Mastercard (Bank of America); Carnival Rewards Mastercard and Princess Rewards Visa (Barclays)

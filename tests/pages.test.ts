@@ -615,6 +615,19 @@ describe('the built static pages', () => {
     expect(html).not.toMatch(/0% cash back|bonus rates|usual rates/)
   })
 
+  test('a comparison with a card that earns nothing never says both earn', () => {
+    const compared = (other: string) =>
+      readFileSync(
+        path.join(out, `compare/capital-one-platinum-vs-${other}.html`),
+        'utf8',
+      )
+    for (const other of [
+      'capital-one-platinum-secured',
+      'capital-one-quicksilver',
+    ])
+      expect(compared(other), other).not.toContain('Both earn cash back.')
+  })
+
   test('every "Costs …" figure is marked data-cost, so pages.css shows it muted', () => {
     let costs = 0
     for (const { file, html } of pages) {
