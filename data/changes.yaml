@@ -3,6 +3,54 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.26'
+  date: 2026-12-26
+  changes:
+    - cause: correction
+      cards:
+        [
+          amex-blue-cash-everyday,
+          amex-blue-cash-preferred,
+          amex-business-gold,
+          amex-business-platinum,
+          amex-delta-skymiles-gold,
+          amex-delta-skymiles-gold-business,
+          amex-delta-skymiles-platinum,
+          amex-delta-skymiles-platinum-business,
+          amex-delta-skymiles-reserve-business,
+          amex-gold,
+          amex-hilton-honors,
+          amex-hilton-honors-aspire,
+          amex-hilton-honors-surpass,
+          amex-marriott-bonvoy-bevy,
+          amex-marriott-bonvoy-business,
+        ]
+      summary: Rates limited to U.S. purchases also pay in Puerto Rico and the other U.S. territories, as American Express's rewards FAQ says. Answers there had shown the everyday rate.
+      source: https://www.americanexpress.com/en-us/benefits/rewards/rewards-information/
+    - cause: correction
+      cards:
+        [
+          amex-blue-business-cash,
+          amex-blue-business-plus,
+          amex-blue-cash-everyday,
+          amex-blue-cash-preferred,
+        ]
+      summary: The 2.7% foreign transaction fee isn't counted in U.S. territories, since the card's agreement charges it only on charges in a foreign currency.
+      source: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-preferred-09-30-2026.pdf
+    - cause: correction
+      card: robinhood-gold-card
+      summary: The 3% foreign transaction fee isn't counted in U.S. territories, since Robinhood charges it only on transactions in a foreign currency.
+      source: https://api.robinhood.com/creditcard/legal/interest-fees
+    - cause: correction
+      card: onepay-cashrewards-mastercard
+      summary: Its Walmart rates also pay in Puerto Rico and the other U.S. territories, as its terms say. Answers there had shown 1.5%.
+      source: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf
+    - cause: correction
+      card: tjx-rewards-platinum-mastercard
+      field: rules.tjx-stores
+      summary: TJX stores in Puerto Rico earn its 5x, as its terms say. Answers there had shown 1x.
+      source: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf
+
 - version: '2026.12.25.1'
   date: 2026-12-25
   changes:

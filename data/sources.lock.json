@@ -2254,7 +2254,7 @@
       "lines": []
     },
     "https://api.robinhood.com/creditcard/legal/interest-fees": {
-      "checked": "2026-12-24",
+      "checked": "2026-12-26",
       "lines": [
         "95365c0337d5cac5"
       ]
@@ -2768,7 +2768,7 @@
       ]
     },
     "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-26",
       "lines": [
         "4a558449009841af",
         "af0a2bc72d72ce9c",
@@ -2793,7 +2793,7 @@
       ]
     },
     "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-26",
       "lines": [
         "b27ffa20d784279b",
         "b48b1a4be94f0a56"
@@ -3753,7 +3753,7 @@
       ]
     },
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-everyday-09-30-2026.pdf": {
-      "checked": "2026-12-24",
+      "checked": "2026-12-26",
       "lines": [
         "1b92406e8fae7db5",
         "51c4b287c9c1acfd",
@@ -3769,7 +3769,7 @@
       ]
     },
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-preferred-09-30-2026.pdf": {
-      "checked": "2026-12-24",
+      "checked": "2026-12-26",
       "lines": [
         "1b92406e8fae7db5",
         "51c4b287c9c1acfd",
@@ -4447,6 +4447,42 @@
         "9951cd72ee7a6e28",
         "bbb8843385441b33",
         "ec5cef266191938b"
+      ]
+    },
+    "https://www.americanexpress.com/en-us/benefits/rewards/rewards-information/": {
+      "checked": "2026-12-26",
+      "lines": []
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-cash-09-30-2026.pdf": {
+      "checked": "2026-12-26",
+      "lines": [
+        "1864d488b0fa1dd6",
+        "1bf31049c6b52d1a",
+        "546f38a053fd653c",
+        "54989524a727d3de",
+        "67bd87e2b41f7a14",
+        "a0cffb8bc6700191",
+        "a2819298f8dfccd7",
+        "bb45b7a6671323df",
+        "c13d0685629d555b",
+        "d950ec70a1a00a5f",
+        "f2752f58d615356d"
+      ]
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-plus-cc-09-30-2026.pdf": {
+      "checked": "2026-12-26",
+      "lines": [
+        "1864d488b0fa1dd6",
+        "1bf31049c6b52d1a",
+        "546f38a053fd653c",
+        "54989524a727d3de",
+        "67bd87e2b41f7a14",
+        "a0cffb8bc6700191",
+        "a2819298f8dfccd7",
+        "bb45b7a6671323df",
+        "c13d0685629d555b",
+        "d950ec70a1a00a5f",
+        "f2752f58d615356d"
       ]
     }
   }

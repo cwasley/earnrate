@@ -2,6 +2,18 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.26
+
+Purchases in U.S. territories (American Samoa, Guam, the Northern Mariana Islands, Puerto Rico, the U.S. Virgin Islands) follow each bank's own words, in the new `data/territories.yaml`. Every rate limited to U.S. purchases had been left out there, and every foreign transaction fee counted. Purchases in the U.S. and in other countries are unchanged. Every page was read on 2026-12-26.
+
+- American Express: its U.S. rates pay in every territory ("purchases made in the 50 states, Puerto Rico, the U.S. Virgin Islands and other U.S. territories.", [rewards FAQ](https://www.americanexpress.com/en-us/benefits/rewards/rewards-information/)). At a supermarket in Puerto Rico, Blue Cash Preferred earns 6% and Amex Gold 4x, not 1%.
+- Blue Cash Preferred, Blue Cash Everyday, Blue Business Cash and Blue Business Plus: the 2.7% foreign fee isn't counted in a territory, which uses U.S. dollars, since each card's agreement charges it on the converted amount of a charge made in a foreign currency ([Blue Cash Preferred](https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-preferred-09-30-2026.pdf), [Blue Cash Everyday](https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-everyday-09-30-2026.pdf), [Blue Business Cash](https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-cash-09-30-2026.pdf), [Blue Business Plus](https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-plus-cc-09-30-2026.pdf)).
+- Robinhood Gold Card: the same for its 3% fee ("3% of the U.S. dollar amount of each transaction made in a foreign currency.", [interest and fees](https://api.robinhood.com/creditcard/legal/interest-fees)).
+- OnePay CashRewards: its Walmart rates pay in every territory ("in the United States and its territories", [terms](https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf)).
+- TJX Rewards Platinum: 5x at TJX stores in Puerto Rico, the one territory its [terms](https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf) name.
+
+Every other bank keeps its earlier answer there: a U.S. rate isn't paid and the fee is counted.
+
 ## 2026.12.25.1
 
 Zoos, aquariums, bowling alleys and record stores are kinds of place now (`entertainment.zoos`, `entertainment.aquariums`, `entertainment.bowling`, `entertainment.record_store`). They had been unknown stores, so Citi Double Cash at 2% came before Savor at 3%. A card gets its bonus only where its bank's own terms name the place. Every page was read on 2026-12-25.
