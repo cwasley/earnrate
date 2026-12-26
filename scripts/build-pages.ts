@@ -73,6 +73,7 @@ import {
   returnFigure,
   NIGHT_NO_CAP,
   midSentence,
+  likeAssumption,
   onlineAssumption,
   possessive,
   sellsOnline,
@@ -619,6 +620,8 @@ function answer(page: Page, r: Exploration, shown: ExploreEntry[]): string {
     parts.push(
       `With ${membershipName(membership.membership)}, <strong>${esc(shortName(membership.entry.cardId))}</strong> earns ${pct(membership.effectiveReturnPct)}${membership.entry.annualFee === 0 && membership.entry !== noFee ? ', also with no annual fee' : ''}.`,
     )
+  const like = likeAssumption(r.merchant)
+  if (like !== null) parts.push(esc(like))
   return parts.length === 0 ? '' : `<p class="answer">${parts.join(' ')}</p>`
 }
 
@@ -2749,12 +2752,19 @@ function compareTable(c: Comparison): string {
         ]
       : []
   })
+  const likes = c.rows.flatMap((r) =>
+    r.like === undefined
+      ? []
+      : [
+          `Rates ${r.where} are for one like ${r.like}. Banks differ on which ones count.`,
+        ],
+  )
   return `${table(everyday)}${
     more.length > 0
       ? `<details class="more-groups more-rows"><summary>${String(more.length)} more ${more.length === 1 ? 'purchase' : 'purchases'}</summary>${table(more)}</details>`
       : ''
   }
-      <p class="muted">What each purchase earns back, with each card set up at its best for it (the right bonus pick, any activation done, no cap used up yet). The higher rate is highlighted.${[...reasons, ...members].map((t) => ` ${esc(t)}`).join('')}</p>`
+      <p class="muted">What each purchase earns back, with each card set up at its best for it (the right bonus pick, any activation done, no cap used up yet). The higher rate is highlighted.${[...reasons, ...likes, ...members].map((t) => ` ${esc(t)}`).join('')}</p>`
 }
 
 // What each card does better, as chips under its name: its leading bonus

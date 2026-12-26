@@ -420,7 +420,7 @@ describe('a card page', () => {
     )
   })
 
-  test('ticking credits worth what it says is needed always changes the answer', () => {
+  test('ticking credits worth what it says is needed closes the gap, and $25 more changes the answer', () => {
     let short = 0
     for (const id of [
       'chase-sapphire-reserve',
@@ -440,10 +440,9 @@ describe('a card page', () => {
         if (basis === null) throw new Error(`no answer for ${id}`)
         const tiles = cardWorthView(basis).credits?.tiles ?? []
         const needed = (picked: string[]) => {
-          const { detail, verdict } = cardWorthView(basis, picked)
-          return verdict === 'credits'
-            ? Number(/\$([\d,]+)/.exec(detail ?? '')?.[1]?.replace(',', ''))
-            : null
+          const { detail } = cardWorthView(basis, picked)
+          const asked = /^You'd need about \$([\d,]+)/.exec(detail ?? '')?.[1]
+          return asked === undefined ? null : Number(asked.replace(',', ''))
         }
         for (const first of [null, ...tiles]) {
           const ticked = first === null ? [] : [first]
@@ -456,6 +455,8 @@ describe('a card page', () => {
             const worth = more.reduce((t, c) => t + c.twoYears, 0)
             const all = [...ticked, ...more].map((t) => t.id)
             if (worth >= need) expect(needed(all)).toBeNull()
+            if (worth >= need + 25)
+              expect(cardWorthView(basis, all).verdict).not.toBe('credits')
           }
         }
       }

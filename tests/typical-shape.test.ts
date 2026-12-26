@@ -79,20 +79,21 @@ describe('the typical month reaches the rules for its kinds of spending', () => 
     ])
   })
 
-  test('streaming spent as a category, not at a service on every list, fails the guard', () => {
-    const streaming = resolveSpendLines(catalog, [
-      { merchant: null, category: 'streaming', monthly: 40 },
-    ])
+  test('streaming spent at a service that isn’t on every list fails the guard, and streaming by itself passes it', () => {
+    const spent = (merchant: string | null) =>
+      resolveSpendLines(catalog, [
+        { merchant, category: 'streaming', monthly: 40 },
+      ])
     const preferred = catalog.cards.filter(
       (c) => c.id === 'amex-blue-cash-preferred',
     )
-    const gaps = lineGaps(catalog, streaming, year, preferred).filter(
-      unexpected,
-    )
-    expect(gaps.map((g) => [g.variant, g.miss])).toContainEqual([
-      'us-streaming',
-      'store-list',
-    ])
+    const gaps = (merchant: string | null) =>
+      lineGaps(catalog, spent(merchant), year, preferred)
+        .filter(unexpected)
+        .map((g) => [g.variant, g.miss])
+    const missed = ['us-streaming', 'store-list']
+    expect(gaps('Crunchyroll')).toContainEqual(missed)
+    expect(gaps(null)).not.toContainEqual(missed)
   })
 
   test('Amazon spending is online, so online-retail rates reach it', () => {

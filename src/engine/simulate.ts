@@ -1,5 +1,6 @@
 import {
   categoryResolution,
+  otherInCategory,
   findCategory,
   resolvePlace,
 } from '../merchants/resolve.ts'
@@ -35,6 +36,7 @@ import {
 } from './record.ts'
 import { liveMilestones, milestoneStarts, milestoneWhat } from './milestones.ts'
 import { heldRotationGap } from './rotation.ts'
+import { namedStore } from './everyday.ts'
 import {
   bestThrough,
   linesCountSites,
@@ -50,8 +52,8 @@ import {
   creditsCountedText,
   currencyName,
   leftOutText,
+  likeAssumption,
   money,
-  namedStore,
   paymentNote,
   pct,
   roundCents,
@@ -83,6 +85,7 @@ export type SpendLine = {
   category: string | null // used when merchant is null
   monthly: number // dollars
   label?: string // in place of the category's name: "Other travel"
+  other?: true // the person's words are "Other ...", not the kind itself
 }
 
 export type ResolvedLine = {
@@ -229,7 +232,11 @@ export function resolveSpendLines(
       const merchant =
         l.merchant !== null
           ? resolvePlace(catalog, l.merchant, null)
-          : categoryResolution(catalog, l.category ?? 'other', null)
+          : (l.other ? otherInCategory : categoryResolution)(
+              catalog,
+              l.category ?? 'other',
+              null,
+            )
       return {
         label: l.label ?? merchant.resolvedName,
         monthly: l.monthly,
@@ -246,6 +253,11 @@ export function countedLines(
 ): ResolvedLine[] {
   return lines.filter((l) => !categoryUnranked(catalog, l.merchant.category))
 }
+
+// Said once for spending counted as at one store of its kind (streaming).
+export const likeNotes = (lines: ResolvedLine[]): string[] => [
+  ...new Set(lines.flatMap((l) => likeAssumption(l.merchant) ?? [])),
+]
 
 // With only such spending there's no year to simulate: why, or null.
 export function nothingCounted(
@@ -733,6 +745,7 @@ export function simulateWallet(
         return lines.includes(l) ? [note] : [leftOutText(l.label), note]
       }),
     ),
+    ...likeNotes(lines),
     ...milestoneNotes,
     ...lineResults.flatMap((l) =>
       (l.through ?? []).map((t) => {
@@ -1630,6 +1643,7 @@ export function spendLineFor(
     category,
     monthly,
     label: `Other ${name.charAt(0).toLowerCase()}${name.slice(1)}`,
+    other: true,
   }
 }
 

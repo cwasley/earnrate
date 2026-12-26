@@ -9,6 +9,7 @@ import {
   resolveMerchant,
   resolvePlace,
   withCallerCategory,
+  withoutLike,
 } from '../../src/merchants/resolve.ts'
 import { catalogCheatSheet, cheatSheet } from '../../src/engine/cheat-sheet.ts'
 import { bookPurchase } from '../../src/engine/record.ts'
@@ -3674,22 +3675,26 @@ describe('#40 keep or replace a fee card', () => {
       expect(hiddenRatesText(preferred, ' in Find a card')).toBe(
         'Chase Travel, Airbnb, Vrbo and 3 more earn more on the Chase Sapphire Preferred than the Other travel line counts; add them as their own lines in Find a card for a closer answer. Lyft earns more on the Chase Sapphire Preferred than the Transit line counts; add it as its own line in Find a card for a closer answer.',
       )
-      const typedStreaming = ask(
-        wallet([
-          { id: 'chase-sapphire-preferred' },
-          { id: 'chase-freedom-unlimited' },
-          { id: 'citi-double-cash' },
-        ]),
-        'chase-sapphire-preferred',
-        TODAY,
-        {
-          lines: resolveSpendLines(catalog, [
-            spendLineFor(catalog, 'Streaming', 40),
-            spendLineFor(catalog, 'Other travel', 30),
+      const askStreaming = (as: typeof withoutLike) =>
+        ask(
+          wallet([
+            { id: 'chase-sapphire-preferred' },
+            { id: 'chase-freedom-unlimited' },
+            { id: 'citi-double-cash' },
           ]),
-          typical: false,
-        },
-      )
+          'chase-sapphire-preferred',
+          TODAY,
+          {
+            lines: resolveSpendLines(catalog, [
+              spendLineFor(catalog, 'Streaming', 40),
+              spendLineFor(catalog, 'Other travel', 30),
+            ]).map((l) => ({ ...l, merchant: as(l.merchant) })),
+            typical: false,
+          },
+        )
+      // Counted at Netflix, streaming already earns what these services do.
+      expect(hiddenRatesText(askStreaming((m) => m))).not.toContain('streaming')
+      const typedStreaming = askStreaming(withoutLike)
       expect(hiddenRatesText(typedStreaming, ' in Find a card')).toBe(
         'Apple Music, Apple TV, Disney+ and 15 more streaming services earn more on the Chase Sapphire Preferred than the Streaming services line counts; add them as their own lines in Find a card for a closer answer. Chase Travel, Airbnb, Vrbo and 3 more earn more on the Chase Sapphire Preferred than the Other travel line counts; add them as their own lines in Find a card for a closer answer.',
       )
