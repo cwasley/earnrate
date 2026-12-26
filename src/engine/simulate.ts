@@ -38,6 +38,7 @@ import {
 import { liveMilestones, milestoneStarts, milestoneWhat } from './milestones.ts'
 import { heldRotationGap } from './rotation.ts'
 import { namedStore } from './everyday.ts'
+import { isFederalTax } from './federal-tax.ts'
 import { isTaxPayment, taxYearNote } from './tax-payments.ts'
 import {
   bestThrough,
@@ -236,7 +237,7 @@ export function resolveSpendLines(
   catalog: Catalog,
   lines: SpendLine[],
 ): ResolvedLine[] {
-  return lines
+  const resolved = lines
     .filter((l) => l.monthly > 0)
     .map((l) => {
       const merchant =
@@ -254,6 +255,39 @@ export function resolveSpendLines(
           l.typed === undefined ? merchant : { ...merchant, input: l.typed },
       }
     })
+  return foldTaxes(catalog, resolved)
+}
+
+export const otherLabel = (name: string) =>
+  `Other ${name.charAt(0).toLowerCase()}${name.slice(1)}`
+
+// Federal taxes count less the IRS fee and any other tax doesn't, so a year
+// has at most one line of each: "Taxes" and "Other taxes". Lines are found by
+// label, and a shared link carries only these two names.
+export function foldTaxes(
+  catalog: Catalog,
+  lines: ResolvedLine[],
+): ResolvedLine[] {
+  const folded: ResolvedLine[] = []
+  for (const line of lines) {
+    const { category } = line.merchant
+    if (!isTaxPayment(category)) {
+      folded.push(line)
+      continue
+    }
+    const merchant = categoryResolution(catalog, category, null)
+    const label = isFederalTax(line.merchant)
+      ? merchant.resolvedName
+      : otherLabel(merchant.resolvedName)
+    const at = folded.findIndex(
+      (l) => l.label === label && l.merchant.category === category,
+    )
+    const same = folded[at]
+    if (same) folded[at] = { ...same, monthly: same.monthly + line.monthly }
+    else
+      folded.push({ ...line, label, merchant: { ...merchant, input: label } })
+  }
+  return folded
 }
 
 // Spending a card can be assumed to pay: an unranked category's (rent) is
@@ -1695,7 +1729,7 @@ export function spendLineFor(
     merchant: null,
     category,
     monthly,
-    label: `Other ${name.charAt(0).toLowerCase()}${name.slice(1)}`,
+    label: otherLabel(name),
     other: true,
     ...typed(category),
   }

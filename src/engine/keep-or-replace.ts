@@ -30,6 +30,7 @@ import {
   gainOrder,
   countsTravelSites,
   simulateAdditions,
+  taxNotes,
   typicalSpendLines,
   type Addition,
   type ResolvedLine,
@@ -133,6 +134,7 @@ export type KeepOrReplace = {
   // Its credits and free nights the person hasn't said they use or don't.
   unsaid: CreditsYear
   typical: boolean
+  taxes?: string[] // how taxes in the spending are counted
   points: { currency: string; cents: number; saved: boolean } | null
   // The best cheaper card earning the held card's own points currency, by
   // what it adds, whether or not it's among `replacements`.
@@ -272,6 +274,15 @@ function weigh(
       ? null
       : (replacements.find((r) => r.cardId === sameBest.cardId) ??
         replacement(sameBest, []))
+  const named = [
+    ...wallet.cards.map((c) => c.id),
+    ...replacements.map((r) => r.cardId),
+  ]
+  const taxes = taxNotes(
+    catalog,
+    spending.lines,
+    catalog.cards.filter((c) => named.includes(c.id)),
+  )
   return {
     cardId,
     name: held.checkout_label ?? shortCardName(card.name),
@@ -295,6 +306,7 @@ function weigh(
             saved: wallet.valuations[valuation.currency] !== undefined,
           },
     samePoints,
+    ...(taxes.length > 0 ? { taxes } : {}),
     transfer: null,
     hidden: hiddenRates(catalog, wallet, card, held, spending.lines, start),
   }
@@ -760,6 +772,7 @@ export function keepOrReplaceAssumes(
     k.typical
       ? `Uses rough typical U.S. monthly spending; your own amounts${where} give a closer answer.`
       : 'Uses the monthly amounts you entered.',
+    ...(k.taxes ?? []),
     ...(k.points === null
       ? []
       : [

@@ -31,6 +31,7 @@ import {
   type FeeYear,
   type SpendingLevel,
 } from './fee-worth.ts'
+import { isFederalTax } from './federal-tax.ts'
 import { irsFeePct } from './irs-fee.ts'
 import { creditWorth } from './held-text.ts'
 import { membershipCosts, paidMemberships } from './memberships.ts'
@@ -299,10 +300,11 @@ const wordsIn = (text: string) =>
 // A rate to a tenth: "6.8%", "3%"; "about 3.3%" for an average, so a blend
 // never reads as one card's rate.
 const tenths = (r: number) => pct(Math.round(r * 10) / 10)
-// After the IRS fee, where a tenth is much of what's left: "1.25%".
-const hundredths = (r: number) => pct(Math.round(r * 100) / 100)
-const rateWords = (r: FeeRate) =>
-  r.split ? `about ${tenths(r.rate)}` : tenths(r.rate)
+// After the IRS fee a tenth is much of what's left, so it's exact: "1.25%".
+const rateWords = (r: FeeRate, afterIrsFee = false) => {
+  const rate = afterIrsFee ? pct(r.rate) : tenths(r.rate)
+  return r.split ? `about ${rate}` : rate
+}
 
 const roundTrips = (n: number) =>
   `${String(n)} round ${n === 1 ? 'trip' : 'trips'}`
@@ -461,7 +463,7 @@ function baselineSide(
     won.push({
       part: 'earning',
       label: site === undefined ? l.label : `${l.label} through ${site}`,
-      detail: `${fee === 0 ? rateWords(own) : hundredths(own.rate)} vs. ${fee === 0 ? pct(rate) : hundredths(over - fee)}, on ${wholeDollars(spend)} a year`,
+      detail: `${rateWords(own, fee > 0)} vs. ${pct(over - fee)}, on ${wholeDollars(spend)} a year`,
       added,
     })
   }
@@ -497,23 +499,25 @@ function cardsSide(
   catalog: Catalog,
   card: Card,
   level: { extra: number; lines: FeeLine[] | null; bonuses: FeeBonus[] },
+  federal: readonly string[], // labels of lines counted after the IRS fee
 ): Side {
   const nameOf = (id: string) => {
     const found = catalog.cards.find((c) => c.id === id)
     return found === undefined ? id : shortCardName(found.name)
   }
   const cardNames = (s: FeeSide) => inOrder(s.cardIds.map(nameOf))
-  const versus = (own: FeeRate, rival: FeeSide | null) =>
-    rival === null
-      ? `${rateWords(own)} here`
-      : `${rateWords(own)} vs. ${rateWords(rival)} on ${cardNames(rival)}`
   const lineDetail = (x: FeeLine) => {
+    const words = (r: FeeRate) => rateWords(r, federal.includes(x.label))
+    const versus = (own: FeeRate, rival: FeeSide | null) =>
+      rival === null
+        ? `${words(own)} here`
+        : `${words(own)} vs. ${words(rival)} on ${cardNames(rival)}`
     if (x.added >= HALF_CENT && x.part !== null)
       return `${versus(x.part.own, x.part.rival)}, on ${wholeDollars(x.part.spend)} a year`
     if (Math.abs(x.added) >= HALF_CENT) return versus(x.own, x.rival)
     const other = x.winner?.cardIds.includes(card.id) ? x.rival : x.winner
     if (other === null) return ''
-    return `${cardNames(other)} already ${other.cardIds.length > 1 ? 'earn' : 'earns'} ${rateWords(other)}`
+    return `${cardNames(other)} already ${other.cardIds.length > 1 ? 'earn' : 'earns'} ${words(other)}`
   }
   const own = (b: FeeBonus) => b.cardId === card.id && b.milestone === null
   const unit = currencyName(catalog, card.currency)
@@ -622,6 +626,9 @@ export function feeCheckBasis(
     )
   const yours = spending !== null && !spending.typical
   const base = yours ? spending.lines : typicalSpendLines(catalog)
+  const federal = base
+    .filter((l) => isFederalTax(l.merchant))
+    .map((l) => l.label)
   const monthly = sum(base.map((l) => l.monthly))
   const name = shortCardName(card.name)
   const paid = paidMemberships(catalog, {
@@ -808,7 +815,10 @@ export function feeCheckBasis(
             ? `With ${roundTrips(trips)} and ${wholeDollars(yearly)} a year at ${shortBrand(brand)},`
             : `With ${wholeDollars(yearly)} a year at ${shortBrand(brand)},`,
         baseline: besideBaseline(lines, run),
-        cards: typical === undefined ? null : cardsSide(catalog, card, typical),
+        cards:
+          typical === undefined
+            ? null
+            : cardsSide(catalog, card, typical, federal),
         direct: directOf(typical),
         perks: counted.map(({ perk, price }) => ({
           label: perkLabel(perk),
@@ -848,7 +858,8 @@ export function feeCheckBasis(
           scaled(factor),
           runs.get(factor) ?? typicalRun,
         ),
-        cards: level === undefined ? null : cardsSide(catalog, card, level),
+        cards:
+          level === undefined ? null : cardsSide(catalog, card, level, federal),
         direct: directOf(level),
         perks: [],
       })

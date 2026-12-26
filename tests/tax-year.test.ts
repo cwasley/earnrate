@@ -4,6 +4,10 @@ import { billsAudit } from '../src/engine/bills.ts'
 import { easyMode } from '../src/engine/easy-mode.ts'
 import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
 import { feeCheckBasis, feeCheckView } from '../src/engine/fee-check.ts'
+import {
+  keepOrReplace,
+  keepOrReplaceAssumes,
+} from '../src/engine/keep-or-replace.ts'
 import { cardWorthBasis } from '../src/engine/offer-worth.ts'
 import {
   resolveSpendLines,
@@ -13,6 +17,9 @@ import {
 } from '../src/engine/simulate.ts'
 import { spendingAmounts } from '../src/engine/spending-range.ts'
 import {
+  bestText,
+  flatNote,
+  flatText,
   gapText,
   walletReport,
   type ReportInput,
@@ -21,6 +28,7 @@ import { walletScore } from '../src/engine/wallet-score.ts'
 import type { Card } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
+import { decodeReport, encodeReport } from '../site/rate/link.ts'
 
 const catalog = await loadCatalog()
 const START = '2026-12-26'
@@ -208,7 +216,7 @@ describe('every yearly total agrees', () => {
         dollars: 150,
       }),
     ).toBe(
-      'On taxes, your cards earn 0% after the IRS fee; the Citi Double Cash earns 1.3%, about $150 a year more on $12,000.',
+      'On taxes, your cards earn 0% after the IRS fee; the Citi Double Cash earns 1.25%, about $150 a year more on $12,000.',
     )
   })
 
@@ -272,5 +280,190 @@ describe('the annual-fee section', () => {
     // $325 fee at 829 / 528 = 1.57 cents, up to the next twentieth.
     expect(valueOn({ taxes: 2000, dining: 100 })).toBe(1.6)
     expect(valueOn({ dining: 100 })).toBeNull()
+  })
+})
+
+describe('federal and other taxes in one year', () => {
+  type Spend = [string, number][]
+  const inOrder = (spend: Spend) => ({
+    lines: resolveSpendLines(
+      catalog,
+      spend.map(([what, n]) => spendLineFor(catalog, what, n)),
+    ),
+    typical: false,
+  })
+  const reportOn = (id: string, spend: Spend) =>
+    walletReport(catalog, input(id), START, inOrder(spend), 'test')
+  const other =
+    'On other taxes, your cards earn 1%; the Citi Double Cash earns 2%, about $120 a year more on $12,000.'
+
+  test.each<[string, Spend, string]>([
+    // 0.25% of $12,000 and of $36,000; 1% of $12,000 on the property tax.
+    [
+      'federal first',
+      [
+        ['taxes', 1000],
+        ['property tax', 1000],
+      ],
+      'about $30 a year more on $12,000.',
+    ],
+    [
+      'more federal',
+      [
+        ['taxes', 3000],
+        ['property tax', 1000],
+      ],
+      'about $90 a year more on $36,000.',
+    ],
+    [
+      'property first',
+      [
+        ['property tax', 1000],
+        ['taxes', 3000],
+      ],
+      'about $90 a year more on $36,000.',
+    ],
+    [
+      'two of each',
+      [
+        ['property tax', 400],
+        ['irs', 2000],
+        ['state tax', 600],
+        ['taxes', 1000],
+      ],
+      'about $90 a year more on $36,000.',
+    ],
+  ])('each has its own gap: %s', (_, spend, federal) => {
+    const { gaps } = reportOn('amex-blue-cash-everyday', spend)
+    expect(gaps.map((g) => gapText(catalog, g))).toEqual([
+      other,
+      `On taxes, your cards earn 0% after the IRS fee; the Citi Double Cash earns 0.25%, ${federal}`,
+    ])
+  })
+
+  const venture = (spend: Spend, valuations: Record<string, number>) => {
+    const card = catalog.cards.find((c) => c.id === 'capital-one-venture')
+    if (!card) throw new Error('no card')
+    const basis = feeCheckBasis(catalog, card, START, {
+      spending: inOrder(spend),
+      wallet: { ...walletOf(card.id, 'amex-blue-cash-everyday'), valuations },
+    })
+    const level = basis?.levels.find((l) => l.id === 'typical')
+    return level?.cards?.rows.map((r) => [r.label, r.added, r.detail])
+  }
+
+  test.each<[string, Spend]>([
+    [
+      'federal first',
+      [
+        ['taxes', 3000],
+        ['property tax', 1000],
+      ],
+    ],
+    [
+      'property first',
+      [
+        ['property tax', 1000],
+        ['taxes', 3000],
+      ],
+    ],
+  ])('the annual-fee section counts each apart: %s', (_, spend) => {
+    // 2% less 1% of $12,000, and 2% less the 1.75% fee of $36,000.
+    expect(venture(spend, {})).toEqual([
+      ['Other taxes', 120, '2% vs. 1% on Amex Blue Cash Everyday'],
+      ['Taxes', 90, '0.25% here'],
+    ])
+    // 2 miles at 1.7 cents: 3.4% less 1.75% of $36,000, and less 1%.
+    expect(venture(spend, { C1: 1.7 })).toEqual([
+      ['Taxes', 594, '1.65% here'],
+      ['Other taxes', 288, '3.4% vs. 1% on Amex Blue Cash Everyday'],
+    ])
+  })
+
+  test('the best two cards name them apart', () => {
+    const report = reportOn('amex-blue-cash-everyday', [
+      ['taxes', 1000],
+      ['property tax', 1000],
+      ['groceries', 600],
+    ])
+    expect(bestText(catalog, report, report.best)).toContain(
+      'for taxes and other taxes',
+    )
+  })
+
+  // $1,000 a month at 2%, then $300 a month of groceries at 2%.
+  test.each([
+    'property tax',
+    'state tax',
+    'other taxes',
+    'franchise tax board',
+  ])('a shared link counts %s as the sender does', (what) => {
+    const { lines: sent } = inOrder([
+      [what, 1000],
+      ['groceries', 300],
+    ])
+    const card = input('citi-double-cash')
+    const opened = decodeReport(
+      catalog,
+      encodeReport(catalog, { input: card, lines: sent }),
+    )
+    if (!opened.ok) throw new Error(opened.message)
+    expect(opened.link.lines).toEqual(sent)
+    const net = (l: typeof sent) =>
+      walletReport(catalog, card, START, { lines: l, typical: false }, 'test')
+        .net
+    expect(net(sent)).toBe(312)
+    expect(net(opened.link.lines ?? [])).toBe(312)
+  })
+
+  test.each([
+    ['1000cqjo5', [['Taxes', 1000]], 30],
+    ['1000oqjo5', [['Other taxes', 1000]], 240],
+    ['1000cqjo5,3000cqjo5', [['Taxes', 4000]], 120],
+  ])('a link saved earlier still opens: %s', (saved, shown, rewards) => {
+    const opened = decodeReport(catalog, `w=1/5meq///${saved}`)
+    if (!opened.ok) throw new Error(opened.message)
+    const { lines: read } = opened.link
+    expect(read?.map((l) => [l.label, l.monthly])).toEqual(shown)
+    expect(
+      simulateWallet(catalog, walletOf('citi-double-cash'), read ?? [], START, [
+        'citi-double-cash',
+      ]).rewards,
+    ).toBe(rewards)
+  })
+})
+
+describe('what the words say', () => {
+  test('keep or replace says how taxes are counted, only with taxes', () => {
+    const said = (spend: Record<string, number>) => {
+      const id = 'capital-one-venture'
+      const wallet = walletOf(id, 'amex-blue-cash-everyday')
+      const k = keepOrReplace(catalog, wallet, id, START, spending(spend))
+      if (!k) throw new Error('no answer')
+      return keepOrReplaceAssumes(catalog, k).join(' ')
+    }
+    expect(said({ taxes: 2000, dining: 300 })).toContain(NOTE)
+    expect(said({ 'property tax': 2000 })).toContain(
+      'Tax offices may charge a fee to pay by card',
+    )
+    expect(said({ dining: 300 })).not.toMatch(/tax/i)
+  })
+
+  test('the flat rate is after the fee when all the spending is federal taxes', () => {
+    const report = (s: Record<string, number>) =>
+      walletReport(
+        catalog,
+        input('amex-blue-cash-everyday'),
+        START,
+        spending(s),
+        'test',
+      )
+    const only = report({ taxes: 1000 })
+    expect(flatText(catalog, only)).toContain(
+      'the best no-fee card with one rate for everything (0.25% after the IRS fee; ',
+    )
+    expect(flatNote(only)).toContain('(0.25% after the IRS fee; ')
+    expect(flatNote(report({ taxes: 1000, dining: 100 }))).toContain('(2%; ')
+    expect(flatNote(report({ 'property tax': 1000 }))).toContain('(2%; ')
   })
 })
