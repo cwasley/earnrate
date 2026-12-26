@@ -25,6 +25,7 @@ import { Protections } from '../app/Protections.tsx'
 import { QuickCards } from '../app/QuickCards.tsx'
 import { SearchInput } from '../app/SearchInput.tsx'
 import { loadList, loadWallet, save } from '../app/settings.ts'
+import { useToday } from '../app/today.ts'
 import { pullSynced, storageChanged } from '../rate/own-wallet.ts'
 import { savedBills, type SavedBill } from './saved.ts'
 
@@ -81,6 +82,7 @@ export function Bills() {
     save('bills', picked)
   }, [picked])
 
+  const today = useToday()
   // The answer is worked out after the tap shows, so the page never waits
   // on it.
   useEffect(() => {
@@ -109,7 +111,7 @@ export function Bills() {
             return item ? [{ ...item.bill, monthly: p.monthly }] : []
           }),
           {
-            date: localToday(),
+            date: today,
             memberships: wallet?.memberships ?? [],
             valuations: wallet?.valuations ?? {},
           },
@@ -118,7 +120,7 @@ export function Bills() {
       setBusy(false)
     }, 0)
     return () => clearTimeout(timer)
-  }, [picked, shownScope, cards, wallet])
+  }, [picked, shownScope, cards, wallet, today])
 
   const toggle = (key: string) =>
     setPicked((now) =>

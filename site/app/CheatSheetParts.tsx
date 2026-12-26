@@ -10,12 +10,13 @@ import { passDiffers, PASS_VALUES_NOTE } from './pass-values.ts'
 import { prefersDark, savePicture } from './picture.ts'
 import { cheatSheetImage } from './sheet-image.ts'
 import { sheetPictureFile } from './sheet-picture-text.ts'
+import { useToday } from './today.ts'
 import { track } from './track.ts'
 
 // The one thing earnrate.dev sends anywhere: what the pass needs
 // (pass-request.ts), never amounts or searches.
 export function WalletPass({ wallet }: { wallet: Wallet }) {
-  const today = localToday()
+  const today = useToday()
   const sent = passForm(wallet, today)
   const differs = useMemo(
     () => passDiffers(catalog, wallet, today),

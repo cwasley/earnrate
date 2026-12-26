@@ -11,6 +11,7 @@ import {
   ThisPurchase,
   type Purchase,
 } from './ThisPurchase.tsx'
+import { useToday } from './today.ts'
 import { track } from './track.ts'
 import {
   TABS,
@@ -429,6 +430,8 @@ async function yamlOf(wallet: Wallet): Promise<string> {
 }
 
 export function App() {
+  // Draws every tab's answers again when the day turns.
+  useToday()
   const [{ tab, query, focus, ...asked }, setView] = useState<View>(() =>
     readHash(true),
   )

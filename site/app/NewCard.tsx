@@ -20,7 +20,6 @@ import {
   OFFERS_MAY_DIFFER,
   offerShortTerms,
 } from '../../src/engine/offers.ts'
-import { localToday } from '../../src/engine/periods.ts'
 import {
   spendingLine,
   type SpendingAmounts,
@@ -70,6 +69,7 @@ import {
 } from './format.ts'
 import { costMark } from './return-text.ts'
 import { skippedIssuersOp, type LocalOp } from './sync.ts'
+import { useToday } from './today.ts'
 import { track } from './track.ts'
 
 // Rows shown before "N more", and in each of the two groups.
@@ -330,20 +330,14 @@ function FocusCard({
   spending: SpendingAmounts
   startingOut: boolean
 }) {
+  const today = useToday()
   const view = useMemo(() => {
-    const basis = cardWorthBasis(
-      catalog,
-      wallet,
-      cardId,
-      localToday(),
-      spending,
-      {
-        history: wallet.cards.length > 0 ? null : historyOf(wallet),
-        startingOut,
-      },
-    )
+    const basis = cardWorthBasis(catalog, wallet, cardId, today, spending, {
+      history: wallet.cards.length > 0 ? null : historyOf(wallet),
+      startingOut,
+    })
     return basis === null ? null : cardWorthView(basis)
-  }, [cardId, wallet, spending, startingOut])
+  }, [cardId, wallet, today, spending, startingOut])
   // Null for a card with no fee on file too, whose label says so.
   if (view === null && cards.get(cardId)?.annual_fee !== undefined) return null
   return (

@@ -77,6 +77,7 @@ import type { CardWorthBasis } from '../../src/engine/offer-worth.ts'
 import { howWorthText, WORTH_TITLE } from '../../src/engine/offer-worth-text.ts'
 import { loadRange, RANGE_KEY, rangeRows } from '../app/spending-range.ts'
 import { sameRows } from '../app/spending-rows.ts'
+import { useToday } from '../app/today.ts'
 import { track } from '../app/track.ts'
 import {
   addCard,
@@ -1615,7 +1616,7 @@ function Rated({
   mine: LinkUpdater
   check: string | null
 }) {
-  const today = useMemo(() => localToday(), [])
+  const today = useToday()
   const rowsFrom = (saved: Row[] | null) =>
     saved ??
     (range === null
@@ -1826,7 +1827,7 @@ function Shared({
   lines: ResolvedLine[] | null
   scored?: LinkScore | null
 }) {
-  const today = useMemo(() => localToday(), [])
+  const today = useToday()
   const spending = useMemo(
     (): Spending => (lines === null ? TYPICAL : { lines, typical: false }),
     [lines],
@@ -2108,11 +2109,12 @@ function Mine({
       }
     : null
 
+  const today = useToday()
   const input = useSame(
-    wallet === null ? null : walletReportInput(catalog, wallet),
+    wallet === null ? null : walletReportInput(catalog, wallet, today),
   )
   const scoreBase = useSame(
-    wallet === null ? null : walletScoreInput(catalog, wallet, localToday()),
+    wallet === null ? null : walletScoreInput(catalog, wallet, today),
   )
   const steadyRows = useSame(rows)
   const steadyWallet = useSame(wallet)

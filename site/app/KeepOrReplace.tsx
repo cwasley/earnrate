@@ -16,7 +16,6 @@ import {
   samePointsText,
   transferText,
 } from '../../src/engine/keep-or-replace.ts'
-import { localToday } from '../../src/engine/periods.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
 import { capitalize, costsFigure } from '../../src/engine/text.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
@@ -24,6 +23,7 @@ import { CardArt } from './CardArt.tsx'
 import { CardText, MEMBER_CARDS } from './CardLink.tsx'
 import { feeLabel, shortName, wholeDollars } from './format.ts'
 import { costMark } from './return-text.ts'
+import { useToday } from './today.ts'
 
 // Where the spending amounts are entered, for "add them as their own lines".
 const SPENDING_TAB = ' in Next card'
@@ -39,9 +39,10 @@ export function KeepOrReplace({
   spending: () => Spending
 }) {
   const [open, setOpen] = useState<string | null>(null)
+  const today = useToday()
   const k = useMemo(
-    () => keepOrReplace(catalog, wallet, cardId, localToday(), spending()),
-    [wallet, cardId],
+    () => keepOrReplace(catalog, wallet, cardId, today, spending()),
+    [wallet, cardId, today],
   )
   if (!k) return null
   const unsaid = keepOrReplaceUnsaid(k)

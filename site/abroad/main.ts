@@ -45,5 +45,9 @@ if (box && answer && status && more) {
   addEventListener('pageshow', () => {
     draw()
   })
+  // The day may have turned since, and a quarter's picks with it.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') draw()
+  })
   draw()
 }
