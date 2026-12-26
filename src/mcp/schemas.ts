@@ -39,6 +39,7 @@ export const MerchantResolutionSchema = z.object({
       cached: z.boolean(),
     })
     .nullable(),
+  like: z.object({ merchantId: z.string(), name: z.string() }).optional(),
   place: z.object({ words: z.string(), abroad: z.boolean() }).optional(),
   channelWords: z.string().optional(),
   giftCard: z

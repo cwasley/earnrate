@@ -53,7 +53,10 @@ export function purchaseContext(
   const terms = saidTerms(catalog, { ...merchant, channel })
   return {
     category,
-    merchantIds: merchantFamily(catalog, merchant.merchantId),
+    merchantIds: merchantFamily(
+      catalog,
+      merchant.merchantId ?? merchant.like?.merchantId ?? null,
+    ),
     mcc:
       category === merchant.category && merchant.likelyMcc !== null
         ? merchant.likelyMcc

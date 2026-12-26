@@ -1,7 +1,12 @@
 import type { MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { PurchaseWords } from '../schema/perks.ts'
-import { knownStore, NEARBY, normalizeMerchantName } from './resolve.ts'
+import {
+  knownStore,
+  NEARBY,
+  normalizeMerchantName,
+  withoutLike,
+} from './resolve.ts'
 
 type Resolve = (text: string) => MerchantResolution
 type GiftCard = NonNullable<MerchantResolution['giftCard']>
@@ -184,7 +189,9 @@ function soldGiftCard(
     kindOfStore || (found.source === 'none' && named?.merchant.kind)
       ? undefined
       : named
-  const store = at ? storeWith(resolve, at.key, without(at.rest, said)) : found
+  const store = at
+    ? storeWith(resolve, at.key, without(at.rest, said))
+    : withoutLike(found)
   const how = /app/i.test(found.channelWords ?? '')
     ? 'app'
     : ON_THE_WEB.test(typed) || at?.key.endsWith('.com')

@@ -62,6 +62,7 @@ import {
   categoryUnranked,
   codesAs,
   LIKELY_ANSWER,
+  likeAssumption,
   merchantCodeText,
   creditBack,
   creditThen,
@@ -1152,6 +1153,8 @@ function exploreAssumptions(
   if (likelyName(catalog, merchant)) assumptions.push(LIKELY_ANSWER)
   if (merchant.source === 'category') {
     assumptions.push(categoryScope(catalog, merchant.category))
+    const like = likeAssumption(merchant)
+    if (like !== null) assumptions.push(like)
   } else if (merchant.source !== 'none') {
     assumptions.push(
       codesAs(

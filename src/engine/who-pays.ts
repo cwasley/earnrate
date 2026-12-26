@@ -135,6 +135,7 @@ function validBill(
     normalizeMerchantName(expected.input) ===
       normalizeMerchantName(merchant.input) &&
     expected.merchantId === merchant.merchantId &&
+    expected.like?.merchantId === merchant.like?.merchantId &&
     expected.category === merchant.category &&
     expected.source === merchant.source &&
     expected.channel === merchant.channel &&
