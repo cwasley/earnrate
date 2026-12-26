@@ -26,15 +26,17 @@ test('a typed deal says what is kept, where, and when it goes', () => {
   const typed = paragraph('deals-typed')
   for (const claim of [
     'From version 1.10, you can also type in a deal yourself',
-    "(card, store, amount, any minimum or limit, end date, where it works and whether you've added it), and it's never sent anywhere",
+    "(card, store, amount, any minimum or limit, end date, where it works, whether you've added it and the day you saved it), and it's never sent anywhere",
     'It stops showing once it ends, or 60 days after you last saved it if it has no end date',
+    "is deleted when you next save a deal or a page, unless your bank's page still has the same deal",
+    "If your bank's page has the same deal, both are kept but hidden",
   ])
     expect(typed).toContain(claim)
   expect(paragraph('deals-files')).toContain(
     'turning one bank off leaves the deals you typed as they are',
   )
   expect(read('terms.html')).toContain(
-    'earnrate reads nothing from your bank for it, and counts the deal as you typed it',
+    'earnrate reads nothing from your bank for it, and counts the deal as you typed it, unless a page you shared says otherwise',
   )
 })
 
