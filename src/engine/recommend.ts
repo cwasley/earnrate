@@ -2539,6 +2539,10 @@ export function recommend(
             card: displayName(backup),
             returnPct: backup.effectiveReturnPct,
             brandOnly: backup.valuation.onlyAt !== null,
+            feeUnsure:
+              backup.fee > 0 &&
+              (isUsTerritory(purchase.country) ||
+                backup.card.foreign_transaction_fee === null),
           },
         ),
       )
