@@ -331,14 +331,14 @@
     },
     "bank-of-america-customized-cash-rewards": {
       "offers": {
-        "passed": "2026-12-21",
+        "passed": "2026-12-26",
         "hash": "e24ba692da64a737",
-        "by": "browser"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
-        "hash": "1a285c094313babf",
-        "by": "browser"
+        "passed": "2026-12-26",
+        "hash": "a2f80b9d31a9e430",
+        "by": "hand"
       }
     },
     "bank-of-america-norwegian-cruise-line": {
@@ -562,13 +562,20 @@
     },
     "capital-one-savor": {
       "offers": {
-        "passed": "2026-12-24",
+        "passed": "2026-12-26",
         "hash": "3f558d93977df84e",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-23",
-        "hash": "0ce5d8e07d73b225",
+        "passed": "2026-12-26",
+        "hash": "3d594fc52f0d8729",
+        "by": "hand"
+      }
+    },
+    "capital-one-savorone": {
+      "full": {
+        "passed": "2026-12-26",
+        "hash": "6a225c17dca583a1",
         "by": "hand"
       }
     },
@@ -1289,14 +1296,14 @@
     },
     "discover-it-cash-back": {
       "offers": {
-        "passed": "2026-12-24",
+        "passed": "2026-12-26",
         "hash": "e36a9be42d1c96bd",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
-        "hash": "1b517a6c427299bf",
-        "by": "automatic"
+        "passed": "2026-12-26",
+        "hash": "7c28287c0597d631",
+        "by": "hand"
       }
     },
     "discover-it-chrome": {

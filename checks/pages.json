@@ -46,10 +46,25 @@
       "way": "chrome",
       "hash": "d06e55d8e34195ce"
     },
+    "https://disclosures.capitalone.com/disclosure.42300.en-US.html": {
+      "passed": "2026-12-26",
+      "way": "chrome",
+      "hash": "108e3ad857d57167"
+    },
+    "https://disclosures.capitalone.com/disclosure.43007.en-US.html": {
+      "passed": "2026-12-26",
+      "way": "chrome",
+      "hash": "675e9eac6e074f05"
+    },
     "https://disclosures.capitalone.com/disclosure.43203.en-US.html": {
       "passed": "2026-12-25",
       "way": "chrome",
       "hash": "700b977f8f740310"
+    },
+    "https://disclosures.capitalone.com/disclosure.43595.en-US.html": {
+      "passed": "2026-12-26",
+      "way": "chrome",
+      "hash": "6c439721a6c73dfc"
     },
     "https://global.americanexpress.com/card-benefits/view-all/amex-green": {
       "passed": "2026-12-24",
@@ -136,6 +151,36 @@
       "way": "chrome",
       "hash": "deb53810bdda22c9"
     },
+    "https://www.bankofamerica.com/bofa-rewards/increasing-bofa-rewards-with-credit-cards/": {
+      "passed": "2026-12-26",
+      "way": "chrome",
+      "hash": "8b2d7d3d44b9a399"
+    },
+    "https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/": {
+      "passed": "2026-12-26",
+      "way": "chrome",
+      "hash": "788e399ce5414dbc"
+    },
+    "https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/cash-back-category-choices/": {
+      "passed": "2026-12-26",
+      "way": "chrome",
+      "hash": "a7f5bff3ba2ca8bb"
+    },
+    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079537&productoffercode=8H&locale=en_US": {
+      "passed": "2026-12-26",
+      "way": "chrome",
+      "hash": "727851e590bbb81a"
+    },
+    "https://www.capitalone.com/credit-cards/savor/": {
+      "passed": "2026-12-26",
+      "way": "chrome",
+      "hash": "445cf6219ad9e1ba"
+    },
+    "https://www.capitalone.com/credit-cards/savorone/": {
+      "passed": "2026-12-26",
+      "way": "chrome",
+      "hash": "7c425b01c7cdc18b"
+    },
     "https://www.capitalone.com/credit-cards/venture-x/": {
       "passed": "2026-12-25",
       "way": "chrome",
@@ -195,6 +240,31 @@
       "passed": "2026-12-24",
       "way": "chrome",
       "hash": "cfb93e2763241497"
+    },
+    "https://www.discover.com/credit-cards/card-smarts/best-international-travel-credit-card/": {
+      "passed": "2026-12-26",
+      "way": "chrome",
+      "hash": "e4ff89875f848882"
+    },
+    "https://www.discover.com/credit-cards/card-smarts/using-cashback-bonus/": {
+      "passed": "2026-12-26",
+      "way": "chrome",
+      "hash": "2696ccf09c086ae3"
+    },
+    "https://www.discover.com/credit-cards/cash-back/cashback-bonus.html": {
+      "passed": "2026-12-26",
+      "way": "chrome",
+      "hash": "2e1cc1e2472860b1"
+    },
+    "https://www.discover.com/credit-cards/cash-back/cashback-calendar.html": {
+      "passed": "2026-12-26",
+      "way": "chrome",
+      "hash": "574af3d593ab3a06"
+    },
+    "https://www.discover.com/credit-cards/cash-back/it-card/": {
+      "passed": "2026-12-26",
+      "way": "chrome",
+      "hash": "85c78ac3faec2a7f"
     },
     "https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html": {
       "passed": "2026-12-24",
@@ -382,14 +452,11 @@
     "https://disclosures.capitalone.com/disclosure.41743.en-US.html": "2026-12-24",
     "https://disclosures.capitalone.com/disclosure.41856.en-US.html": "2026-12-24",
     "https://disclosures.capitalone.com/disclosure.42136.en-US.html": "2026-12-24",
-    "https://disclosures.capitalone.com/disclosure.42300.en-US.html": "2026-12-24",
     "https://disclosures.capitalone.com/disclosure.42603.en-US.html": "2026-12-24",
     "https://disclosures.capitalone.com/disclosure.42614.en-US.html": "2026-12-24",
     "https://disclosures.capitalone.com/disclosure.42723.en-US.html": "2026-12-24",
     "https://disclosures.capitalone.com/disclosure.42998.en-US.html": "2026-12-24",
-    "https://disclosures.capitalone.com/disclosure.43007.en-US.html": "2026-12-24",
     "https://disclosures.capitalone.com/disclosure.43015.en-US.html": "2026-12-24",
-    "https://disclosures.capitalone.com/disclosure.43595.en-US.html": "2026-12-25",
     "https://disneycruise.disney.go.com/faq/preparing-for-cruise/currency-credit-cards/": "2026-12-24",
     "https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/": "2026-12-24",
     "https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/disney-cruise-line/": "2026-12-24",
@@ -527,11 +594,8 @@
     "https://www.apple.com/apple-card/": "2026-12-24",
     "https://www.att.com/legal/modal/idpassets/fragment/legal/prod/legalmodal/support/km-solution-ids/000/000102486.html": "2026-12-24",
     "https://www.australia.com/en-gb/facts-and-planning/about-australia/useful-tips.html": "2026-12-24",
-    "https://www.bankofamerica.com/bofa-rewards/increasing-bofa-rewards-with-credit-cards/": "2026-12-24",
     "https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/": "2026-12-24",
     "https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/cash-back-category-choices/": "2026-12-24",
     "https://www.bankofamerica.com/credit-cards/products/norwegian-cruise-lines-credit-card/": "2026-12-24",
     "https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/": "2026-12-24",
     "https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/": "2026-12-24",
@@ -540,7 +604,6 @@
     "https://www.bankofamerica.com/credit-cards/products/unlimited-cash-back-credit-card/": "2026-12-24",
     "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079333&productoffercode=75&locale=en_US": "2026-12-24",
     "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079537&productoffercode=8H&locale=en_US": "2026-12-24",
     "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081060&productoffercode=RS&locale=en_US": "2026-12-24",
     "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081112&productoffercode=S2&locale=en_US": "2026-12-24",
     "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US": "2026-12-24",
@@ -578,8 +641,6 @@
     "https://www.capitalone.com/credit-cards/quicksilver/": "2026-12-24",
     "https://www.capitalone.com/credit-cards/quicksilverone/": "2026-12-24",
     "https://www.capitalone.com/credit-cards/rei/": "2026-12-24",
-    "https://www.capitalone.com/credit-cards/savor/": "2026-12-24",
-    "https://www.capitalone.com/credit-cards/savorone/": "2026-12-25",
     "https://www.capitalone.com/credit-cards/venture/": "2026-12-24",
     "https://www.capitalone.com/credit-cards/ventureone/": "2026-12-24",
     "https://www.capitalone.com/learn-grow/money-management/foreign-transaction-fees/": "2026-12-24",
@@ -646,12 +707,7 @@
     "https://www.creditonebank.com/terms/9al?pc=WXM3": "2026-12-24",
     "https://www.delta.com/paywithmiles": "2026-12-24",
     "https://www.delta.com/us/en/baggage/overview": "2026-12-24",
-    "https://www.discover.com/credit-cards/card-smarts/best-international-travel-credit-card/": "2026-12-24",
-    "https://www.discover.com/credit-cards/card-smarts/using-cashback-bonus/": "2026-12-24",
-    "https://www.discover.com/credit-cards/cash-back/cashback-bonus.html": "2026-12-24",
-    "https://www.discover.com/credit-cards/cash-back/cashback-calendar.html": "2026-12-24",
     "https://www.discover.com/credit-cards/cash-back/chrome/": "2026-12-24",
-    "https://www.discover.com/credit-cards/cash-back/it-card/": "2026-12-24",
     "https://www.discover.com/credit-cards/travel/": "2026-12-24",
     "https://www.fidelity.com/spend-save/faqs-rewards-credit-cards": "2026-12-24",
     "https://www.fidelity.com/spend-save/visa-signature-card": "2026-12-24",
