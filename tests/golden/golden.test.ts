@@ -6447,7 +6447,7 @@ describe('#52 a tax payment says what it nets after the processor fee', () => {
         catalog,
       )
       expect(text).toMatch(
-        /^Taxes · \$5,000\n\nUse Citi Double Cash Card: nets about \$12\.50 after the IRS fee\. This is a sure answer\.\nAfter the lowest IRS card fee, 1\.75% \(\$87\.50\), Citi Double Cash comes out ahead\.\n\n {2}1\. /,
+        /^Taxes · \$5,000\nRanks purchases on taxes\.\n\nUse Citi Double Cash Card: nets about \$12\.50 after the IRS fee\. This is a sure answer\.\nAfter the lowest IRS card fee, 1\.75% \(\$87\.50\), Citi Double Cash comes out ahead\.\n\n {2}1\. /,
       )
       expect(text).not.toContain('Check the fee first')
     },

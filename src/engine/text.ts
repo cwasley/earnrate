@@ -629,8 +629,8 @@ export const categoryTitleMid = (
     : midSentence(askedTitle(asked))
 }
 
-// The line under an answer titled by asked words, which its list of
-// assumptions then leaves out. Null for any other answer.
+// On the site, the line under an answer titled by asked words, which its list
+// of assumptions then leaves out. Null for any other answer.
 export const askedScope = (catalog: Catalog, merchant: MerchantResolution) =>
   askedWords(catalog, merchant) === null
     ? null
