@@ -254,6 +254,11 @@ export function countedLines(
   return lines.filter((l) => !categoryUnranked(catalog, l.merchant.category))
 }
 
+// Said once for spending counted as at one store of its kind (streaming).
+export const likeNotes = (lines: ResolvedLine[]): string[] => [
+  ...new Set(lines.flatMap((l) => likeAssumption(l.merchant) ?? [])),
+]
+
 // With only such spending there's no year to simulate: why, or null.
 export function nothingCounted(
   catalog: Catalog,
@@ -740,7 +745,7 @@ export function simulateWallet(
         return lines.includes(l) ? [note] : [leftOutText(l.label), note]
       }),
     ),
-    ...new Set(lines.flatMap((l) => likeAssumption(l.merchant) ?? [])),
+    ...likeNotes(lines),
     ...milestoneNotes,
     ...lineResults.flatMap((l) =>
       (l.through ?? []).map((t) => {

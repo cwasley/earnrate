@@ -11,6 +11,7 @@ import {
   countedLines,
   countsTravelSites,
   directBookingListText,
+  likeNotes,
   simulateAdditions,
   typicalSpendLines,
   type Addition,
@@ -534,6 +535,7 @@ export function compareOffers(
         .filter((l) => countsTravelSites(catalog, l))
         .map((l) => l.label),
     ),
+    ...likeNotes(spending.lines),
     ...(direct === null ? [] : [direct]),
     CREDITS_APART,
     ...(skipped.size > 0 && only === null

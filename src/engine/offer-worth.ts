@@ -63,6 +63,7 @@ import { inEffect } from './periods.ts'
 import {
   additionsRun,
   directBookingText,
+  likeNotes,
   type AdditionsRun,
   type MembersOnly,
 } from './simulate.ts'
@@ -686,6 +687,7 @@ export function cardWorthBasis(
     refused: cardRefusal(catalog, history ?? wallet, cardId, today),
     notes: [
       ...howWorthText(spending, against),
+      ...likeNotes(spending.middle.lines),
       ...(direct === null ? [] : [directBookingText(direct)]),
     ],
   }

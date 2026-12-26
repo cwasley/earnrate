@@ -1,6 +1,12 @@
 import { expect, test } from 'vitest'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
 import { billsAudit } from '../../src/engine/bills.ts'
+import {
+  cardWorthBasis,
+  cardWorthView,
+  worthOffers,
+} from '../../src/engine/offer-worth.ts'
+import { compareOffers } from '../../src/engine/offers.ts'
 import { recommend } from '../../src/engine/recommend.ts'
 import {
   resolveSpendLines,
@@ -13,6 +19,8 @@ import {
   resolvePlace,
   withCallerCategory,
 } from '../../src/merchants/resolve.ts'
+import { spendingAmounts } from '../../src/engine/spending-range.ts'
+import { reportNotes, reportStart } from '../../src/engine/wallet-report.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
 import { formatRecommendation } from '../../src/format/recommendation.ts'
 import { loadCatalog } from '../../src/data/load.ts'
@@ -208,6 +216,61 @@ goldenTest(
       expect(year('Other streaming').notes).not.toContain(LIKE)
       expect(year('Streaming').rewards).toBe(28.8)
       expect(year('Streaming').notes).toContain(LIKE)
+    }
+  },
+)
+
+const month = (...rows: string[]) =>
+  spendingAmounts(catalog, {
+    lines: resolveSpendLines(
+      catalog,
+      rows.map((what) => spendLineFor(catalog, what, 100)),
+    ),
+  })
+const FILTERS = {
+  kind: 'any',
+  business: false,
+  noAnnualFee: false,
+  includeHeld: false,
+} as const
+
+goldenTest.each([
+  ['a plain streaming amount', month('Dining', 'Streaming'), 1],
+  ['a named service', month('Dining', 'Streaming (Netflix)'), 0],
+  ['"Other streaming"', month('Dining', 'Other streaming'), 0],
+  ['other spending', month('Dining'), 0],
+  ['the typical month', spendingAmounts(catalog), 0],
+  ['a range', spendingAmounts(catalog, { range: '1000-to-2000' }), 0],
+])(
+  '#70j with %s, card worth, Next card and the rate page say so only for plain streaming',
+  (_, spending, times) => {
+    const held = wallet(SAVOR)
+    const { lines } = spending.middle
+    const typical = spending.kind !== 'yours'
+    const said = (notes: string[]) => notes.filter((n) => n === LIKE).length
+    for (const w of [held, wallet()]) {
+      const basis = cardWorthBasis(catalog, w, BCP, DATE, spending)
+      if (basis === null) throw new Error('no answer')
+      expect(said(cardWorthView(basis).notes)).toBe(times)
+      expect(said(worthOffers(catalog, w, FILTERS, DATE, spending).notes)).toBe(
+        times,
+      )
+    }
+    expect(
+      said(
+        compareOffers(catalog, held, FILTERS, DATE, { lines, typical }).notes,
+      ),
+    ).toBe(times)
+    const input = {
+      cards: [{ id: BCP, picks: {} }],
+      memberships: [],
+      valuations: {},
+    }
+    const back = decodeReport(catalog, encodeReport(catalog, { input, lines }))
+    if (!back.ok) throw new Error(back.message)
+    for (const read of [lines, back.link.lines ?? []]) {
+      const start = reportStart(catalog, input, DATE, { lines: read, typical })
+      expect(said(reportNotes(catalog, start, DATE))).toBe(times)
     }
   },
 )
