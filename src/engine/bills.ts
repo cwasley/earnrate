@@ -1,5 +1,6 @@
 import {
   categoryResolution,
+  otherInCategory,
   resolveMerchantById,
 } from '../merchants/resolve.ts'
 import type { Card } from '../schema/card.ts'
@@ -223,7 +224,7 @@ function resolveBill(catalog: Catalog, bill: Bill): MerchantResolution {
     if (!found) throw new Error(`unknown merchant '${bill.merchant}'`)
     return found
   }
-  return categoryResolution(catalog, bill.category ?? 'other', null)
+  return otherInCategory(catalog, bill.category ?? 'other', null)
 }
 
 const isBillCategory = (category: string) =>

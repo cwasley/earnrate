@@ -205,7 +205,7 @@ describe('port by port', () => {
     expect(unknown.allCharge[0]?.text).toBe(
       'Every card here may charge a foreign transaction fee. Counting a 3% fee, this one costs the least: 3% of what you spend.',
     )
-    const territory = run(wallet(['amex-blue-cash-preferred']), ['san-juan'])
+    const territory = run(wallet(['citi-double-cash']), ['san-juan'])
     expect(territory.allCharge[0]?.text).toMatch(/^Every card here may charge/)
     const known = run(wallet(['amex-blue-cash-preferred']), ['cozumel'])
     expect(known.allCharge[0]?.text).toMatch(
@@ -214,10 +214,10 @@ describe('port by port', () => {
   })
 
   test('each fee summary names its own stops, whatever the order', () => {
-    const blue = wallet(['amex-blue-cash-preferred'])
+    const citi = wallet(['citi-double-cash'])
     const ports = ['san-juan', 'cozumel', 'roatan']
     const summaries = (stops: string[]) =>
-      run(blue, stops).allCharge.map((a) => [a.text.slice(0, 25), a.stops])
+      run(citi, stops).allCharge.map((a) => [a.text.slice(0, 25), a.stops])
     const may = ['Every card here may charg', ['san-juan']]
     expect(summaries(ports)).toEqual([
       may,

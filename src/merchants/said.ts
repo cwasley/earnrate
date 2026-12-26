@@ -1,7 +1,12 @@
 import type { MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { PurchaseWords } from '../schema/perks.ts'
-import { knownStore, NEARBY, normalizeMerchantName } from './resolve.ts'
+import {
+  knownStore,
+  NEARBY,
+  normalizeMerchantName,
+  withoutLike,
+} from './resolve.ts'
 
 type Resolve = (text: string) => MerchantResolution
 type GiftCard = NonNullable<MerchantResolution['giftCard']>
@@ -26,6 +31,26 @@ const giftWords = (
         !/\b(?:with|using|use)\b/.test(` ${text} `.split(` ${w} `)[0] ?? ''),
     )
     .sort((a, b) => b.length - a.length)[0]
+
+type PaymentKind = NonNullable<
+  Catalog['purchaseTerms']
+>['cash_like']['kinds'][number]
+const paymentKeys = new WeakMap<
+  PaymentKind,
+  { name: string; key: string; sold: boolean }[]
+>()
+
+function keysOf(kind: PaymentKind) {
+  const kept = paymentKeys.get(kind)
+  if (kept) return kept
+  const keys = kind.names.map((name) => ({
+    name,
+    key: normalizeMerchantName(name),
+    sold: kind.at_stores.includes(name),
+  }))
+  paymentKeys.set(kind, keys)
+  return keys
+}
 
 // A statement line that says it's a gift card. Whose it is isn't read.
 export function giftCardLine(
@@ -184,7 +209,9 @@ function soldGiftCard(
     kindOfStore || (found.source === 'none' && named?.merchant.kind)
       ? undefined
       : named
-  const store = at ? storeWith(resolve, at.key, without(at.rest, said)) : found
+  const store = at
+    ? storeWith(resolve, at.key, without(at.rest, said))
+    : withoutLike(found)
   const how = /app/i.test(found.channelWords ?? '')
     ? 'app'
     : ON_THE_WEB.test(typed) || at?.key.endsWith('.com')
@@ -349,9 +376,7 @@ function cashLike(
     if (found.merchantId !== null && kind.stores.includes(found.merchantId))
       return { ...found, ...said }
     if (isStore || (kind.id === 'betting' && stayOrMeal)) continue
-    const name = kind.names.find((n) => {
-      const key = normalizeMerchantName(n)
-      const sold = kind.at_stores.includes(n)
+    const name = keysOf(kind).find(({ key, sold }) => {
       if (` ${text} `.startsWith(` ${key} `))
         return follows(
           text.slice(key.length).trim(),
@@ -363,7 +388,7 @@ function cashLike(
         follows(whole.slice(at + key.length).trim(), false) &&
         storeFirst(catalog, whole.slice(0, at).trim())?.rest === ''
       )
-    })
+    })?.name
     if (name !== undefined)
       return {
         ...found,

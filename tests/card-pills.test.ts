@@ -38,12 +38,12 @@ describe('every card', () => {
       counts[kind] = (counts[kind] ?? 0) + 1
     }
     expect(counts).toEqual({
-      cash: 56,
+      cash: 57,
       travel: 21,
       brand: 53,
       store: 16,
       points: 9,
-      none: 1,
+      none: 3,
     })
   })
 
@@ -157,9 +157,13 @@ test('a card whose data has nothing it earns says so in gray', () => {
   const none = pills.filter(({ pills: p }) => p[0]?.kind === 'none')
   expect(none.map(({ c }) => c.id)).toEqual([
     'caltech-efcu-platinum-mastercard',
+    'capital-one-platinum-secured',
+    'capital-one-platinum',
   ])
   expect(none.map(({ pills: p }) => said(p))).toEqual([
     ['No rewards', 'No annual fee', 'Caltech EFCU members'],
+    ['No rewards', 'No annual fee'],
+    ['No rewards', 'No annual fee'],
   ])
   const paid = { ...card('caltech-efcu-platinum-mastercard'), base_rate: 1 }
   expect(said(cardPills(catalog, paid))[0]).toBe('Cash back')

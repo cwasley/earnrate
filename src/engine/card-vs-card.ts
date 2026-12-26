@@ -174,6 +174,8 @@ export type CompareRow = {
   // 2 for the everyday rows every comparison has, 1 for another category,
   // 0 for a single store: what "who each card suits" leads with.
   weight: number
+  // The service or store a kind of purchase is counted at (streaming).
+  like?: string
 }
 
 export type CardComparison = {
@@ -477,6 +479,7 @@ export function comparisonKit(
       const cb = rowCell(row, b)
       const ra = ca.entry?.effectiveReturnPct ?? -1
       const rb = cb.entry?.effectiveReturnPct ?? -1
+      const like = resolved.get(row.key)?.like
       return {
         label: row.label,
         where: row.where,
@@ -484,6 +487,7 @@ export function comparisonKit(
         b: cb,
         winner: ra > rb + EPSILON ? 'a' : rb > ra + EPSILON ? 'b' : null,
         weight: fixed.includes(row) ? 2 : row.key.startsWith('c:') ? 1 : 0,
+        ...(like && { like: like.name }),
       }
     })
     const worth = (card: Card) =>

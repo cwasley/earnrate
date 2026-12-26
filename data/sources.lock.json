@@ -790,7 +790,7 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/savor/": {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "lines": [
         "02ec1ed2620f44d7",
         "0a53af1deb629045",
@@ -2254,7 +2254,7 @@
       "lines": []
     },
     "https://api.robinhood.com/creditcard/legal/interest-fees": {
-      "checked": "2026-12-24",
+      "checked": "2026-12-26",
       "lines": [
         "95365c0337d5cac5"
       ]
@@ -2453,7 +2453,7 @@
       ]
     },
     "https://disclosures.capitalone.com/disclosure.43007.en-US.html": {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "lines": [
         "486ed9f7ec8d05e7",
         "5197cc77ba31965b",
@@ -2768,7 +2768,7 @@
       ]
     },
     "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-26",
       "lines": [
         "4a558449009841af",
         "af0a2bc72d72ce9c",
@@ -2793,7 +2793,7 @@
       ]
     },
     "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf": {
-      "checked": "2026-12-14",
+      "checked": "2026-12-26",
       "lines": [
         "b27ffa20d784279b",
         "b48b1a4be94f0a56"
@@ -3753,7 +3753,7 @@
       ]
     },
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-everyday-09-30-2026.pdf": {
-      "checked": "2026-12-24",
+      "checked": "2026-12-26",
       "lines": [
         "1b92406e8fae7db5",
         "51c4b287c9c1acfd",
@@ -3769,7 +3769,7 @@
       ]
     },
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-preferred-09-30-2026.pdf": {
-      "checked": "2026-12-24",
+      "checked": "2026-12-26",
       "lines": [
         "1b92406e8fae7db5",
         "51c4b287c9c1acfd",
@@ -4423,7 +4423,7 @@
       ]
     },
     "https://www.capitalone.com/credit-cards/savorone/": {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "lines": [
         "13e4c83307584a50",
         "349d18f685d06eb2",
@@ -4439,7 +4439,7 @@
       ]
     },
     "https://disclosures.capitalone.com/disclosure.43595.en-US.html": {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "lines": [
         "5197cc77ba31965b",
         "5e1ec99b127fa5d0",
@@ -4447,6 +4447,112 @@
         "9951cd72ee7a6e28",
         "bbb8843385441b33",
         "ec5cef266191938b"
+      ]
+    },
+    "https://www.americanexpress.com/en-us/benefits/rewards/rewards-information/": {
+      "checked": "2026-12-26",
+      "lines": []
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-cash-09-30-2026.pdf": {
+      "checked": "2026-12-26",
+      "lines": [
+        "1864d488b0fa1dd6",
+        "1bf31049c6b52d1a",
+        "546f38a053fd653c",
+        "54989524a727d3de",
+        "67bd87e2b41f7a14",
+        "a0cffb8bc6700191",
+        "a2819298f8dfccd7",
+        "bb45b7a6671323df",
+        "c13d0685629d555b",
+        "d950ec70a1a00a5f",
+        "f2752f58d615356d"
+      ]
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-plus-cc-09-30-2026.pdf": {
+      "checked": "2026-12-26",
+      "lines": [
+        "1864d488b0fa1dd6",
+        "1bf31049c6b52d1a",
+        "546f38a053fd653c",
+        "54989524a727d3de",
+        "67bd87e2b41f7a14",
+        "a0cffb8bc6700191",
+        "a2819298f8dfccd7",
+        "bb45b7a6671323df",
+        "c13d0685629d555b",
+        "d950ec70a1a00a5f",
+        "f2752f58d615356d"
+      ]
+    },
+    "https://www.capitalone.com/credit-cards/platinum-secured/": {
+      "checked": "2026-12-26",
+      "lines": [
+        "8c5e01dbaaa354b4"
+      ]
+    },
+    "https://disclosures.capitalone.com/disclosure.43609.en-US.html": {
+      "checked": "2026-12-26",
+      "lines": [
+        "ef734273944f45f8"
+      ]
+    },
+    "https://www.capitalone.com/learn-grow/money-management/capital-one-credit-cards/": {
+      "checked": "2026-12-26",
+      "lines": [
+        "0ee0dda2fd709642",
+        "18a88b5dfdda092d",
+        "191d769cf78ab01c",
+        "1bf483ab2bba9c53",
+        "1e897166ab8c11a7",
+        "275e813bd1b3c732",
+        "32db8947c16f4309",
+        "51a03da7a89918e3",
+        "558ab5cb48bc423b",
+        "5ea8b694c23d0ad1",
+        "6e8f1f9492a41fd4",
+        "736d840059ee0b09",
+        "79b9820bf49cfb7f",
+        "8aba98b32aa1e939",
+        "a09f778f49b4b22f",
+        "d01265c17e9a93d8",
+        "f8d2f2a8614159f4",
+        "fb04eb9c1bc24a5c"
+      ]
+    },
+    "https://www.capitalone.com/credit-cards/platinum/": {
+      "checked": "2026-12-26",
+      "lines": [
+        "8c5e01dbaaa354b4"
+      ]
+    },
+    "https://disclosures.capitalone.com/disclosure.43579.en-US.html": {
+      "checked": "2026-12-26",
+      "lines": [
+        "ef734273944f45f8"
+      ]
+    },
+    "https://www.capitalone.com/learn-grow/money-management/all-about-platinum-card/": {
+      "checked": "2026-12-26",
+      "lines": []
+    },
+    "https://www.capitalone.com/credit-cards/quicksilver-secured/": {
+      "checked": "2026-12-26",
+      "lines": [
+        "0b6e4b03eb961a5d",
+        "8ad45b99c238d5d8",
+        "8c5e01dbaaa354b4",
+        "bf972c059d3be5c5"
+      ]
+    },
+    "https://disclosures.capitalone.com/disclosure.43602.en-US.html": {
+      "checked": "2026-12-26",
+      "lines": [
+        "4ff7a5bc6c6e66f6",
+        "bdc2f6993900453a",
+        "e8c3dc35c67222d9",
+        "ef734273944f45f8",
+        "f84a4f0dffadfcae"
       ]
     }
   }

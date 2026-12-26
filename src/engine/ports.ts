@@ -7,6 +7,7 @@ import type { Port } from '../schema/ports.ts'
 import type { Wallet } from '../schema/wallet.ts'
 import { countryOf, flagOf, placeWords, US_TERRITORIES } from './countries.ts'
 import { capitalize, shortCardName, TERRITORY_FEES } from './text.ts'
+import { foreignFeeIn } from './territories.ts'
 import { placeCard, type TripCard, type TripRequest } from './trip.ts'
 
 export const PORT_TEXT = {
@@ -209,7 +210,15 @@ export function portByPort(
       ? []
       : wallet.cards.flatMap((held) => {
           const card = catalog.cards.find((c) => c.id === held.id)
-          if (!card || card.foreign_transaction_fee === 0) return []
+          if (
+            !card ||
+            carded.every(
+              (s) =>
+                s.country === 'US' ||
+                foreignFeeIn(catalog, card, s.country) === 0,
+            )
+          )
+            return []
           if (stops.some((s) => s.card?.cardId === card.id)) return []
           const name =
             request.nameOf?.(card.id) ??

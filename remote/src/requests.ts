@@ -29,6 +29,14 @@ export async function readBody(
   return new TextDecoder().decode(bytes)
 }
 
+export function readCookie(request: Request, name: string): string | null {
+  for (const part of (request.headers.get('cookie') ?? '').split(';')) {
+    const [key, ...rest] = part.trim().split('=')
+    if (key === name) return rest.join('=')
+  }
+  return null
+}
+
 function ipv4(ip: string): number | null {
   const parts = ip.split('.').map(Number)
   if (parts.length !== 4 || parts.some((p) => !(p >= 0 && p <= 255)))

@@ -474,12 +474,17 @@ input::-webkit-list-button {
   font-size: 13.5px;
 }
 
-.install-hint {
+.install-hint,
+.code-changed {
   display: flex;
   gap: 12px;
   align-items: flex-start;
   justify-content: space-between;
   margin-top: 14px;
+}
+
+.code-changed {
+  margin: 0;
 }
 
 html[data-android='added'] .install-hint {
@@ -569,7 +574,8 @@ html[data-android='added'] .install-hint {
   text-decoration: none;
 }
 
-.install-hint .link {
+.install-hint .link,
+.code-changed .link {
   flex: none;
   background: none;
   border: 0;
@@ -2403,7 +2409,7 @@ p.callout .link,
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
-  padding: 10px 14px;
+  padding: 14px 16px;
 }
 
 .sync-bar p {
@@ -2411,7 +2417,43 @@ p.callout .link,
 }
 
 .sync-bar p + p {
-  margin-top: 4px;
+  margin-top: 6px;
+}
+
+.sync-bar .row-buttons {
+  margin: 10px 0 4px;
+}
+
+.sync-top .row-buttons {
+  margin: 14px 0;
+}
+
+.sync-bar .row-buttons button,
+.sync-top .row-buttons button {
+  min-height: 46px;
+  padding: 10px 18px;
+}
+
+.sync-changed {
+  font-size: 15px;
+}
+
+.sync-changed .link {
+  text-decoration: underline;
+}
+
+.sync-links {
+  display: flex;
+  gap: 22px;
+}
+
+/* A 44px target without 44px of space under it. */
+.sync-bar .sync-links {
+  margin: 0 0 -10px;
+}
+
+.sync-links .link {
+  min-height: 44px;
 }
 
 .sync-status {
@@ -2456,7 +2498,7 @@ p.callout .link,
   }
 }
 
-.sync-status .link,
+.sync-bar .link,
 .sync-choice .link {
   background: none;
   border: 0;

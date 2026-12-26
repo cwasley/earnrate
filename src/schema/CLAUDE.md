@@ -7,4 +7,5 @@
 - `data/protections.yaml` (`src/schema/protections.ts`: cell phone protection and rental car coverage) and `data/travel-sites.yaml` (`src/schema/travel-sites.ts`: what each card's travel site books) are kept out of the app's catalog file the same way.
 - So is `data/purchase-terms.yaml` (`src/schema/purchase-terms.ts`: payments many banks don't count as a purchase, kinds a welcome offer leaves out, and credits and spend milestones gift cards don't reach).
 - So is `data/cruise-lines.yaml` (`src/schema/cruise-lines.ts`: each cruise line's onboard account).
+- So is `data/territories.yaml` (`src/schema/territories.ts`: how banks treat U.S. territories).
 - Details in `data/CLAUDE.md` and `site/CLAUDE.md` (What the iPhone app reads).

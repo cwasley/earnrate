@@ -236,7 +236,7 @@ On earnrate.dev, the [statement check](https://earnrate.dev/statement) runs the 
 - **Chase:** Sapphire Preferred, Sapphire Reserve, Freedom Unlimited, Freedom Flex, Freedom Rise, Ink Business Cash, Ink Business Unlimited, Ink Business Preferred, Ink Business Premier, Prime Visa, Disney Visa, Disney Premier Visa, Disney Inspire Visa
 - **Chase airline and hotel:** United Gateway, Explorer, Quest, Club, Business, Club Business; Southwest Plus, Premier, Priority, Premier Business, Performance Business; Aeroplan; British Airways, Aer Lingus, Iberia; IHG One Rewards, Premier, Premier Select, Business; World of Hyatt, World of Hyatt Business; Marriott Bonvoy Boundless, Bold, Bountiful
 - **Citi:** Strata Elite, Strata Premier, Strata, Double Cash, Custom Cash, My Best Buy Visa, Costco Anywhere Visa (personal and business); AAdvantage MileUp, Platinum Select, Globe, Executive, Business
-- **Capital One:** Venture X, Venture, VentureOne, Savor, SavorOne, Quicksilver, QuicksilverOne, Venture X Business, Spark Cash Plus, Spark Cash, Kohl's Card, Kohl's Rewards Visa, REI Co-op Mastercard
+- **Capital One:** Venture X, Venture, VentureOne, Savor, SavorOne, Quicksilver, QuicksilverOne, Quicksilver Secured, Platinum, Platinum Secured, Venture X Business, Spark Cash Plus, Spark Cash, Kohl's Card, Kohl's Rewards Visa, REI Co-op Mastercard
 - **Wells Fargo:** Active Cash, Autograph, Autograph Journey
 - **Bank of America:** Customized Cash Rewards, Unlimited Cash Rewards, Travel Rewards, Premium Rewards; Atmos Rewards Ascent, Summit, Business
 - **Cruise lines:** Royal ONE Visa Signature and Norwegian Cruise Line World Mastercard (Bank of America); Carnival Rewards Mastercard and Princess Rewards Visa (Barclays)
@@ -265,7 +265,7 @@ Spotted a wrong rate, or want a card added? [Open an issue](https://github.com/c
 claude mcp add --transport http earnrate https://mcp.earnrate.dev
 ```
 
-**In ChatGPT, nothing to install:** open [earnrate in ChatGPT's plugin directory](https://chatgpt.com/plugins/plugin_asdk_app_6aea9b7f6a508191840c485b05f5672b) and connect it, or find it under Plugins in ChatGPT's sidebar. It's the same server as the Claude connector, with the same tools and the same earnrate sign-in page. To use the wallet you already have in Claude, choose "Already have a wallet?" on that page and type its recovery code.
+**In ChatGPT, nothing to install:** open [earnrate in ChatGPT's plugin directory](https://chatgpt.com/plugins/plugin_asdk_app_6aea9b7f6a508191840c485b05f5672b) and connect it, or find it under Plugins in ChatGPT's sidebar. It's the same server as the Claude connector, with the same tools and the same earnrate sign-in page. To use the wallet you already have in Claude, choose "In Claude or ChatGPT" on that page and type its recovery code.
 
 Use the connector or the local extension, not both: each keeps its own wallet, and with both connected Claude may answer from either. Each one says which wallet it used.
 

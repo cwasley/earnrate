@@ -2,7 +2,11 @@ import type { Card, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { noteHash } from '../schema/checks.ts'
 import { cruiseProblems } from './cruise-integrity.ts'
-import { autoPayProblems, purchaseTermsProblems } from './terms-integrity.ts'
+import {
+  autoPayProblems,
+  purchaseTermsProblems,
+  territoriesProblems,
+} from './terms-integrity.ts'
 import {
   findMerchant,
   resolveMerchant,
@@ -1712,6 +1716,7 @@ export function catalogProblems(catalog: Catalog): string[] {
   problems.push(...cruiseProblems(catalog))
   problems.push(...purchaseTermsProblems(catalog, merchantIds))
   problems.push(...autoPayProblems(catalog, merchantIds))
+  problems.push(...territoriesProblems(catalog))
   const issuers = new Set(catalog.issuers.map((i) => i.id))
   for (const card of catalog.cards) {
     problems.push(...cardProblems(card, catalog, merchantIds))
@@ -1723,8 +1728,24 @@ export function catalogProblems(catalog: Catalog): string[] {
   return problems
 }
 
+// Saved cards the catalog doesn't hold (a newer version's, or a typo), by
+// where they are in the wallet: there's no name to give, only a raw id.
+export function unknownCards(wallet: Wallet, catalog: Catalog): string[] {
+  const known = new Set(catalog.cards.map((c) => c.id))
+  const missing = (held: { id: string }[], called: string) =>
+    held.flatMap(({ id }, i) =>
+      known.has(id)
+        ? []
+        : `${called} ${String(i + 1)} in your wallet isn't in this version of earnrate`,
+    )
+  return [
+    ...missing(wallet.cards, 'card'),
+    ...missing(wallet.past_cards ?? [], 'past card'),
+  ]
+}
+
 export function walletProblems(wallet: Wallet, catalog: Catalog): string[] {
-  const problems: string[] = []
+  const problems = unknownCards(wallet, catalog)
   const cards = new Map(catalog.cards.map((c) => [c.id, c]))
   const currencies = new Map(catalog.currencies.map((c) => [c.id, c]))
 
@@ -1736,9 +1757,6 @@ export function walletProblems(wallet: Wallet, catalog: Catalog): string[] {
   for (const id of duplicates(wallet.cards.map((c) => c.id))) {
     problems.push(`wallet: card '${id}' is listed twice`)
   }
-  for (const past of wallet.past_cards ?? [])
-    if (!cards.has(past.id))
-      problems.push(`wallet past_cards: unknown card '${past.id}'`)
   const issuers = new Set(catalog.cards.map((c) => c.issuer))
   for (const id of wallet.skipped_issuers ?? [])
     if (!issuers.has(id))
@@ -1763,10 +1781,7 @@ export function walletProblems(wallet: Wallet, catalog: Catalog): string[] {
     if (held.anniversary !== undefined && !isAnniversary(held.anniversary))
       problems.push(`${where}: anniversary '${held.anniversary}' isn't a date`)
     const card = cards.get(held.id)
-    if (!card) {
-      problems.push(`${where}: not in the card catalog`)
-      continue
-    }
+    if (!card) continue
     const capKeys = new Set([
       ...card.caps.map((c) => c.id),
       ...card.rules.filter((r) => typeof r.cap === 'object').map((r) => r.id),

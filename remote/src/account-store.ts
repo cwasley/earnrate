@@ -12,7 +12,7 @@ import type {
   PastCardInput,
 } from '../../src/engine/wallet-change.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
-import type { VaultApi } from './vault.ts'
+import { onNewWallets, type VaultApi } from './vault.ts'
 
 const WHERE = 'your saved wallet'
 
@@ -22,17 +22,20 @@ export class VaultWalletStore implements AccountStore {
   private readonly walletKey: string
   private readonly signOut: () => Promise<void>
   private readonly signOutHere: () => Promise<void>
+  private readonly forgetOld: () => Promise<void>
 
   constructor(
     vault: VaultApi,
     walletKey: string,
     signOut: () => Promise<void>, // revokes every grant for this wallet
     signOutHere: () => Promise<void>, // revokes this app's grants for it
+    forgetOld: () => Promise<void>, // deletes a wallet this one replaced
   ) {
     this.vault = vault
     this.walletKey = walletKey
     this.signOut = signOut
     this.signOutHere = signOutHere
+    this.forgetOld = forgetOld
   }
 
   load(): Promise<Wallet | null> {
@@ -82,6 +85,7 @@ export class VaultWalletStore implements AccountStore {
   }
 
   async erase(): Promise<void> {
+    await this.forgetOld()
     await this.vault.destroy()
     await this.signOut()
   }
@@ -93,6 +97,11 @@ export class VaultWalletStore implements AccountStore {
   async started(): Promise<string | null> {
     const created = await this.vault.started()
     return created === null ? null : new Date(created).toISOString()
+  }
+
+  async codeChanged(): Promise<string | null> {
+    const at = await onNewWallets(() => this.vault.codeChanged(), null)
+    return at === null ? null : new Date(at).toISOString()
   }
 }
 
@@ -113,6 +122,7 @@ export const signedOutStore: AccountStore = {
   erase: () => Promise.reject(new Error('Connect a saved wallet first.')),
   disconnect: () => Promise.reject(new Error('Connect a saved wallet first.')),
   started: () => Promise.resolve(null),
+  codeChanged: () => Promise.resolve(null),
 }
 
 function refuse() {

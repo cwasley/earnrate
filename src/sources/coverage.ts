@@ -86,6 +86,21 @@ export function weeklySources(raw: Catalog): {
       })),
     ),
   ])
+  const territories = catalog.territories
+  fromQuotes('territories', [
+    ...(territories?.us_purchases ?? []).flatMap((t) =>
+      t.evidence.map((e) => ({
+        ...e,
+        rule: `${t.issuer ?? t.cards?.join('+') ?? ''}.us-purchases`,
+      })),
+    ),
+    ...(territories?.fee_only_in_foreign_currency ?? []).flatMap((t) =>
+      t.evidence.map((e) => ({
+        ...e,
+        rule: `${t.cards.join('+')}.foreign-fee`,
+      })),
+    ),
+  ])
   fromQuotes('country-currencies', catalog.countryCurrencies?.evidence ?? [])
   fromQuotes(
     'ports',

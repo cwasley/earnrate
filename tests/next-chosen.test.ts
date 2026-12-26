@@ -184,7 +184,7 @@ const vaultStore = async () => {
   const vault = new WalletVault(memoryStorage(), catalog)
   await vault.create('wallet', 'wrapped')
   const signOut = () => Promise.resolve()
-  return new VaultWalletStore(vault, newWalletKey(), signOut, signOut)
+  return new VaultWalletStore(vault, newWalletKey(), signOut, signOut, signOut)
 }
 
 const hosted = async (...call: Call) => {

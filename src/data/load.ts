@@ -24,6 +24,7 @@ import { PerksFileSchema } from '../schema/perks.ts'
 import { PurchaseTermsSchema } from '../schema/purchase-terms.ts'
 import { PortsFileSchema } from '../schema/ports.ts'
 import { ProtectionsFileSchema } from '../schema/protections.ts'
+import { TerritoriesSchema } from '../schema/territories.ts'
 import { TravelSitesFileSchema } from '../schema/travel-sites.ts'
 import { TaxPaymentsSchema, type TaxPayments } from '../schema/tax-payments.ts'
 import { BillPricesSchema } from '../schema/bill-prices.ts'
@@ -116,6 +117,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     ports,
     costcoTravel,
     cruiseLines,
+    territories,
     checks,
   ] = await Promise.all([
     readYaml(path.join(dir, 'categories.yaml'), CategoriesFileSchema),
@@ -142,6 +144,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     readYaml(path.join(dir, 'ports.yaml'), PortsFileSchema),
     readYaml(path.join(dir, 'costco-travel.yaml'), CostcoTravelSchema),
     readYaml(path.join(dir, 'cruise-lines.yaml'), CruiseLinesFileSchema),
+    readYaml(path.join(dir, 'territories.yaml'), TerritoriesSchema),
     loadChecks(checksFile(dir)),
   ])
   return {
@@ -164,6 +167,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     ports,
     costcoTravel,
     cruiseLines,
+    territories,
     ...(checks ? { checks } : {}),
   }
 }

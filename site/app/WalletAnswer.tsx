@@ -1,6 +1,7 @@
 import { Fragment, type ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
+import { afterIrsFee } from '../../src/engine/irs-fee.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { ABROAD, noteOnly, recommend } from '../../src/engine/recommend.ts'
 import {
@@ -137,11 +138,13 @@ export function SiteOnly({ text }: { text: string }) {
 export function WalletAnswer({
   wallet,
   rec,
+  amount,
   onPayment,
   kinds,
 }: {
   wallet: Wallet
   rec: Recommendation
+  amount: number | null
   onPayment: (payment: PaymentMethod) => void
   kinds: ComponentChildren
 }) {
@@ -280,6 +283,7 @@ export function WalletAnswer({
             )
           const { row: r, rank } = item
           const card = catalog.cards.find((c) => c.id === r.cardId)
+          const left = afterIrsFee(catalog, rec.merchant, r, amount)
           const reason =
             r.cardId === rec.bonus?.cardId
               ? 'The pick, for its welcome bonus'
@@ -309,9 +313,9 @@ export function WalletAnswer({
                 ) : (
                   <span
                     class="rate"
-                    data-cost={returnCostMark(r.effectiveReturnPct)}
+                    data-cost={returnCostMark(left.effectiveReturnPct)}
                   >
-                    {rowReturnText(r.effectiveReturnPct, r.brandOnly)}
+                    {rowReturnText(left.effectiveReturnPct, r.brandOnly)}
                   </span>
                 )}
               </div>

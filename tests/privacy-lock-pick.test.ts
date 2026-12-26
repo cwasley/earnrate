@@ -40,6 +40,7 @@ test('the pick says what the Live Activity shows, to whom, and what it holds', (
     "On a paired Apple Watch or in CarPlay, the Live Activity says only Card for here at one store, but can name the stores, cards and rewards when you're at more than one (for the earnrate Watch app, see below)",
     'no ids, location, amounts spent or wallet',
     "These stops don't count toward store alerts' 3 a day, and the app keeps no log of them",
+    "From version 1.10, it remembers that you've started a trip before, so one tap can start the next",
     "kept only in the app's memory",
     'when you tap End shopping or swipe it away, if iOS closes the app, or if you turn off the access it needs',
     'The app forgets its picks and the extra stores then, or when it next runs',
@@ -59,7 +60,7 @@ test('the Changes line ties the Lock Screen to the app offering it and the stop 
 
 test('a shopping trip is named wherever the page limits location and searches', () => {
   for (const claim of [
-    'searches of Apple Maps for Card for here, store alerts and shopping trips',
+    'searches of Apple Maps for Nearby stores, store alerts and shopping trips',
     "Apart from store alerts and shopping trips (below), it doesn't check where you are",
     'as does turning alerts off, except on a shopping trip (below)',
     'They need location set to Always, which iOS asks for when you turn them on, and Precise Location on',

@@ -11,7 +11,7 @@ import {
   MERCHANT_CACHE_ENV_VAR,
   WALLET_ENV_VAR,
 } from '../brand.ts'
-import { walletProblems } from '../data/integrity.ts'
+import { unknownCards, walletProblems } from '../data/integrity.ts'
 import {
   loadCatalog,
   loadWallet,
@@ -51,6 +51,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { packageVersion } from '../version.ts'
 import {
+  ignoredAmountText,
   membershipProblem,
   PAYING_HELP,
   parseCliArgs,
@@ -220,8 +221,8 @@ export async function cardsToUse(
   }
   const loaded = await readWallet(file, io)
   if (!loaded) return null
-  if (!walletUsable(loaded, catalog, file, io)) return null
-  return loaded.cards.length === 0 ? 'none' : loaded
+  const wallet = usableWallet(loaded, catalog, file, io)
+  return wallet?.cards.length === 0 ? 'none' : wallet
 }
 
 export const NO_WALLET_HINT = `These are every card earnrate knows. For the best of your own cards, name them with --cards amex-gold,chase-prime-visa, or save them: ${CLI_NAME} add <card-id> (${CLI_NAME} cards finds ids).`
@@ -262,20 +263,33 @@ export async function savedSettings(
   }
 }
 
-// Says what's wrong with a wallet that reads, such as a card id earnrate
-// doesn't know.
-export function walletUsable(
+// The wallet to answer from, without the cards this version doesn't have
+// (said on stderr) when it holds others. Never write it back: they'd be lost.
+// Null, with what's wrong said, when it can't be used.
+export function usableWallet(
   wallet: Wallet,
   catalog: Catalog,
   file: string,
   io: Io,
-): boolean {
-  const problems = walletProblems(wallet, catalog)
+): Wallet | null {
+  const known = (held: { id: string }) =>
+    catalog.cards.some((c) => c.id === held.id)
+  const left: Wallet = {
+    ...wallet,
+    cards: wallet.cards.filter(known),
+    ...(wallet.past_cards
+      ? { past_cards: wallet.past_cards.filter(known) }
+      : {}),
+  }
+  const answerable = left.cards.length > 0 || wallet.cards.length === 0
+  const problems = walletProblems(answerable ? left : wallet, catalog)
   if (problems.length > 0)
     io.stderr(
       `Your wallet at ${displayPath(file)} has problems:\n${problems.map((p) => `  - ${p}\n`).join('')}`,
     )
-  return problems.length === 0
+  if (problems.length > 0) return null
+  for (const u of unknownCards(wallet, catalog)) io.stderr(`Left out: ${u}.\n`)
+  return left
 }
 
 export async function readWallet(file: string, io: Io): Promise<Wallet | null> {
@@ -392,6 +406,8 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
   )
   const portNote = maybeOnAccount ? { note: PORT_TEXT.maybeCruiseAccount } : {}
   const notices: string[] = maybeOnAccount ? [PORT_TEXT.maybeCruiseAccount] : []
+  const ignored = ignoredAmountText(catalog, purchase.merchant)
+  if (ignored !== null) notices.push(ignored)
   if (llmOn && merchant.source === 'none') {
     const opened = await openLlmSession({
       env: io.env,

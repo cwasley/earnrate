@@ -13,6 +13,7 @@ import {
 import { BONUS_RULES_COLUMN } from '../../src/engine/bonus-rules.ts'
 import { offerSeenText } from '../../src/engine/checked.ts'
 import {
+  atBrandOnly,
   currencyName,
   listed,
   shortDate,
@@ -52,7 +53,10 @@ const TOP_SHOWN = 10
 export type Offers = ReturnType<typeof rankedOffers>
 
 const termsOf = (ctx: PageContext, o: RankedOffer) =>
-  offerShortTerms(o, currencyName(ctx.catalog, o.currency))
+  atBrandOnly(
+    offerShortTerms(o, currencyName(ctx.catalog, o.currency)),
+    o.brandOnly,
+  )
 
 const publicTerms = (ctx: PageContext, o: RankedOffer) =>
   `Public offer of ${termsOf(ctx, o).replace(/^Up to/, 'up to')}`

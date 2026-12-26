@@ -90,7 +90,7 @@
           encrypted so that only your recovery code or the apps you connect can
           open it. Here's where your data goes, and where it doesn't.
         </p>
-        <p class="updated">Updated December 24, 2026.</p>
+        <p class="updated">Updated December 26, 2026.</p>
       </header>
 
       <section aria-labelledby="leaves">
@@ -195,8 +195,8 @@
           Syncing is off unless you turn it on in My wallet. With it on,
           earnrate.dev uses the same saved wallet as earnrate in Claude or
           ChatGPT. You sign in on earnrate's sign-in page, the one those apps
-          open, by starting a wallet or typing your recovery code there. Your
-          wallet then goes to earnrate's server at mcp.earnrate.dev and is
+          open, by getting a recovery code or typing the one you have there.
+          Your wallet then goes to earnrate's server at mcp.earnrate.dev and is
           stored encrypted, like the connector's (see Your saved wallet, below):
           your cards, the day you added each, any names you gave them for
           checkout, their picks and activations, anniversary and opening dates,
@@ -219,8 +219,26 @@
           and its changes to mcp.earnrate.dev, and stores nothing itself.
           Stopping syncing signs this browser out and keeps a copy of the wallet
           here; changing your recovery code or deleting the wallet signs it out
-          too. Using the wallet from the site counts as use, so a synced wallet
-          is still deleted only after 13 months unused.
+          too.
+        </p>
+        <p>
+          A synced browser can get you a new recovery code without the old one.
+          The new code is shown only on earnrate's sign-in page, at
+          mcp.earnrate.dev: earnrate.dev never receives it. To open that page,
+          earnrate.dev sets a second cookie its scripts can't read. It works
+          once, for two minutes. The server keeps the new code encrypted until
+          you leave the page, and only a cookie in this browser opens it, for up
+          to 10 minutes. If you don't leave with its button, that copy is
+          deleted the next time the wallet is used, or with the wallet. Getting
+          a code signs out everything connected to the wallet, and this browser
+          is signed in again before the code is shown. The old code then stops
+          working, and My wallet says the code changed for 30 days, even if you
+          stop syncing. So anyone who can use your unlocked browser could get a
+          code too: if you see that notice and didn't change it, get a new one.
+        </p>
+        <p>
+          Using the wallet from the site counts as use, so a synced wallet is
+          still deleted only after 13 months unused.
         </p>
         <h3 id="statement">Checking a statement</h3>
         <p>
@@ -550,9 +568,10 @@
           start a wallet, or reconnect one you have. There's no email and no
           name. The wallet can stay empty: earnrate then answers from every
           card, or from the cards you name in the conversation. You get a
-          recovery code, shown once, which is the only way to connect the wallet
-          from another app or device. You type it only on that earnrate page,
-          never in the chat. earnrate can't look it up or reset it.
+          recovery code, shown once, which connects the wallet from another app
+          or device. You type it only on that earnrate page, never in the chat.
+          earnrate can't look it up. If you lose it, a browser where
+          earnrate.dev is synced with the wallet can get you a new one.
         </p>
         <p>
           The wallet holds the cards you saved, by product (like
@@ -576,19 +595,22 @@
         </p>
         <p>
           Each wallet is encrypted with its own key. That key can be unlocked
-          only with your recovery code or by an app you connected with it, so
-          the stored wallets can't be read without one of them, including by me.
-          earnrate's server unlocks a wallet only in memory, while answering one
-          of your connected apps or changing your recovery code. Its code is
-          open source, on
+          only with your recovery code or by an app or browser you connected
+          with it, so the stored wallets can't be read without one of them,
+          including by me. earnrate's server unlocks a wallet only in memory,
+          while answering one of your connected apps, signing one in or changing
+          your recovery code. While you sign in, a cookie in your browser holds
+          the key to the next step. The key works for up to 10 minutes, and the
+          cookie goes within an hour. Its code is open source, on
           <a href="https://github.com/cwasley/earnrate">GitHub</a>. Cloudflare
           stores the encrypted wallet and, unencrypted beside it, when it was
-          started and last used. The record that an app is connected, which app
-          and when, is kept in Cloudflare's storage until that connection is
-          unused for 90 days; its access tokens are stored only in a form that
-          can't be turned back into the token. When you sign an app out, the
-          wallet keeps a one-way hash of that connection's id, so the app is
-          refused at once, until the connection would have expired anyway.
+          started and last used and when its recovery code last changed. The
+          record that an app is connected, which app and when, is kept in
+          Cloudflare's storage until that connection is unused for 90 days; its
+          access tokens are stored only in a form that can't be turned back into
+          the token. When you sign an app out, the wallet keeps a one-way hash
+          of that connection's id, so the app is refused at once, until the
+          connection would have expired anyway.
         </p>
         <p>
           You can export the wallet as a file that works with earnrate.dev and
@@ -600,7 +622,10 @@
           recovery code at
           <a href="https://mcp.earnrate.dev/change-code"
             >mcp.earnrate.dev/change-code</a
-          >; the old code stops working and connected apps are signed out.
+          >. Connected apps are signed out at once, and the old code stops
+          working once your browser has shown you the new one. Until then the
+          old wallet is kept, encrypted, so a change that's cut off can't lose
+          it.
         </p>
       </section>
 
@@ -646,22 +671,25 @@
         <h2 id="iphone">In the iPhone app</h2>
         <p>
           The iPhone app works out every answer on your phone. Your wallet,
-          searches, the bills you pick on Bills and settings are saved there, in
-          the app's own storage. iPhone backups can include them. Up to version
-          1.5.2, that's the only place, and deleting the app deletes them.
+          searches, the bills you pick on Bills and settings, Next card's
+          filters among them, are saved there, in the app's own storage. iPhone
+          backups can include them. Up to version 1.5.2, that's the only place,
+          and deleting the app deletes them.
         </p>
         <p id="icloud">
           From version 1.5.3, the app also keeps a copy of your wallet, what you
           set in My spending, the bills and amounts you pick on Bills and what a
           card's fee is compared with. The wallet includes progress toward caps,
-          credits and bonuses without the stores behind it. The copy goes to
-          your own iCloud, and the app asks before restoring it after a
-          reinstall or on a new iPhone. It leaves out your Purchases list,
-          logged totals, a kept partner, searches, score history, notices and
-          other settings. Keep a copy in iCloud is on by default in the wallet's
-          settings. Turning it off deletes the copy, which otherwise survives
-          deleting the app. With no iCloud account or iCloud off for earnrate,
-          there's no copy. earnrate never receives it.
+          credits and bonuses without the stores behind it. From version 1.10, a
+          monthly amount you tap in Next card or on a card's page is kept with
+          My spending, so it's copied too. The copy goes to your own iCloud, and
+          the app asks before restoring it after a reinstall or on a new iPhone.
+          It leaves out your Purchases list, logged totals, a kept partner,
+          searches, score history, notices and other settings. Keep a copy in
+          iCloud is on by default in the wallet's settings. Turning it off
+          deletes the copy, which otherwise survives deleting the app. With no
+          iCloud account or iCloud off for earnrate, there's no copy. earnrate
+          never receives it.
         </p>
         <p>
           There's no account and no analytics. It's
@@ -685,11 +713,11 @@
           before using. Those requests carry nothing about you, your cards or
           your searches, and no cookies. Cloudflare handles your IP address to
           serve them, as for any download, and earnrate.dev keeps no log of
-          them. Apart from Add to Apple Wallet, searches of Apple Maps for Card
-          for here, store alerts and shopping trips, and what it sends your own
-          Apple Watch (below), the app sends nothing else. Its links to banks'
-          pages open in Safari or the bank's app, and earnrate.dev pages it has
-          no screen for open inside the app, as an ordinary visit to
+          them. Apart from Add to Apple Wallet, searches of Apple Maps for
+          Nearby stores, store alerts and shopping trips, and what it sends your
+          own Apple Watch (below), the app sends nothing else. Its links to
+          banks' pages open in Safari or the bank's app, and earnrate.dev pages
+          it has no screen for open inside the app, as an ordinary visit to
           earnrate.dev. Share at the bottom of such a page shares its address,
           including any part after the #, such as a search, and it goes only
           where you send it.
@@ -716,6 +744,14 @@
           the pass to Apple Wallet. Sharing the cheat sheet as a picture draws
           it on the phone, with only what the sheet shows, and it goes only
           where you send it.
+        </p>
+        <p id="share-page">
+          From version 1.10, Share on a store's answer or a card's page sends a
+          link to its page on earnrate.dev, the same link for everyone, with a
+          preview drawn on the phone. An answer's can also say the store or kind
+          of purchase, the card you'd use, its rate and what the rate takes. The
+          app shows you the picture first. Your amounts, spending, deals and
+          other cards are never in it. It goes only where you send it.
         </p>
         <p>
           Its widgets, Siri and Spotlight work on the phone too. For the
@@ -755,8 +791,8 @@
           spent of what it takes, the days left and your pace, or once you've
           spent enough, the month you did) from storage the app shares only with
           its own widgets, readable while the phone is locked so a Lock Screen
-          widget can show it. The Card for here control in Control Center and on
-          the Action button opens Card for here. Abroad mode (see Card for here
+          widget can show it. The Nearby stores control in Control Center and on
+          the Action button opens Nearby stores. Abroad mode (see Nearby stores
           below) can also be turned on by hand; then it lasts 24 hours. Trip
           dates you save, with the place and any cruise line and ports, stay on
           your phone until the trip is over; they turn on abroad mode and can
@@ -876,25 +912,27 @@
           deleting the app.
         </p>
         <p id="card-for-here">
-          Card for here, on the At a store tab, lists the stores near you. Only
-          when you open it, by a tap, Siri, a shortcut or the control, the app
-          asks the phone where it is (with your permission, only while you're
-          using the app) and sends that location to Apple Maps to find the
-          places around it. Your location is never sent to earnrate. The app
-          matches the places Apple Maps returns to stores and kinds of places on
-          the phone, guessing from a store's name when it has nothing else to go
-          on, and keeps neither the location nor the list. When you tell it what
-          kind of place a store is, it keeps that on the phone, in the app's own
-          storage: the store's name, Apple Maps' identifier for it and where it
-          is (to about 10 meters), so Card for here and store alerts know it
-          next time. That's never sent anywhere, and choosing Not sure there
-          forgets it. When the places Apple Maps returns (here, for store alerts
-          or on a shopping trip) are outside the U.S., the app keeps their
-          country on the phone and ranks cards for paying abroad until it finds
-          you back in the U.S.; earnrate never gets the country either. Apart
-          from store alerts and shopping trips (below), it doesn't check where
-          you are at any other time or in the background. How Apple handles the
-          search is up to Apple and its privacy policy.
+          Nearby stores (Card for here before version 1.10), on the At a store
+          tab, lists the stores near you. Only when you open it, by a tap, Siri,
+          a shortcut or the control, the app asks the phone where it is (with
+          your permission, only while you're using the app) and sends that
+          location to Apple Maps to find the places around it. Your location is
+          never sent to earnrate. The app matches the places Apple Maps returns
+          to stores and kinds of places on the phone, guessing from a store's
+          name when it has nothing else to go on, and doesn't keep the location.
+          From version 1.10, the names it found last stay in the app's memory,
+          never in a file, and Add a deal can suggest them for 30 minutes. When
+          you tell it what kind of place a store is, it keeps that on the phone,
+          in the app's own storage: the store's name, Apple Maps' identifier for
+          it and where it is (to about 10 meters), so Nearby stores and store
+          alerts know it next time. That's never sent anywhere, and choosing Not
+          sure there forgets it. When the places Apple Maps returns (here, for
+          store alerts or on a shopping trip) are outside the U.S., the app
+          keeps their country on the phone and ranks cards for paying abroad
+          until it finds you back in the U.S.; earnrate never gets the country
+          either. Apart from store alerts and shopping trips (below), it doesn't
+          check where you are at any other time or in the background. How Apple
+          handles the search is up to Apple and its privacy policy.
         </p>
         <p id="store-nudges">
           Store alerts are off until you turn them on in the app's settings.
@@ -913,13 +951,13 @@
           cards when one of yours can't be used there, and, in the month a
           credit on one of your cards runs out, a few of the stores it pays at
           (Dunkin', say), searched by name. It also watches stores within that
-          kilometer that you told Card for here the kind of, when one of your
+          kilometer that you told Nearby stores the kind of, when one of your
           cards earns more there; it finds those on the phone, without a search.
           When you've stopped within 150 meters of one of those stores, the app
           takes it as arriving there. With "Only stores I pick", the app makes
-          no searches in the background: you pick stores yourself (from Card for
-          here, or Add stores near me, which searches Apple Maps the same way).
-          Either way, your iPhone watches the stores (Core Location's
+          no searches in the background: you pick stores yourself (from Nearby
+          stores, or Add stores near me, which searches Apple Maps the same
+          way). Either way, your iPhone watches the stores (Core Location's
           monitoring, which runs in iOS) and wakes the app when you arrive.
           Stores close together give one alert, which names the others. A store
           stays quiet once the same alert has shown there twice, until the
@@ -972,12 +1010,13 @@
           below). Besides that, the Live Activity holds only when the trip
           started and a random link for the stop, which opens the app: no ids,
           location, amounts spent or wallet. These stops don't count toward
-          store alerts' 3 a day, and the app keeps no log of them. The trip's
-          picks are made from your wallet and kept only in the app's memory. The
-          trip ends when its time is up, when you tap End shopping or swipe it
-          away, if iOS closes the app, or if you turn off the access it needs.
-          The app forgets its picks and the extra stores then, or when it next
-          runs.
+          store alerts' 3 a day, and the app keeps no log of them. From version
+          1.10, it remembers that you've started a trip before, so one tap can
+          start the next. The trip's picks are made from your wallet and kept
+          only in the app's memory. The trip ends when its time is up, when you
+          tap End shopping or swipe it away, if iOS closes the app, or if you
+          turn off the access it needs. The app forgets its picks and the extra
+          stores then, or when it next runs.
         </p>
         <h3 id="deals">Deals from your banks</h3>
         <p id="deals-read">
@@ -1003,6 +1042,18 @@
           That check can miss something personal. The rest of the page and its
           address aren't kept.
         </p>
+        <p id="deals-typed">
+          From version 1.10, you can also type in a deal yourself, for any card
+          you've saved. It's kept on your iPhone with your other deals (card,
+          store, amount, any minimum or limit, end date, where it works, whether
+          you've added it and the day you saved it), and it's never sent
+          anywhere. If your bank's page has the same deal, it also keeps what
+          the page last said of it. It stops showing once it ends, or 60 days
+          after you last saved it if it has no end date, and is deleted when you
+          next save a deal or a page, unless your bank's page still has the same
+          deal. Delete removes one you typed. If your bank's page has the same
+          deal, both are kept but hidden.
+        </p>
         <p id="deals-files">
           Deals stay on that iPhone, in files that can't be read while it's
           locked and are left out of backups. They're never in your wallet, its
@@ -1016,7 +1067,7 @@
           or deal, only shows whether a page is the same as another. The app's
           settings, which are in backups, hold the day you last shared a page,
           your reminder choice, when reminders came and how many you ignored,
-          and the banks you said Not now to, never a deal.
+          and the banks, or typing in deals, you said Not now to, never a deal.
         </p>
         <p>
           Delete all deals, in the app's settings, deletes every deal, waiting
@@ -1027,8 +1078,8 @@
           from the last page you shared that had the deal, and also apply when
           the app can't read an end date. If I turn Deals or one bank off for
           everyone, those deals stay on your iPhone, unused, and that button may
-          be hidden; emptying your wallet or deleting the app still deletes
-          them.
+          be hidden (turning one bank off leaves the deals you typed as they
+          are); emptying your wallet or deleting the app still deletes them.
         </p>
         <p id="deals-asked">
           Ask Siri or a shortcut for a store's deals, and the app answers on the
@@ -1163,18 +1214,20 @@
           described above, keeps the short report links you make, and, if you
           turn on syncing with Claude or ChatGPT, passes your wallet to
           earnrate's server; its only cookies are for that sign-in. The sign-in
-          page on mcp.earnrate.dev sets a 10-minute cookie too. earnrate.dev
-          counts visits with Cloudflare Web Analytics, a small script that
-          records which page you opened, the site that linked you here, how fast
-          the page loaded, and your country, browser and device type. Its speed
-          figures also name the part of the page that was slowest to respond or
-          moved while loading, by that element's labels in the page's code;
-          those labels never include your cards or anything you typed. It
-          doesn't recognize you from one visit to the next. Cloudflare hosts the
-          site and, like any host, handles your IP address and request details
-          to serve the page and block abuse. Its dashboard shows me aggregate
-          counts, not who visited. Logging is off. The sign-in pages on
-          mcp.earnrate.dev don't load the analytics script, and the statement
+          page on mcp.earnrate.dev sets cookies too, for up to an hour. Changing
+          your recovery code there sets one for up to a day. It holds an id for
+          the change, not the code, so reloading the page can't undo it.
+          earnrate.dev counts visits with Cloudflare Web Analytics, a small
+          script that records which page you opened, the site that linked you
+          here, how fast the page loaded, and your country, browser and device
+          type. Its speed figures also name the part of the page that was
+          slowest to respond or moved while loading, by that element's labels in
+          the page's code; those labels never include your cards or anything you
+          typed. It doesn't recognize you from one visit to the next. Cloudflare
+          hosts the site and, like any host, handles your IP address and request
+          details to serve the page and block abuse. Its dashboard shows me
+          aggregate counts, not who visited. Logging is off. The sign-in pages
+          on mcp.earnrate.dev don't load the analytics script, and the statement
           check's policy blocks it.
         </p>
       </section>
@@ -1336,6 +1389,18 @@
           what deleting a wallet removes, what ChatGPT can send, cookies and
           statement credits, and about the iPhone app's shopping trips, saved
           trip dates and backups. It also says who earnrate is meant for.
+          December 25, 2026: a browser synced with your wallet can get you a new
+          recovery code; the old wallet is kept, encrypted, until your browser
+          has shown you the new code; the server also keeps when the code last
+          changed; and the page says more about the cookies the sign-in pages
+          set. December 26, 2026: from version 1.10, the iPhone app's Card for
+          here is called Nearby stores, and the names it found last stay in
+          memory for Add a deal to suggest; deals you type in yourself, kept on
+          that iPhone with your other deals and never sent anywhere; Share on an
+          answer or a card's page, which sends a link to earnrate.dev with the
+          card's name and rate; a monthly amount tapped in Next card, kept with
+          My spending; and one tap to start a shopping trip once you've started
+          one.
         </p>
       </section>
 

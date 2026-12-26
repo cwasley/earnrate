@@ -86,6 +86,7 @@ export interface AccountStore extends WalletStore {
   erase(): Promise<void>
   disconnect(): Promise<void> // signs this app out; the wallet stays
   started(): Promise<string | null> // ISO time, when the wallet began
+  codeChanged(): Promise<string | null> // ISO time, in the last 30 days
 }
 
 export type JsonBackend = {
@@ -228,6 +229,10 @@ export class JsonWalletStore implements AccountStore {
 
   // The backend doesn't record when it began.
   started(): Promise<string | null> {
+    return Promise.resolve(null)
+  }
+
+  codeChanged(): Promise<string | null> {
     return Promise.resolve(null)
   }
 

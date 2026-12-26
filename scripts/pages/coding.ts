@@ -1207,7 +1207,7 @@ export function howStoresCodePage(
   ])
   const description = fitDescription([
     "Does Costco count as groceries? Is Target a grocery store? Answered card by card from each bank's terms and how each store codes.",
-    'How stores code for credit card bonus categories, card by card, from issuer terms.',
+    'How stores code for credit card bonus categories, card by card, from bank terms.',
   ])
   const path = '/how-stores-code'
   const body = `

@@ -1174,7 +1174,7 @@ function descriptionFor(y: YearEnd): string {
     `Use it or lose it: ${credits} yearly, half-year and quarterly credits on ${cards} cards end ${date}. Plus ${monthly} monthly credits, spend bonuses, caps and activation dates.`,
     `Use it or lose it: ${credits} yearly and quarterly credits on ${cards} cards end ${date}. Plus ${monthly} monthly credits, spend bonuses, caps and activation dates.`,
     `Use it or lose it: ${credits} statement credits on ${cards} cards end ${date}, plus ${monthly} monthly credits, spend bonuses, caps and activation dates.`,
-    `Credit card statement credits that expire ${date}, with amounts, enrollment and issuer terms.`,
+    `Credit card statement credits that expire ${date}, with amounts, enrollment and bank terms.`,
   ])
 }
 

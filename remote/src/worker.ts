@@ -66,8 +66,38 @@ export class WalletObject extends DurableObject<Env> implements VaultApi {
   finishMove(...a: Parameters<VaultApi['finishMove']>) {
     return this.vault.finishMove(...a)
   }
+  parked(...a: Parameters<VaultApi['parked']>) {
+    return this.vault.parked(...a)
+  }
+  giveUp(...a: Parameters<VaultApi['giveUp']>) {
+    return this.vault.giveUp(...a)
+  }
+  takeBack(...a: Parameters<VaultApi['takeBack']>) {
+    return this.vault.takeBack(...a)
+  }
+  forget(...a: Parameters<VaultApi['forget']>) {
+    return this.vault.forget(...a)
+  }
+  claim(...a: Parameters<VaultApi['claim']>) {
+    return this.vault.claim(...a)
+  }
+  claimed(...a: Parameters<VaultApi['claimed']>) {
+    return this.vault.claimed(...a)
+  }
   started(...a: Parameters<VaultApi['started']>) {
     return this.vault.started(...a)
+  }
+  putTicket(...a: Parameters<VaultApi['putTicket']>) {
+    return this.vault.putTicket(...a)
+  }
+  takeTicket(...a: Parameters<VaultApi['takeTicket']>) {
+    return this.vault.takeTicket(...a)
+  }
+  endTicket(...a: Parameters<VaultApi['endTicket']>) {
+    return this.vault.endTicket(...a)
+  }
+  codeChanged(...a: Parameters<VaultApi['codeChanged']>) {
+    return this.vault.codeChanged(...a)
   }
   destroy(...a: Parameters<VaultApi['destroy']>) {
     return this.vault.destroy(...a)

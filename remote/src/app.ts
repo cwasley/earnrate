@@ -24,6 +24,7 @@ import {
 } from './auth.ts'
 import { errorPage, FAVICON_SVG, html } from './pages.ts'
 import { RATE_LIMIT_SECONDS } from './policy.ts'
+import { NEW_CODE_PATH } from './tickets.ts'
 import {
   claimedLimitKey,
   limitKey,
@@ -45,6 +46,7 @@ export type Env = AuthEnv & {
   // Per IP, a credential not yet accepted: the grant a token names is the
   // caller's to choose, so made-up ones would otherwise never be limited.
   UNCHECKED_LIMITER?: RateLimit
+  SEEN_LIMITER?: RateLimit // per IP: a changed code's page saying it loaded
   // Counts only: the method or tool name and the kind of app, never
   // arguments, wallets or people.
   USAGE?: Dataset
@@ -146,6 +148,7 @@ async function limited(
 type Connection = {
   store: VaultWalletStore
   signOutThis: () => Promise<void>
+  newCodePass: (challenge: unknown) => Promise<string | null>
 }
 
 const json = (body: unknown, status = 200) =>
@@ -211,10 +214,20 @@ async function signInStep(
 
 const SIGN_IN_PATHS = new Set([
   '/authorize',
+  '/connected',
+  NEW_CODE_PATH,
   '/change-code',
   '/oauth/register',
   '/oauth/token',
 ])
+
+// The end of a sign-in that already went through: counted apart from the steps
+// before it, so they can't use up its limit.
+const LAST_STEPS = new Set(['/connected', NEW_CODE_PATH])
+
+// The page with a changed code, saying it loaded. Its limit is its own, so
+// nobody sharing the person's address can use it up by signing in.
+const SEEN_PATH = '/change-code/seen'
 
 // Sign-in steps an app's servers call, not the person's browser.
 const CLAUDE_CALLS = new Set(['/oauth/register', '/oauth/token'])
@@ -337,7 +350,7 @@ export function makeWorker<E extends Env>(
     const vault = vaultFor(env, grant.walletId)
     let checked
     try {
-      checked = await vault.checkIn(used, grantId)
+      checked = await vault.checkIn(used, grantId, grant.returns)
     } catch {
       return whenDown()
     }
@@ -361,6 +374,9 @@ export function makeWorker<E extends Env>(
         )
         await vault.signOutGrants(revoked)
       },
+      async () => {
+        await auth.settle(env, grant.walletId)
+      },
     )
     // Just this grant, for a browser that stops syncing.
     const signOutThis = async () => {
@@ -368,7 +384,12 @@ export function makeWorker<E extends Env>(
       await vault.signOutGrants([{ id: grantId, expiresAt: null }])
       await auth.signOutGrant(env, grant.walletId, grantId)
     }
-    return { store, signOutThis }
+    return {
+      store,
+      signOutThis,
+      newCodePass: (challenge) =>
+        auth.newCodePass(env, clientId, grant, challenge),
+    }
   }
 
   async function answer(
@@ -417,7 +438,8 @@ export function makeWorker<E extends Env>(
 
   // earnrate.dev's synced wallet, reached through its own Worker: GET
   // /wallet reads it, POST /wallet/changes makes one change with the MCP
-  // tools' rules, POST /wallet/sign-out ends this connection only.
+  // tools' rules, POST /wallet/new-code gives the pass for a new recovery
+  // code, POST /wallet/sign-out ends this connection only.
   async function walletRequest(
     request: Request,
     env: E,
@@ -428,10 +450,16 @@ export function makeWorker<E extends Env>(
     if (
       route !== 'GET /wallet' &&
       route !== 'POST /wallet/changes' &&
+      route !== 'POST /wallet/new-code' &&
       route !== 'POST /wallet/sign-out'
     )
       return json({ error: 'Not found.' }, 404)
     if (!token) return challenge(RESOURCE)
+    if (
+      route === 'POST /wallet/new-code' &&
+      (await limited(env.SIGN_IN_LIMITER, request, null, false))
+    )
+      return tooMany()
     let body: unknown
     if (request.method === 'POST') {
       const text = await readBody(request)
@@ -450,7 +478,7 @@ export function makeWorker<E extends Env>(
         env,
         token,
         RESOURCE,
-        route !== 'POST /wallet/sign-out',
+        route !== 'POST /wallet/sign-out' && route !== 'POST /wallet/new-code',
         false,
         tally,
         unavailable,
@@ -459,6 +487,14 @@ export function makeWorker<E extends Env>(
       if (route === 'POST /wallet/sign-out') {
         await connected.signOutThis()
         return new Response(null, { status: 204 })
+      }
+      if (route === 'POST /wallet/new-code') {
+        const pass = await connected.newCodePass(
+          (body as { challenge?: unknown } | null)?.challenge,
+        )
+        return pass === null
+          ? json({ error: 'Only earnrate.dev can ask for this.' }, 403)
+          : json({ pass })
       }
       const api = walletApi({
         catalog: bundle.catalog,
@@ -517,6 +553,11 @@ export function makeWorker<E extends Env>(
       // A request with a credential counts against the wallet or grant it
       // names, so users of one app don't share its servers' limit.
       let key: string | null = null
+      if (pathname === SEEN_PATH) {
+        if (await limited(env.SEEN_LIMITER, request, null, false))
+          return tooMany()
+        return signInStep(env, pathname, () => auth.seen(request, env), true)
+      }
       if (pathname === '/oauth/token' && request.method === 'POST') {
         const text = await readBody(request)
         if (text === null)
@@ -553,6 +594,8 @@ export function makeWorker<E extends Env>(
         return tooMany()
       if (isMcp) return mcp(request, env, token)
       if (isWallet) return walletRequest(request, env, token, pathname)
+      if (LAST_STEPS.has(pathname))
+        key = `${pathname} ${limitKey(request, false) ?? ''}`
       // Each of these writes to KV, whose daily writes are limited.
       if (
         SIGN_IN_PATHS.has(pathname) &&
@@ -562,9 +605,13 @@ export function makeWorker<E extends Env>(
       const page =
         pathname === '/authorize'
           ? auth.authorize
-          : pathname === '/change-code'
-            ? auth.changeCode
-            : null
+          : pathname === '/connected'
+            ? auth.connected
+            : pathname === NEW_CODE_PATH
+              ? auth.newCode
+              : pathname === '/change-code'
+                ? auth.changeCode
+                : null
       return signInStep(
         env,
         pathname,

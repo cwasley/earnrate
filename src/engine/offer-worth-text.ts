@@ -145,11 +145,12 @@ export function bestYearText(
     : `The best one ${sure ? 'would' : 'might'} add about ${wholeDollars(yearTwo)} a year${to}.`
 }
 
-// `more`: some are ticked already.
+// `dollars`: how far it falls short. `more`: some are ticked already.
 export const creditsNeededText = (dollars: number, more: boolean) =>
   `You'd need about ${wholeDollars(dollars)} ${more ? 'more' : 'of them'} over two years.`
 
-// Under "Not worth it for you".
+// Under "Not worth it for you", and "Only if you use its credits" once it
+// isn't short.
 export const notWorthText = (twoYears: number) =>
   Math.round(twoYears) < 0
     ? `About ${wholeDollars(-twoYears)} short over two years.`
@@ -243,7 +244,7 @@ export function worthSentence(p: {
   twoYears: number
   yearOne: number
   yearTwo: number
-  needed: number | null // dollars of credits over two years
+  needed: number | null // dollars of credits it's short over two years
   ticked: boolean // some credits are counted already
   // Where the amount doesn't hold, or fewFoodText.
   detail: string | null
@@ -263,9 +264,9 @@ export function worthSentence(p: {
   } ${spendingLead(p.spending)}, `
   const beside = againstText(p.against)
   const next = beside === null ? '' : ` ${beside}`
-  if (p.merit === 'credits')
-    return `${lead}the ${p.name} pays off${next} only if you'd use about ${wholeDollars(p.needed ?? 0)} ${p.ticked ? 'more ' : ''}of its credits over two years.${last}`
-  if (p.merit === 'not')
+  if (p.needed !== null)
+    return `${lead}the ${p.name} pays off${next} only if you'd use about ${wholeDollars(p.needed)} ${p.ticked ? 'more ' : ''}of its credits over two years.${last}`
+  if (p.merit === 'credits' || p.merit === 'not')
     return `${lead}the ${p.name} ${
       Math.round(p.twoYears) < 0
         ? `comes out about ${wholeDollars(-p.twoYears)} short${next} over two years`

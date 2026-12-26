@@ -14,6 +14,7 @@ import type {
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import {
+  CODE_NOTICE_DAYS,
   CONNECTION_IDLE_DAYS,
   RETENTION_MONTHS,
   UNUSED_NEW_WALLET,
@@ -37,7 +38,20 @@ type Meta = {
   // When the week of the wallet's latest counted use began (ms since 1970).
   // Absent until its first use after weekly counting started.
   activeWeek?: number
+  // The wallet this one replaces under a new code, until the new code is used.
+  from?: Origin
+  // How many times the wallet came back from an unfinished code change. A
+  // sign-in from before that no longer counts.
+  returns?: number
+  codeChanged?: number // when this wallet's code replaced another
 }
+
+type Origin = { walletId: string; token: string; claimed?: true }
+
+// A wallet whose code changed, kept until the new code's page has loaded. Its
+// 'meta' lives in here instead of under its own key, so everything that needs
+// a live wallet, an older Worker included, finds none.
+type Parked = { meta: Meta; to: string; token: string; since: number }
 
 export const DELETED =
   'This saved wallet was deleted. Sign in again to start a new one.'
@@ -68,6 +82,25 @@ export function weekStart(now: number): number {
   )
 }
 
+// A step someone's browser is in the middle of (tickets.ts): content only the
+// browser's own cookie can open, by the ticket's id. A pass opens once. A
+// sign-in opens until the app has it, and a changed code until the person has
+// left its page, so either page can be loaded again. A used one keeps nothing
+// but the fact, so coming back to its page can say so.
+export type TicketKind = 'pass' | 'sign-in' | 'code'
+type Ticket = {
+  kind: TicketKind
+  hash: string
+  until: number
+  sealed: string | null
+  challenge?: string // the PKCE challenge of the sign-in it's for
+}
+type Tickets = Record<string, Ticket>
+const USED_TICKET_MS = 60 * 60 * 1000
+// From a pass being used to its move starting (moveOut), at the very most.
+const TAP_MS = 5 * 1000
+const MAX_TICKETS = 20
+
 // Signed-out sign-in grants: a SHA-256 hash of each grant id, never a token,
 // with when the grant would have expired anyway (ms since 1970).
 type SignedOut = Record<string, number>
@@ -84,6 +117,9 @@ async function grantHash(grantId: string): Promise<string> {
 
 const unexpired = (list: SignedOut, now: number): SignedOut =>
   Object.fromEntries(Object.entries(list).filter(([, until]) => until > now))
+
+const openTickets = (list: Tickets, now: number): Tickets =>
+  Object.fromEntries(Object.entries(list).filter(([, t]) => t.until > now))
 
 function retentionEnd(lastUsed: number): number {
   const end = new Date(lastUsed)
@@ -182,7 +218,11 @@ export class WalletVault {
   }
 
   // False when this wallet already exists.
-  create(walletId: string, wrappedKey: string): Promise<boolean> {
+  create(
+    walletId: string,
+    wrappedKey: string,
+    from?: { walletId: string; token: string },
+  ): Promise<boolean> {
     return this.serialized(async () => {
       if (await this.storage.get<Meta>('meta')) return false
       const now = this.now()
@@ -191,6 +231,7 @@ export class WalletVault {
         wrappedKey,
         created: now,
         lastUsed: now,
+        ...(from ? { from, codeChanged: now } : {}),
       } satisfies Meta)
       await this.storage.setAlarm(now + UNUSED_NEW_WALLET_MS)
       return true
@@ -201,11 +242,16 @@ export class WalletVault {
   // deleted; an app's own setup requests don't. Written at most once a day
   // and once a week, and those writes are the wallet's first use today and
   // this week, which the Worker counts with no id. 'refused' when the wallet
-  // is gone or the request's grant was signed out.
-  checkIn(used: boolean, grantId: string | null): Promise<CheckIn> {
+  // is gone or the request's grant was signed out. `returns` is the wallet's
+  // count when that grant was made.
+  checkIn(
+    used: boolean,
+    grantId: string | null,
+    returns = 0,
+  ): Promise<CheckIn> {
     return this.serialized(async (): Promise<CheckIn> => {
       const meta = await this.storage.get<Meta>('meta')
-      if (!meta) return 'refused'
+      if (!meta || returns !== (meta.returns ?? 0)) return 'refused'
       const now = this.now()
       const signedOut = await this.storage.get<SignedOut>('signed-out')
       if (signedOut) {
@@ -214,6 +260,13 @@ export class WalletVault {
           await this.storage.put('signed-out', kept)
         if (grantId !== null && (await grantHash(grantId)) in kept)
           return 'refused'
+      }
+      const tickets = await this.storage.get<Tickets>('tickets')
+      if (tickets) {
+        const kept = openTickets(tickets, now)
+        if (Object.keys(kept).length === 0) await this.storage.delete('tickets')
+        else if (Object.keys(kept).length < Object.keys(tickets).length)
+          await this.storage.put('tickets', kept)
       }
       const week = weekStart(now)
       const firstToday =
@@ -249,6 +302,111 @@ export class WalletVault {
         list[await grantHash(g.id)] =
           g.expiresAt ?? now + CONNECTION_IDLE_DAYS * DAY_MS
       await this.storage.put('signed-out', list)
+      // A browser that stopped syncing can't have a pass or a code waiting.
+      const tickets = await this.storage.get<Tickets>('tickets')
+      if (tickets)
+        await this.storage.put(
+          'tickets',
+          Object.fromEntries(
+            Object.entries(tickets).filter(([, t]) => t.kind === 'sign-in'),
+          ),
+        )
+    })
+  }
+
+  // False when the wallet is gone. A new pass replaces the one before it, and
+  // none is given while a tap is moving the wallet: its sign-in would take the
+  // place of the one that tap has to finish.
+  putTicket(
+    id: string,
+    kind: TicketKind,
+    hash: string,
+    sealed: string,
+    ms: number,
+    challenge?: string,
+  ): Promise<boolean> {
+    return this.serialized(async () => {
+      if (!(await this.storage.get<Meta>('meta'))) return false
+      const now = this.now()
+      const tickets = Object.entries(
+        openTickets((await this.storage.get<Tickets>('tickets')) ?? {}, now),
+      )
+      if (
+        kind === 'pass' &&
+        ((await this.move()) ||
+          tickets.some(
+            ([, t]) =>
+              t.kind === 'pass' &&
+              t.sealed === null &&
+              t.until - now > USED_TICKET_MS - TAP_MS,
+          ))
+      )
+        return false
+      const kept = tickets.filter(
+        ([, t]) => kind !== 'pass' || t.kind !== 'pass',
+      )
+      await this.storage.put(
+        'tickets',
+        Object.fromEntries([
+          ...kept.slice(1 - MAX_TICKETS),
+          [
+            id,
+            {
+              kind,
+              hash,
+              until: now + ms,
+              sealed,
+              ...(challenge === undefined ? {} : { challenge }),
+            } satisfies Ticket,
+          ],
+        ]),
+      )
+      return true
+    })
+  }
+
+  // A ticket's content: 'used' once a pass was opened or another kind ended,
+  // null when it isn't one, ran out or the wallet is gone.
+  takeTicket(
+    id: string,
+    kind: TicketKind,
+    hash: string,
+  ): Promise<{ sealed: string } | 'used' | null> {
+    return this.serialized(async () => {
+      if (!(await this.storage.get<Meta>('meta'))) return null
+      const now = this.now()
+      const tickets = openTickets(
+        (await this.storage.get<Tickets>('tickets')) ?? {},
+        now,
+      )
+      const ticket = Object.hasOwn(tickets, id) ? tickets[id] : undefined
+      if (ticket?.kind !== kind || ticket.hash !== hash) return null
+      if (ticket.sealed === null) return 'used' as const
+      if (kind === 'pass') {
+        tickets[id] = { ...ticket, sealed: null, until: now + USED_TICKET_MS }
+        await this.storage.put('tickets', tickets)
+      }
+      return { sealed: ticket.sealed }
+    })
+  }
+
+  // The app has its sign-in, or the person left the page with the code.
+  endTicket(kind: TicketKind, challenge: string): Promise<void> {
+    return this.serialized(async () => {
+      const tickets = await this.storage.get<Tickets>('tickets')
+      if (!tickets || !(await this.storage.get<Meta>('meta'))) return
+      const until = this.now() + USED_TICKET_MS
+      await this.storage.put(
+        'tickets',
+        Object.fromEntries(
+          Object.entries(tickets).map(([id, t]) => [
+            id,
+            t.kind === kind && t.challenge === challenge
+              ? { ...t, sealed: null, until }
+              : t,
+          ]),
+        ),
+      )
     })
   }
 
@@ -350,17 +508,151 @@ export class WalletVault {
     })
   }
 
-  // Deletes the wallet once it has moved, only if this move still holds it:
-  // 'deleted' when it was deleted meanwhile, 'expired' when the move's minute
-  // ran out (it may have taken changes since) or another move took over.
-  finishMove(token: string): Promise<'finished' | 'deleted' | 'expired'> {
+  // Parks the wallet once it has moved to wallet `to`, only if this move
+  // still holds it: 'deleted' when it was deleted meanwhile, 'expired' when
+  // the move's minute ran out (it may have taken changes since) or another
+  // move took over. Without `to`, as an older Worker calls it, the wallet is
+  // deleted.
+  finishMove(
+    token: string,
+    to?: string,
+  ): Promise<'finished' | 'deleted' | 'expired'> {
     return this.serialized(async () => {
-      if (!(await this.storage.get<Meta>('meta'))) return 'deleted' as const
+      const meta = await this.storage.get<Meta>('meta')
+      if (!meta) return 'deleted' as const
       if ((await this.move())?.token !== token) return 'expired' as const
-      await this.storage.deleteAlarm()
-      await this.storage.deleteAll()
+      if (to === undefined) {
+        await this.erase()
+        return 'finished' as const
+      }
+      const now = this.now()
+      // A wallet with cards gets its full 13 months again, like the new one.
+      const kept = (await this.storage.get('wallet')) !== undefined
+      if (kept) await this.storage.setAlarm(retentionEnd(now))
+      // Started together, so a Durable Object stores all of it or none.
+      await Promise.all([
+        this.storage.put('parked', {
+          meta: kept ? { ...meta, lastUsed: now } : meta,
+          to,
+          token,
+          since: now,
+        } satisfies Parked),
+        this.storage.delete('meta'),
+        this.storage.delete('moving'),
+      ])
       return 'finished' as const
     })
+  }
+
+  // Set while this wallet's code has changed and nothing says the new one was
+  // seen. `recent` for a minute: it may still be on its way to the page.
+  async parked(): Promise<{
+    wrappedKey: string
+    to: string
+    token: string
+    recent: boolean
+  } | null> {
+    if (await this.storage.get<Meta>('meta')) return null
+    const parked = await this.storage.get<Parked>('parked')
+    if (!parked) return null
+    const { meta, to, token, since } = parked
+    return {
+      wrappedKey: meta.wrappedKey,
+      to,
+      token,
+      recent: this.now() - since < MOVE_MS,
+    }
+  }
+
+  // On the new wallet, when the old code is typed: gives it up for good,
+  // unless its own code was seen or used. This and claim() run in one object,
+  // so only one code wins. What says it was given up is kept until the old
+  // wallet is back: one that's merely gone was used, then deleted or changed
+  // again, and the old code must stay dead.
+  giveUp(token: string): Promise<boolean> {
+    return this.serialized(async () => {
+      if ((await this.storage.get('given-up')) !== token) {
+        const meta = await this.storage.get<Meta>('meta')
+        if (
+          !meta ||
+          meta.from?.token !== token ||
+          meta.from.claimed ||
+          meta.activeWeek !== undefined
+        )
+          return false
+      }
+      await Promise.all([
+        this.storage.put('given-up', token),
+        this.storage.delete('meta'),
+        this.storage.delete('wallet'),
+        this.storage.setAlarm(retentionEnd(this.now())),
+      ])
+      return true
+    })
+  }
+
+  // On the old wallet, only after giveUp() deleted the new one.
+  takeBack(token: string): Promise<void> {
+    return this.serialized(async () => {
+      const parked = await this.storage.get<Parked>('parked')
+      if (parked?.token !== token || (await this.storage.get('meta'))) return
+      const { meta } = parked
+      await Promise.all([
+        this.storage.put('meta', {
+          ...meta,
+          returns: (meta.returns ?? 0) + 1,
+        } satisfies Meta),
+        this.storage.delete('parked'),
+      ])
+    })
+  }
+
+  // On the old wallet, once the new code was seen or used.
+  forget(token: string): Promise<void> {
+    return this.serialized(async () => {
+      const parked = await this.storage.get<Parked>('parked')
+      if (parked?.token === token && !(await this.storage.get('meta')))
+        await this.erase()
+    })
+  }
+
+  // On the new wallet, when its code is used, or its page says it was seen
+  // (with the change's token): from here the old code can't take the wallet
+  // back. Gives the old wallet to forget, if it may still be there, and how
+  // many times this wallet came back; null when it's gone.
+  claim(
+    token?: string,
+  ): Promise<{ from: Origin | null; returns: number } | null> {
+    return this.serialized(async () => {
+      const meta = await this.storage.get<Meta>('meta')
+      if (!meta || (await this.storage.get('given-up')) !== undefined)
+        return null
+      if (token !== undefined && meta.from && meta.from.token !== token)
+        return null
+      if (meta.from && !meta.from.claimed)
+        await this.storage.put('meta', {
+          ...meta,
+          from: { ...meta.from, claimed: true },
+        } satisfies Meta)
+      return { from: meta.from ?? null, returns: meta.returns ?? 0 }
+    })
+  }
+
+  // The old wallet is gone.
+  claimed(): Promise<void> {
+    return this.serialized(async () => {
+      const meta = await this.storage.get<Meta>('meta')
+      if (!meta?.from?.claimed) return
+      const { from: _from, ...rest } = meta
+      await this.storage.put('meta', rest)
+    })
+  }
+
+  // The data first: an alarm left behind finds nothing, but data left without
+  // its alarm would never be deleted.
+  private async erase(): Promise<void> {
+    await this.storage.deleteAll()
+    await this.storage.deleteAlarm()
   }
 
   // When the wallet began, as milliseconds since 1970; null once it's gone.
@@ -368,12 +660,17 @@ export class WalletVault {
     return (await this.storage.get<Meta>('meta'))?.created ?? null
   }
 
+  // When the recovery code last changed, for as long as it's worth saying.
+  async codeChanged(): Promise<number | null> {
+    const at = (await this.storage.get<Meta>('meta'))?.codeChanged
+    return at !== undefined && this.now() - at < CODE_NOTICE_DAYS * DAY_MS
+      ? at
+      : null
+  }
+
   // Everything, including the recovery code's wrapped key.
   destroy(): Promise<void> {
-    return this.serialized(async () => {
-      await this.storage.deleteAlarm()
-      await this.storage.deleteAll()
-    })
+    return this.serialized(() => this.erase())
   }
 }
 
@@ -402,6 +699,31 @@ export type VaultApi = Pick<
   | 'moveOut'
   | 'reopen'
   | 'finishMove'
+  | 'parked'
+  | 'giveUp'
+  | 'takeBack'
+  | 'forget'
+  | 'claim'
+  | 'claimed'
   | 'started'
+  | 'putTicket'
+  | 'takeTicket'
+  | 'endTicket'
+  | 'codeChanged'
   | 'destroy'
 >
+
+// While a deploy spreads, a wallet's object can still run the version before,
+// which lacks the newest methods and does without them.
+export async function onNewWallets<T, F>(
+  call: () => Promise<T>,
+  before: F,
+): Promise<T | F> {
+  try {
+    return await call()
+  } catch (e) {
+    if (e instanceof Error && /does not implement the method/.test(e.message))
+      return before
+    throw e
+  }
+}

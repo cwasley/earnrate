@@ -50,6 +50,7 @@ import {
   optionErrorText,
   parseCliArgs,
   paymentOf,
+  ignoredAmountText,
   splitAmount,
   valuationProblem,
   withCountryOption,
@@ -292,6 +293,8 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
     io.stderr(`${settings}\n`)
     return USAGE_ERROR
   }
+  const ignored = ignoredAmountText(catalog, text)
+  if (ignored !== null) io.stderr(`${ignored}\n`)
   const result = exploreCards(
     catalog,
     {

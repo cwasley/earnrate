@@ -183,7 +183,10 @@ export function whyNot(
     merchant.category,
     { amount: null, date, country: 'US' },
   )
-  const ids = merchantFamily(catalog, merchant.merchantId)
+  const ids = merchantFamily(
+    catalog,
+    merchant.merchantId ?? merchant.like?.merchantId ?? null,
+  )
   const { match, exclude } = rule
   const option =
     v.option === null

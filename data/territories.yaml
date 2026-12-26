@@ -1,0 +1,53 @@
+# How banks treat a purchase in a U.S. territory (American Samoa, Guam, the
+# Northern Mariana Islands, Puerto Rico, the U.S. Virgin Islands), only where
+# their own words settle it. With no entry, a rate limited to U.S. purchases
+# isn't paid there and a foreign transaction fee is counted.
+
+us_purchases:
+  - issuer: amex
+    territories: [AS, GU, MP, PR, VI]
+    last_verified: 2026-12-26
+    evidence:
+      - url: https://www.americanexpress.com/en-us/benefits/rewards/rewards-information/
+        quote: 'purchases made in the 50 states, Puerto Rico, the U.S. Virgin Islands and other U.S. territories.'
+  - cards: [onepay-cashrewards-mastercard]
+    territories: [AS, GU, MP, PR, VI]
+    last_verified: 2026-12-26
+    evidence:
+      - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf
+        quote: 'Walmart retail stores and Walmart branded gas stations in the United States and its territories'
+  # Synchrony names Puerto Rico alone, and pays 1 point at TJX's other stores
+  # outside the United States.
+  - cards: [tjx-rewards-platinum-mastercard]
+    territories: [PR]
+    last_verified: 2026-12-26
+    evidence:
+      - url: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf
+        quote: 'Sierra, and Homesense stores in the United States and Puerto Rico and online at any participating ecommerce site'
+
+fee_only_in_foreign_currency:
+  # Each card's own agreement.
+  - cards:
+      [
+        amex-blue-business-cash,
+        amex-blue-business-plus,
+        amex-blue-cash-everyday,
+        amex-blue-cash-preferred,
+      ]
+    last_verified: 2026-12-26
+    evidence:
+      - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-cash-09-30-2026.pdf
+        quote: 'Foreign Transaction: 2.7% of the converted U.S. dollar amount. See Converting charges made in a foreign currency'
+      - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-plus-cc-09-30-2026.pdf
+        quote: 'Foreign Transaction: 2.7% of the converted U.S. dollar amount. See Converting charges made in a foreign currency'
+      - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-everyday-09-30-2026.pdf
+        quote: 'Foreign Transaction: 2.7% of the converted U.S. dollar amount. See Converting charges made in a foreign currency'
+      - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-preferred-09-30-2026.pdf
+        quote: 'Foreign Transaction: 2.7% of the converted U.S. dollar amount. See Converting charges made in a foreign currency'
+      - url: https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-preferred-09-30-2026.pdf
+        quote: 'If you make a charge in a foreign currency, AE Exposure Management Ltd. ("AEEML") will convert it into U.S. dollars'
+  - cards: [robinhood-gold-card]
+    last_verified: 2026-12-26
+    evidence:
+      - url: https://api.robinhood.com/creditcard/legal/interest-fees
+        quote: '3% of the U.S. dollar amount of each transaction made in a foreign currency.'

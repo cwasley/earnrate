@@ -7,6 +7,7 @@
 // Whoever opens the link rebuilds the report from it in their own browser.
 import {
   categoryResolution,
+  otherInCategory,
   resolveMerchantById,
 } from '../../src/merchants/resolve.ts'
 import type { Picks } from '../../src/engine/explore.ts'
@@ -298,7 +299,11 @@ function readLine(
     return {
       label: kind === 'o' ? otherLabel(category.name) : category.name,
       monthly,
-      merchant: categoryResolution(catalog, category.id, null),
+      merchant: (kind === 'o' ? otherInCategory : categoryResolution)(
+        catalog,
+        category.id,
+        null,
+      ),
     }
   }
   const merchant = resolveMerchantById(catalog, ref, null)

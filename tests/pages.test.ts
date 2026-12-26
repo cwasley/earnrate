@@ -348,7 +348,7 @@ describe('the built static pages', () => {
   test('no page links to a page that does not exist', () => {
     const exists = (href: string) => {
       const p = decodeURIComponent(href.split(/[?#]/)[0] ?? '')
-      if (p === '/' || p === '') return true
+      if (p === '/' || p === '' || p === '/connect') return true
       const candidates = p.endsWith('/')
         ? [path.join(out, p, 'index.html')]
         : [
@@ -613,6 +613,19 @@ describe('the built static pages', () => {
     )
     expect(html).toContain('"description":"No rewards."')
     expect(html).not.toMatch(/0% cash back|bonus rates|usual rates/)
+  })
+
+  test('a comparison with a card that earns nothing never says both earn', () => {
+    const compared = (other: string) =>
+      readFileSync(
+        path.join(out, `compare/capital-one-platinum-vs-${other}.html`),
+        'utf8',
+      )
+    for (const other of [
+      'capital-one-platinum-secured',
+      'capital-one-quicksilver',
+    ])
+      expect(compared(other), other).not.toContain('Both earn cash back.')
   })
 
   test('every "Costs …" figure is marked data-cost, so pages.css shows it muted', () => {
@@ -1396,6 +1409,54 @@ describe('the built static pages', () => {
     )
   })
 
+  test('a card page that opens on a member rate says the rate without it', () => {
+    const opening = (id: string) =>
+      unescape(
+        /<p class="answer">(.*?)<\/p>/s
+          .exec(
+            readFileSync(path.join(out, 'cards', `${id}.html`), 'utf8'),
+          )?.[1]
+          ?.replace(/<[^>]+>/g, '') ?? '',
+      )
+    expect(opening('chase-prime-visa')).toContain(
+      'with Amazon Prime, 3% at Amazon and Whole Foods Market without it, 2% at',
+    )
+    expect(opening('onepay-cashrewards-mastercard')).toContain(
+      'with Walmart+ membership, 3% without it and 1.5% on everything else',
+    )
+    expect(opening('amazon-store-card')).not.toContain('without')
+  })
+
+  test('page titles and descriptions say bank, not issuer', () => {
+    const said = pages.filter(({ html }) =>
+      [
+        /<title>([^<]*)<\/title>/.exec(html)?.[1],
+        /<meta\s+name="description"\s+content="([^"]*)"/.exec(html)?.[1],
+      ].some((text) => /\bissuers?\b/i.test(text ?? '')),
+    )
+    expect(said.map(({ file }) => file)).toEqual([])
+  })
+
+  test("the taxes page's rows show what its first line says the IRS fee leaves", () => {
+    const html = readFileSync(path.join(out, 'best', 'tax.html'), 'utf8')
+    const ahead = /comes out about ([\d.]+%) ahead/.exec(html)?.[1]
+    const rows = [
+      ...(/<ol class="cards">.*?<\/ol>/s.exec(html)?.[0] ?? '').matchAll(
+        /<span class="rate">(.*?)<\/span><\/span><span class="muted/g,
+      ),
+    ].map((m) => m[1])
+    expect(rows).toHaveLength(10)
+    expect(rows[0]).toBe(ahead)
+    const said = [
+      /<title>([^<]*)/.exec(html)?.[1],
+      /"description":\s*"([^"]*; [^"]*)"/.exec(html)?.[1],
+    ]
+    for (const text of said)
+      expect(text).toContain(`${ahead ?? ''} after the IRS fee`)
+    for (const row of rows)
+      expect(row).toMatch(/^([\d.]+%|<span data-cost>Costs [\d.]+%<\/span>)$/)
+  })
+
   test("a store page's How it codes reads as its ranking does", () => {
     const page = (slug: string) =>
       unescape(
@@ -1452,14 +1513,38 @@ describe('the built static pages', () => {
     )
   })
 
-  test('the streaming answer gives the quarterly pick and cap in its first sentence; the ranking keeps the full lines', () => {
-    const { answer, ranking } = answerAndRanking(out, 'streaming.html')
+  test('the streaming answer is for a service like Netflix, and says so', () => {
+    const { answer } = answerAndRanking(out, 'streaming.html')
     expect(answer).toContain(
-      'earns the most on streaming services: 5% if you pick it as a quarterly category, up to $2,000 a quarter.',
+      '<strong>Amex Blue Cash Preferred</strong> earns the most on streaming services: 6%.',
+    )
+    expect(answer).toMatch(
+      /Assumes a service like Netflix\. Banks differ on which ones count\.$/,
+    )
+    const compared = readFileSync(
+      path.join(
+        out,
+        'compare',
+        'amex-blue-cash-preferred-vs-capital-one-savor.html',
+      ),
+      'utf8',
+    )
+    expect(compared).toMatch(
+      /Streaming services<\/th><td class="win"><span class="rate">6%<\/span>/,
+    )
+    expect(compared).toContain(
+      'Rates on streaming services are for one like Netflix. Banks differ on which ones count.',
+    )
+  })
+
+  test('a gym answer gives the quarterly pick and cap in its first sentence; the ranking keeps the full lines', () => {
+    const { answer, ranking } = answerAndRanking(out, 'gym.html')
+    expect(answer).toContain(
+      'earns the most at gyms and fitness: 5% if you pick it as a quarterly category, up to $2,000 a quarter.',
     )
     expect(answer).not.toContain('then 1% cash back')
     expect(ranking).toContain(
-      'Pick TV, internet &amp; streaming as a bonus category (each quarter)',
+      'Pick gyms and fitness as a bonus category (each quarter)',
     )
     expect(ranking).toContain('Up to $2,000 of spending a quarter, then 1%')
   })
@@ -1822,8 +1907,14 @@ describe('the built static pages', () => {
     const lines = readFileSync(path.join(out, '_redirects'), 'utf8')
       .trim()
       .split('\n')
+    expect(lines.some((l) => l.startsWith('/connect '))).toBe(true)
     for (const line of lines) {
       const [from = '', to = '', status] = line.split(' ')
+      if (from === '/connect') {
+        expect(line).toBe('/connect /#wallet&connect 302')
+        expect(existsSync(file(from))).toBe(false)
+        continue
+      }
       expect(status, line).toBe('301')
       expect(existsSync(file(from)), line).toBe(false)
       expect(existsSync(file(to)), line).toBe(true)

@@ -2,6 +2,33 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.26.1
+
+Three more Capital One cards, bringing the catalog to 159, read from Capital One's own pages on 2026-12-26. None has an annual fee or a foreign transaction fee.
+
+- Capital One Platinum (`capital-one-platinum`) and Platinum Secured (`capital-one-platinum-secured`): cards for building credit that earn no rewards on anything. Capital One lists both with "No current rewards" ([its card comparison](https://www.capitalone.com/learn-grow/money-management/capital-one-credit-cards/)), and says Platinum "doesn’t offer cash back rewards" ([about the Platinum card](https://www.capitalone.com/learn-grow/money-management/all-about-platinum-card/)). Platinum Secured opens with a refundable deposit of $49, $99 or $200 ([card page](https://www.capitalone.com/credit-cards/platinum-secured/)).
+- Quicksilver Secured (`capital-one-quicksilver-secured`): 1.5% everywhere, 5% on hotels, vacation rentals, rental cars and activities booked through Capital One Travel and on Capital One Entertainment, with a refundable deposit of $200 or more. It earns nothing on betting, lottery tickets and money orders ([card page](https://www.capitalone.com/credit-cards/quicksilver-secured/), [rates and rewards terms](https://disclosures.capitalone.com/disclosure.43602.en-US.html)).
+
+Capital One's pages don't show any of the three cards' network. Mastercard comes from the pages' embedded data, as for its other cards, and each file's `todo` says so.
+
+Prime Video earns 1% on Savor and SavorOne, not 3%. Both card pages say "Some services, such as Prime Video, AT&T TV and Verizon FIOS On Demand, are excluded" from streaming ([Savor](https://www.capitalone.com/credit-cards/savor/), [SavorOne](https://www.capitalone.com/credit-cards/savorone/)). Netflix, Hulu and Disney+ count, as before.
+
+State lotteries by name ("Florida Lottery", "TX Lottery") now count as lottery tickets, so cards whose terms leave those out show 0%. They had shown each card's everyday rate, as a guess. The iPhone app follows this after an app update.
+
+## 2026.12.26
+
+Purchases in U.S. territories (American Samoa, Guam, the Northern Mariana Islands, Puerto Rico, the U.S. Virgin Islands) follow each bank's own words, in the new `data/territories.yaml`. Every rate limited to U.S. purchases had been left out there, and every foreign transaction fee counted. Purchases in the U.S. and in other countries are unchanged. Every page was read on 2026-12-26.
+
+- American Express: its U.S. rates pay in every territory ("purchases made in the 50 states, Puerto Rico, the U.S. Virgin Islands and other U.S. territories.", [rewards FAQ](https://www.americanexpress.com/en-us/benefits/rewards/rewards-information/)). At a supermarket in Puerto Rico, Blue Cash Preferred earns 6% and Amex Gold 4x, not 1%.
+- Blue Cash Preferred, Blue Cash Everyday, Blue Business Cash and Blue Business Plus: the 2.7% foreign fee isn't counted in a territory, which uses U.S. dollars, since each card's agreement charges it on the converted amount of a charge made in a foreign currency ([Blue Cash Preferred](https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-preferred-09-30-2026.pdf), [Blue Cash Everyday](https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-everyday-09-30-2026.pdf), [Blue Business Cash](https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-cash-09-30-2026.pdf), [Blue Business Plus](https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-plus-cc-09-30-2026.pdf)).
+- Robinhood Gold Card: the same for its 3% fee ("3% of the U.S. dollar amount of each transaction made in a foreign currency.", [interest and fees](https://api.robinhood.com/creditcard/legal/interest-fees)).
+- OnePay CashRewards: its Walmart rates pay in every territory ("in the United States and its territories", [terms](https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf)).
+- TJX Rewards Platinum: 5x at TJX stores in Puerto Rico, the one territory its [terms](https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf) name.
+
+Every other bank keeps its earlier answer there: a U.S. rate isn't paid and the fee is counted.
+
+The iPhone app's answers for purchases in U.S. territories follow this after an app update.
+
 ## 2026.12.25.1
 
 Zoos, aquariums, bowling alleys and record stores are kinds of place now (`entertainment.zoos`, `entertainment.aquariums`, `entertainment.bowling`, `entertainment.record_store`). They had been unknown stores, so Citi Double Cash at 2% came before Savor at 3%. A card gets its bonus only where its bank's own terms name the place. Every page was read on 2026-12-25.

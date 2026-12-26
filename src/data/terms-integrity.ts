@@ -1,4 +1,5 @@
 import type { Catalog } from '../schema/catalog.ts'
+import { US_TERRITORIES } from '../engine/countries.ts'
 
 const duplicates = (ids: string[]) =>
   ids.filter((id, i) => ids.indexOf(id) !== i)
@@ -110,4 +111,65 @@ export function autoPayProblems(
         : [`${where}: no quote says $${String(a.per_line)}`]),
     ]
   })
+}
+
+// data/territories.yaml: every bank and card exists, a card's rates and fee
+// are each settled once, and the quotes name every territory listed, or the
+// foreign currency a fee needs.
+export function territoriesProblems(catalog: Catalog): string[] {
+  const { territories } = catalog
+  if (!territories) return []
+  const problems: string[] = []
+  const cards = new Map(catalog.cards.map((c) => [c.id, c]))
+  const quoted = (where: string, evidence: { quote: string }[]) => {
+    for (const e of evidence)
+      if (badLength(e.quote))
+        problems.push(`${where}: quote should be 3-20 words`)
+  }
+  const usOnly = (ids: string[]) =>
+    ids.filter((id) =>
+      cards.get(id)?.rules.some((r) => r.geography === 'us_only'),
+    )
+
+  const counted: string[] = []
+  for (const e of territories.us_purchases) {
+    const where = `territories us_purchases ${e.issuer ?? e.cards?.join(' ') ?? ''}`
+    const ids =
+      e.cards ??
+      catalog.cards.filter((c) => c.issuer === e.issuer).map((c) => c.id)
+    counted.push(...ids)
+    if (usOnly(ids).length === 0)
+      problems.push(`${where}: no card with a rate limited to the U.S.`)
+    for (const id of e.cards ?? [])
+      if (usOnly([id]).length === 0)
+        problems.push(`${where}: '${id}' has no rate limited to the U.S.`)
+    quoted(where, e.evidence)
+    for (const t of e.territories)
+      if (
+        !e.evidence.some(
+          ({ quote }) =>
+            /\bterritories\b/i.test(quote) ||
+            quote.includes(US_TERRITORIES[t] ?? t),
+        )
+      )
+        problems.push(`${where}: no quote names ${t}`)
+  }
+  for (const id of duplicates(counted))
+    problems.push(`territories us_purchases ${id}: listed twice`)
+
+  const fees = territories.fee_only_in_foreign_currency
+  for (const e of fees) {
+    const where = `territories fee_only_in_foreign_currency ${e.cards.join(' ')}`
+    for (const id of e.cards)
+      if (!cards.get(id)?.foreign_transaction_fee)
+        problems.push(`${where}: '${id}' has no foreign transaction fee`)
+    quoted(where, e.evidence)
+    if (!e.evidence.some(({ quote }) => /\bforeign currency\b/i.test(quote)))
+      problems.push(`${where}: no quote names a foreign currency`)
+  }
+  for (const id of duplicates(fees.flatMap((e) => e.cards)))
+    problems.push(
+      `territories fee_only_in_foreign_currency ${id}: listed twice`,
+    )
+  return problems
 }

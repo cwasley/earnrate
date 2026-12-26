@@ -239,6 +239,7 @@ export function cruisePlan(
             assumptions: e.assumptions,
             confidence: e.merchant.confidence,
             noneSpendable: null,
+            country: 'US',
           }
         })()
       : (() => {
@@ -261,6 +262,7 @@ export function cruisePlan(
             confidence: rec.decision?.confidence ?? resolution.confidence,
             noneSpendable: rec.decision ? null : (rec.noneSpendable ?? null),
             wallet,
+            country: 'US',
           }
         })()
   const [directTop] = directRanking.ranked

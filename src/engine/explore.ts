@@ -62,6 +62,7 @@ import {
   categoryUnranked,
   codesAs,
   LIKELY_ANSWER,
+  likeAssumption,
   merchantCodeText,
   creditBack,
   creditThen,
@@ -105,6 +106,7 @@ import {
   type OtherBooking,
 } from './travel-sites.ts'
 import { termQuote } from './gift-cards.ts'
+import { afterIrsFee } from './irs-fee.ts'
 import { supportingQuote } from './quotes.ts'
 import {
   isOtherTax,
@@ -477,7 +479,7 @@ function membershipUpgrades(
       merchant.category,
       purchase,
     )
-    const fee = foreignFeeFor(card, purchase)
+    const fee = foreignFeeFor(catalog, card, purchase)
     const pct =
       evaluateCard(card, held, ctx).best.rate *
         cardValuation(catalog, wallet, card, options.heldCards).centsPerUnit -
@@ -488,6 +490,10 @@ function membershipUpgrades(
   return upgrades.sort((a, b) => b.effectiveReturnPct - a.effectiveReturnPct)
 }
 
+// A secured card takes a deposit, so on a tie an ordinary card is named first.
+// Every one's id ends this way; a test holds the catalog to it.
+const isSecured = (cardId: string) => cardId.endsWith('-secured')
+
 export function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
   if (a.activationClosed !== b.activationClosed)
     return a.activationClosed ? 1 : -1
@@ -497,6 +503,8 @@ export function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
   if (byFee !== 0) return byFee
   const byConditions = a.conditions.length - b.conditions.length
   if (byConditions !== 0) return byConditions
+  const bySecured = Number(isSecured(a.cardId)) - Number(isSecured(b.cardId))
+  if (bySecured !== 0) return bySecured
   return byAcceptance(a.network, b.network) || a.cardId.localeCompare(b.cardId)
 }
 
@@ -982,19 +990,25 @@ export function shownCategoryNote(
 }
 
 // "With a Verizon wireless or Fios account, Verizon Visa Card earns 4%." A
-// card that earns nothing here, or less, isn't worth joining for.
+// card that earns nothing here, or less, isn't worth joining for. `tax`: the
+// purchase, where the rows beside the line show what the IRS fee leaves.
 export function membersOnlyLines(
   catalog: Catalog,
   entries: ExploreEntry[],
   name: (e: ExploreEntry) => string = (e) => e.cardName,
+  tax?: { payment: MerchantResolution; amount: number | null },
 ): string[] {
   return ifMemberLines(
     catalog,
     entries
-      .filter((e) => e.effectiveReturnPct > 0)
       .map((e) => ({
+        e,
+        left: tax ? afterIrsFee(catalog, tax.payment, e, tax.amount) : e,
+      }))
+      .filter(({ left }) => left.effectiveReturnPct > 0)
+      .map(({ e, left }) => ({
         membership: e.needsMembership ?? '',
-        text: `${name(e)} earns ${pct(e.effectiveReturnPct)}`,
+        text: `${name(e)} ${left === e ? 'earns' : 'nets'} ${pct(left.effectiveReturnPct)}`,
       })),
   )
 }
@@ -1145,6 +1159,8 @@ function exploreAssumptions(
   if (likelyName(catalog, merchant)) assumptions.push(LIKELY_ANSWER)
   if (merchant.source === 'category') {
     assumptions.push(categoryScope(catalog, merchant.category))
+    const like = likeAssumption(merchant)
+    if (like !== null) assumptions.push(like)
   } else if (merchant.source !== 'none') {
     assumptions.push(
       codesAs(

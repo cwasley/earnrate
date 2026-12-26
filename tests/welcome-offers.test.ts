@@ -21,13 +21,27 @@ import {
   resolveLine,
 } from '../src/engine/life-events.ts'
 import { termsNotes } from '../scripts/pages/life-events.ts'
-import { PICKER_SCRIPT } from '../scripts/pages/welcome-offers.ts'
+import { offerRow, PICKER_SCRIPT } from '../scripts/pages/welcome-offers.ts'
 
 const catalog = await loadCatalog()
 const today = localToday()
 const ctx = pageContext(catalog, { today, dataVersion: 'test' })
 const offers = rankedOffers(catalog, today)
 const card = (id: string) => catalog.cards.find((c) => c.id === id)
+
+test("a cruise line's points say whose they are beside points that work anywhere", () => {
+  const row = (id: string) => {
+    const o = offers.personal.find((x) => x.cardId === id)
+    return o ? offerRow(ctx, o, 1).replace(/<[^>]+>/g, ' ') : ''
+  }
+  for (const [id, line] of [
+    ['barclays-carnival-rewards-mastercard', 'Carnival Cruise Line'],
+    ['bank-of-america-royal-one', 'Royal Caribbean'],
+    ['bank-of-america-royal-one-plus', 'Royal Caribbean'],
+  ] as const)
+    expect(row(id)).toMatch(new RegExp(`· ${line}[^·]* only ·`))
+  expect(row('chase-sapphire-preferred')).not.toContain(' only ·')
+})
 
 describe('welcome offers ranked from no cards', () => {
   test('rank on the bonus less the first-year fee, highest first', () => {

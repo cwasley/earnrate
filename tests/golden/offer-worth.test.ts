@@ -159,7 +159,7 @@ describe('#67 is this card worth it for me', () => {
         verdict: 'credits',
         title: 'Only if you use its credits',
         amount: null,
-        detail: "You'd need about $1,796 of them over two years.",
+        detail: "You'd need about $1,771 of them over two years.",
         bonusLine: "That may be more than you spend, so it isn't counted.",
         fees: 1790,
       })
@@ -388,7 +388,7 @@ describe('#67 is this card worth it for me', () => {
       const none = pageOf(from, quicksilver, 'credits')
       expect(none).toMatchObject({
         verdict: 'credits',
-        detail: "You'd need about $175 of them over two years.",
+        detail: "You'd need about $150 of them over two years.",
         credits: {
           summary: 'None of $180/yr',
           tiles: [
@@ -398,20 +398,82 @@ describe('#67 is this card worth it for me', () => {
         },
       })
       expect(none.sentence).toContain(
-        "only if you'd use about $175 of its credits over two years.",
+        "only if you'd use about $150 of its credits over two years.",
       )
       const one = pageOf(from, quicksilver, 'credits', ['ends'])
       expect(one).toMatchObject({
         verdict: 'credits',
-        detail: "You'd need about $45 more over two years.",
+        detail: "You'd need about $20 more over two years.",
         credits: { summary: '1 of 2 · $130 over two years' },
       })
       expect(one.sentence).toContain(
-        "only if you'd use about $45 more of its credits over two years.",
+        "only if you'd use about $20 more of its credits over two years.",
       )
       expect(
         pageOf(from, quicksilver, 'credits', ['ends', 'stays']).verdict,
       ).toBe('even')
+    },
+  )
+
+  goldenTest(
+    '#67x the credits needed are what its fees come to beyond what it earns',
+    () => {
+      const basis = cardWorthBasis(
+        catalog,
+        none,
+        'amex-blue-cash-preferred',
+        DATE,
+        spendingAmounts(catalog, { range: 'under-500' }),
+      )
+      if (basis === null) throw new Error('no answer')
+      const view = cardWorthView(basis)
+      const earned = view.earns.reduce((sum, e) => sum + e.value, 0)
+      expect(view).toMatchObject({
+        verdict: 'credits',
+        twoYears: earned - view.fees,
+        detail: `You'd need about $${String(view.fees - earned)} of them over two years.`,
+      })
+      expect(view.sentence).toContain(
+        `only if you'd use about $${String(view.fees - earned)} of its credits over two years.`,
+      )
+    },
+  )
+
+  goldenTest(
+    '#67y ahead by too little to count, it says how much and asks for no credits',
+    () => {
+      const from = withCards([
+        made('near', {
+          annual_fee: 50,
+          first_year_fee: 0,
+          credits: [
+            {
+              id: 'small',
+              match: { merchants: ['instacart'] },
+              amount: 30,
+              period: 'calendar_year',
+            },
+            {
+              id: 'big',
+              match: { merchants: ['uber'] },
+              amount: 50,
+              period: 'calendar_year',
+            },
+          ],
+        }),
+      ])
+      const short = pageOf(from, quicksilver, 'near')
+      expect(short.detail).toBe("You'd need about $50 of them over two years.")
+      const ahead = pageOf(from, quicksilver, 'near', ['small'])
+      expect(ahead).toMatchObject({
+        verdict: 'credits',
+        title: 'Only if you use its credits',
+        amount: null,
+        detail: 'Adds about $10 over two years.',
+      })
+      expect(ahead.sentence).toMatch(
+        /^Only if you use its credits\. .* adds only about \$10 next to your cards over two years\.$/,
+      )
     },
   )
 

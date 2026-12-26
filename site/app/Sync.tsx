@@ -1,7 +1,16 @@
 import { useState } from 'preact/hooks'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { shortName } from './format.ts'
-import { signInStarted, walletDifferences } from './sync.ts'
+import { load, save } from './settings.ts'
+import {
+  changeAfterStop,
+  changedDay,
+  monthDay,
+  signInStarted,
+  type SignIn,
+  type SyncSaved,
+  walletDifferences,
+} from './sync.ts'
 
 // Where sign-in starts. A navigation, never a fetch: the Worker sends the
 // browser on to earnrate's sign-in page.
@@ -18,9 +27,11 @@ export type Choice = 'claude' | 'browser' | 'combine'
 
 function ConnectButton({
   label,
+  which = 'plain',
   primary = true,
 }: {
   label: string
+  which?: Exclude<SignIn, 'new-code'>
   primary?: boolean
 }) {
   const [going, setGoing] = useState(false)
@@ -32,14 +43,18 @@ function ConnectButton({
       disabled={going}
       onClick={() => {
         setGoing(true)
-        signInStarted()
-        location.assign(CONNECT)
+        signInStarted(which)
+        location.assign(
+          which === 'plain' ? CONNECT : `${CONNECT}?start=${which}`,
+        )
       }}
     >
       {going ? 'Connecting…' : label}
     </button>
   )
 }
+
+const Stored = () => <a href="/privacy#sync">What's stored</a>
 
 // For someone not syncing: one wallet for this site, Claude and ChatGPT. What sync
 // stores is listed on the privacy page.
@@ -50,7 +65,7 @@ export function ConnectPanel({ note }: { note: string | null }) {
       <p class="muted small">
         Use one wallet here and in earnrate in Claude or ChatGPT. It's stored
         encrypted on earnrate's server, and your searches never leave your
-        browser. <a href="/privacy#sync">What's stored</a>
+        browser. <Stored />
       </p>
       <div class="row-buttons">
         <ConnectButton
@@ -59,6 +74,33 @@ export function ConnectPanel({ note }: { note: string | null }) {
         />
       </div>
       {note ? <p class="callout">{note}</p> : null}
+    </section>
+  )
+}
+
+// The same, first on the page, for someone sent here by earnrate.dev/connect.
+export function ConnectTop({
+  note,
+  cards,
+}: {
+  note: string | null
+  cards: number
+}) {
+  return (
+    <section class="panel sync-panel sync-top">
+      <h3>
+        Use {cards === 0 ? 'this wallet' : 'these cards'} in Claude or ChatGPT
+      </h3>
+      <p>Get a code here, then type it there.</p>
+      <div class="row-buttons">
+        <ConnectButton label="Get a code" which="new" />
+        <ConnectButton label="I have a code" which="code" primary={false} />
+      </div>
+      {note ? <p class="callout">{note}</p> : null}
+      <p class="muted small">
+        Your wallet is stored encrypted on earnrate's server. Your searches
+        never leave your browser. <Stored />
+      </p>
     </section>
   )
 }
@@ -74,33 +116,64 @@ export function Connecting() {
   )
 }
 
+// 'sent': earnrate.dev/connect brought them here. 'finish': they just got
+// their first code, and it still has to be typed in the other app.
+export type SyncMoment = 'any' | 'sent' | 'finish'
+
 export function SyncStatus({
   online,
   busy,
   note,
+  moment,
+  cards,
+  codeChanged,
+  onNewCode,
   onStop,
 }: {
   online: boolean
   busy: boolean
   note: string | null
+  moment: SyncMoment
+  cards: number
+  codeChanged: string | null
+  onNewCode: () => Promise<void>
   onStop: () => void
 }) {
+  const [asking, setAsking] = useState(false)
+  const newCode = (label: string, look: string) => (
+    <button
+      type="button"
+      class={look}
+      disabled={asking}
+      onClick={() => {
+        setAsking(true)
+        void onNewCode().finally(() => setAsking(false))
+      }}
+    >
+      {label}
+    </button>
+  )
+  const sent = online && moment === 'sent'
+  const finish = online && moment === 'finish'
+  const status = !online
+    ? 'Offline'
+    : sent
+      ? cards === 0
+        ? 'This wallet is already synced'
+        : 'These cards are already synced'
+      : finish
+        ? cards === 0
+          ? 'Synced'
+          : `Synced. Your ${count(cards)} ${cards === 1 ? 'is' : 'are'} in.`
+        : 'Synced with Claude or ChatGPT'
   return (
     <div class="sync-bar" aria-live="polite">
       <p class="sync-status">
         <span class={online ? 'sync-dot' : 'sync-dot off'} aria-hidden="true" />
         <span>
-          {online ? 'Synced with your Claude or ChatGPT wallet' : 'Offline'}
+          {status}
           {busy ? <span class="muted"> · saving…</span> : null}
         </span>
-        <button
-          type="button"
-          class="link"
-          data-count="wallet-sync-off"
-          onClick={onStop}
-        >
-          Stop syncing
-        </button>
       </p>
       {online ? null : (
         <p class="muted small">
@@ -108,8 +181,63 @@ export function SyncStatus({
           and the cheat sheet still work. Changes need a connection.
         </p>
       )}
+      {codeChanged === null ? null : (
+        <p class="sync-changed">
+          Recovery code changed {changedDay(codeChanged)}.
+          {online && !sent ? (
+            <> Not you? {newCode('Get a new one', 'link')}</>
+          ) : null}
+        </p>
+      )}
       {note && online ? <p class="muted small">{note}</p> : null}
+      {finish ? <p>Type your code in Claude or ChatGPT to finish.</p> : null}
+      {sent ? (
+        <>
+          <p>Type your recovery code in Claude or ChatGPT. Lost it?</p>
+          <div class="row-buttons">{newCode('Get a new code', 'primary')}</div>
+        </>
+      ) : null}
+      {sent || finish ? null : (
+        <p class="sync-links">
+          {online && codeChanged === null
+            ? newCode('Lost your code?', 'link')
+            : null}
+          <button
+            type="button"
+            class="link"
+            data-count="wallet-sync-off"
+            onClick={onStop}
+          >
+            Stop syncing
+          </button>
+        </p>
+      )}
     </div>
+  )
+}
+
+// After Stop syncing. It offers no new code: that would sync this browser again.
+export function CodeChanged() {
+  const [at, setAt] = useState(() =>
+    changeAfterStop(load<SyncSaved>('sync', { on: false })),
+  )
+  if (at === null) return null
+  return (
+    <p class="callout code-changed">
+      <span>
+        Your recovery code changed on {monthDay(at).replace(' ', '\u00a0')}.
+      </span>
+      <button
+        type="button"
+        class="link"
+        onClick={() => {
+          save('sync', { on: false })
+          setAt(null)
+        }}
+      >
+        Dismiss
+      </button>
+    </p>
   )
 }
 
