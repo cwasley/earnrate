@@ -1526,11 +1526,11 @@ describe('welcome bonuses', () => {
     expect(text(result).split(LINE)).toHaveLength(2)
   })
 
-  test('a named card that is the pick anyway counts toward its saved bonus', async () => {
+  test('a named card that is the pick anyway still has its saved bonus mentioned', async () => {
     const { rec } = await named(BONUS_WALLET, 'Chipotle', BOTH)
     expect(rec.ranked[0]?.cardId).toBe('chase-sapphire-preferred')
     expect(rec.notes).toContain(
-      'This also counts toward the welcome bonus saved for Sapphire Preferred ($3,500 more by Dec 31, 2026).',
+      'Your saved Sapphire Preferred has a welcome bonus in progress ($3,500 more by Dec 31, 2026).',
     )
   })
 

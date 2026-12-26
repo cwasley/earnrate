@@ -51,6 +51,6 @@ export function savedBonusNote(
   const [first] = open.sort((a, b) => b.pace - a.pace)
   if (first === undefined) return null
   return first.id === rec.ranked[0]?.cardId
-    ? `This also counts toward the welcome bonus saved for ${first.name} (${first.toGo}).`
+    ? `Your saved ${first.name} has a welcome bonus in progress (${first.toGo}).`
     : `Your saved wallet has a welcome bonus in progress on ${first.name} (${first.toGo}), which this pick doesn't count.`
 }
