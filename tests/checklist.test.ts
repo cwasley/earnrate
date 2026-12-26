@@ -140,7 +140,7 @@ describe('checklist', () => {
     ])
     const late = checklist(catalog, w, '2026-12-20').map((i) => i.text)
     expect(late[0]).toMatch(
-      /categories for next quarter at U\.S\. Bank by Dec 26, 2026, its last day to choose them\. Then pick them here on Jan 1, 2027\./,
+      /categories for next quarter at U\.S\. Bank by Dec 26, 2026, its last day to choose them\. Pick them here too\. They start Jan 1, 2027\./,
     )
   })
 

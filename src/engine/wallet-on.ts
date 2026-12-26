@@ -1,9 +1,16 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { periodEnd, periodKey } from './periods.ts'
+import { addDays, currentPeriodEnd, periodEnd, periodKey } from './periods.ts'
 
 type Picks = Record<string, string[]>
+
+// The bank's list can change after picks are saved, and a file or link can
+// hold more than the card takes.
+const listedPicks = (choice: Card['choices'][number], ids: string[]) =>
+  [...new Set(ids)]
+    .filter((o) => Object.hasOwn(choice.options, o))
+    .slice(0, choice.pick)
 
 // A held card as it stands on `date`: each choice picked ahead takes over in
 // its own period, from its own start day. A pick saved for that period itself
@@ -34,11 +41,7 @@ export function heldOn(card: Card, held: WalletCard, date: string): WalletCard {
       waiting[choice.id] = ahead
       continue
     }
-    // The bank's list can change after picks are saved, and a file or link
-    // can hold more than the card takes.
-    const listed = [...new Set(ahead)]
-      .filter((o) => Object.hasOwn(choice.options, o))
-      .slice(0, choice.pick)
+    const listed = listedPicks(choice, ahead)
     if (listed.length === 0) continue
     picks[choice.id] = listed
     applied = true
@@ -51,6 +54,57 @@ export function heldOn(card: Card, held: WalletCard, date: string): WalletCard {
     chosen: { period: next.period, picks },
     ...(left ? { next_chosen: left } : {}),
   }
+}
+
+export type PicksWaiting = {
+  period: string
+  now: boolean // for the period `date` is in, and starting late
+  picks: Picks // as the card lists them
+  from: Record<string, string> // choice id → the first day its picks count
+  dropped: string[] // choices with a pick the card no longer lists
+}
+
+// Picks saved ahead that aren't in use on `date` yet, for its period or the
+// next. Null when there are none.
+export function picksWaiting(
+  card: Card,
+  held: WalletCard,
+  date: string,
+): PicksWaiting | null {
+  const next = heldOn(card, held, date).next_chosen
+  if (!next) return null
+  const out: PicksWaiting = {
+    period: next.period,
+    now: false,
+    picks: {},
+    from: {},
+    dropped: [],
+  }
+  for (const choice of card.choices) {
+    const ahead = next.picks[choice.id]
+    if (!ahead || choice.period === 'until_changed') continue
+    const end = currentPeriodEnd(choice.period, date, null)
+    if (end === null) continue
+    const start = addDays(end, 1)
+    const day = next.starts?.[choice.id] ?? start
+    const now = periodKey(choice.period, date, null) === next.period
+    // A set whose period ended, or one written by hand for a later one.
+    if (!now && periodKey(choice.period, start, null) !== next.period) continue
+    if (now && (day === start || day <= date)) continue
+    // A pick saved for the period itself wins over one waiting for it.
+    if (held.chosen?.period === next.period && held.chosen.picks[choice.id])
+      continue
+    const listed = listedPicks(choice, ahead)
+    if (ahead.some((o) => !Object.hasOwn(choice.options, o)))
+      out.dropped.push(choice.id)
+    if (listed.length === 0) continue
+    out.now = now
+    out.picks[choice.id] = listed
+    out.from[choice.id] = now || day > start ? day : start
+  }
+  return Object.keys(out.picks).length > 0 || out.dropped.length > 0
+    ? out
+    : null
 }
 
 // next_chosen with only the start days its picks need, or null with no picks.

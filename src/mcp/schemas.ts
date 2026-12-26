@@ -542,6 +542,16 @@ export const WalletSummarySchema = z.object({
           pickNames: z.record(z.string(), z.array(z.string())),
         })
         .nullable(),
+      nextChosen: z
+        .object({
+          period: z.string(),
+          now: z.boolean(),
+          picks: z.record(z.string(), z.array(z.string())),
+          pickNames: z.record(z.string(), z.array(z.string())),
+          from: z.record(z.string(), z.string()),
+          text: z.string(),
+        })
+        .optional(),
       rates: z.array(z.string()),
       activated: z.array(z.string()),
       toActivate: z.array(z.string()),

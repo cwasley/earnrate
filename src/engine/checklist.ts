@@ -63,6 +63,7 @@ import {
   walletSummary,
   type WalletSummary,
 } from './wallet-summary.ts'
+import { picksWaiting } from './wallet-on.ts'
 
 // Node-free: earnrate.dev builds the same list from its browser wallet.
 
@@ -102,6 +103,7 @@ export type ChecklistRow = {
   amount: string | null // "$7 left", "$2,100 to go"
   button: string | null // what the row's button says: "Mark used"
   url?: string // where the button goes, when it's a link
+  next?: true // its picks are next quarter's (nextPicks), not this one's
   note?: true // earnrate's own corrections: nothing to do
   // YYYY-MM-DD: a bonus that pays only from the day it's activated starts
   // then, so activating after it loses days. Set only while it's ahead.
@@ -264,10 +266,12 @@ export function checklistRows(
 
     const picked = (id: string) => s.chosen?.picks[id] !== undefined
     const current = s.chosen?.current === true
+    const waiting = picksWaiting(card, held, today)
     const unpicked = card.choices.filter(
       (c) =>
         !c.default &&
         !(current && picked(c.id)) &&
+        !(waiting?.now && waiting.picks[c.id]) &&
         c.period !== 'until_changed',
     )
     const [first] = unpicked
@@ -275,6 +279,15 @@ export function checklistRows(
     // last day, and once it's past, that late picks start later.
     const ahead = nextChooseWindow(catalog, card.id, today)
     const late = lateBusinessDays(catalog, card.id)
+    // Each choice has picks for next quarter, none since dropped by the bank.
+    const nextPicked =
+      waiting?.now === false &&
+      card.choices.every(
+        (c) =>
+          c.default !== undefined ||
+          c.period === 'until_changed' ||
+          (waiting.picks[c.id] && !waiting.dropped.includes(c.id)),
+      )
     if (first) {
       const due =
         first.period === 'until_changed'
@@ -303,27 +316,29 @@ export function checklistRows(
         ),
       })
     }
-    if (ahead !== null) {
+    if (ahead !== null && !nextPicked) {
       const at = issuerOf(catalog, card.issuer)
       const title = `Choose next quarter's categories at ${at}`
-      const then = `Then pick them here on ${shortDate(ahead.quarterStart)}.`
       if (today >= chooseAskFrom(ahead) && today <= ahead.by)
         items.push({
           kind: 'pick',
           cardId: card.id,
-          text: `Choose ${possessive(name)} categories for next quarter at ${at} by ${shortDate(ahead.by)}, its last day to choose them. ${then}`,
+          text: `Choose ${possessive(name)} categories for next quarter at ${at} by ${shortDate(ahead.by)}, its last day to choose them. Pick them here too. They start ${shortDate(ahead.quarterStart)}.`,
           due: ahead.by,
-          row: row(title, null, `by ${near(ahead.by)}`),
+          row: { ...row(title, 'Pick', `by ${near(ahead.by)}`), next: true },
         })
       else if (today > ahead.by)
         items.push({
           kind: 'pick',
           cardId: card.id,
-          text: `${possessive(at)} last day to choose ${possessive(name)} categories for next quarter was ${shortDate(ahead.by)}. If you haven't chosen them, choose them there now: ${lateStartText(ahead.lateBusinessDays)}. ${then}`,
+          text: `${possessive(at)} last day to choose ${possessive(name)} categories for next quarter was ${shortDate(ahead.by)}. If you haven't chosen them, choose them there now: ${lateStartText(ahead.lateBusinessDays)}. Pick them here too.`,
           due: addDays(ahead.quarterStart, -1),
-          row: row(title, null, 'now', lateStartRow(ahead.lateBusinessDays)),
+          row: {
+            ...row(title, 'Pick', 'now', lateStartRow(ahead.lateBusinessDays)),
+            next: true,
+          },
         })
-    } else if (!first) {
+    } else if (ahead === null && !first) {
       // Picks made at the issuer: near the period's end, a reminder to make
       // next period's there. No button, since a pick saved in earnrate now
       // would replace this period's.
