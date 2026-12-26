@@ -2474,7 +2474,8 @@ function valueText(c: Comparison): string {
         .map((v) => [v.currency, v]),
     ).values(),
   ]
-  if (programs.length === 0) return 'Both earn cash back.'
+  if (programs.length === 0)
+    return earnsNothing(c.a) || earnsNothing(c.b) ? '' : 'Both earn cash back.'
   const kinds = programs.map((v) => currencyKind(catalog, v.currency))
   const moving = programs.filter((_, i) => kinds[i] === 'travel')
   const cash = kinds.some((k) => k === 'brand' || k === 'store')
