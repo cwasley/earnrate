@@ -155,6 +155,7 @@ export function easyAllocations(
   )
   const allocated = []
   for (const event of events) {
+    if (event.kind === 'not_worth_fee') continue
     const entry = lines[event.lineIndex]
     if (!entry || event.kind === 'unallocated') return null
     allocated.push({ ...event, lineIndex: entry.index })

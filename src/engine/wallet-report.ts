@@ -17,6 +17,7 @@ import {
   type CardFilters,
   type Picks,
 } from './explore.ts'
+import { isFederalTax } from './federal-tax.ts'
 import {
   keepOrReplace,
   keepOrReplaceUnsaid,
@@ -140,6 +141,7 @@ export type Gap = {
   spend: number // a year
   heldPct: number
   heldCardId: string | null
+  afterIrsFee?: true // a federal tax: both rates have the fee taken off
   bestCardId: string
   bestPct: number
   fee: number // its annual fee
@@ -340,10 +342,21 @@ function flatComparison(
   const [best, ...rest] = simulateSingles(catalog, flat, spending.lines, opts)
   const cardId = best?.cards[0]?.cardId
   if (!best || cardId === undefined) return null
+  // Its rate, which federal taxes don't show: they count less the IRS fee.
+  const taxed = countedLines(catalog, spending.lines).map((l) =>
+    isFederalTax(l.merchant),
+  )
+  const plain = best.lines.filter((_, i) => !taxed[i])
+  const spend =
+    plain.length > 0 ? plain.reduce((sum, l) => sum + l.spend, 0) : best.spend
+  const inTaxes =
+    plain.length > 0
+      ? best.lines.reduce((sum, l, i) => sum + (taxed[i] ? l.earned : 0), 0)
+      : 0
   return {
     cardId,
     net: best.net,
-    returnPct: best.spend > 0 ? (best.rewards / best.spend) * 100 : 0,
+    returnPct: spend > 0 ? ((best.rewards - inTaxes) / spend) * 100 : 0,
     ties: rest
       .filter((s) => Math.abs(s.net - best.net) < HALF_CENT)
       .flatMap((s) => s.cards.map((c) => c.cardId)),
@@ -664,6 +677,7 @@ export function reportGaps(
             fee,
             dollars,
             ...(site ? { bestReminder: site.reminder } : {}),
+            ...(isFederalTax(line.merchant) ? { afterIrsFee: true } : {}),
           },
         ]
       })
@@ -1151,7 +1165,7 @@ export function gapText(
   voice: Voice = 'you',
 ): string {
   const fee = g.fee > 0 ? ` (its annual fee is ${money(g.fee)})` : ''
-  return `On ${lineName(catalog, g.label)}, ${voice === 'you' ? 'your' : 'these'} cards earn ${pctText(g.heldPct)}; the ${nameOf(catalog, g.bestCardId)} earns ${pctText(g.bestPct)}${fee}, about ${wholeDollars(g.dollars)} a year more on ${wholeDollars(g.spend)}.${g.bestReminder === undefined ? '' : ` ${g.bestReminder}`}`
+  return `On ${lineName(catalog, g.label)}, ${voice === 'you' ? 'your' : 'these'} cards earn ${pctText(g.heldPct)}${g.afterIrsFee ? ' after the IRS fee' : ''}; the ${nameOf(catalog, g.bestCardId)} earns ${pctText(g.bestPct)}${fee}, about ${wholeDollars(g.dollars)} a year more on ${wholeDollars(g.spend)}.${g.bestReminder === undefined ? '' : ` ${g.bestReminder}`}`
 }
 
 // "Assumes the best picks for this spending: Citi Custom Cash, restaurants."

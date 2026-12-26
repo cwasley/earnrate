@@ -31,6 +31,7 @@ import {
   type FeeYear,
   type SpendingLevel,
 } from './fee-worth.ts'
+import { irsFeePct } from './irs-fee.ts'
 import { creditWorth } from './held-text.ts'
 import { membershipCosts, paidMemberships } from './memberships.ts'
 import { liveMilestones } from './milestones.ts'
@@ -40,6 +41,8 @@ import {
   BRAND_LEVELS,
   directBookingText,
   simulateSingles,
+  taxNotes,
+  countedLines,
   typicalSpendLines,
   type BrandLevel,
   type ResolvedLine,
@@ -91,7 +94,9 @@ export type FeeCheckPartKind = 'credits' | 'points' | 'earning' | 'perks'
 // year can be read at another point value: each rate's points a dollar and
 // dollars a year, and the points that don't come from a rate.
 type Curve = {
-  parts: { rate: number; spend: number }[]
+  // `over`: the percent this spending has to beat where it isn't the
+  // baseline card's rate (taxes, after each card's IRS fee).
+  parts: { rate: number; spend: number; over?: number }[]
   fixed: number // points every year whatever is spent
   percents: { percent: number; of: 'purchases' | 'points' }[]
   milestones: { spend: number; points: number }[]
@@ -294,6 +299,8 @@ const wordsIn = (text: string) =>
 // A rate to a tenth: "6.8%", "3%"; "about 3.3%" for an average, so a blend
 // never reads as one card's rate.
 const tenths = (r: number) => pct(Math.round(r * 10) / 10)
+// After the IRS fee, where a tenth is much of what's left: "1.25%".
+const hundredths = (r: number) => pct(Math.round(r * 100) / 100)
 const rateWords = (r: FeeRate) =>
   r.split ? `about ${tenths(r.rate)}` : tenths(r.rate)
 
@@ -333,7 +340,8 @@ function wholeRows(values: number[], total: number): number[] {
 // a spend bonus or a percentage only where the card earns at least `rate`:
 // the rest goes on the other card.
 function lineAt(c: Curve, cents: number, rate: number) {
-  const kept = c.parts.filter((p) => p.rate * cents >= rate - EPSILON)
+  const overOf = (p: Curve['parts'][number]) => p.over ?? rate
+  const kept = c.parts.filter((p) => p.rate * cents >= overOf(p) - EPSILON)
   const spend = sum(kept.map((p) => p.spend))
   const earned = sum(kept.map((p) => p.rate * p.spend))
   const yearly =
@@ -347,7 +355,7 @@ function lineAt(c: Curve, cents: number, rate: number) {
   const bonus = sum(reached.map((m) => m.points))
   return {
     slope: (earned + yearly + bonus) / 100,
-    start: (-rate * spend) / 100,
+    start: -sum(kept.map((p) => overOf(p) * p.spend)) / 100,
     spend,
     yearly: (yearly * cents) / 100,
   }
@@ -364,7 +372,9 @@ function pointValueFor(
 ): number | null {
   const stops = [
     ...new Set(
-      c.parts.map((p) => rate / p.rate).filter((v) => v > from && v < top),
+      c.parts
+        .map((p) => (p.over ?? rate) / p.rate)
+        .filter((v) => v > from && v < top),
     ),
   ].sort((a, b) => a - b)
   let lo = from
@@ -381,6 +391,11 @@ function pointValueFor(
 // Up to the next twentieth of a cent.
 const roundedUp = (cents: number) => Math.ceil(cents * 20 - 1e-6) / 20
 
+// By line of a simulated year, each federal tax line's fees: `fee`, the
+// percent an IRS processor charges this card, and `over`, what the card has to
+// earn there to add anything next to the baseline card.
+type TaxLines = Map<number, { fee: number; over: number }>
+
 // The card alone on `lines`, next to the baseline card: what each line adds
 // where it earns more than `rate`, its points every year and the spend
 // bonuses its share of the spending reaches.
@@ -391,14 +406,20 @@ function baselineSide(
   rate: number,
   cents: number,
   today: string,
+  taxes: TaxLines,
 ): LevelBasis['baseline'] {
   const unit = currencyName(catalog, card.currency)
   const partsOf = (l: Simulation['lines'][number]) =>
     l.parts ?? [{ cardId: card.id, spend: l.spend, returnPct: l.returnPct }]
   const curve: Curve = {
-    parts: sim.lines.flatMap((l) =>
-      partsOf(l).map((p) => ({ rate: p.returnPct / cents, spend: p.spend })),
-    ),
+    parts: sim.lines.flatMap((l, i) => {
+      const tax = taxes.get(i)
+      return partsOf(l).map((p) => ({
+        rate: p.returnPct / cents,
+        spend: p.spend,
+        ...(tax && { over: tax.over }),
+      }))
+    }),
     fixed: sum(card.yearly_points.map((y) => y.points ?? 0)),
     percents: card.yearly_points.flatMap((y) =>
       y.percent === undefined || y.of === undefined
@@ -422,10 +443,11 @@ function baselineSide(
     })
   const won: BasisRow[] = []
   let rest = false
-  for (const l of sim.lines) {
-    const ahead = partsOf(l).filter((p) => p.returnPct > rate + EPSILON)
+  for (const [i, l] of sim.lines.entries()) {
+    const { fee, over } = taxes.get(i) ?? { fee: 0, over: rate }
+    const ahead = partsOf(l).filter((p) => p.returnPct > over + EPSILON)
     const spend = sum(ahead.map((p) => p.spend))
-    const added = sum(ahead.map((p) => ((p.returnPct - rate) * p.spend) / 100))
+    const added = sum(ahead.map((p) => ((p.returnPct - over) * p.spend) / 100))
     if (added < HALF_CENT) {
       rest = true
       continue
@@ -433,13 +455,13 @@ function baselineSide(
     if (spend < l.spend - HALF_CENT) rest = true
     const site = l.through?.find((t) => t.cardId === card.id)?.site
     const own: FeeRate = {
-      rate: sum(ahead.map((p) => p.returnPct * p.spend)) / spend,
+      rate: sum(ahead.map((p) => (p.returnPct - fee) * p.spend)) / spend,
       split: ahead.length > 1,
     }
     won.push({
       part: 'earning',
       label: site === undefined ? l.label : `${l.label} through ${site}`,
-      detail: `${rateWords(own)} vs. ${pct(rate)}, on ${wholeDollars(spend)} a year`,
+      detail: `${fee === 0 ? rateWords(own) : hundredths(own.rate)} vs. ${fee === 0 ? pct(rate) : hundredths(over - fee)}, on ${wholeDollars(spend)} a year`,
       added,
     })
   }
@@ -660,6 +682,33 @@ export function feeCheckBasis(
   const scaled = (factor: number) =>
     base.map((l) => ({ ...l, monthly: l.monthly * factor }))
 
+  // The baseline side's year: on federal taxes the card's own rate, since the
+  // point value it's read at can change after the IRS fee is known.
+  const besideBaseline = (lines: ResolvedLine[], run: Simulation) => {
+    const taxes: TaxLines = new Map()
+    countedLines(catalog, lines).forEach((l, i) => {
+      const feeOn = (business: boolean) =>
+        irsFeePct(catalog, l.merchant, { business }, l.monthly)
+      const own = feeOn(card.business)
+      if (own > 0)
+        taxes.set(i, {
+          fee: own,
+          over: own + Math.max(0, rate - feeOn(false)),
+        })
+    })
+    return baselineSide(
+      catalog,
+      card,
+      taxes.size === 0
+        ? run
+        : alone(lines.map((l) => ({ ...l, beforeIrsFee: true }))),
+      rate,
+      cents,
+      today,
+      taxes,
+    )
+  }
+
   const typicalRun = alone(base)
   // The person's cards with this one among them, as `feeLevels` reads them.
   const withCard =
@@ -758,7 +807,7 @@ export function feeCheckBasis(
           counted.length > 0
             ? `With ${roundTrips(trips)} and ${wholeDollars(yearly)} a year at ${shortBrand(brand)},`
             : `With ${wholeDollars(yearly)} a year at ${shortBrand(brand)},`,
-        baseline: baselineSide(catalog, card, run, rate, cents, today),
+        baseline: besideBaseline(lines, run),
         cards: typical === undefined ? null : cardsSide(catalog, card, typical),
         direct: directOf(typical),
         perks: counted.map(({ perk, price }) => ({
@@ -795,13 +844,9 @@ export function feeCheckBasis(
         hint: `About ${wholeDollars(monthly * factor)} a month on everything`,
         short: `${wholeDollars(monthly * factor)} a month`,
         lead: leads[id],
-        baseline: baselineSide(
-          catalog,
-          card,
+        baseline: besideBaseline(
+          scaled(factor),
           runs.get(factor) ?? typicalRun,
-          rate,
-          cents,
-          today,
         ),
         cards: level === undefined ? null : cardsSide(catalog, card, level),
         direct: directOf(level),
@@ -856,6 +901,7 @@ export function feeCheckBasis(
             BRAND_IDS.map((id) => wholeDollars(BRAND_LEVELS[id].yearly)),
             'or',
           )} a year.`,
+    ...taxNotes(catalog, base, [card]),
     siteLine,
     credits.length === 0
       ? ''

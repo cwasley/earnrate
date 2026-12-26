@@ -27,6 +27,7 @@ import {
   paidMemberships,
   type MembershipCost,
 } from './memberships.ts'
+import { irsFeePct } from './irs-fee.ts'
 import { choicePeriod, periodKey, type Period } from './periods.ts'
 import {
   applyBooking,
@@ -37,6 +38,7 @@ import {
 import { liveMilestones, milestoneStarts, milestoneWhat } from './milestones.ts'
 import { heldRotationGap } from './rotation.ts'
 import { namedStore } from './everyday.ts'
+import { isTaxPayment, taxYearNote } from './tax-payments.ts'
 import {
   bestThrough,
   linesCountSites,
@@ -86,6 +88,7 @@ export type SpendLine = {
   monthly: number // dollars
   label?: string // in place of the category's name: "Other travel"
   other?: true // the person's words are "Other ...", not the kind itself
+  typed?: string // what a tax line was called, which says whose tax it is
 }
 
 export type ResolvedLine = {
@@ -95,6 +98,9 @@ export type ResolvedLine = {
   // Booked direct on a line that counts travel sites: no card's travel-site
   // rate counts here.
   direct?: boolean
+  // Federal taxes at each card's own rate, for a caller that takes the IRS
+  // fee off itself.
+  beforeIrsFee?: boolean
 }
 
 // A line for a kind of travel a card's own travel site books (flights,
@@ -111,7 +117,9 @@ export const countsTravelSites = (
 export type LineResult = {
   label: string
   spend: number // dollars a year
-  earned: number // dollars a year
+  // Dollars a year. On federal taxes, what's left after the IRS fee; a card
+  // that earns less than the fee takes none of it.
+  earned: number
   returnPct: number
   cards: string[] // card ids that took this spend, most first
   // Cards that took some of it through their own travel site, with the
@@ -155,6 +163,8 @@ export type SimulationAllocation = {
       through: SiteBooking | null
     }
   | { kind: 'unallocated' }
+  // Federal taxes no card here earns more than the fee on: paid without one.
+  | { kind: 'not_worth_fee' }
 )
 
 export type Simulation = {
@@ -240,7 +250,8 @@ export function resolveSpendLines(
       return {
         label: l.label ?? merchant.resolvedName,
         monthly: l.monthly,
-        merchant,
+        merchant:
+          l.typed === undefined ? merchant : { ...merchant, input: l.typed },
       }
     })
 }
@@ -257,6 +268,19 @@ export function countedLines(
 // Said once for spending counted as at one store of its kind (streaming).
 export const likeNotes = (lines: ResolvedLine[]): string[] => [
   ...new Set(lines.flatMap((l) => likeAssumption(l.merchant) ?? [])),
+]
+
+// Said once for a year with taxes in it, on these personal or business cards.
+export const taxNotes = (
+  catalog: Catalog,
+  lines: ResolvedLine[],
+  cards: readonly { business: boolean }[],
+): string[] => [
+  ...new Set(
+    lines.flatMap(
+      (l) => taxYearNote(catalog, l.merchant, cards, l.monthly) ?? [],
+    ),
+  ),
 ]
 
 // With only such spending there's no year to simulate: why, or null.
@@ -452,6 +476,13 @@ export function simulateWallet(
       countsAt(catalog, currency, ctx.merchantIds) ? cents : 0,
     ),
   )
+  const irsFees = lines.map((line) =>
+    cards.map(({ card }) =>
+      line.beforeIrsFee === true
+        ? 0
+        : irsFeePct(catalog, line.merchant, card, line.monthly),
+    ),
+  )
   const dates = monthDates(start)
   const partial = partialCapPeriods(
     cards.map((c) => c.card),
@@ -489,7 +520,8 @@ export function simulateWallet(
         let pick: {
           card: Card
           best: Earning
-          perDollar: number
+          perDollar: number // after any IRS fee
+          irsFee: number // percent
           room: number
           site: SiteContext | null
           held: WalletCard
@@ -510,7 +542,8 @@ export function simulateWallet(
             date,
           )
           const { best } = evaluation
-          const perDollar = (best.rate * cents) / 100
+          const irsFee = irsFees[i]?.[j] ?? 0
+          const perDollar = (best.rate * cents - irsFee) / 100
           const room =
             best.cap && best.cap.remaining > 0 ? best.cap.remaining : Infinity
           if (!pick || perDollar > pick.perDollar + EPSILON)
@@ -518,6 +551,7 @@ export function simulateWallet(
               card,
               best,
               perDollar,
+              irsFee,
               room,
               site,
               held,
@@ -527,6 +561,16 @@ export function simulateWallet(
         }
         if (!pick) break
         const chosen = pick
+        if (chosen.irsFee > 0 && chosen.perDollar <= EPSILON) {
+          onAllocation?.({
+            kind: 'not_worth_fee',
+            lineIndex,
+            date,
+            amount: left,
+          })
+          left = 0
+          break
+        }
         const amount = Math.min(left, chosen.room)
         const earned = amount * chosen.perDollar
         result.earned += earned
@@ -740,7 +784,13 @@ export function simulateWallet(
   const notes: string[] = [
     ...new Set(
       given.flatMap((l) => {
-        const note = categoryNote(catalog, l.merchant.category)
+        const note =
+          taxYearNote(
+            catalog,
+            l.merchant,
+            cards.map((c) => c.card),
+            l.monthly,
+          ) ?? categoryNote(catalog, l.merchant.category)
         if (note === null) return []
         return lines.includes(l) ? [note] : [leftOutText(l.label), note]
       }),
@@ -1623,7 +1673,10 @@ export function spendLineFor(
   monthly: number,
 ): SpendLine {
   const direct = findCategory(catalog, what)
-  if (direct !== null) return { merchant: null, category: direct, monthly }
+  const typed = (category: string) =>
+    isTaxPayment(category) ? { typed: what } : {}
+  if (direct !== null)
+    return { merchant: null, category: direct, monthly, ...typed(direct) }
   // "Streaming (Netflix)": spent at that store, read as the kind before it.
   const store = namedStore(what)
   const kind =
@@ -1644,6 +1697,7 @@ export function spendLineFor(
     monthly,
     label: `Other ${name.charAt(0).toLowerCase()}${name.slice(1)}`,
     other: true,
+    ...typed(category),
   }
 }
 

@@ -19,6 +19,7 @@ import {
   type Exploration,
   type Picks,
 } from './explore.ts'
+import { irsFeePct } from './irs-fee.ts'
 import {
   catalogProtections,
   heldProtections,
@@ -332,6 +333,7 @@ function replay(
       const cents = countsAt(catalog, card.currency, ctx.merchantIds)
         ? setup.cents(card)
         : 0
+      const irsFee = irsFeePct(catalog, p.bill.merchant, card, p.monthly)
       let left = p.monthly
       if (setup.credits) {
         const raw = state.cards.find((h) => h.id === card.id)
@@ -367,14 +369,16 @@ function replay(
         const room =
           best.cap && best.cap.remaining > 0 ? best.cap.remaining : Infinity
         const amount = Math.min(left, room)
+        const perDollar = (best.rate * cents - irsFee) / 100
+        // A federal tax isn't put on a card that earns less than the IRS fee.
+        if (irsFee > 0 && perDollar <= EPSILON) break
         // Past a used-up cap, another rule (or the base rate) earns instead.
         const spent = nominal.cap && nominal.cap.remaining <= EPSILON
         if (nominal.cap && (amount < left || spent)) {
           const key = `${card.id} ${nominal.cap.key}`
           capRuns.set(key, (capRuns.get(key) ?? new Set<number>()).add(i))
         }
-        result.earned[i] =
-          (result.earned[i] ?? 0) + (amount * best.rate * cents) / 100
+        result.earned[i] = (result.earned[i] ?? 0) + amount * perDollar
         const booking = capBooking(
           catalog,
           {
@@ -855,7 +859,14 @@ export function billsAudit(
     const name = shortCardName(card.name)
     let yearly: number | null = null
     let credit: number | null = null
-    let returnPct: number | null = ranked?.effectiveReturnPct ?? null
+    let returnPct: number | null =
+      ranked === undefined
+        ? null
+        : Math.max(
+            0,
+            ranked.effectiveReturnPct -
+              irsFeePct(catalog, r.merchant, card, r.monthly),
+          )
     let everydayYearly: number | null = null
     if (at >= 0 && r.monthly !== null) {
       yearly = roundCents(final.earned[at] ?? 0)
