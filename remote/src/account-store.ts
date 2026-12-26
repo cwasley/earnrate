@@ -22,17 +22,20 @@ export class VaultWalletStore implements AccountStore {
   private readonly walletKey: string
   private readonly signOut: () => Promise<void>
   private readonly signOutHere: () => Promise<void>
+  private readonly forgetOld: () => Promise<void>
 
   constructor(
     vault: VaultApi,
     walletKey: string,
     signOut: () => Promise<void>, // revokes every grant for this wallet
     signOutHere: () => Promise<void>, // revokes this app's grants for it
+    forgetOld: () => Promise<void>, // deletes a wallet this one replaced
   ) {
     this.vault = vault
     this.walletKey = walletKey
     this.signOut = signOut
     this.signOutHere = signOutHere
+    this.forgetOld = forgetOld
   }
 
   load(): Promise<Wallet | null> {
@@ -82,6 +85,7 @@ export class VaultWalletStore implements AccountStore {
   }
 
   async erase(): Promise<void> {
+    await this.forgetOld()
     await this.vault.destroy()
     await this.signOut()
   }

@@ -66,6 +66,24 @@ export class WalletObject extends DurableObject<Env> implements VaultApi {
   finishMove(...a: Parameters<VaultApi['finishMove']>) {
     return this.vault.finishMove(...a)
   }
+  parked(...a: Parameters<VaultApi['parked']>) {
+    return this.vault.parked(...a)
+  }
+  giveUp(...a: Parameters<VaultApi['giveUp']>) {
+    return this.vault.giveUp(...a)
+  }
+  takeBack(...a: Parameters<VaultApi['takeBack']>) {
+    return this.vault.takeBack(...a)
+  }
+  forget(...a: Parameters<VaultApi['forget']>) {
+    return this.vault.forget(...a)
+  }
+  claim(...a: Parameters<VaultApi['claim']>) {
+    return this.vault.claim(...a)
+  }
+  claimed(...a: Parameters<VaultApi['claimed']>) {
+    return this.vault.claimed(...a)
+  }
   started(...a: Parameters<VaultApi['started']>) {
     return this.vault.started(...a)
   }

@@ -1,4 +1,6 @@
+import { expect } from 'vitest'
 import { makeWorker, type Env } from '../remote/src/app.ts'
+import { RESOURCE } from '../remote/src/auth.ts'
 import { WalletVault, type VaultStorage } from '../remote/src/vault.ts'
 import { loadCatalog } from '../src/data/load.ts'
 import { TODAY } from './golden/fixtures.ts'
@@ -102,3 +104,129 @@ export function deployment({ kvLag = false } = {}) {
     )
   return { worker, env, fetch, storages }
 }
+
+export const CALLBACK = 'https://claude.ai/api/mcp/auth_callback'
+
+export const unescape = (html: string) =>
+  html.replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
+
+export const cookiesOf = (res: Response) =>
+  res.headers
+    .getSetCookie()
+    .map((c) => c.split(';')[0])
+    .join('; ')
+
+export const base64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '')
+
+// What Claude does: register, send the user to /authorize, trade the code.
+export async function signIn(
+  d: ReturnType<typeof deployment>,
+  choose: (
+    page: string,
+    post: (fields: Record<string, string>) => Promise<Response>,
+  ) => Promise<string>, // returns the redirect back to Claude
+  clientName = 'Claude',
+  resource = RESOURCE,
+) {
+  const registered = await d.fetch('/oauth/register', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      client_name: clientName,
+      redirect_uris: [CALLBACK],
+      token_endpoint_auth_method: 'none',
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+    }),
+  })
+  expect(registered.status).toBe(201)
+  const { client_id: clientId } = (await registered.json()) as {
+    client_id: string
+  }
+  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)))
+  const challenge = base64url(
+    new Uint8Array(
+      await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)),
+    ),
+  )
+  const query = new URLSearchParams({
+    response_type: 'code',
+    client_id: clientId,
+    redirect_uri: CALLBACK,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    state: 'state-123',
+    scope: 'wallet',
+    resource,
+  })
+  const path = `/authorize?${query.toString()}`
+  const shown = await d.fetch(path)
+  expect(shown.status).toBe(200)
+  const cookie = shown.headers
+    .getSetCookie()
+    .map((c) => c.split(';')[0])
+    .join('; ')
+  const page = await shown.text()
+  const handle = unescape(/name="handle" value="([^"]+)"/.exec(page)?.[1] ?? '')
+  const post = (fields: Record<string, string>) =>
+    d.fetch(path, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        cookie,
+      },
+      body: new URLSearchParams({ handle, ...fields }).toString(),
+      redirect: 'manual',
+    })
+  const back = new URL(await choose(page, post))
+  expect(back.origin + back.pathname).toBe(CALLBACK)
+  expect(back.searchParams.get('state')).toBe('state-123')
+  const tokens = await d.fetch('/oauth/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: back.searchParams.get('code') ?? '',
+      redirect_uri: CALLBACK,
+      client_id: clientId,
+      code_verifier: verifier,
+      resource,
+    }).toString(),
+  })
+  expect(tokens.status).toBe(200)
+  return ((await tokens.json()) as { access_token: string }).access_token
+}
+
+export async function startWallet(d: ReturnType<typeof deployment>) {
+  let code = ''
+  const token = await signIn(d, async (_page, post) => {
+    const res = await post({ choice: 'new' })
+    expect(res.status).toBe(200)
+    const html = await res.text()
+    code = /<div class="code">([^<]+)<\/div>/.exec(html)?.[1] ?? ''
+    return unescape(/class="button" href="([^"]+)"/.exec(html)?.[1] ?? '')
+  })
+  return { token, code }
+}
+
+export const changeCode = (
+  d: ReturnType<typeof deployment>,
+  code: string,
+  extra: Partial<Env> = {},
+) =>
+  d.fetch(
+    '/change-code',
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code }).toString(),
+    },
+    extra,
+  )
+
+export const shownCode = (html: string) =>
+  /<div class="code">([^<]+)<\/div>/.exec(html)?.[1] ?? null

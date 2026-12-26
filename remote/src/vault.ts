@@ -37,7 +37,19 @@ type Meta = {
   // When the week of the wallet's latest counted use began (ms since 1970).
   // Absent until its first use after weekly counting started.
   activeWeek?: number
+  // The wallet this one replaces under a new code, until the new code is used.
+  from?: Origin
+  // How many times the wallet came back from an unfinished code change. A
+  // sign-in from before that no longer counts.
+  returns?: number
 }
+
+type Origin = { walletId: string; token: string; claimed?: true }
+
+// A wallet whose code changed, kept until the new code's page has loaded. Its
+// 'meta' lives in here instead of under its own key, so everything that needs
+// a live wallet, an older Worker included, finds none.
+type Parked = { meta: Meta; to: string; token: string; since: number }
 
 export const DELETED =
   'This saved wallet was deleted. Sign in again to start a new one.'
@@ -182,7 +194,11 @@ export class WalletVault {
   }
 
   // False when this wallet already exists.
-  create(walletId: string, wrappedKey: string): Promise<boolean> {
+  create(
+    walletId: string,
+    wrappedKey: string,
+    from?: { walletId: string; token: string },
+  ): Promise<boolean> {
     return this.serialized(async () => {
       if (await this.storage.get<Meta>('meta')) return false
       const now = this.now()
@@ -191,6 +207,7 @@ export class WalletVault {
         wrappedKey,
         created: now,
         lastUsed: now,
+        ...(from ? { from } : {}),
       } satisfies Meta)
       await this.storage.setAlarm(now + UNUSED_NEW_WALLET_MS)
       return true
@@ -201,11 +218,16 @@ export class WalletVault {
   // deleted; an app's own setup requests don't. Written at most once a day
   // and once a week, and those writes are the wallet's first use today and
   // this week, which the Worker counts with no id. 'refused' when the wallet
-  // is gone or the request's grant was signed out.
-  checkIn(used: boolean, grantId: string | null): Promise<CheckIn> {
+  // is gone or the request's grant was signed out. `returns` is the wallet's
+  // count when that grant was made.
+  checkIn(
+    used: boolean,
+    grantId: string | null,
+    returns = 0,
+  ): Promise<CheckIn> {
     return this.serialized(async (): Promise<CheckIn> => {
       const meta = await this.storage.get<Meta>('meta')
-      if (!meta) return 'refused'
+      if (!meta || returns !== (meta.returns ?? 0)) return 'refused'
       const now = this.now()
       const signedOut = await this.storage.get<SignedOut>('signed-out')
       if (signedOut) {
@@ -350,17 +372,151 @@ export class WalletVault {
     })
   }
 
-  // Deletes the wallet once it has moved, only if this move still holds it:
-  // 'deleted' when it was deleted meanwhile, 'expired' when the move's minute
-  // ran out (it may have taken changes since) or another move took over.
-  finishMove(token: string): Promise<'finished' | 'deleted' | 'expired'> {
+  // Parks the wallet once it has moved to wallet `to`, only if this move
+  // still holds it: 'deleted' when it was deleted meanwhile, 'expired' when
+  // the move's minute ran out (it may have taken changes since) or another
+  // move took over. Without `to`, as an older Worker calls it, the wallet is
+  // deleted.
+  finishMove(
+    token: string,
+    to?: string,
+  ): Promise<'finished' | 'deleted' | 'expired'> {
     return this.serialized(async () => {
-      if (!(await this.storage.get<Meta>('meta'))) return 'deleted' as const
+      const meta = await this.storage.get<Meta>('meta')
+      if (!meta) return 'deleted' as const
       if ((await this.move())?.token !== token) return 'expired' as const
-      await this.storage.deleteAlarm()
-      await this.storage.deleteAll()
+      if (to === undefined) {
+        await this.erase()
+        return 'finished' as const
+      }
+      const now = this.now()
+      // A wallet with cards gets its full 13 months again, like the new one.
+      const kept = (await this.storage.get('wallet')) !== undefined
+      if (kept) await this.storage.setAlarm(retentionEnd(now))
+      // Started together, so a Durable Object stores all of it or none.
+      await Promise.all([
+        this.storage.put('parked', {
+          meta: kept ? { ...meta, lastUsed: now } : meta,
+          to,
+          token,
+          since: now,
+        } satisfies Parked),
+        this.storage.delete('meta'),
+        this.storage.delete('moving'),
+      ])
       return 'finished' as const
     })
+  }
+
+  // Set while this wallet's code has changed and nothing says the new one was
+  // seen. `recent` for a minute: it may still be on its way to the page.
+  async parked(): Promise<{
+    wrappedKey: string
+    to: string
+    token: string
+    recent: boolean
+  } | null> {
+    if (await this.storage.get<Meta>('meta')) return null
+    const parked = await this.storage.get<Parked>('parked')
+    if (!parked) return null
+    const { meta, to, token, since } = parked
+    return {
+      wrappedKey: meta.wrappedKey,
+      to,
+      token,
+      recent: this.now() - since < MOVE_MS,
+    }
+  }
+
+  // On the new wallet, when the old code is typed: gives it up for good,
+  // unless its own code was seen or used. This and claim() run in one object,
+  // so only one code wins. What says it was given up is kept until the old
+  // wallet is back: one that's merely gone was used, then deleted or changed
+  // again, and the old code must stay dead.
+  giveUp(token: string): Promise<boolean> {
+    return this.serialized(async () => {
+      if ((await this.storage.get('given-up')) !== token) {
+        const meta = await this.storage.get<Meta>('meta')
+        if (
+          !meta ||
+          meta.from?.token !== token ||
+          meta.from.claimed ||
+          meta.activeWeek !== undefined
+        )
+          return false
+      }
+      await Promise.all([
+        this.storage.put('given-up', token),
+        this.storage.delete('meta'),
+        this.storage.delete('wallet'),
+        this.storage.setAlarm(retentionEnd(this.now())),
+      ])
+      return true
+    })
+  }
+
+  // On the old wallet, only after giveUp() deleted the new one.
+  takeBack(token: string): Promise<void> {
+    return this.serialized(async () => {
+      const parked = await this.storage.get<Parked>('parked')
+      if (parked?.token !== token || (await this.storage.get('meta'))) return
+      const { meta } = parked
+      await Promise.all([
+        this.storage.put('meta', {
+          ...meta,
+          returns: (meta.returns ?? 0) + 1,
+        } satisfies Meta),
+        this.storage.delete('parked'),
+      ])
+    })
+  }
+
+  // On the old wallet, once the new code was seen or used.
+  forget(token: string): Promise<void> {
+    return this.serialized(async () => {
+      const parked = await this.storage.get<Parked>('parked')
+      if (parked?.token === token && !(await this.storage.get('meta')))
+        await this.erase()
+    })
+  }
+
+  // On the new wallet, when its code is used, or its page says it was seen
+  // (with the change's token): from here the old code can't take the wallet
+  // back. Gives the old wallet to forget, if it may still be there, and how
+  // many times this wallet came back; null when it's gone.
+  claim(
+    token?: string,
+  ): Promise<{ from: Origin | null; returns: number } | null> {
+    return this.serialized(async () => {
+      const meta = await this.storage.get<Meta>('meta')
+      if (!meta || (await this.storage.get('given-up')) !== undefined)
+        return null
+      if (token !== undefined && meta.from && meta.from.token !== token)
+        return null
+      if (meta.from && !meta.from.claimed)
+        await this.storage.put('meta', {
+          ...meta,
+          from: { ...meta.from, claimed: true },
+        } satisfies Meta)
+      return { from: meta.from ?? null, returns: meta.returns ?? 0 }
+    })
+  }
+
+  // The old wallet is gone.
+  claimed(): Promise<void> {
+    return this.serialized(async () => {
+      const meta = await this.storage.get<Meta>('meta')
+      if (!meta?.from?.claimed) return
+      const { from: _from, ...rest } = meta
+      await this.storage.put('meta', rest)
+    })
+  }
+
+  // The data first: an alarm left behind finds nothing, but data left without
+  // its alarm would never be deleted.
+  private async erase(): Promise<void> {
+    await this.storage.deleteAll()
+    await this.storage.deleteAlarm()
   }
 
   // When the wallet began, as milliseconds since 1970; null once it's gone.
@@ -370,10 +526,7 @@ export class WalletVault {
 
   // Everything, including the recovery code's wrapped key.
   destroy(): Promise<void> {
-    return this.serialized(async () => {
-      await this.storage.deleteAlarm()
-      await this.storage.deleteAll()
-    })
+    return this.serialized(() => this.erase())
   }
 }
 
@@ -402,6 +555,12 @@ export type VaultApi = Pick<
   | 'moveOut'
   | 'reopen'
   | 'finishMove'
+  | 'parked'
+  | 'giveUp'
+  | 'takeBack'
+  | 'forget'
+  | 'claim'
+  | 'claimed'
   | 'started'
   | 'destroy'
 >
