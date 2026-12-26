@@ -695,7 +695,7 @@ export type CardWorthView = {
   verdict: WorthVerdict
   title: string // "Just for the bonus"
   amount: string | null // "+$409", null for `credits` and `not`
-  // Under the title or amount: "You'd need about $1,796 of them over two
+  // Under the title or amount: "You'd need about $1,771 of them over two
   // years.", less what the ticked ones are worth, or `feeLine`.
   detail: string | null
   twoYears: number // whole dollars, as the amount says
@@ -762,10 +762,11 @@ export function cardWorthView(
       : b.annualFee > 0 && isAhead(withCredits(b.credits).middle.twoYears)
         ? 'credits'
         : 'not')
-  // Two years' worth, since a night or a credit that ends isn't the same both
-  // years. Half a dollar under the line still rounds up to it (isAhead).
-  const needed =
-    merit === 'credits' ? Math.ceil(ABOUT_EVEN_DOLLARS - 0.5 - twoYears) : null
+  const total = Math.round(twoYears)
+  // What the fees come to beyond the rest, as `earns` and `fees` show it: two
+  // years' worth, since a night or a credit that ends isn't the same both
+  // years. Null when it's ahead already, by less than counts as worth it.
+  const needed = merit === 'credits' && total < 0 ? -total : null
   // The end of the range, if any, where the amount shown doesn't hold.
   const end: RangeLevel = now.top.twoYears < now.low.twoYears ? 'top' : 'low'
   const after: RangeLevel = now.top.yearTwo < now.low.yearTwo ? 'top' : 'low'
@@ -794,7 +795,6 @@ export function cardWorthView(
             ),
           }),
         )
-  const total = Math.round(twoYears)
   const fees = Math.round(b.fees)
   const bonus = Math.round(counted)
   const every: CardWorthView['earns'] = [
@@ -821,7 +821,7 @@ export function cardWorthView(
     detail:
       needed !== null
         ? creditsNeededText(needed, chosen.length > 0)
-        : merit === 'not'
+        : merit === 'credits' || merit === 'not'
           ? notWorthText(twoYears)
           : (evenDetail ?? feeLine),
     twoYears: total,
