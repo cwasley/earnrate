@@ -1094,13 +1094,13 @@ export function feeCheckView(
           against,
           picked: [...picked, ...unmarkedIds],
         })
-  const creditsOnly = marked !== null && unmarked > 0 && marked.kind === 'worth'
+  const creditsOnly = marked !== null && marked.covered >= b.fee
   const zero =
     against === 'cards' && covered === 0
       ? {
           line: ZERO_LINE,
           note: creditsOnly
-            ? `Only its credits can cover its ${fee} fee`
+            ? `Only its credits cover its ${fee} fee`
             : `Its ${fee} fee adds nothing for you`,
         }
       : null
@@ -1263,7 +1263,7 @@ export function feeCheckView(
               : `, using ${n === 2 ? 'both' : `all ${String(n)}`} credits (${yr} a year)`
   const sentence =
     zero !== null
-      ? `${lv.lead} your cards already cover what the ${b.name} would add, so ${creditsOnly ? `only its credits can cover its ${fee} fee` : `its ${fee} fee adds nothing for you`}.`
+      ? `${lv.lead} your cards already cover what the ${b.name} would add, so ${creditsOnly ? `only its credits cover its ${fee} fee` : `its ${fee} fee adds nothing for you`}.`
       : `${lv.lead} the ${b.name} ${
           covered >= b.fee
             ? `covers its ${fee} fee`

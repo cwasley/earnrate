@@ -26955,11 +26955,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $375 fee"
+                "note": "Only its credits cover its $375 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending your cards already cover what the Amex Business Gold would add, so only its credits can cover its $375 fee."
+              "sentence": "At half typical spending your cards already cover what the Amex Business Gold would add, so only its credits cover its $375 fee."
             }
           },
           "cards/less/chatgpt-business": {
@@ -27310,11 +27310,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $375 fee"
+                "note": "Only its credits cover its $375 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending your cards already cover what the Amex Business Gold would add, so only its credits can cover its $375 fee."
+              "sentence": "At typical spending your cards already cover what the Amex Business Gold would add, so only its credits cover its $375 fee."
             }
           },
           "cards/typical/chatgpt-business": {
@@ -27611,11 +27611,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $375 fee"
+                "note": "Only its credits cover its $375 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending your cards already cover what the Amex Business Gold would add, so only its credits can cover its $375 fee."
+              "sentence": "At twice typical spending your cards already cover what the Amex Business Gold would add, so only its credits cover its $375 fee."
             }
           },
           "cards/more/chatgpt-business": {
@@ -32702,11 +32702,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $895 fee"
+                "note": "Only its credits cover its $895 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending your cards already cover what the Amex Business Platinum would add, so only its credits can cover its $895 fee."
+              "sentence": "At half typical spending your cards already cover what the Amex Business Platinum would add, so only its credits cover its $895 fee."
             }
           },
           "cards/less/hotel": {
@@ -33161,11 +33161,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $895 fee"
+                "note": "Only its credits cover its $895 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending your cards already cover what the Amex Business Platinum would add, so only its credits can cover its $895 fee."
+              "sentence": "At typical spending your cards already cover what the Amex Business Platinum would add, so only its credits cover its $895 fee."
             }
           },
           "cards/typical/hotel": {
@@ -33469,11 +33469,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $895 fee"
+                "note": "Only its credits cover its $895 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending your cards already cover what the Amex Business Platinum would add, so only its credits can cover its $895 fee."
+              "sentence": "At twice typical spending your cards already cover what the Amex Business Platinum would add, so only its credits cover its $895 fee."
             }
           },
           "cards/more/hotel": {
@@ -100889,11 +100889,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Its $95 fee adds nothing for you"
+                "note": "Only its credits cover its $95 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending your cards already cover what the Bank of America Premium Rewards would add, so its $95 fee adds nothing for you."
+              "sentence": "At half typical spending your cards already cover what the Bank of America Premium Rewards would add, so only its credits cover its $95 fee."
             }
           },
           "cards/less/airline-incidental": {
@@ -101075,11 +101075,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Its $95 fee adds nothing for you"
+                "note": "Only its credits cover its $95 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending your cards already cover what the Bank of America Premium Rewards would add, so its $95 fee adds nothing for you."
+              "sentence": "At typical spending your cards already cover what the Bank of America Premium Rewards would add, so only its credits cover its $95 fee."
             }
           },
           "cards/typical/airline-incidental": {
@@ -101261,11 +101261,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Its $95 fee adds nothing for you"
+                "note": "Only its credits cover its $95 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending your cards already cover what the Bank of America Premium Rewards would add, so its $95 fee adds nothing for you."
+              "sentence": "At twice typical spending your cards already cover what the Bank of America Premium Rewards would add, so only its credits cover its $95 fee."
             }
           },
           "cards/more/airline-incidental": {
@@ -105966,11 +105966,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Its $95 fee adds nothing for you"
+                "note": "Only its credits cover its $95 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending your cards already cover what the Bilt Obsidian would add, so its $95 fee adds nothing for you."
+              "sentence": "At half typical spending your cards already cover what the Bilt Obsidian would add, so only its credits cover its $95 fee."
             }
           },
           "cards/less/hotel-credit": {
@@ -106175,11 +106175,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Its $95 fee adds nothing for you"
+                "note": "Only its credits cover its $95 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending your cards already cover what the Bilt Obsidian would add, so its $95 fee adds nothing for you."
+              "sentence": "At typical spending your cards already cover what the Bilt Obsidian would add, so only its credits cover its $95 fee."
             }
           },
           "cards/typical/hotel-credit": {
@@ -106384,11 +106384,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Its $95 fee adds nothing for you"
+                "note": "Only its credits cover its $95 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending your cards already cover what the Bilt Obsidian would add, so its $95 fee adds nothing for you."
+              "sentence": "At twice typical spending your cards already cover what the Bilt Obsidian would add, so only its credits cover its $95 fee."
             }
           },
           "cards/more/hotel-credit": {
@@ -148603,11 +148603,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $95 fee"
+                "note": "Only its credits cover its $95 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending your cards already cover what the Chase Sapphire Preferred would add, so only its credits can cover its $95 fee."
+              "sentence": "At half typical spending your cards already cover what the Chase Sapphire Preferred would add, so only its credits cover its $95 fee."
             }
           },
           "cards/less/doordash-non-restaurant": {
@@ -148960,11 +148960,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $95 fee"
+                "note": "Only its credits cover its $95 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending your cards already cover what the Chase Sapphire Preferred would add, so only its credits can cover its $95 fee."
+              "sentence": "At typical spending your cards already cover what the Chase Sapphire Preferred would add, so only its credits cover its $95 fee."
             }
           },
           "cards/typical/doordash-non-restaurant": {
@@ -149287,11 +149287,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $95 fee"
+                "note": "Only its credits cover its $95 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending your cards already cover what the Chase Sapphire Preferred would add, so only its credits can cover its $95 fee."
+              "sentence": "At twice typical spending your cards already cover what the Chase Sapphire Preferred would add, so only its credits cover its $95 fee."
             }
           },
           "cards/more/doordash-non-restaurant": {
@@ -171704,11 +171704,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $150 fee"
+                "note": "Only its credits cover its $150 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "With $300 a year at United, your cards already cover what the United Business would add, so only its credits can cover its $150 fee."
+              "sentence": "With $300 a year at United, your cards already cover what the United Business would add, so only its credits cover its $150 fee."
             }
           },
           "cards/rarely/instacart": {
@@ -171989,11 +171989,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $150 fee"
+                "note": "Only its credits cover its $150 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "With $1,000 a year at United, your cards already cover what the United Business would add, so only its credits can cover its $150 fee."
+              "sentence": "With $1,000 a year at United, your cards already cover what the United Business would add, so only its credits cover its $150 fee."
             }
           },
           "cards/few/instacart": {
@@ -172204,11 +172204,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $150 fee"
+                "note": "Only its credits cover its $150 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "With $3,000 a year at United, your cards already cover what the United Business would add, so only its credits can cover its $150 fee."
+              "sentence": "With $3,000 a year at United, your cards already cover what the United Business would add, so only its credits cover its $150 fee."
             }
           },
           "cards/often/instacart": {
@@ -175351,11 +175351,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $695 fee"
+                "note": "Only its credits cover its $695 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "With $300 a year at United, your cards already cover what the United Club Business would add, so only its credits can cover its $695 fee."
+              "sentence": "With $300 a year at United, your cards already cover what the United Club Business would add, so only its credits cover its $695 fee."
             }
           },
           "cards/rarely/instacart": {
@@ -175709,11 +175709,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $695 fee"
+                "note": "Only its credits cover its $695 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "With $1,000 a year at United, your cards already cover what the United Club Business would add, so only its credits can cover its $695 fee."
+              "sentence": "With $1,000 a year at United, your cards already cover what the United Club Business would add, so only its credits cover its $695 fee."
             }
           },
           "cards/few/instacart": {
@@ -175961,11 +175961,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Only its credits can cover its $695 fee"
+                "note": "Only its credits cover its $695 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "With $3,000 a year at United, your cards already cover what the United Club Business would add, so only its credits can cover its $695 fee."
+              "sentence": "With $3,000 a year at United, your cards already cover what the United Club Business would add, so only its credits cover its $695 fee."
             }
           },
           "cards/often/instacart": {
@@ -183432,11 +183432,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Its $150 fee adds nothing for you"
+                "note": "Only its credits cover its $150 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "With $300 a year at United, your cards already cover what the United Explorer would add, so its $150 fee adds nothing for you."
+              "sentence": "With $300 a year at United, your cards already cover what the United Explorer would add, so only its credits cover its $150 fee."
             }
           },
           "cards/rarely/instacart": {
@@ -183755,11 +183755,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Its $150 fee adds nothing for you"
+                "note": "Only its credits cover its $150 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "With $1,000 a year at United, your cards already cover what the United Explorer would add, so its $150 fee adds nothing for you."
+              "sentence": "With $1,000 a year at United, your cards already cover what the United Explorer would add, so only its credits cover its $150 fee."
             }
           },
           "cards/few/instacart": {
@@ -183981,11 +183981,11 @@
               "kind": "not",
               "zero": {
                 "line": "Your cards already cover it",
-                "note": "Its $150 fee adds nothing for you"
+                "note": "Only its credits cover its $150 fee"
               },
               "breakEven": null,
               "pointValue": null,
-              "sentence": "With $3,000 a year at United, your cards already cover what the United Explorer would add, so its $150 fee adds nothing for you."
+              "sentence": "With $3,000 a year at United, your cards already cover what the United Explorer would add, so only its credits cover its $150 fee."
             }
           },
           "cards/often/instacart": {

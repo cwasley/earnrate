@@ -50,6 +50,16 @@ test("a trade shows its one sentence above the line, and behind the tap what the
   expect(all.match(/collision waiver/g)).toHaveLength(1)
 })
 
+test("where a card's cover doesn't hold comes before what it needs", () => {
+  const s = shown('travel.car_rental', [['wells-fargo-active-cash', 2]], null)
+  const how =
+    "Not for rentals in Ireland, Northern Ireland, Israel or Jamaica. It pays after your own car insurance. Pay for the whole rental with it and decline the counter's collision waiver."
+  expect(s.note.text).toBe(
+    `Wells Fargo Active Cash comes with secondary rental car coverage. ${how}`,
+  )
+  expect(s.how).toBe(how)
+})
+
 test('a phone trade says its cap above and only the claims limit behind the tap', () => {
   const s = shown(
     'phone',

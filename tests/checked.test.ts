@@ -266,6 +266,8 @@ describe('the checked date', () => {
           'td-bank-target-circle-card',
           'verizon-visa-card',
           'chase-prime-visa',
+          'discover-it-cash-back',
+          'bilt-palladium',
           'amex-gold',
           'chase-sapphire-preferred',
         ].map((id) => [id, seen(id)]),
@@ -278,9 +280,33 @@ describe('the checked date', () => {
         "offer seen on the card's page Dec 10, 2026",
       'verizon-visa-card': "offer seen on the card's page Dec 10, 2026",
       'chase-prime-visa': "offer seen on Chase's page Dec 10, 2026",
+      'discover-it-cash-back': "offer seen on Discover's page Dec 10, 2026",
+      'bilt-palladium': "offer seen on Bilt's page Dec 10, 2026",
       'amex-gold': "offer seen on American Express' page Dec 10, 2026",
       'chase-sapphire-preferred': "offer seen on Chase's page Dec 10, 2026",
     })
+  })
+
+  test("a site is the issuer's only by its whole name", () => {
+    const seen = (host: string, name: string, search: string[]) =>
+      offerSeenText(
+        { day: '2026-12-10', by: 'automatic', reviewed: '2026-11-04' },
+        {
+          evidence: [
+            { rule: 'welcome_offer', url: `https://www.${host}/`, quote: 'x' },
+          ],
+        },
+        { name, search },
+      )
+    const card = "offer seen on the card's page Dec 10, 2026"
+    expect(seen('citizensbank.com', 'Citi', ['citibank'])).toBe(card)
+    expect(seen('boat.com', 'Bank of America', ['boa'])).toBe(card)
+    expect(seen('citi.com', 'Citi', ['citibank'])).toBe(
+      "offer seen on Citi's page Dec 10, 2026",
+    )
+    expect(seen('barclaycardus.com', 'Barclays', ['barclaycard'])).toBe(
+      "offer seen on Barclays' page Dec 10, 2026",
+    )
   })
 
   test('offer lines say a check saw the offer, and read as before without one', () => {
