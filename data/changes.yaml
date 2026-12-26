@@ -3,6 +3,22 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.26.1'
+  date: 2026-12-26
+  changes:
+    - cause: addition
+      card: capital-one-platinum
+      summary: 'Capital One Platinum is new: a card for building credit that earns no rewards, with no annual fee or foreign transaction fee.'
+      source: https://www.capitalone.com/credit-cards/platinum/
+    - cause: addition
+      card: capital-one-platinum-secured
+      summary: 'Capital One Platinum Secured is new: a card for building credit that earns no rewards, opened with a refundable deposit of $49, $99 or $200. No annual fee or foreign transaction fee.'
+      source: https://www.capitalone.com/credit-cards/platinum-secured/
+    - cause: addition
+      card: capital-one-quicksilver-secured
+      summary: 'Capital One Quicksilver Secured is new: 1.5% everywhere with no annual fee, opened with a refundable deposit of $200 or more.'
+      source: https://www.capitalone.com/credit-cards/quicksilver-secured/
+
 - version: '2026.12.26'
   date: 2026-12-26
   changes:

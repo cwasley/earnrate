@@ -4484,6 +4484,76 @@
         "d950ec70a1a00a5f",
         "f2752f58d615356d"
       ]
+    },
+    "https://www.capitalone.com/credit-cards/platinum-secured/": {
+      "checked": "2026-12-26",
+      "lines": [
+        "8c5e01dbaaa354b4"
+      ]
+    },
+    "https://disclosures.capitalone.com/disclosure.43609.en-US.html": {
+      "checked": "2026-12-26",
+      "lines": [
+        "ef734273944f45f8"
+      ]
+    },
+    "https://www.capitalone.com/learn-grow/money-management/capital-one-credit-cards/": {
+      "checked": "2026-12-26",
+      "lines": [
+        "0ee0dda2fd709642",
+        "18a88b5dfdda092d",
+        "191d769cf78ab01c",
+        "1bf483ab2bba9c53",
+        "1e897166ab8c11a7",
+        "275e813bd1b3c732",
+        "32db8947c16f4309",
+        "51a03da7a89918e3",
+        "558ab5cb48bc423b",
+        "5ea8b694c23d0ad1",
+        "6e8f1f9492a41fd4",
+        "736d840059ee0b09",
+        "79b9820bf49cfb7f",
+        "8aba98b32aa1e939",
+        "a09f778f49b4b22f",
+        "d01265c17e9a93d8",
+        "f8d2f2a8614159f4",
+        "fb04eb9c1bc24a5c"
+      ]
+    },
+    "https://www.capitalone.com/credit-cards/platinum/": {
+      "checked": "2026-12-26",
+      "lines": [
+        "8c5e01dbaaa354b4"
+      ]
+    },
+    "https://disclosures.capitalone.com/disclosure.43579.en-US.html": {
+      "checked": "2026-12-26",
+      "lines": [
+        "ef734273944f45f8"
+      ]
+    },
+    "https://www.capitalone.com/learn-grow/money-management/all-about-platinum-card/": {
+      "checked": "2026-12-26",
+      "lines": []
+    },
+    "https://www.capitalone.com/credit-cards/quicksilver-secured/": {
+      "checked": "2026-12-26",
+      "lines": [
+        "0b6e4b03eb961a5d",
+        "8ad45b99c238d5d8",
+        "8c5e01dbaaa354b4",
+        "bf972c059d3be5c5"
+      ]
+    },
+    "https://disclosures.capitalone.com/disclosure.43602.en-US.html": {
+      "checked": "2026-12-26",
+      "lines": [
+        "4ff7a5bc6c6e66f6",
+        "bdc2f6993900453a",
+        "e8c3dc35c67222d9",
+        "ef734273944f45f8",
+        "f84a4f0dffadfcae"
+      ]
     }
   }
 }

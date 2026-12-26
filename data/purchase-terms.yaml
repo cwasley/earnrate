@@ -699,6 +699,17 @@ cash_like:
         - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-visa-signature-and-world-mastercard-cards-in-capital-one-n.a.pdf
           quote: 'money orders, foreign currency, lottery tickets, gaming chips, and wagers'
           kinds: [betting, lottery, money-orders]
+    - card: capital-one-quicksilver-secured
+      evidence:
+        - url: https://disclosures.capitalone.com/disclosure.43602.en-US.html
+          quote: 'Cash advances, balance transfers, and checks used to access your account are not considered purchases and will not earn rewards'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-consumer-cards-in-capital-one-n.a.pdf
+          quote: 'a loan in cash or things we consider cash equivalents'
+          kinds: [betting, lottery, money-orders]
+        - url: https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-consumer-cards-in-capital-one-n.a.pdf
+          quote: 'money orders, foreign currency, lottery tickets, gaming chips, and wagers'
+          kinds: [betting, lottery, money-orders]
     - card: capital-one-savorone
       evidence:
         - url: https://disclosures.capitalone.com/disclosure.43595.en-US.html

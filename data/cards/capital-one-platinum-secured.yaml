@@ -1,0 +1,38 @@
+id: capital-one-platinum-secured
+name: Capital One Platinum Secured Credit Card
+short_name: Capital One Secured
+color: '#1b2350'
+issuer: capital-one
+# The card page never names the network in visible text; its embedded
+# product data says MasterCard.
+network: mastercard
+currency: cash
+last_verified: 2026-12-26
+verified_by: claude
+source_urls:
+  - https://www.capitalone.com/credit-cards/platinum-secured/
+  # The card page's "Important disclosures"; the number is the page's offer id
+  # and changes when Capital One changes it.
+  - https://disclosures.capitalone.com/disclosure.43609.en-US.html
+  - https://www.capitalone.com/learn-grow/money-management/capital-one-credit-cards/
+# A secured card: a refundable deposit of $49, $99 or $200 opens it. The card
+# itself only says Platinum. It earns no rewards at all.
+base_rate: 0
+annual_fee: 0
+foreign_transaction_fee: 0
+todo:
+  - Network isn't shown in the card page's visible text. Set to mastercard from the page's embedded product data (cardNetwork MasterCard); confirm against a current card.
+# Issuer text backing each rule; `yarn check-sources` checks it weekly.
+evidence:
+  - rule: base_rate
+    url: https://www.capitalone.com/learn-grow/money-management/capital-one-credit-cards/
+    quote: 'Platinum Secured No current rewards Rebuilding'
+  - rule: annual_fee
+    url: https://www.capitalone.com/credit-cards/platinum-secured/
+    quote: '$0 annual fee'
+  - rule: annual_fee
+    url: https://disclosures.capitalone.com/disclosure.43609.en-US.html
+    quote: 'Annual Fee None.'
+  - rule: foreign_transaction_fee
+    url: https://www.capitalone.com/credit-cards/platinum-secured/
+    quote: 'Plus, there are no hidden or foreign transaction fees.'
