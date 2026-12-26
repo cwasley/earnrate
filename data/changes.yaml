@@ -22,6 +22,9 @@
       cards: [capital-one-savor, capital-one-savorone]
       summary: "Prime Video earns 1%, not 3%: Capital One's page leaves it out of streaming."
       source: https://www.capitalone.com/credit-cards/savor/
+    - cause: correction
+      categories: [other]
+      summary: 'State lotteries by name, like "Florida Lottery" and "TX Lottery", now count as lottery tickets, as "lottery" did.'
 
 - version: '2026.12.26'
   date: 2026-12-26
