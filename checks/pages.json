@@ -174,12 +174,12 @@
     "https://www.capitalone.com/credit-cards/savor/": {
       "passed": "2026-12-26",
       "way": "chrome",
-      "hash": "445cf6219ad9e1ba"
+      "hash": "3d21321479794c83"
     },
     "https://www.capitalone.com/credit-cards/savorone/": {
       "passed": "2026-12-26",
       "way": "chrome",
-      "hash": "7c425b01c7cdc18b"
+      "hash": "87c5329b8603d1ec"
     },
     "https://www.capitalone.com/credit-cards/venture-x/": {
       "passed": "2026-12-25",
@@ -457,6 +457,9 @@
     "https://disclosures.capitalone.com/disclosure.42723.en-US.html": "2026-12-24",
     "https://disclosures.capitalone.com/disclosure.42998.en-US.html": "2026-12-24",
     "https://disclosures.capitalone.com/disclosure.43015.en-US.html": "2026-12-24",
+    "https://disclosures.capitalone.com/disclosure.43579.en-US.html": "2026-12-26",
+    "https://disclosures.capitalone.com/disclosure.43602.en-US.html": "2026-12-26",
+    "https://disclosures.capitalone.com/disclosure.43609.en-US.html": "2026-12-26",
     "https://disneycruise.disney.go.com/faq/preparing-for-cruise/currency-credit-cards/": "2026-12-24",
     "https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/": "2026-12-24",
     "https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/disney-cruise-line/": "2026-12-24",
@@ -541,10 +544,13 @@
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-aspire-card-09-30-2026.pdf": "2026-12-25",
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-card-09-30-2026.pdf": "2026-12-25",
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-surpass-card-09-30-2026.pdf": "2026-12-25",
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-cash-09-30-2026.pdf": "2026-12-26",
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-plus-cc-09-30-2026.pdf": "2026-12-26",
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/bonvoy-business-amex-card-09-30-2026.pdf": "2026-12-25",
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/delta-skymiles-gold-business-09-30-2026.pdf": "2026-12-25",
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/hilton-honors-american-express-business-card-09-30-2026.pdf": "2026-12-25",
     "https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf": "2026-12-24",
+    "https://www.americanexpress.com/en-us/benefits/rewards/rewards-information/": "2026-12-26",
     "https://www.americanexpress.com/en-us/business/credit-cards/blue-business-cash/": "2026-12-24",
     "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/": "2026-12-24",
     "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/": "2026-12-24",
@@ -638,11 +644,16 @@
     "https://www.caltechefcu.org/home/products/lending/mastercard/student_mastercard": "2026-12-24",
     "https://www.caltechefcu.org/home/resources/fees": "2026-12-24",
     "https://www.capitalone.com/credit-cards/kohls/": "2026-12-24",
+    "https://www.capitalone.com/credit-cards/platinum-secured/": "2026-12-26",
+    "https://www.capitalone.com/credit-cards/platinum/": "2026-12-26",
+    "https://www.capitalone.com/credit-cards/quicksilver-secured/": "2026-12-26",
     "https://www.capitalone.com/credit-cards/quicksilver/": "2026-12-24",
     "https://www.capitalone.com/credit-cards/quicksilverone/": "2026-12-24",
     "https://www.capitalone.com/credit-cards/rei/": "2026-12-24",
     "https://www.capitalone.com/credit-cards/venture/": "2026-12-24",
     "https://www.capitalone.com/credit-cards/ventureone/": "2026-12-24",
+    "https://www.capitalone.com/learn-grow/money-management/all-about-platinum-card/": "2026-12-26",
+    "https://www.capitalone.com/learn-grow/money-management/capital-one-credit-cards/": "2026-12-26",
     "https://www.capitalone.com/learn-grow/money-management/foreign-transaction-fees/": "2026-12-24",
     "https://www.capitalone.com/small-business/credit-cards/cash-back/": "2026-12-24",
     "https://www.capitalone.com/small-business/credit-cards/spark-cash-plus/": "2026-12-24",
