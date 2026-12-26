@@ -1258,12 +1258,12 @@ describe('cruises', () => {
       '--port',
       'san-juan',
       '--cards',
-      'amex-blue-cash-preferred',
+      'citi-double-cash',
     ])
     expect(stdout).toContain(
-      'Its 2.7% foreign transaction fee may apply here. Counted, it costs 1.7%.',
+      'Its 3% foreign transaction fee may apply here. Counted, it costs 1%.',
     )
-    expect(stdout).not.toMatch(/Charges a 2\.7%|sure answer/)
+    expect(stdout).not.toMatch(/Charges a 3%|sure answer/)
     expect(stdout).toContain(PORT_TEXT.territoryFees)
     const every = await cli(['shore excursion', '--port', 'san-juan'], noWallet)
     expect(every.stdout).toContain(PORT_TEXT.territoryFees)
@@ -1295,16 +1295,11 @@ describe('cruises', () => {
       'san-juan',
       'cozumel',
       '--cards',
-      'amex-blue-cash-preferred',
+      'citi-double-cash',
     ])
     expect(stdout).toMatch(/^San Juan: Every card here may charge/m)
     expect(stdout).toMatch(/^Cozumel: Every card here charges/m)
-    const one = await cli([
-      'ports',
-      'cozumel',
-      '--cards',
-      'amex-blue-cash-preferred',
-    ])
+    const one = await cli(['ports', 'cozumel', '--cards', 'citi-double-cash'])
     expect(one.stdout).toMatch(/^Every card here charges/m)
   })
 

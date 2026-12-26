@@ -1025,7 +1025,7 @@ describe('#24 foreign transaction fees', () => {
         )
         expect(entry(foreign, id).rate).toBeCloseTo(member ? 3.3 : 3)
         expect(local.assumptions).toContain(
-          'In U.S. territories, foreign fees are counted in case a bank charges them.',
+          "In U.S. territories, foreign fees count unless a bank's terms rule them out.",
         )
       }
     },

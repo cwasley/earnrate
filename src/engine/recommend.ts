@@ -195,6 +195,7 @@ import {
   taxPaidAtHome,
   unknownFeeText,
 } from './tax-payments.ts'
+import { foreignFeeIn } from './territories.ts'
 import {
   assumedBooking,
   bookedThroughAssumptions,
@@ -221,11 +222,12 @@ export const isForeign = (purchase: Pick<Purchase, 'country'>) =>
 const ASSUMED_FOREIGN_FEE = 3
 
 export const foreignFeeFor = (
-  card: Pick<Card, 'foreign_transaction_fee'>,
+  catalog: Catalog,
+  card: Pick<Card, 'id' | 'foreign_transaction_fee'>,
   purchase: Pick<Purchase, 'country'>,
 ) =>
   isForeign(purchase)
-    ? (card.foreign_transaction_fee ?? ASSUMED_FOREIGN_FEE)
+    ? (foreignFeeIn(catalog, card, purchase.country) ?? ASSUMED_FOREIGN_FEE)
     : 0
 
 // Any purchase outside the U.S., when no country is named: ZZ is a code ISO
@@ -661,7 +663,7 @@ function rankEntries(
       purchase.amount && back !== null && credit?.earnsOnRest
         ? Math.max(0, purchase.amount - back) / purchase.amount
         : 1
-    const fee = foreignFeeFor(card, purchase)
+    const fee = foreignFeeFor(catalog, card, purchase)
     const net = (rate: number, cents = valuation.centsPerUnit) =>
       rate * cents * earningShare - fee * share
     const milestones = unpaid

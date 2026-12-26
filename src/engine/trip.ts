@@ -58,6 +58,7 @@ import {
   shortCardName,
   shortDate,
 } from './text.ts'
+import { foreignFeeIn } from './territories.ts'
 import { travelSiteOf } from './travel-sites.ts'
 import type {
   Confidence,
@@ -270,6 +271,7 @@ export type Ranking = {
   confidence: Confidence
   noneSpendable: string | null
   wallet?: Wallet // the saved cards ranked, for their opening dates
+  country: string // where it ranks purchases
 }
 
 // Country names said with "the": "the United Kingdom", "the Czech Republic".
@@ -325,7 +327,7 @@ export function tripCard(
     name: name(r.cardId),
     network: card.network,
     annualFee: card.annual_fee ?? null,
-    foreignFee: card.foreign_transaction_fee,
+    foreignFee: foreignFeeIn(catalog, card, ranking.country),
     effectiveReturnPct: r.effectiveReturnPct,
     rate: rankedFigure(r.effectiveReturnPct, r.brandOnly),
     matchedRule: r.matchedRule,
@@ -372,6 +374,7 @@ export function heldRanking(
     confidence: rec.decision?.confidence ?? merchant.confidence,
     noneSpendable: rec.decision ? null : (rec.noneSpendable ?? null),
     wallet,
+    country,
   }
 }
 
@@ -404,6 +407,7 @@ export function everyRanking(
     assumptions: e.assumptions,
     confidence: e.merchant.confidence,
     noneSpendable: null,
+    country,
   }
 }
 
@@ -932,7 +936,7 @@ export function placeCard(
   const charge =
     abroad &&
     ranking.ranked.every(
-      (r) => cardOf(catalog, r.cardId).foreign_transaction_fee !== 0,
+      (r) => foreignFeeIn(catalog, cardOf(catalog, r.cardId), country) !== 0,
     )
   return {
     card: tripCard(catalog, name, top, ranking, date),
@@ -1013,7 +1017,8 @@ export function abroadPicks(
       best = tripCard(catalog, name, top, ranking, date)
       if (
         ranking.ranked.every(
-          (r) => cardOf(catalog, r.cardId).foreign_transaction_fee !== 0,
+          (r) =>
+            foreignFeeIn(catalog, cardOf(catalog, r.cardId), country) !== 0,
         )
       ) {
         allCharge = allChargeAbroadText(
@@ -1213,6 +1218,7 @@ export function tripPlan(catalog: Catalog, request: TripRequest): TripPlan {
         assumptions: [],
         confidence: 'high',
         noneSpendable: null,
+        country,
       },
       rental?.booking.pick?.cardId ?? null,
     )

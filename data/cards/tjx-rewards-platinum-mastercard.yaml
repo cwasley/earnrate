@@ -42,7 +42,6 @@ rules:
 todo:
   - "No fixed-amount welcome offer. New cardholders get 10% off their first in-store purchase (a coupon, gift cards excluded), a percentage discount, so it isn't modeled as welcome_offer."
   - "tjx.syf.com refuses automated reads, so the card's own Synchrony page there isn't in source_urls; synchrony.com/partner/tjx and apply.syf.com/tjx state the same rates."
-  - "Puerto Rico TJX stores earn 5% too, but a purchase whose country isn't US counts as foreign here, so the rule's us_only leaves them at 1%."
 evidence:
   - rule: base_rate
     url: https://www.synchrony.com/partner/tjx

@@ -241,11 +241,11 @@ describe('a fee that only may apply', () => {
 
   test('stays a sure answer when, without it, a card would tie and go first only by the fixed order', () => {
     const both = wallet([
-      'amex-blue-business-cash',
-      'amex-hilton-honors-business',
+      'bank-of-america-customized-cash-rewards',
+      'capital-one-savor',
     ])
     expect(ask(both, 'shore excursion', 'PR').rec.decision).toMatchObject({
-      cardId: 'amex-hilton-honors-business',
+      cardId: 'capital-one-savor',
       confidence: 'high',
     })
   })
