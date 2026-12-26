@@ -25,7 +25,7 @@ import {
   type CardInput,
   type PastCardInput,
 } from '../engine/wallet-change.ts'
-import { walletSummary } from '../engine/wallet-summary.ts'
+import { nextPicksText, walletSummary } from '../engine/wallet-summary.ts'
 import { spendingAmounts } from '../engine/spending-range.ts'
 import { capitalize, currencyLabel } from '../engine/text.ts'
 import { formatPastCards, trackedBonus } from '../format/wallet.ts'
@@ -39,6 +39,10 @@ const CARD_OPTIONS = `Options:
   --pick <choice>=<options>  Bonus categories you picked for this period, e.g.
                              --pick five-percent=fast-food,movie-theaters.
                              Repeat for each choice.
+  --next-pick <choice>=<options>
+                             The same for next quarter, once your bank lets
+                             you choose it (U.S. Bank Cash+). They take over
+                             when it starts.
   --anniversary <MM-DD>      Renewal date, for caps that reset on it
                              and a fee card's renewal check.
   --opened <date>            Optional: the day the account opened (YYYY-MM-DD),
@@ -188,6 +192,7 @@ function onlyHistoryOptions(values: Record<string, unknown>): boolean {
   const card = [
     'label',
     'pick',
+    'next-pick',
     'anniversary',
     'activated',
     'enrolled',
@@ -212,7 +217,10 @@ const HINTS: Record<string, (id: string) => string> = {
   anniversary: (id) => `${CLI_NAME} update ${id} --anniversary MM-DD`,
 }
 
-function parsePicks(values: string[]): Record<string, string[]> | string {
+function parsePicks(
+  flag: 'pick' | 'next-pick',
+  values: string[],
+): Record<string, string[]> | string {
   const picks: Record<string, string[]> = {}
   for (const v of values) {
     const [choice, options] = v.split('=', 2)
@@ -221,7 +229,7 @@ function parsePicks(values: string[]): Record<string, string[]> | string {
       .map((o) => o.trim())
       .filter((o) => o !== '')
     if (!choice || ids.length === 0) {
-      return `"--pick ${v}" should look like --pick five-percent=fast-food,movie-theaters.`
+      return `"--${flag} ${v}" should look like --${flag} five-percent=fast-food,movie-theaters.`
     }
     picks[choice] = ids
   }
@@ -273,6 +281,7 @@ export async function runWalletCommand(
       options: {
         label: { type: 'string' },
         pick: { type: 'string', multiple: true },
+        'next-pick': { type: 'string', multiple: true },
         anniversary: { type: 'string' },
         opened: { type: 'string' },
         activated: { type: 'string' },
@@ -585,9 +594,14 @@ export async function runWalletCommand(
       .filter((r) => r !== '')
   }
   if (values.pick !== undefined) {
-    const picks = parsePicks(values.pick)
+    const picks = parsePicks('pick', values.pick)
     if (typeof picks === 'string') return usage(picks)
     input.picks = picks
+  }
+  if (values['next-pick'] !== undefined) {
+    const picks = parsePicks('next-pick', values['next-pick'])
+    if (typeof picks === 'string') return usage(picks)
+    input.nextPicks = picks
   }
   const dollarsFlag = (flag: string, text: string | undefined) => {
     if (text === undefined) return undefined
@@ -664,11 +678,18 @@ export async function runWalletCommand(
     return usage('Give --bonus-opened with the other --bonus options.')
   }
 
+  const nextText = (result: SetupResult) => {
+    const text =
+      result.ok && input.nextPicks !== undefined
+        ? nextPicksText(catalog, result.wallet, id, io.today)
+        : undefined
+    return text === undefined ? '' : `\n${text}.`
+  }
   if (command === 'add') {
     const result = await store.addCard(input, io.today)
     return report(
       result,
-      `Added ${name} to ${where}${result.ok && result.created ? ' (a new wallet)' : ''}.`,
+      `Added ${name} to ${where}${result.ok && result.created ? ' (a new wallet)' : ''}.${nextText(result)}`,
       id,
       io,
     )
@@ -683,5 +704,10 @@ export async function runWalletCommand(
     bonus && currency !== undefined
       ? `\n${capitalize(trackedBonus(bonus, currencyLabel(catalog, currency)))}.`
       : ''
-  return report(updated, `Updated ${name} in ${where}.${tracked}`, id, io)
+  return report(
+    updated,
+    `Updated ${name} in ${where}.${nextText(updated)}${tracked}`,
+    id,
+    io,
+  )
 }
