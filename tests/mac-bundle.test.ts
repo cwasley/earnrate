@@ -94,7 +94,9 @@ describe('an npm release needs a green Mac bundle run for its commit', () => {
 test('the Mac job runs after a merge only, apart from CI, and its retry follows it', async () => {
   const mac = await workflow('mac-bundle.yml')
   expect(mac.on).toEqual({ push: { branches: ['main'] } })
-  expect(Object.values(mac.jobs).map((j) => j['runs-on'])).toEqual(['macos-15'])
+  expect(Object.values(mac.jobs).map((j) => j['runs-on'])).toEqual([
+    'macos-latest',
+  ])
   const ci = await workflow('ci.yml')
   expect(await text('ci.yml')).not.toContain('macos')
   expect(Object.values(ci.jobs).map((j) => j['runs-on'])).toContain(
