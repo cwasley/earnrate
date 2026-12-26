@@ -24,6 +24,12 @@
       "namespace_id": "1102",
       "simple": { "limit": 10, "period": 60 },
     },
+    // Per wallet: signed-in calls from Claude's servers (remote/src/app.ts).
+    {
+      "name": "CLAUDE_WALLET_LIMITER",
+      "namespace_id": "1109",
+      "simple": { "limit": 600, "period": 60 },
+    },
     // Per IP: tokens, codes and refreshes not yet accepted (remote/src/app.ts).
     {
       "name": "UNCHECKED_LIMITER",

@@ -42,6 +42,7 @@ type Dataset = {
 
 export type Env = AuthEnv & {
   LIMITER?: RateLimit // every request: per wallet once signed in, else per IP
+  CLAUDE_WALLET_LIMITER?: RateLimit // per wallet, for calls from Claude's servers
   SIGN_IN_LIMITER?: RateLimit // sign-in steps and rejected tokens
   // Per IP, a credential not yet accepted: the grant a token names is the
   // caller's to choose, so made-up ones would otherwise never be limited.
@@ -133,7 +134,8 @@ const tooMany = () =>
   })
 
 // Counts against `key`, or the IP address without one. Anthropic's servers
-// are exempt only where Claude itself calls (see limitKey).
+// are exempt only where Claude itself calls (see limitKey); a signed-in
+// wallet's calls from there count against a limit of its own.
 async function limited(
   limiter: RateLimit | undefined,
   request: Request,
@@ -335,12 +337,13 @@ export function makeWorker<E extends Env>(
     }
     const { grant, clientId, grantId } = found
     tally.kind = await auth.clientKind(env, clientId)
+    const exempt = limitKey(request, fromClaude) === null
     if (
       await limited(
-        env.LIMITER,
+        exempt ? env.CLAUDE_WALLET_LIMITER : env.LIMITER,
         request,
         await walletLimitKey(grant.walletId),
-        fromClaude,
+        false,
       )
     )
       return tooMany()
