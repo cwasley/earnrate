@@ -26,6 +26,7 @@ import {
 import { withValuationProfile } from '../../engine/profiles.ts'
 import { noteOnly, placedPurchase, recommend } from '../../engine/recommend.ts'
 import { searchCards } from '../../engine/setup.ts'
+import { savedBonusNote } from '../../engine/saved-bonus.ts'
 import {
   byNet,
   gainOrder,
@@ -320,8 +321,19 @@ export function registerAnswerTools(
         savedValues: stated.values,
         travelSites: true,
       })
+      const savedBonus =
+        cards && cards.length > 0
+          ? savedBonusNote(
+              catalog,
+              await ctx.saved(),
+              rec,
+              purchase,
+              resolved.merchant,
+            )
+          : null
       const output = {
         ...recommendationPhrases(rec),
+        notes: savedBonus === null ? rec.notes : [...rec.notes, savedBonus],
         warnings: [...rec.warnings, ...resolved.notices],
         allCards: null,
       }

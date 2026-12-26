@@ -1503,6 +1503,55 @@ describe('welcome bonuses', () => {
       summary.cards.find((c) => c.cardId === 'chase-sapphire-preferred')?.bonus,
     ).toMatchObject({ state: 'open', remaining: 3500, value: 750 })
   })
+
+  const named = async (wallet: string, merchant: string, ids: string[]) => {
+    const file = await walletCopy(wallet)
+    const client = await connect(file)
+    const result = await client.callTool({
+      name: 'best_card_for_purchase',
+      arguments: { merchant, cards: ids.map((cardId) => ({ cardId })) },
+    })
+    expect(await readFile(file, 'utf8')).toBe(wallet)
+    return { result, rec: result.structuredContent as Recommendation }
+  }
+  const BOTH = ['amex-blue-cash-preferred', 'chase-sapphire-preferred']
+  const LINE =
+    "Your saved wallet has a welcome bonus in progress on Sapphire Preferred ($3,500 more by Dec 31, 2026), which this pick doesn't count."
+
+  test('naming the cards picks by rate and mentions the saved bonus in one line', async () => {
+    const { result, rec } = await named(BONUS_WALLET, 'Whole Foods', BOTH)
+    expect(rec.bonus).toBeNull()
+    expect(rec.ranked[0]?.cardId).toBe('amex-blue-cash-preferred')
+    expect(rec.notes.filter((n) => /welcome bonus/.test(n))).toEqual([LINE])
+    expect(text(result).split(LINE)).toHaveLength(2)
+  })
+
+  test('a named card that is the pick anyway counts toward its saved bonus', async () => {
+    const { rec } = await named(BONUS_WALLET, 'Chipotle', BOTH)
+    expect(rec.ranked[0]?.cardId).toBe('chase-sapphire-preferred')
+    expect(rec.notes).toContain(
+      'This also counts toward the welcome bonus saved for Sapphire Preferred ($3,500 more by Dec 31, 2026).',
+    )
+  })
+
+  test.each([
+    ['the card with the bonus is not named', BONUS_WALLET, BOTH.slice(0, 1)],
+    [
+      'the bonus is met',
+      BONUS_WALLET.replace('spent: 500', 'spent: 4000'),
+      BOTH,
+    ],
+    [
+      'its window is over',
+      BONUS_WALLET.replace('2026-12-31', '2026-10-02'),
+      BOTH,
+    ],
+    ['nothing is saved', 'cards: []\n', BOTH],
+  ])('no line when %s', async (_, wallet, ids) => {
+    const { result, rec } = await named(wallet, 'Whole Foods', ids)
+    expect(rec.decision).not.toBeNull()
+    expect(text(result)).not.toMatch(/welcome bonus/)
+  })
 })
 
 test('list_wallet handles a monthly cap', async () => {
