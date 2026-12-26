@@ -2,6 +2,15 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.26.1
+
+Three more Capital One cards, bringing the catalog to 159, read from Capital One's own pages on 2026-12-26. None has an annual fee or a foreign transaction fee.
+
+- Capital One Platinum (`capital-one-platinum`) and Platinum Secured (`capital-one-platinum-secured`): cards for building credit that earn no rewards on anything. Capital One lists both with "No current rewards" ([its card comparison](https://www.capitalone.com/learn-grow/money-management/capital-one-credit-cards/)), and says Platinum "doesn’t offer cash back rewards" ([about the Platinum card](https://www.capitalone.com/learn-grow/money-management/all-about-platinum-card/)). Platinum Secured opens with a refundable deposit of $49, $99 or $200 ([card page](https://www.capitalone.com/credit-cards/platinum-secured/)).
+- Quicksilver Secured (`capital-one-quicksilver-secured`): 1.5% everywhere, 5% on hotels, vacation rentals, rental cars and activities booked through Capital One Travel and on Capital One Entertainment, with a refundable deposit of $200 or more. It earns nothing on betting, lottery tickets and money orders ([card page](https://www.capitalone.com/credit-cards/quicksilver-secured/), [rates and rewards terms](https://disclosures.capitalone.com/disclosure.43602.en-US.html)).
+
+Capital One's pages don't show any of the three cards' network. Mastercard comes from the pages' embedded data, as for its other cards, and each file's `todo` says so.
+
 ## 2026.12.26
 
 Purchases in U.S. territories (American Samoa, Guam, the Northern Mariana Islands, Puerto Rico, the U.S. Virgin Islands) follow each bank's own words, in the new `data/territories.yaml`. Every rate limited to U.S. purchases had been left out there, and every foreign transaction fee counted. Purchases in the U.S. and in other countries are unchanged. Every page was read on 2026-12-26.
@@ -13,6 +22,8 @@ Purchases in U.S. territories (American Samoa, Guam, the Northern Mariana Island
 - TJX Rewards Platinum: 5x at TJX stores in Puerto Rico, the one territory its [terms](https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf) name.
 
 Every other bank keeps its earlier answer there: a U.S. rate isn't paid and the fee is counted.
+
+The iPhone app's answers for purchases in U.S. territories follow this after an app update.
 
 ## 2026.12.25.1
 

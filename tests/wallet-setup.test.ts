@@ -304,7 +304,7 @@ describe('searchCards', () => {
       'capital-one-quicksilver',
       'capital-one-savor',
       'capital-one-venture-x',
-      'capital-one-quicksilverone',
+      'capital-one-platinum',
     ])
     expect(ids('citi').slice(0, 4)).toEqual([
       'citi-double-cash',

@@ -1,0 +1,44 @@
+id: capital-one-platinum
+name: Capital One Platinum Credit Card
+short_name: Capital One Platinum
+color: '#1b2350'
+issuer: capital-one
+# The card page never names the network in visible text; its embedded
+# product data says MasterCard.
+network: mastercard
+currency: cash
+last_verified: 2026-12-26
+verified_by: claude
+source_urls:
+  - https://www.capitalone.com/credit-cards/platinum/
+  # The card page's "Important disclosures"; the number is the page's offer id
+  # and changes when Capital One changes it.
+  - https://disclosures.capitalone.com/disclosure.43579.en-US.html
+  - https://www.capitalone.com/learn-grow/money-management/all-about-platinum-card/
+  - https://www.capitalone.com/learn-grow/money-management/capital-one-credit-cards/
+# Capital One's card for building credit. It earns no rewards at all.
+base_rate: 0
+annual_fee: 0
+foreign_transaction_fee: 0
+todo:
+  - Network isn't shown in the card page's visible text. Set to mastercard from the page's embedded product data (cardNetwork MasterCard); confirm against a current card.
+# Issuer text backing each rule; `yarn check-sources` checks it weekly.
+evidence:
+  - rule: base_rate
+    url: https://www.capitalone.com/learn-grow/money-management/capital-one-credit-cards/
+    quote: 'Platinum No current rewards Fair or no credit'
+  - rule: base_rate
+    url: https://www.capitalone.com/learn-grow/money-management/all-about-platinum-card/
+    quote: 'The Platinum card offers the opportunity to build credit but doesn’t offer cash back rewards.'
+  - rule: annual_fee
+    url: https://www.capitalone.com/credit-cards/platinum/
+    quote: 'Get the credit you need with no annual fee.'
+  - rule: annual_fee
+    url: https://disclosures.capitalone.com/disclosure.43579.en-US.html
+    quote: 'Annual Fee None.'
+  - rule: foreign_transaction_fee
+    url: https://www.capitalone.com/credit-cards/platinum/
+    quote: 'Plus, there are no hidden or foreign transaction fees.'
+  - rule: foreign_transaction_fee
+    url: https://www.capitalone.com/learn-grow/money-management/all-about-platinum-card/
+    quote: 'you don’t have to pay foreign transaction fees when you use your card outside the U.S.'

@@ -179,13 +179,13 @@ describe('a kind of booking a site books, in another word than its own', () => {
     [
       'attraction through Capital One Travel',
       'capital-one-travel-activities',
-      'capital-one-ventureone',
+      'capital-one-quicksilver-secured',
       5,
     ],
     [
       'attractions through Capital One Travel',
       'capital-one-travel-activities',
-      'capital-one-ventureone',
+      'capital-one-quicksilver-secured',
       5,
     ],
   ])('%s is %s, best %s at %d percent', (merchant, place, card, pct) => {
@@ -1092,7 +1092,7 @@ describe("a bare travel site's lines give every kind of booking there its card a
       'Capital One Travel',
       [
         'If you book flights or vacation rentals through Capital One Travel, Capital One Venture X Rewards earns 5%.',
-        'If you book activities through Capital One Travel, Capital One VentureOne Rewards earns 5%.',
+        'If you book activities through Capital One Travel, Capital One Quicksilver Secured earns 5%.',
         "For anything else through Capital One Travel, Credit One Bank Wander American Express' general travel rate is worth 5% here if the site accepts the card and bills the purchase as travel.",
       ],
     ],
