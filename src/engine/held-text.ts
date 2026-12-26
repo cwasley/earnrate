@@ -75,6 +75,7 @@ export function pickLegend(
   wallet: Wallet,
   choice: CardChoiceInfo,
   today: string,
+  quarter = true, // names it, unless the chips are under a tab that does
 ): string {
   const one = choice.pick === 1
   const has = effectiveMemberships(
@@ -91,7 +92,7 @@ export function pickLegend(
     choice.automatic
       ? `: the ${one ? 'one' : String(choice.pick)} you expect to spend the most in`
       : ''
-  }${choice.period === 'quarter' ? ', this quarter' : ''}`
+  }${quarter && choice.period === 'quarter' ? ', this quarter' : ''}`
 }
 
 export const pickedCount = (picked: number, pick: number) =>
