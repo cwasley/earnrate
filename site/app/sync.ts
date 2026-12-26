@@ -5,7 +5,11 @@
 // cookie this script can't read. Nothing else is ever sent.
 import { tracksUse } from '../../src/engine/credits.ts'
 import { capByKey } from '../../src/engine/evaluate.ts'
-import { choicePeriod, periodKey } from '../../src/engine/periods.ts'
+import {
+  choicePeriod,
+  localToday,
+  periodKey,
+} from '../../src/engine/periods.ts'
 import type { SetupNote } from '../../src/engine/setup.ts'
 import { listedFew } from '../../src/engine/text.ts'
 import { EMPTY_WALLET } from '../../src/engine/transient.ts'
@@ -254,8 +258,10 @@ export function applyLocally(
   }
 }
 
-// Only current-period totals carry over. A saved bonus travels separately
-// so add_card never treats it as a new reward.
+// Only current-period totals carry over. Both sets of picks go as saved, with
+// their periods: one alone, or filed again under today's, can bring back
+// older picks. A saved bonus travels separately so add_card never treats it
+// as a new reward.
 export function heldToInput(
   catalog: Catalog,
   held: WalletCard,
@@ -268,6 +274,7 @@ export function heldToInput(
   if (held.opened) input.opened = held.opened
   if (held.activated.length > 0) input.activated = held.activated
   if (held.enrolled && held.enrolled.length > 0) input.enrolled = held.enrolled
+  if (held.chosen) input.chosen = held.chosen
   if (held.next_chosen) input.nextChosen = held.next_chosen
   const card = catalog.cards.find((c) => c.id === held.id)
   if (held.bonus_received !== undefined)
@@ -277,13 +284,6 @@ export function heldToInput(
   const anniversary = held.anniversary ?? null
   const now = (period: Parameters<typeof periodKey>[0]) =>
     periodKey(period, today, anniversary)
-  const pickPeriod = choicePeriod(card)
-  if (
-    held.chosen &&
-    pickPeriod !== null &&
-    held.chosen.period === periodKey(pickPeriod, today, null)
-  )
-    input.picks = held.chosen.picks
   const caps = Object.entries(held.cap_usage).filter(([key, u]) => {
     const cap = capByKey(card, key)
     return cap !== undefined && u.period === now(cap.period)
@@ -332,8 +332,8 @@ export function restoreOp(
 
 // "Combine them": every card from both, the Claude wallet's settings where a
 // card is in both, the memberships of both, and point values from both (the
-// Claude wallet's where both set one). Sent as changes, never as a whole
-// wallet.
+// Claude wallet's where both set one). A quarter's picks made ahead only in
+// this browser carry over too. Sent as changes, never as a whole wallet.
 export function combineOps(
   catalog: Catalog,
   claude: Wallet,
@@ -344,6 +344,18 @@ export function combineOps(
   const ops: LocalOp[] = browser.cards
     .filter((c) => !held.has(c.id))
     .map((c) => restoreOp(catalog, c, today))
+  for (const mine of browser.cards) {
+    const theirs = claude.cards.find((c) => c.id === mine.id)
+    const card = catalog.cards.find((c) => c.id === mine.id)
+    const next = mine.next_chosen
+    const period = card && choicePeriod(card)
+    if (!theirs || !next || !period) continue
+    const over = next.period < (periodKey(period, today, null) ?? '')
+    const has = [theirs.chosen, theirs.next_chosen].some(
+      (set) => set !== undefined && set.period >= next.period,
+    )
+    if (!over && !has) ops.push(updateOp({ id: mine.id, nextChosen: next }))
+  }
   const memberships = [
     ...new Set([...claude.memberships, ...browser.memberships]),
   ]
@@ -665,17 +677,25 @@ function inTurn<T>(run: () => Promise<T>): Promise<T> {
 export function syncRequest(
   op: WalletOp | null,
   send: Fetch = (input, init) => fetch(input, init),
+  day = localToday(),
 ): Promise<SyncResult> {
-  return inTurn(() => request(op, send))
+  return inTurn(() => request(op, send, day))
 }
 
-async function request(op: WalletOp | null, send: Fetch): Promise<SyncResult> {
+async function request(
+  op: WalletOp | null,
+  send: Fetch,
+  day: string,
+): Promise<SyncResult> {
   let response: Response
   try {
-    const change =
-      op?.tool === 'add_card' && op.input.bonus
-        ? { ...op, supportsRestoreCard: true }
-        : op
+    const change = op && {
+      ...op,
+      day,
+      ...(op.tool === 'add_card' && op.input.bonus
+        ? { supportsRestoreCard: true }
+        : {}),
+    }
     response = await send('/api/wallet', {
       method: op ? 'POST' : 'GET',
       headers: {

@@ -60,7 +60,9 @@ export type CardInput = {
   picks?: Record<string, string[]> // choice id → option ids; [] clears one
   // The same for next quarter, once the issuer lets it be chosen.
   nextPicks?: Record<string, string[]>
-  // The wallet's own next_chosen, when a card is put back.
+  // The wallet's own chosen and next_chosen, with the periods they're for, when
+  // a card is put back or two wallets are combined.
+  chosen?: NonNullable<WalletCard['chosen']>
   nextChosen?: NonNullable<WalletCard['next_chosen']>
   anniversary?: string // MM-DD
   // YYYY-MM-DD the account opened, for intro rates; null removes it.
@@ -325,7 +327,12 @@ export function cardFields(
         fields.next_chosen = null
     }
   }
-  if (input.nextChosen !== undefined) fields.next_chosen = input.nextChosen
+  if (input.chosen !== undefined) fields.chosen = input.chosen
+  if (input.nextChosen !== undefined) {
+    fields.next_chosen = input.nextChosen
+    if (on?.chosen && on !== held && fields.chosen === undefined)
+      fields.chosen = on.chosen
+  }
   if (input.nextPicks !== undefined) {
     const given = input.nextPicks
     const ahead = picksAhead(catalog, card.id, today)

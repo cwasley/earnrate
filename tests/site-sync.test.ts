@@ -426,7 +426,7 @@ describe('combining two wallets', () => {
     expect(combined.valuations).toEqual({ MR: 2, UR: 1.2 })
   })
 
-  test("an earlier period's picks and totals don't carry over", () => {
+  test("an earlier period's totals don't carry over, and its picks keep their period", () => {
     const browser = run(walletWith('usbank-cash-plus'), [
       updateOp({
         id: 'usbank-cash-plus',
@@ -438,11 +438,11 @@ describe('combining two wallets', () => {
     if (!held) throw new Error('no card')
     const nextQuarter = '2027-01-05'
     expect(heldToInput(catalog, held, TODAY)).toMatchObject({
-      picks: { 'five-percent': ['fast-food', 'cell-phone'] },
+      chosen: held.chosen,
       capSpent: { 'five-percent-combined': 400 },
     })
     const later = heldToInput(catalog, held, nextQuarter)
-    expect(later.picks).toBeUndefined()
+    expect(later.chosen).toEqual(held.chosen)
     expect(later.capSpent).toBeUndefined()
   })
 
@@ -884,12 +884,13 @@ describe('talking to /api/wallet', () => {
       )
     }
 
-  test('a change is one POST with the sync header, and nothing else', async () => {
+  test('a change is one POST with the sync header and the device’s date, and nothing else', async () => {
     const seen: RequestInit[] = []
     const wallet = walletWith('amex-gold')
     const result = await syncRequest(
       addOp('amex-gold'),
       answer(200, { message: 'Added', wallet, summary: {} }, seen),
+      TODAY,
     )
     expect(result).toEqual({
       kind: 'ok',
@@ -900,7 +901,10 @@ describe('talking to /api/wallet', () => {
       [SYNC_HEADER]: '1',
       'content-type': 'application/json',
     })
-    expect(JSON.parse(seen[0]?.body as string)).toEqual(addOp('amex-gold'))
+    expect(JSON.parse(seen[0]?.body as string)).toEqual({
+      ...addOp('amex-gold'),
+      day: TODAY,
+    })
     await syncRequest(null, answer(200, { wallet, summary: {} }, seen))
     expect(seen[1]?.method).toBe('GET')
     expect(seen[1]?.body).toBeUndefined()
@@ -1012,6 +1016,7 @@ test('the privacy page names everything a synced change can send', async () => {
     checkoutLabel: 'names you gave them for checkout',
     picks: 'picks',
     nextPicks: 'picks',
+    chosen: 'picks',
     nextChosen: 'picks',
     anniversary: 'anniversary',
     opened: 'opening dates',
