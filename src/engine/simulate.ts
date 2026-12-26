@@ -1,5 +1,6 @@
 import {
   categoryResolution,
+  otherInCategory,
   findCategory,
   resolvePlace,
 } from '../merchants/resolve.ts'
@@ -84,6 +85,7 @@ export type SpendLine = {
   category: string | null // used when merchant is null
   monthly: number // dollars
   label?: string // in place of the category's name: "Other travel"
+  other?: true // the person's words are "Other ...", not the kind itself
 }
 
 export type ResolvedLine = {
@@ -230,7 +232,11 @@ export function resolveSpendLines(
       const merchant =
         l.merchant !== null
           ? resolvePlace(catalog, l.merchant, null)
-          : categoryResolution(catalog, l.category ?? 'other', null)
+          : (l.other ? otherInCategory : categoryResolution)(
+              catalog,
+              l.category ?? 'other',
+              null,
+            )
       return {
         label: l.label ?? merchant.resolvedName,
         monthly: l.monthly,
@@ -1632,6 +1638,7 @@ export function spendLineFor(
     category,
     monthly,
     label: `Other ${name.charAt(0).toLowerCase()}${name.slice(1)}`,
+    other: true,
   }
 }
 

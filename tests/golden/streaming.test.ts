@@ -1,7 +1,12 @@
 import { expect, test } from 'vitest'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
+import { billsAudit } from '../../src/engine/bills.ts'
 import { recommend } from '../../src/engine/recommend.ts'
-import { resolveSpendLines, simulateWallet } from '../../src/engine/simulate.ts'
+import {
+  resolveSpendLines,
+  simulateWallet,
+  spendLineFor,
+} from '../../src/engine/simulate.ts'
 import { resolveLine } from '../../src/import/analyze.ts'
 import {
   categoryResolution,
@@ -11,6 +16,7 @@ import {
 import { WalletSchema } from '../../src/schema/wallet.ts'
 import { formatRecommendation } from '../../src/format/recommendation.ts'
 import { loadCatalog } from '../../src/data/load.ts'
+import { decodeReport, encodeReport } from '../../site/rate/link.ts'
 
 const catalog = await loadCatalog()
 const DATE = '2026-12-26'
@@ -156,5 +162,52 @@ goldenTest(
     expect(year(null).rewards).toBe(year('Netflix').rewards)
     expect(year(null).notes).toContain(LIKE)
     expect(year('Netflix').notes).not.toContain(LIKE)
+  },
+)
+
+goldenTest(
+  '#70h "Something else" under Streaming on a bill is a service earnrate doesn’t know',
+  () => {
+    const [bill] = billsAudit(
+      catalog,
+      wallet(BCP, SAVOR, 'chase-sapphire-preferred'),
+      [{ merchant: null, category: 'streaming', monthly: 20 }],
+      { date: DATE },
+    ).bills
+    expect(bill).toMatchObject({ cardId: SAVOR, yearly: 7.2 })
+    expect(bill?.returnPct).toBeCloseTo(3)
+    expect(bill?.merchant).toMatchObject({
+      category: 'streaming',
+      confidence: 'high',
+    })
+    expect(bill?.assumptions).not.toContain(LIKE)
+  },
+)
+
+goldenTest(
+  '#70i "Other streaming" in a month of spending isn’t either, before or after a link',
+  () => {
+    const lines = (what: string) =>
+      resolveSpendLines(catalog, [spendLineFor(catalog, what, 40)])
+    const shared = (what: string) => {
+      const input = {
+        cards: [{ id: BCP, picks: {} }],
+        memberships: [],
+        valuations: {},
+      }
+      const back = decodeReport(
+        catalog,
+        encodeReport(catalog, { input, lines: lines(what) }),
+      )
+      return back.ok ? (back.link.lines ?? []) : []
+    }
+    for (const read of [lines, shared]) {
+      const year = (what: string) =>
+        simulateWallet(catalog, wallet(BCP), read(what), DATE)
+      expect(year('Other streaming').rewards).toBe(4.8)
+      expect(year('Other streaming').notes).not.toContain(LIKE)
+      expect(year('Streaming').rewards).toBe(28.8)
+      expect(year('Streaming').notes).toContain(LIKE)
+    }
   },
 )

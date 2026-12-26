@@ -1014,6 +1014,15 @@ export function categoryResolution(
   }
 }
 
+// A kind of purchase at a place the person says is some other one ("Something
+// else", "Other streaming"): not as at the store that stands for the kind.
+export const otherInCategory = (
+  catalog: Catalog,
+  category: string,
+  channel: Channel | null,
+): MerchantResolution =>
+  withoutLike(categoryResolution(catalog, category, channel))
+
 // Words around a place that don't name it: "a restaurant", "the grocery
 // store", "a gas station near me", "pay my taxes".
 const LEADING =
