@@ -6136,13 +6136,18 @@ describe('#50 the card to fall back on when the pick may be declined', () => {
   )
 
   goldenTest(
-    '#50b in a U.S. territory, a fallback whose foreign fee only may apply is never said to cost it for certain',
+    '#50b a fallback whose foreign fee only may apply, or is not on file, is never said to cost it for certain',
     () => {
       expect(declined(['amex-gold', 'citi-double-cash'], 'PR')).toEqual([
         "Not every business takes American Express. If it's declined, Citi Double Cash may cost 1%.",
       ])
       expect(declined(['amex-gold', 'chase-freedom-unlimited'], 'PR')).toEqual([
         "Not every business takes American Express. If it's declined, Chase Freedom Unlimited may earn nothing.",
+      ])
+      expect(
+        declined(['amex-gold', 'capital-one-kohls-rewards-visa'], 'FR'),
+      ).toEqual([
+        "Not every business takes American Express. If it's declined, Kohl's Rewards Visa may cost 3%.",
       ])
     },
   )
