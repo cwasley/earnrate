@@ -243,7 +243,26 @@ async function signIn(): Promise<string> {
     started.ok && link !== undefined,
     String(started.status),
   )
-  const back = new URL(unescape(link ?? CALLBACK))
+  let sent = link
+  // A server from before /connected links straight to the app.
+  if (link?.startsWith('/connected')) {
+    const connected = await fetch(`${SERVER}${unescape(link)}`, {
+      headers: {
+        cookie: started.headers
+          .getSetCookie()
+          .map((c) => c.split(';')[0])
+          .join('; '),
+      },
+    })
+    const last = await connected.text()
+    sent = /class="return" href="([^"]+)"/.exec(last)?.[1]
+    check(
+      'back to the app',
+      connected.ok && sent !== undefined,
+      String(connected.status),
+    )
+  }
+  const back = new URL(unescape(sent ?? CALLBACK))
   const res = await fetch(`${SERVER}/oauth/token`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },

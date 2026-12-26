@@ -348,7 +348,7 @@ describe('the built static pages', () => {
   test('no page links to a page that does not exist', () => {
     const exists = (href: string) => {
       const p = decodeURIComponent(href.split(/[?#]/)[0] ?? '')
-      if (p === '/' || p === '') return true
+      if (p === '/' || p === '' || p === '/connect') return true
       const candidates = p.endsWith('/')
         ? [path.join(out, p, 'index.html')]
         : [
@@ -1870,8 +1870,14 @@ describe('the built static pages', () => {
     const lines = readFileSync(path.join(out, '_redirects'), 'utf8')
       .trim()
       .split('\n')
+    expect(lines.some((l) => l.startsWith('/connect '))).toBe(true)
     for (const line of lines) {
       const [from = '', to = '', status] = line.split(' ')
+      if (from === '/connect') {
+        expect(line).toBe('/connect /#wallet&connect 302')
+        expect(existsSync(file(from))).toBe(false)
+        continue
+      }
       expect(status, line).toBe('301')
       expect(existsSync(file(from)), line).toBe(false)
       expect(existsSync(file(to)), line).toBe(true)

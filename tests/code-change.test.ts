@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { type Env, makeWorker } from '../remote/src/app.ts'
 import { CONNECTION_IDLE_DAYS } from '../remote/src/policy.ts'
 import {
   keysFromCode,
@@ -9,19 +8,19 @@ import {
   wrapWalletKey,
 } from '../remote/src/vault-crypto.ts'
 import { WalletVault, type VaultStorage } from '../remote/src/vault.ts'
-import { TODAY } from './golden/fixtures.ts'
+import { server, type Server } from './code-server.ts'
 import {
-  BUILD,
   catalog,
   changeCode,
   cookiesOf,
+  finishSignIn,
   memoryKv,
   memoryStorage,
-  ORIGIN,
   shownCode,
   signIn,
   startWallet,
 } from './remote-helpers.ts'
+import { browser } from './site-browser.ts'
 
 const MINUTE = 61 * 1000
 const DAY = 24 * 60 * 60 * 1000
@@ -32,147 +31,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
 })
-
-type Kill = { at: number; when: 'before' | 'after' }
-
-// A wallet object on the version before: Workers RPC refuses a method it
-// doesn't have, and it ignores arguments it doesn't know.
-const beforeParking = (vault: WalletVault): WalletVault =>
-  new Proxy(vault, {
-    get(of, name) {
-      if (
-        ['parked', 'giveUp', 'takeBack', 'forget', 'claim', 'claimed'].includes(
-          String(name),
-        )
-      )
-        return () =>
-          Promise.reject(
-            new TypeError(
-              `The RPC receiver does not implement the method "${String(name)}".`,
-            ),
-          )
-      if (name === 'finishMove') return (token: string) => of.finishMove(token)
-      if (name === 'create')
-        return (...a: Parameters<WalletVault['create']>) =>
-          of.create(a[0], a[1])
-      return (Reflect.get(of, name) as () => unknown).bind(of)
-    },
-  })
-
-// A server whose storage outlives it. Every storage call is a step: a kill
-// stops everything at one, and restart() is the next request finding a new
-// instance. `during` runs once, whole, ahead of the call it names: a wallet
-// object finishes one call before the next, so calls are where two requests
-// can meet.
-// `older` gives wallet objects from the version before parking.
-function server({
-  older = () => false,
-}: { older?: (id: string) => boolean } = {}) {
-  const storages = new Map<string, ReturnType<typeof memoryStorage>>()
-  const kv = memoryKv()
-  let vaults = new Map<string, WalletVault>()
-  let step = 0
-  let call = 0
-  let kill: Kill | null = null
-  let during: { at: number; run: () => Promise<void> } | null = null
-  let dead = false
-
-  const stepped = <T extends object>(target: T): T =>
-    new Proxy(target, {
-      get(of, name) {
-        const value: unknown = Reflect.get(of, name)
-        if (typeof value !== 'function') return value
-        return async (...args: unknown[]) => {
-          if (dead) throw new Error('killed')
-          const at = step++
-          if (kill?.at === at && kill.when === 'before') dead = true
-          if (dead) throw new Error('killed')
-          const done: unknown = await (
-            value as (...a: unknown[]) => unknown
-          ).apply(of, args)
-          if (kill?.at === at) dead = true
-          if (dead) throw new Error('killed')
-          return done
-        }
-      },
-    })
-
-  const meeting = <T extends object>(target: T): T =>
-    new Proxy(target, {
-      get(of, name) {
-        const value: unknown = Reflect.get(of, name)
-        if (typeof value !== 'function') return value
-        return async (...args: unknown[]) => {
-          if (during?.at === call++) {
-            const { run } = during
-            during = null
-            await run()
-          }
-          return (value as (...a: unknown[]) => unknown).apply(of, args)
-        }
-      },
-    })
-
-  const build = () =>
-    makeWorker<Env>(
-      { catalog, version: '0.0.0-test', build: BUILD },
-      (_env, walletId) => {
-        let storage = storages.get(walletId)
-        if (!storage) storages.set(walletId, (storage = memoryStorage()))
-        let vault = vaults.get(walletId)
-        if (!vault) {
-          vault = meeting(
-            new WalletVault(stepped<VaultStorage>(storage), catalog),
-          )
-          if (older(walletId)) vault = beforeParking(vault)
-          vaults.set(walletId, vault)
-        }
-        return vault
-      },
-      () => TODAY,
-    )
-  let worker = build()
-  const env: Env = { OAUTH_KV: meeting(stepped(kv)) }
-  const fetch = (
-    input: string | Request,
-    init?: RequestInit,
-    extra: Partial<Env> = {},
-  ) =>
-    worker.fetch(
-      typeof input === 'string'
-        ? new Request(`${ORIGIN}${input}`, init)
-        : input,
-      { ...env, ...extra },
-      { waitUntil: () => undefined },
-    )
-  return {
-    env,
-    fetch,
-    storages,
-    get worker() {
-      return worker
-    },
-    // Starts counting steps, with a kill at one of them.
-    arm(next: Kill | null = null) {
-      step = 0
-      kill = next
-    },
-    interrupt(at: number, run: () => Promise<void>) {
-      call = 0
-      during = { at, run }
-    },
-    died: () => dead,
-    interrupted: () => during === null,
-    restart() {
-      dead = false
-      kill = null
-      during = null
-      vaults = new Map()
-      worker = build()
-    },
-  }
-}
-type Server = ReturnType<typeof server>
 
 const wait = (ms: number) => {
   vi.setSystemTime(Date.now() + ms)
@@ -213,12 +71,12 @@ async function type(
         armed()
         const res = await post({ choice: 'recover', code })
         status = res.status
-        if (status !== 302) throw new Error('refused')
-        return res.headers.get('location') ?? ''
+        if (status !== 303) throw new Error('refused')
+        return finishSignIn(d, res)
       }),
     }
   } catch (e) {
-    if (status === 0 || status === 302) throw e
+    if (status === 0 || status === 303) throw e
     return { status }
   }
 }
@@ -384,6 +242,128 @@ describe('a server that dies while a recovery code changes', () => {
         expect(await opens(d, next)).toBeNull()
         expect(await cardsOf(d, first.token)).toBe(401)
         expect(live(d)).toHaveLength(1)
+      },
+    )
+  })
+})
+
+describe('a server that dies while a synced browser gets a new code', () => {
+  // As far as the page that asks, then the tap and what the page does next.
+  async function asked(d: Server) {
+    const b = browser(undefined, undefined, d)
+    const { code } = await b.syncOn()
+    await b.change('add_card', { cardId: 'amex-gold' })
+    const { location } = await b.askNewCode()
+    const { choose } = await b.signInPage(location)
+    const tap = async () => {
+      const html = await (await b.follow(await choose('new-code'))).text()
+      const proof = /name="seen" value="([^"]+)"/.exec(html)?.[1] ?? ''
+      return { html, code: shownCode(html), proof }
+    }
+    return { b, code, tap }
+  }
+
+  test('at the tap: whichever code the person has opens the wallet', async () => {
+    let old = ''
+    let shown: string | null = null
+    const steps = await everyKill(
+      async (d) => {
+        const { code, tap } = await asked(d)
+        old = code
+        shown = null
+        return async (armed) => {
+          armed()
+          shown = (await tap()).code
+        }
+      },
+      async (d) => {
+        wait(MINUTE)
+        expect(await opens(d, shown ?? old)).toEqual(['amex-gold'])
+        if (shown) expect(await opens(d, old)).toBeNull()
+        expect(live(d)).toHaveLength(1)
+      },
+    )
+    expect(steps).toBeGreaterThan(15)
+  })
+
+  // The person waits a little and loads the page they were left on again.
+  test('at the tap, then loaded again: a shown code always leaves this browser synced', async () => {
+    let old = ''
+    let b: ReturnType<typeof browser> | null = null
+    let tapped: Response | null = null
+    let resumed = 0
+    await everyKill(
+      async (d) => {
+        const made = await asked(d)
+        b = made.b
+        old = made.code
+        tapped = null
+        const { location } = await b.askNewCode()
+        const { choose } = await b.signInPage(location)
+        return async (armed) => {
+          armed()
+          tapped = await choose('new-code')
+          await b?.follow(tapped)
+        }
+      },
+      async (d) => {
+        if (!b || tapped?.status !== 303) return
+        const html = await (await b.follow(await b.hosted('/new-code'))).text()
+        const code = shownCode(html)
+        expect(code).not.toBeNull()
+        resumed++
+        const res = await b.wallet()
+        expect(res.status).toBe(200)
+        expect(await res.text()).toContain('codeChanged')
+        wait(MINUTE)
+        expect(await opens(d, code ?? '')).toEqual(['amex-gold'])
+        expect(await opens(d, old)).toBeNull()
+      },
+    )
+    expect(resumed).toBeGreaterThan(10)
+  })
+
+  test('as the page says it loaded: the page repeats it, and only the new code works', async () => {
+    let old = ''
+    let made = { code: null as string | null, proof: '' }
+    await everyKill(
+      async (d) => {
+        const { code, tap } = await asked(d)
+        old = code
+        made = await tap()
+        return (armed) => {
+          armed()
+          return seen(d, made.proof)
+        }
+      },
+      async (d) => {
+        expect((await seen(d, made.proof)).status).toBe(204)
+        wait(MINUTE)
+        expect(await opens(d, old)).toBeNull()
+        expect(await opens(d, made.code ?? '')).toEqual(['amex-gold'])
+      },
+    )
+  })
+
+  test('on the way back to earnrate.dev: the new code works', async () => {
+    let old = ''
+    let next: string | null = null
+    await everyKill(
+      async (d) => {
+        const { b, code, tap } = await asked(d)
+        old = code
+        const made = await tap()
+        next = made.code
+        return async (armed) => {
+          await seen(d, made.proof)
+          armed()
+          await b.goOn(made.html)
+        }
+      },
+      async (d) => {
+        wait(MINUTE)
+        expect(await opens(d, old)).toBeNull()
+        expect(await opens(d, next ?? '')).toEqual(['amex-gold'])
       },
     )
   })

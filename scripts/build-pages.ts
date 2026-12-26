@@ -3381,6 +3381,9 @@ await writeFile(
     ...yearEndRedirects(ctx),
   ]
     .map((line) => `${line} 301\n`)
+    // My wallet, with the way to use its cards in another app first. 302: it
+    // may become a page of its own.
+    .concat('/connect /#wallet&connect 302\n')
     .join(''),
 )
 await writeFile(

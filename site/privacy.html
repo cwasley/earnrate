@@ -195,8 +195,8 @@
           Syncing is off unless you turn it on in My wallet. With it on,
           earnrate.dev uses the same saved wallet as earnrate in Claude or
           ChatGPT. You sign in on earnrate's sign-in page, the one those apps
-          open, by starting a wallet or typing your recovery code there. Your
-          wallet then goes to earnrate's server at mcp.earnrate.dev and is
+          open, by getting a recovery code or typing the one you have there.
+          Your wallet then goes to earnrate's server at mcp.earnrate.dev and is
           stored encrypted, like the connector's (see Your saved wallet, below):
           your cards, the day you added each, any names you gave them for
           checkout, their picks and activations, anniversary and opening dates,
@@ -219,8 +219,26 @@
           and its changes to mcp.earnrate.dev, and stores nothing itself.
           Stopping syncing signs this browser out and keeps a copy of the wallet
           here; changing your recovery code or deleting the wallet signs it out
-          too. Using the wallet from the site counts as use, so a synced wallet
-          is still deleted only after 13 months unused.
+          too.
+        </p>
+        <p>
+          A synced browser can get you a new recovery code without the old one.
+          The new code is shown only on earnrate's sign-in page, at
+          mcp.earnrate.dev: earnrate.dev never receives it. To open that page,
+          earnrate.dev sets a second cookie its scripts can't read. It works
+          once, for two minutes. The server keeps the new code encrypted until
+          you leave the page, and only a cookie in this browser opens it, for up
+          to 10 minutes. If you don't leave with its button, that copy is
+          deleted the next time the wallet is used, or with the wallet. Getting
+          a code signs out everything connected to the wallet, and this browser
+          is signed in again before the code is shown. The old code then stops
+          working, and My wallet says the code changed for 30 days, even if you
+          stop syncing. So anyone who can use your unlocked browser could get a
+          code too: if you see that notice and didn't change it, get a new one.
+        </p>
+        <p>
+          Using the wallet from the site counts as use, so a synced wallet is
+          still deleted only after 13 months unused.
         </p>
         <h3 id="statement">Checking a statement</h3>
         <p>
@@ -550,9 +568,10 @@
           start a wallet, or reconnect one you have. There's no email and no
           name. The wallet can stay empty: earnrate then answers from every
           card, or from the cards you name in the conversation. You get a
-          recovery code, shown once, which is the only way to connect the wallet
-          from another app or device. You type it only on that earnrate page,
-          never in the chat. earnrate can't look it up or reset it.
+          recovery code, shown once, which connects the wallet from another app
+          or device. You type it only on that earnrate page, never in the chat.
+          earnrate can't look it up. If you lose it, a browser where
+          earnrate.dev is synced with the wallet can get you a new one.
         </p>
         <p>
           The wallet holds the cards you saved, by product (like
@@ -576,19 +595,22 @@
         </p>
         <p>
           Each wallet is encrypted with its own key. That key can be unlocked
-          only with your recovery code or by an app you connected with it, so
-          the stored wallets can't be read without one of them, including by me.
-          earnrate's server unlocks a wallet only in memory, while answering one
-          of your connected apps or changing your recovery code. Its code is
-          open source, on
+          only with your recovery code or by an app or browser you connected
+          with it, so the stored wallets can't be read without one of them,
+          including by me. earnrate's server unlocks a wallet only in memory,
+          while answering one of your connected apps, signing one in or changing
+          your recovery code. While you sign in, a cookie in your browser holds
+          the key to the next step. The key works for up to 10 minutes, and the
+          cookie goes within an hour. Its code is open source, on
           <a href="https://github.com/cwasley/earnrate">GitHub</a>. Cloudflare
           stores the encrypted wallet and, unencrypted beside it, when it was
-          started and last used. The record that an app is connected, which app
-          and when, is kept in Cloudflare's storage until that connection is
-          unused for 90 days; its access tokens are stored only in a form that
-          can't be turned back into the token. When you sign an app out, the
-          wallet keeps a one-way hash of that connection's id, so the app is
-          refused at once, until the connection would have expired anyway.
+          started and last used and when its recovery code last changed. The
+          record that an app is connected, which app and when, is kept in
+          Cloudflare's storage until that connection is unused for 90 days; its
+          access tokens are stored only in a form that can't be turned back into
+          the token. When you sign an app out, the wallet keeps a one-way hash
+          of that connection's id, so the app is refused at once, until the
+          connection would have expired anyway.
         </p>
         <p>
           You can export the wallet as a file that works with earnrate.dev and
@@ -1166,9 +1188,9 @@
           described above, keeps the short report links you make, and, if you
           turn on syncing with Claude or ChatGPT, passes your wallet to
           earnrate's server; its only cookies are for that sign-in. The sign-in
-          page on mcp.earnrate.dev sets a 10-minute cookie too. Changing your
-          recovery code there sets one for up to a day. It holds an id for the
-          change, not the code, so reloading the page can't undo it.
+          page on mcp.earnrate.dev sets cookies too, for up to an hour. Changing
+          your recovery code there sets one for up to a day. It holds an id for
+          the change, not the code, so reloading the page can't undo it.
           earnrate.dev counts visits with Cloudflare Web Analytics, a small
           script that records which page you opened, the site that linked you
           here, how fast the page loaded, and your country, browser and device

@@ -136,6 +136,25 @@ export async function unwrapWalletKey(
   }
 }
 
+// Text under a 32-byte key made for it, bound to what it's for.
+export const sealText = async (text: string, key: string, context: string) =>
+  seal(utf8(text), await importWalletKey(key), context)
+
+// null when the key is wrong or the text is for something else.
+export async function openText(
+  sealed: string,
+  key: string,
+  context: string,
+): Promise<string | null> {
+  try {
+    return new TextDecoder().decode(
+      await open(sealed, await importWalletKey(key), context),
+    )
+  } catch {
+    return null
+  }
+}
+
 export async function encryptWallet(
   text: string,
   walletKey: string,

@@ -27,6 +27,8 @@ import { SYNC_HEADER } from '../site/api.ts'
 import {
   addOp,
   applyLocally,
+  changeAfterStop,
+  changedDay,
   changeLanded,
   combineOps,
   editState,
@@ -35,6 +37,7 @@ import {
   importOp,
   keepClaudeSettings,
   membershipsOp,
+  newCodePage,
   pointValueOp,
   removeOp,
   restoreOp,
@@ -785,19 +788,70 @@ describe('the return address and the offline flag', () => {
   test('sign-in results are read once and dropped from the address', () => {
     expect(syncReturn('#wallet&sync=on')).toEqual({
       sync: 'on',
+      connect: false,
       hash: '#wallet',
     })
     expect(syncReturn('#wallet&sync=canceled').sync).toBe('canceled')
     expect(syncReturn('#wallet&sync=failed').sync).toBe('failed')
     expect(syncReturn('#wallet&sync=evil')).toEqual({
       sync: null,
+      connect: false,
+      hash: '#wallet',
+    })
+    expect(syncReturn('#wallet&connect')).toEqual({
+      sync: null,
+      connect: true,
       hash: '#wallet',
     })
     expect(syncReturn('#best=costco')).toEqual({
       sync: null,
+      connect: false,
       hash: '#best=costco',
     })
-    expect(syncReturn('')).toEqual({ sync: null, hash: '' })
+    expect(syncReturn('')).toEqual({ sync: null, connect: false, hash: '' })
+  })
+
+  test('the day a code changed is "today" or its date', () => {
+    const now = new Date(2026, 11, 25, 9)
+    expect(changedDay(new Date(2026, 11, 25, 0, 5).toISOString(), now)).toBe(
+      'today',
+    )
+    expect(changedDay(new Date(2026, 11, 24, 23, 55).toISOString(), now)).toBe(
+      'Dec 24',
+    )
+  })
+
+  test('a browser that stopped syncing says so for 30 days', () => {
+    const day = 24 * 60 * 60 * 1000
+    const now = Date.UTC(2026, 11, 25)
+    const at = (days: number) => new Date(now - days * day).toISOString()
+    for (const days of [0, 29])
+      expect(changeAfterStop({ on: false, codeChanged: at(days) }, now)).toBe(
+        at(days),
+      )
+    for (const saved of [
+      { on: false, codeChanged: at(30) },
+      { on: true, codeChanged: at(0) },
+      { on: false, codeChanged: null },
+      { on: false, codeChanged: 'x' },
+      { on: false },
+    ])
+      expect(changeAfterStop(saved, now)).toBeNull()
+  })
+
+  test('a new code opens only on the sign-in page', async () => {
+    const answers = (status: number, body: unknown) =>
+      newCodePage(() => Promise.resolve(Response.json(body, { status })))
+    const to = 'https://mcp.earnrate.dev/authorize?x=1'
+    expect(await answers(200, { location: to })).toEqual({ kind: 'go', to })
+    for (const location of [
+      'https://evil.example/authorize?',
+      'https://mcp.earnrate.dev.evil.example/authorize?',
+      'javascript:alert(1)',
+    ])
+      expect(await answers(200, { location })).toEqual({ kind: 'offline' })
+    expect(await answers(401, {})).toEqual({ kind: 'ended' })
+    expect(await answers(429, {})).toEqual({ kind: 'limited' })
   })
 
   test('synced and offline, changes are locked with a reason', () => {
@@ -1011,10 +1065,17 @@ describe("sign-in's return", () => {
 
   test('counts once, and only in the tab that pressed connect', () => {
     session()
-    expect(takeSignInStarted()).toBe(false)
-    signInStarted()
-    expect(takeSignInStarted()).toBe(true)
-    expect(takeSignInStarted()).toBe(false)
+    expect(takeSignInStarted()).toBeNull()
+    signInStarted('new')
+    expect(takeSignInStarted()).toBe('new')
+    expect(takeSignInStarted()).toBeNull()
+  })
+
+  test('counts when the page before this version started it', () => {
+    session()
+    sessionStorage.setItem('earnrate:sync-started', '1')
+    expect(takeSignInStarted()).toBe('plain')
+    expect(takeSignInStarted()).toBeNull()
   })
 
   test("doesn't count without session storage", () => {
@@ -1027,7 +1088,7 @@ describe("sign-in's return", () => {
       },
     })
     signInStarted()
-    expect(takeSignInStarted()).toBe(false)
+    expect(takeSignInStarted()).toBeNull()
   })
 })
 
