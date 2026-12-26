@@ -13,7 +13,7 @@ Capital One's pages don't show any of the three cards' network. Mastercard comes
 
 Prime Video earns 1% on Savor and SavorOne, not 3%. Both card pages say "Some services, such as Prime Video, AT&T TV and Verizon FIOS On Demand, are excluded" from streaming ([Savor](https://www.capitalone.com/credit-cards/savor/), [SavorOne](https://www.capitalone.com/credit-cards/savorone/)). Netflix, Hulu and Disney+ count, as before.
 
-State lotteries by name ("Florida Lottery", "TX Lottery") now count as lottery tickets, so cards whose terms leave those out show 0%. They had shown each card's everyday rate, as a guess.
+State lotteries by name ("Florida Lottery", "TX Lottery") now count as lottery tickets, so cards whose terms leave those out show 0%. They had shown each card's everyday rate, as a guess. The iPhone app follows this after an app update.
 
 ## 2026.12.26
 

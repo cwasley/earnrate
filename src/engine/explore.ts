@@ -490,6 +490,10 @@ function membershipUpgrades(
   return upgrades.sort((a, b) => b.effectiveReturnPct - a.effectiveReturnPct)
 }
 
+// A secured card takes a deposit, so on a tie an ordinary card is named first.
+// Every one's id ends this way; a test holds the catalog to it.
+const isSecured = (cardId: string) => cardId.endsWith('-secured')
+
 export function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
   if (a.activationClosed !== b.activationClosed)
     return a.activationClosed ? 1 : -1
@@ -499,6 +503,8 @@ export function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
   if (byFee !== 0) return byFee
   const byConditions = a.conditions.length - b.conditions.length
   if (byConditions !== 0) return byConditions
+  const bySecured = Number(isSecured(a.cardId)) - Number(isSecured(b.cardId))
+  if (bySecured !== 0) return bySecured
   return byAcceptance(a.network, b.network) || a.cardId.localeCompare(b.cardId)
 }
 

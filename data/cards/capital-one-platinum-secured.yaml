@@ -1,6 +1,6 @@
 id: capital-one-platinum-secured
 name: Capital One Platinum Secured Credit Card
-short_name: Capital One Secured
+short_name: Platinum Secured
 color: '#1b2350'
 issuer: capital-one
 # The card page never names the network in visible text; its embedded

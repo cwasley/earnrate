@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
+import { ALL_PERSONAL_CARDS, exploreCards } from '../../src/engine/explore.ts'
 import { compareOffers } from '../../src/engine/offers.ts'
 import { recommend } from '../../src/engine/recommend.ts'
 import { searchCards } from '../../src/engine/setup.ts'
@@ -82,13 +83,54 @@ describe('Capital One cards that earn nothing', () => {
   })
 })
 
-describe('Capital One Quicksilver Secured', () => {
+describe('Capital One rates', () => {
   goldenTest.each([
     ['capital-one-quicksilver-secured', 'Shell', 1.5],
     ['capital-one-quicksilver-secured', 'Capital One Entertainment', 5],
     ['capital-one-quicksilver-secured', 'Capital One Travel', 5],
+    [
+      'capital-one-quicksilver-secured',
+      'activities through Capital One Travel',
+      5,
+    ],
+    [
+      'capital-one-quicksilver-secured',
+      'flights through Capital One Travel',
+      1.5,
+    ],
+    ['capital-one-quicksilver-secured', 'DraftKings', 0],
+    ['capital-one-quicksilver-secured', 'Florida Lottery', 0],
+    ['capital-one-savor', 'Netflix', 3],
+    ['capital-one-savor', 'Prime Video', 1],
   ])('%s at %s earns %d percent', (id, merchant, pct) => {
     expect(at([id], merchant).ranked[0]?.effectiveReturnPct).toBeCloseTo(pct)
+  })
+})
+
+describe('a secured card', () => {
+  goldenTest('is named after an ordinary card it ties with', () => {
+    const { ranked } = exploreCards(
+      catalog,
+      {
+        ...purchase('activities through Capital One Travel', {
+          date: DECEMBER,
+          amount: 100,
+        }),
+        category: null,
+      },
+      { filters: ALL_PERSONAL_CARDS, memberships: [], valuations: {} },
+    )
+    expect(ranked[0]).toMatchObject({
+      cardId: 'capital-one-ventureone',
+      effectiveReturnPct: 5,
+    })
+  })
+
+  goldenTest('has an id that says so', () => {
+    for (const card of catalog.cards)
+      expect(card.id.endsWith('-secured'), card.id).toBe(
+        /\bsecured\b/i.test(card.name),
+      )
   })
 })
 

@@ -38,6 +38,7 @@ rules:
     note: Tickets bought on the Capital One Entertainment ticketing platform only. Cardholder-exclusive pre-sales and tickets bought directly from Capital One Hall or Capital One Arena are excluded.
 todo:
   - Network isn't shown in the card page's visible text. Set to mastercard from the page's embedded product data (cardNetwork MasterCard); confirm against a current card.
+  - The card page names hotels, vacation rentals and rental cars at 5% through Capital One Travel. The rewards terms add activities, and this file follows the terms.
 # Issuer text backing each rule; `yarn check-sources` checks it weekly.
 evidence:
   - rule: base_rate
