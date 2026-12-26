@@ -1,3 +1,4 @@
+import { EVERYDAY_PURCHASES, namedStore } from '../engine/everyday.ts'
 import type { Channel, MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
@@ -868,7 +869,7 @@ export function withCallerCategory(
     return merchant
   const input = merchant.input.trim()
   if (!catalog?.categories.some((c) => c.id === category))
-    return { ...merchant, resolvedName: input, category }
+    return { ...withoutLike(merchant), resolvedName: input, category }
   const inferredOnline =
     merchant.channelWords === undefined &&
     onlineCategory(catalog, merchant.category)
@@ -882,6 +883,14 @@ export function withCallerCategory(
     ...(merchant.channelWords && { channelWords: merchant.channelWords }),
     ...(merchant.place && { place: merchant.place }),
   }
+}
+
+// The same purchase, no longer answered as at one store.
+export function withoutLike(merchant: MerchantResolution): MerchantResolution {
+  if (!merchant.like) return merchant
+  const rest = { ...merchant, confidence: 'high' as const }
+  delete rest.like
+  return rest
 }
 
 const plainWords = (s: string) =>
@@ -965,6 +974,21 @@ export function byAmount(
   }
 }
 
+// The store whose cheat sheet row stands for a whole kind of purchase
+// ("Streaming (Netflix)"), by the category that store is in.
+function storeFor(
+  catalog: Catalog,
+  category: string,
+): MerchantResolution['like'] {
+  for (const item of EVERYDAY_PURCHASES) {
+    if (!('merchant' in item) || namedStore(item.label) === null) continue
+    const store = findMerchant(catalog, item.merchant)
+    if (store?.category === category)
+      return { merchantId: store.id, name: store.name }
+  }
+  return undefined
+}
+
 export function categoryResolution(
   catalog: Catalog,
   category: string,
@@ -972,6 +996,7 @@ export function categoryResolution(
 ): MerchantResolution {
   const found = catalog.categories.find((c) => c.id === category)
   if (!found) throw new Error(`unknown category '${category}'`)
+  const like = storeFor(catalog, category)
   return {
     input: found.name,
     merchantId: null,
@@ -981,10 +1006,11 @@ export function categoryResolution(
     accepts: null,
     ambiguity: null,
     channel: settledChannel(catalog, category, channel),
-    confidence: 'high',
+    confidence: like ? 'medium' : 'high',
     source: 'category',
     bookedVia: [],
     inference: null,
+    ...(like && { like }),
   }
 }
 

@@ -35,6 +35,7 @@ import {
 } from './record.ts'
 import { liveMilestones, milestoneStarts, milestoneWhat } from './milestones.ts'
 import { heldRotationGap } from './rotation.ts'
+import { namedStore } from './everyday.ts'
 import {
   bestThrough,
   linesCountSites,
@@ -50,8 +51,8 @@ import {
   creditsCountedText,
   currencyName,
   leftOutText,
+  likeAssumption,
   money,
-  namedStore,
   paymentNote,
   pct,
   roundCents,
@@ -733,6 +734,7 @@ export function simulateWallet(
         return lines.includes(l) ? [note] : [leftOutText(l.label), note]
       }),
     ),
+    ...new Set(lines.flatMap((l) => likeAssumption(l.merchant) ?? [])),
     ...milestoneNotes,
     ...lineResults.flatMap((l) =>
       (l.through ?? []).map((t) => {

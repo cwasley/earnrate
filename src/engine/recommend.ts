@@ -84,6 +84,7 @@ import {
   PAYMENT_PHRASES,
   confidenceText,
   LIKELY_ANSWER,
+  likeAssumption,
   shopperAssumptions,
   amountUnknownText,
   balanceAmountText,
@@ -1800,6 +1801,8 @@ function assumptionsFor(
     // The unknown-store warning already says it.
   } else if (merchant.source === 'category') {
     assumptions.push(categoryScope(catalog, merchant.category))
+    const like = likeAssumption(merchant)
+    if (like !== null) assumptions.push(like)
   } else if (merchant.category === 'other') {
     // A card whose rule names this store by name (Audible on Amex's
     // streaming list) earns its bonus there anyway.

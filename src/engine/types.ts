@@ -41,6 +41,10 @@ export type MerchantResolution = {
     classifiedOn: string // YYYY-MM-DD
     cached: boolean
   } | null // set only when source is 'llm'
+  // A kind of purchase where each bank lists its own services (streaming),
+  // answered as at the store in the cheat sheet's row for it. Never set for a
+  // store or service with a name of its own, known or not.
+  like?: { merchantId: string; name: string }
   // Where it's paid, typed after what's bought: "in paris", or "abroad"
   // (one of a closed set of words) for a purchase outside the U.S.
   place?: { words: string; abroad: boolean }

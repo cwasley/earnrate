@@ -42,6 +42,7 @@ import {
 import {
   ACCEPTANCE_UNCHECKED,
   categoryPhrase,
+  likeAssumption,
   takesNetworks,
   fromEveryCardText,
 } from '../../engine/text.ts'
@@ -380,6 +381,7 @@ export function registerAnswerTools(
         resolved.merchant,
         placed.country,
       )
+      const like = likeAssumption(m)
       const text = [
         `${m.resolvedName}: ${categoryPhrase(catalog, m.category)}${m.likelyMcc === null ? '' : ` (category code ${String(m.likelyMcc)})`}, ${m.confidence} confidence, ${SOURCES[m.source]}.`,
         unchecked
@@ -390,6 +392,7 @@ export function registerAnswerTools(
               : 'Takes all major card networks.'
             : takesNetworks(m.accepts, limitedChannel(catalog, m)),
         ...(m.ambiguity ? [m.ambiguity.note] : []),
+        ...(like === null ? [] : [like]),
         ...(m.inference
           ? [`Claude's reasoning: ${m.inference.rationale}`]
           : []),

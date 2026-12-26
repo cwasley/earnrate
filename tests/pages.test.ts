@@ -1500,14 +1500,38 @@ describe('the built static pages', () => {
     )
   })
 
-  test('the streaming answer gives the quarterly pick and cap in its first sentence; the ranking keeps the full lines', () => {
-    const { answer, ranking } = answerAndRanking(out, 'streaming.html')
+  test('the streaming answer is for a service like Netflix, and says so', () => {
+    const { answer } = answerAndRanking(out, 'streaming.html')
     expect(answer).toContain(
-      'earns the most on streaming services: 5% if you pick it as a quarterly category, up to $2,000 a quarter.',
+      '<strong>Amex Blue Cash Preferred</strong> earns the most on streaming services: 6%.',
+    )
+    expect(answer).toMatch(
+      /Assumes a service like Netflix\. Banks differ on which ones count\.$/,
+    )
+    const compared = readFileSync(
+      path.join(
+        out,
+        'compare',
+        'amex-blue-cash-preferred-vs-capital-one-savor.html',
+      ),
+      'utf8',
+    )
+    expect(compared).toMatch(
+      /Streaming services<\/th><td class="win"><span class="rate">6%<\/span>/,
+    )
+    expect(compared).toContain(
+      'Rates on streaming services are for one like Netflix. Banks differ on which ones count.',
+    )
+  })
+
+  test('a gym answer gives the quarterly pick and cap in its first sentence; the ranking keeps the full lines', () => {
+    const { answer, ranking } = answerAndRanking(out, 'gym.html')
+    expect(answer).toContain(
+      'earns the most at gyms and fitness: 5% if you pick it as a quarterly category, up to $2,000 a quarter.',
     )
     expect(answer).not.toContain('then 1% cash back')
     expect(ranking).toContain(
-      'Pick TV, internet &amp; streaming as a bonus category (each quarter)',
+      'Pick gyms and fitness as a bonus category (each quarter)',
     )
     expect(ranking).toContain('Up to $2,000 of spending a quarter, then 1%')
   })

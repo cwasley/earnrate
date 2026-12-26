@@ -290,11 +290,6 @@ export function categoryPhrase(catalog: Catalog, id: string): string {
   return midSentence(catalog.categories.find((c) => c.id === id)?.name ?? id)
 }
 
-// The store in a label like "Streaming (Netflix)": what's spent or searched
-// for there, the label naming the kind of purchase. Null without one.
-export const namedStore = (label: string) =>
-  /\((.+)\)$/.exec(label.trim())?.[1] ?? null
-
 // Under a pick that earns its rate only through a travel site: "Only for
 // hotels booked through Capital One Travel.", for a rate on the whole site
 // "Only when booked through SoFi Travel.", and where the issuer pays only on
@@ -943,6 +938,13 @@ export function onlineAssumption(
     ? 'Assumes an online purchase.'
     : `Assumes an online purchase, ${sellsOnline(merchant.resolvedName)}.`
 }
+
+// For a kind of purchase answered as at one store of its kind: "Assumes a
+// service like Netflix. Banks differ on which ones count."
+export const likeAssumption = (merchant: MerchantResolution): string | null =>
+  merchant.like
+    ? `Assumes a service like ${merchant.like.name}. Banks differ on which ones count.`
+    : null
 
 export const LOCAL_CURRENCY =
   "If a card machine offers to charge you in dollars, choose the local currency. Paying in dollars adds the shop's exchange rate and fees."
