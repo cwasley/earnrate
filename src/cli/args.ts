@@ -12,6 +12,7 @@ import {
 } from '../engine/spending-range.ts'
 import { lowerFirst, SAY_ABROAD } from '../engine/text.ts'
 import type { Channel } from '../engine/types.ts'
+import { resolvePlace } from '../merchants/resolve.ts'
 import { countryProblem } from '../schema/common.ts'
 import { countryCode } from '../schema/country-code.ts'
 import type { Catalog } from '../schema/catalog.ts'
@@ -60,9 +61,11 @@ type ParsedArgs =
 const LOOKS_LIKE_AMOUNT = /^\$?[\d,]*\.?\d+(e[+-]?\d+)?$/i
 const AMOUNT = /^\$?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/
 
+const USE_DOLLARS = 'Use dollars, like 80 or 12.50.'
+
 function parseAmount(text: string): number | string {
   if (!AMOUNT.test(text)) {
-    return `"${text}" isn't an amount. Use dollars, like 80 or 12.50.`
+    return `"${text}" isn't an amount. ${USE_DOLLARS}`
   }
   const amount = Number(text.replace(/[$,]/g, ''))
   return amount > 0 ? amount : 'The amount must be more than $0.'
@@ -73,8 +76,8 @@ function parseAmount(text: string): number | string {
 export function splitAmount(
   positionals: string[],
 ): { text: string; amount: number | null; typed: string } | string {
-  const words = [...positionals]
-  const typed = words.join(' ').trim()
+  const typed = positionals.join(' ').trim()
+  const words = typed.split(/\s+/)
   const last = words.at(-1)
   let amount: number | null = null
   if (words.length > 1 && last !== undefined && LOOKS_LIKE_AMOUNT.test(last)) {
@@ -84,6 +87,24 @@ export function splitAmount(
     words.pop()
   }
   return { text: words.join(' ').trim(), amount, typed }
+}
+
+const ORDINAL = /^\d+(st|nd|rd|th)$/i
+
+// "costco 12x": a last word that starts like an amount, isn't one, and
+// changes nothing about the store it follows.
+export function ignoredAmountText(
+  catalog: Catalog,
+  text: string,
+): string | null {
+  const [, store, word] = /^(.*\S)\s+(\$?\d\S*)$/.exec(text) ?? []
+  if (store === undefined || word === undefined) return null
+  if (ORDINAL.test(word) || AMOUNT.test(word)) return null
+  const without = resolvePlace(catalog, store, null)
+  return without.source !== 'none' &&
+    without.resolvedName === resolvePlace(catalog, text, null).resolvedName
+    ? `Ignored "${word}": it isn't an amount. ${USE_DOLLARS}`
+    : null
 }
 
 export function dateProblem(text: string | undefined): string | null {

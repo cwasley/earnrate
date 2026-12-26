@@ -15,13 +15,20 @@ export function formatCheatSheet(sheet: CheatSheet, catalog: Catalog): string {
     '',
   ]
   const under = (text: string) => `  ${' '.repeat(labelWidth)}  ${text}`
+  const said = new Set<string>()
   for (const row of sheet.rows) {
     lines.push(
       `  ${row.label.padEnd(labelWidth)}  ${(row.cardName ?? 'none of your cards').padEnd(cardWidth)}  ${row.effectiveReturnPct === null ? '' : rankedFigure(row.effectiveReturnPct, row.brandOnly).padStart(5)}`.trimEnd(),
     )
     // Every card's rows say it among their conditions, in the note.
-    if (sheet.scope === 'wallet' && row.membership !== null)
+    if (
+      sheet.scope === 'wallet' &&
+      row.membership !== null &&
+      !said.has(row.membership)
+    ) {
+      said.add(row.membership)
       lines.push(under(withYourText(catalog, row.membership)))
+    }
     if (row.note)
       lines.push(under(`${sheet.scope === 'wallet' ? '! ' : ''}${row.note}`))
   }

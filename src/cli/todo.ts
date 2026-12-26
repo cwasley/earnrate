@@ -11,7 +11,7 @@ import {
   readWallet,
   RUNTIME_ERROR,
   USAGE_ERROR,
-  walletUsable,
+  usableWallet,
   type Io,
 } from './run.ts'
 
@@ -58,9 +58,9 @@ export async function runTodo(argv: string[], io: Io): Promise<number> {
   }
   const catalog = await loadCatalog()
   const file = walletPath(io.env)
-  const wallet = await readWallet(file, io)
-  if (wallet === null || !walletUsable(wallet, catalog, file, io))
-    return RUNTIME_ERROR
+  const loaded = await readWallet(file, io)
+  const wallet = loaded && usableWallet(loaded, catalog, file, io)
+  if (wallet === null) return RUNTIME_ERROR
   const today = values.date ?? io.today
   const items = checklist(
     catalog,
