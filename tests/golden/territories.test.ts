@@ -73,6 +73,32 @@ describe('purchases in U.S. territories', () => {
     },
   )
 
+  goldenTest(
+    'a rate paid only in the U.S. is the reason given abroad, but not in a territory',
+    () => {
+      const why = (id: string, merchant: string, country: string) =>
+        ask([id], merchant, country).ranked[0]?.reasoning[0]
+      expect(why('amex-blue-cash-preferred', 'grocery store', 'FR')).toBe(
+        '1% cash back, its everyday rate (6% U.S. only).',
+      )
+      expect(why('amex-gold', 'supermarkets', 'ZZ')).toBe(
+        '1x Amex Membership Rewards, its everyday rate (4x U.S. only), 1% back at 1¢ a point.',
+      )
+      expect(why('onepay-cashrewards-mastercard', 'walmart', 'MX')).toBe(
+        '1.5% cash back, its everyday rate (3% U.S. only).',
+      )
+      expect(why('amex-gold', 'restaurants', 'FR')).toMatch(
+        /^4x Amex Membership Rewards on restaurants/,
+      )
+      expect(why('amex-blue-cash-preferred', 'hair salon', 'FR')).toBe(
+        '1% cash back, its everyday rate (no bonus here).',
+      )
+      expect(why('discover-it-chrome', 'restaurants', 'PR')).toBe(
+        '1% cash back, its everyday rate (no bonus here).',
+      )
+    },
+  )
+
   goldenTest('outside the U.S. and its territories nothing changes', () => {
     for (const country of ['FR', 'VG', 'ZZ']) {
       const r = ask(['amex-blue-cash-preferred'], 'grocery store', country)
