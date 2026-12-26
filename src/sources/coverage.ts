@@ -79,6 +79,12 @@ export function weeklySources(raw: Catalog): {
         rule: `${t.card}.${t.milestones.join('+')}`,
       })),
     ),
+    ...(terms?.unclear ?? []).flatMap((t) =>
+      t.evidence.map((e) => ({
+        ...e,
+        rule: `${t.card}.${t.categories.join('+')}`,
+      })),
+    ),
   ])
   fromQuotes('country-currencies', catalog.countryCurrencies?.evidence ?? [])
   fromQuotes(

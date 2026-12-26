@@ -4,7 +4,9 @@
 - id: chase-travel
   kind: portal
   name: Chase Travel
-  domains: [travelsecure.chase.com]
+  aliases: [chasetravel]
+  # chasetravel.com is Chase's own and opens chase.com/travel.
+  domains: [chasetravel.com, travelsecure.chase.com]
   category: travel
   booked_via:
     [chase-travel-hotels, chase-travel-flights, chase-travel-car-rentals]
@@ -45,6 +47,19 @@
 - id: costco-travel
   kind: portal
   name: Costco Travel
+  # Without these the words after "Costco" would leave it the warehouse.
+  aliases:
+    [
+      cosco travel,
+      costco vacation,
+      costco vacations,
+      costco vacation package,
+      costco vacation packages,
+      cosco vacation,
+      cosco vacations,
+      cosco vacation package,
+      cosco vacation packages,
+    ]
   domains: [costcotravel.com]
   category: travel
   accepts: [visa, mastercard]
@@ -151,11 +166,12 @@
 - id: amazon
   name: Amazon
   # AMZN Mktp is how marketplace orders appear on card statements.
-  aliases: [amzn mktp]
+  aliases: [amzn mktp, amazn]
   domains: [amazon.com]
   category: online_retail
 - id: amazon-fresh
   name: Amazon Fresh
+  aliases: [amazn fresh]
   category: grocery.online
 - id: whole-foods
   name: Whole Foods Market
@@ -178,7 +194,7 @@
 # Warehouse clubs and superstores: excluded from issuers' grocery and gas bonuses.
 - id: costco
   name: Costco
-  aliases: [costco wholesale]
+  aliases: [costco wholesale, cosco wholesale, cosco tires]
   domains: [costco.com]
   category: warehouse_club
   in_store:
@@ -189,7 +205,7 @@
   note: Warehouse registers take Visa only for credit; Costco.com takes Visa and Mastercard.
 - id: costco-gas
   name: Costco Gas
-  aliases: [costco gas station]
+  aliases: [costco gas station, cosco gas, cosco gas station]
   category: gas.superstore
   in_store:
     accepts: [visa]
@@ -1202,13 +1218,13 @@
 # don't match Amazon itself.
 - id: amazon-prime-video
   name: Amazon Prime Video
-  aliases: [prime video]
+  aliases: [prime video, amazn prime video]
   domains: [primevideo.com]
   category: streaming
   note: On Amex's Select U.S. Streaming Subscriptions list. Charged by Amazon, so other banks may code it as Amazon.
 - id: amazon-music
   name: Amazon Music Unlimited
-  aliases: [amazon music]
+  aliases: [amazon music, amazn music]
   domains: [music.amazon.com]
   category: streaming
   note: On Amex's Select U.S. Streaming Subscriptions list. Charged by Amazon, so other banks may code it as Amazon.
@@ -1765,12 +1781,13 @@
 # Stores the cards added 2026-12-13 name, as their issuers name them.
 - id: amazon-business
   name: Amazon Business
+  aliases: [amazn business]
   domains: [business.amazon.com]
   category: online_retail
   note: Amazon's store for business accounts. The U.S. Bank Amazon business cards pay their Amazon rate here.
 - id: aws
   name: Amazon Web Services
-  aliases: [aws]
+  aliases: [aws, amazn web services]
   domains: [aws.amazon.com]
   category: software
   note: Amazon's cloud services. The U.S. Bank Amazon business cards pay their Amazon rate here.

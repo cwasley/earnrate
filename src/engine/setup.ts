@@ -601,16 +601,17 @@ export function searchCards(
     ...(matched === undefined ? {} : { matched }),
   })
   const found = (cards: Card[], exact: boolean, named: boolean) => {
-    const others = (typed: typeof shownNameTyped) =>
+    const others = (typed: typeof shownNameTyped, listed: Card[]) =>
       catalog.cards
-        .filter((c) => !cards.includes(c) && typed(catalog, c, query))
+        .filter((c) => !listed.includes(c) && typed(catalog, c, query))
         .sort(byGeneral)
-        .map((c) => withReason(c, shownNameSays(catalog, c, query)))
+    const says = (c: Card) => withReason(c, shownNameSays(catalog, c, query))
+    const first = others(shortFormTyped, cards)
     return {
       cards: [
-        ...others(shortFormTyped),
+        ...first.map(says),
         ...cards.map((c) => cardInfo(catalog, c, wallet, today)),
-        ...others(shownNameTyped),
+        ...others(shownNameTyped, [...first, ...cards]).map(says),
       ],
       exact,
       named,

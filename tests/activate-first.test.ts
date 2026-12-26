@@ -214,6 +214,15 @@ describe('a category choice with nothing picked that would beat the pick', () =>
     )
   })
 
+  test('says it of the pick itself', () => {
+    const r = ask(wallet(['usbank-cash-plus']), 'netflix', '2026-12-08')
+    expect(r.decision?.cardId).toBe('usbank-cash-plus')
+    expect(r.pickFirst?.text).toBe(
+      'Cash+ earns 5% here if TV, internet & streaming is one of your 5% picks.',
+    )
+    expect(r.notes[0]).toBe(r.pickFirst?.text)
+  })
+
   test('names the card by its saved checkout label', () => {
     const w = wallet(['amex-gold', 'citi-custom-cash'])
     const custom = w.cards[1]

@@ -76,6 +76,14 @@ export function purchaseTermsProblems(
       if (found && !found.milestones.some((x) => x.id === id))
         problems.push(`${where}: no milestone '${id}'`)
   }
+  const categories = new Set(catalog.categories.map((c) => c.id))
+  for (const u of terms.unclear) {
+    card('unclear', u.card)
+    quotes(`unclear ${u.card}`, u.evidence)
+    for (const id of [...u.categories, u.as])
+      if (!categories.has(id))
+        problems.push(`unclear ${u.card}: no category '${id}'`)
+  }
   return problems
 }
 

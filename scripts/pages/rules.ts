@@ -61,11 +61,26 @@ export function ruleKit(catalog: Catalog, today: string) {
     )
   }
 
-  function exclusionLine(rule: Rule): string | null {
+  // Leaves out places the bank's terms don't settle (it never said "not
+  // there") and ones another of the card's rules pays by code at this rate.
+  function exclusionLine(card: Card, rule: Rule): string | null {
     const ex = rule.exclude
     if (!ex) return null
+    const unclear = (catalog.purchaseTerms?.unclear ?? [])
+      .filter((u) => u.card === card.id)
+      .flatMap((u) => u.categories)
+    const paidByCode = card.rules
+      .filter((r) => r.id !== rule.id && r.rate === rule.rate)
+      .flatMap((r) => r.match.mccs ?? [])
+    const said = (id: string) =>
+      !unclear.includes(id) &&
+      !catalog.categories
+        .find((c) => c.id === id)
+        ?.mccs.some((mcc) => paidByCode.includes(mcc))
     const names = [
-      ...(ex.categories ?? []).map((id) => categoryPhrase(catalog, id)),
+      ...(ex.categories ?? [])
+        .filter(said)
+        .map((id) => categoryPhrase(catalog, id)),
       ...(ex.merchants ?? []).map((id) => merchantName(id) ?? words(id)),
     ]
     return names.length > 0 ? `Not at ${listed(names, 'or')}` : null
@@ -78,7 +93,7 @@ export function ruleKit(catalog: Catalog, today: string) {
     omit: { cap?: boolean; activation?: boolean; dates?: boolean } = {},
   ): string[] {
     const lines: string[] = []
-    const excluded = exclusionLine(rule)
+    const excluded = exclusionLine(card, rule)
     if (excluded) lines.push(excluded)
     if (rule.channel === 'online') lines.push('Online only')
     if (rule.channel === 'in_store') lines.push('In store only')

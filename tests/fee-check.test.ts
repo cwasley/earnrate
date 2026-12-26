@@ -1389,23 +1389,30 @@ describe('a held card your cards already cover, with credits not yet marked', ()
     expect(zeroOf('chase-sapphire-preferred')).toEqual({
       zero: {
         line: 'Your cards already cover it',
-        note: 'Only its credits can cover its $95 fee',
+        note: 'Only its credits cover its $95 fee',
       },
       sentence:
-        'At typical spending your cards already cover what the Chase Sapphire Preferred would add, so only its credits can cover its $95 fee.',
+        'At typical spending your cards already cover what the Chase Sapphire Preferred would add, so only its credits cover its $95 fee.',
       ifMarkedLine: 'Counting its $220 in credits, it would be $125 ahead.',
     })
   })
 
-  test('still says the fee adds nothing when its credits would only make it about even', () => {
+  test('says the same when its credits would only make it about even', () => {
     expect(zeroOf('bank-of-america-premium-rewards')).toEqual({
       zero: {
         line: 'Your cards already cover it',
-        note: 'Its $95 fee adds nothing for you',
+        note: 'Only its credits cover its $95 fee',
       },
       sentence:
-        'At typical spending your cards already cover what the Bank of America Premium Rewards would add, so its $95 fee adds nothing for you.',
+        'At typical spending your cards already cover what the Bank of America Premium Rewards would add, so only its credits cover its $95 fee.',
       ifMarkedLine: 'Counting its $100 in credits, it would be about even.',
+    })
+  })
+
+  test('says the fee adds nothing when its credits fall short of it', () => {
+    expect(zeroOf('chase-disney-inspire-visa')).toMatchObject({
+      zero: { note: 'Its $149 fee adds nothing for you' },
+      ifMarkedLine: 'Counting its $120 in credits, it would be $29 short.',
     })
   })
 })

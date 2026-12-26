@@ -90,7 +90,7 @@
           encrypted so that only your recovery code or the apps you connect can
           open it. Here's where your data goes, and where it doesn't.
         </p>
-        <p class="updated">Updated December 24, 2026.</p>
+        <p class="updated">Updated December 25, 2026.</p>
       </header>
 
       <section aria-labelledby="leaves">
@@ -600,7 +600,10 @@
           recovery code at
           <a href="https://mcp.earnrate.dev/change-code"
             >mcp.earnrate.dev/change-code</a
-          >; the old code stops working and connected apps are signed out.
+          >. Connected apps are signed out at once, and the old code stops
+          working once your browser has shown you the new one. Until then the
+          old wallet is kept, encrypted, so a change that's cut off can't lose
+          it.
         </p>
       </section>
 
@@ -1163,18 +1166,20 @@
           described above, keeps the short report links you make, and, if you
           turn on syncing with Claude or ChatGPT, passes your wallet to
           earnrate's server; its only cookies are for that sign-in. The sign-in
-          page on mcp.earnrate.dev sets a 10-minute cookie too. earnrate.dev
-          counts visits with Cloudflare Web Analytics, a small script that
-          records which page you opened, the site that linked you here, how fast
-          the page loaded, and your country, browser and device type. Its speed
-          figures also name the part of the page that was slowest to respond or
-          moved while loading, by that element's labels in the page's code;
-          those labels never include your cards or anything you typed. It
-          doesn't recognize you from one visit to the next. Cloudflare hosts the
-          site and, like any host, handles your IP address and request details
-          to serve the page and block abuse. Its dashboard shows me aggregate
-          counts, not who visited. Logging is off. The sign-in pages on
-          mcp.earnrate.dev don't load the analytics script, and the statement
+          page on mcp.earnrate.dev sets a 10-minute cookie too. Changing your
+          recovery code there sets one for up to a day. It holds an id for the
+          change, not the code, so reloading the page can't undo it.
+          earnrate.dev counts visits with Cloudflare Web Analytics, a small
+          script that records which page you opened, the site that linked you
+          here, how fast the page loaded, and your country, browser and device
+          type. Its speed figures also name the part of the page that was
+          slowest to respond or moved while loading, by that element's labels in
+          the page's code; those labels never include your cards or anything you
+          typed. It doesn't recognize you from one visit to the next. Cloudflare
+          hosts the site and, like any host, handles your IP address and request
+          details to serve the page and block abuse. Its dashboard shows me
+          aggregate counts, not who visited. Logging is off. The sign-in pages
+          on mcp.earnrate.dev don't load the analytics script, and the statement
           check's policy blocks it.
         </p>
       </section>

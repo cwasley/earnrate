@@ -55,7 +55,8 @@ export type ProtectionNote = {
   // An answer's line in the pieces a page places apart: the sentence that
   // names the covered card, any trade and the cap, then what the coverage
   // means and needs. `text` adds the pick's own coverage before them and
-  // the issuer's note after.
+  // the issuer's note: between them when it names places left out, else
+  // after.
   lead?: string
   how?: string
 }
@@ -460,6 +461,11 @@ export function heldProtections(
       : own.e.coverage === 'secondary'
         ? `${possessive(own.name)} own rental car coverage is secondary. `
         : `${own.name} has rental car coverage of its own, but ${UNSAID_COVERAGE}. `
+  const note = noteFor(named.e, country)
+  const needs =
+    named.e.not_in === undefined
+      ? ` ${cover.how}${note}`
+      : `${note} ${cover.how}`
   const lead = `${other ? `Paying with ${named.name} instead ${words}` : `${named.name} `}comes with ${cover.lead}`
   return [
     {
@@ -469,7 +475,7 @@ export function heldProtections(
         cardTerms(h.e),
       ),
       trade: other ? { cardId: named.cardId, less } : null,
-      text: `${ownLine}${lead} ${cover.how}${noteFor(named.e, country)}`,
+      text: `${ownLine}${lead}${needs}`,
       lead,
       how: cover.how,
     },
