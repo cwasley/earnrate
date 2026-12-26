@@ -497,6 +497,29 @@ describe('Undo', () => {
     }
   })
 
+  test('keeps only what the card lists', async () => {
+    const { api, store } = await hosted(wallet({}, 'amex-gold'), MAR_31)
+    await store.removeCard(ID)
+    const added = await api.change({
+      tool: 'add_card',
+      input: {
+        cardId: ID,
+        chosen: {
+          period: '2027-Q1',
+          picks: {
+            'five-percent': ['fast-food', '4111-1111-1111-1112'],
+            '4111-1111-1111-1112': ['fast-food'],
+          },
+        },
+      },
+    })
+    expect(added.status).toBe(200)
+    expect(held(await store.load()).chosen).toEqual({
+      period: '2027-Q1',
+      picks: { 'five-percent': ['fast-food'] },
+    })
+  })
+
   test('from a tab opened before this, which sends its picks alone', async () => {
     const { api, store } = await hosted(wallet({}, 'amex-gold'), MAR_31)
     await store.removeCard(ID)

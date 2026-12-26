@@ -238,7 +238,8 @@ function PickChips({
               aria-checked={one ? on : undefined}
               aria-pressed={one ? undefined : on}
               disabled={!one && !on && chosen.length >= choice.pick}
-              onClick={() =>
+              onClick={() => {
+                if (one && on) return
                 onPick(
                   one
                     ? [option]
@@ -246,7 +247,7 @@ function PickChips({
                       ? chosen.filter((o) => o !== option)
                       : [...chosen, option],
                 )
-              }
+              }}
             >
               {capitalize(pickName(catalog, card, choice.id, option))}
             </button>

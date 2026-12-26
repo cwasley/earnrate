@@ -43,7 +43,7 @@ import {
   money,
   shortDate,
 } from './text.ts'
-import { heldOn, nextChosen } from './wallet-on.ts'
+import { heldOn, listedPicks, nextChosen } from './wallet-on.ts'
 
 // Node-free: earnrate.dev runs these on the wallet it keeps in the browser.
 
@@ -327,7 +327,14 @@ export function cardFields(
         fields.next_chosen = null
     }
   }
-  if (input.chosen !== undefined) fields.chosen = input.chosen
+  if (input.chosen !== undefined) {
+    const { period, picks } = input.chosen
+    const listed = card.choices
+      .map((c): [string, string[]] => [c.id, listedPicks(c, picks[c.id] ?? [])])
+      .filter(([, ids]) => ids.length > 0)
+    if (listed.length > 0)
+      fields.chosen = { period, picks: Object.fromEntries(listed) }
+  }
   if (input.nextChosen !== undefined) {
     fields.next_chosen = input.nextChosen
     if (on?.chosen && on !== held && fields.chosen === undefined)

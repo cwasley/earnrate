@@ -212,6 +212,17 @@ test('Remove, then Undo, past midnight, puts both sets back', async () => {
   expect(await card()).toMatchObject({ chosen: Q1, next_chosen: AHEAD })
 })
 
+test('tapping a late pick that’s already on doesn’t start it early', async () => {
+  const late = { ...AHEAD, starts: { 'two-percent': '2027-04-02' } }
+  await open('2027-04-01T12:00:00-07:00', saved(late))
+  await settings()
+  expect(await page.locator('.picks-start').allInnerTexts()).toEqual([
+    'Starts Apr 2',
+  ])
+  await chip('Restaurants').click()
+  expect(await card()).toMatchObject({ chosen: Q1, next_chosen: late })
+})
+
 test('a second tab’s picks show in the first', async () => {
   await open('2027-03-14T12:00:00-07:00', saved())
   expect(await picksTodo().count()).toBe(1)

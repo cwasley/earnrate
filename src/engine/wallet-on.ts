@@ -7,7 +7,7 @@ type Picks = Record<string, string[]>
 
 // The bank's list can change after picks are saved, and a file or link can
 // hold more than the card takes.
-const listedPicks = (choice: Card['choices'][number], ids: string[]) =>
+export const listedPicks = (choice: Card['choices'][number], ids: string[]) =>
   [...new Set(ids)]
     .filter((o) => Object.hasOwn(choice.options, o))
     .slice(0, choice.pick)
