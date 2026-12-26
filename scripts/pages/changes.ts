@@ -159,8 +159,8 @@ export function changesPage(
     'Credit card term changes',
   ])
   const description = fitDescription([
-    `${count} issuers made to card rates, fees and welcome offers since ${shortDate(facts.since)}, each with the old and new terms and the bank's page.`,
-    `Changes issuers made to card rates, fees and welcome offers, with the old and new terms.`,
+    `${count} banks made to card rates, fees and welcome offers since ${shortDate(facts.since)}, each with the old and new terms and the bank's page.`,
+    `Changes banks made to card rates, fees and welcome offers, with the old and new terms.`,
   ])
   const groups = releases.map((r) => releaseGroup(ctx, r)).filter(Boolean)
   const rest = groups.slice(SHOWN_RELEASES)
@@ -235,7 +235,7 @@ export function changesFeed(catalog: Catalog, releases: Release[]): string {
   <channel>
     <title>earnrate: credit card term changes</title>
     <link>${SITE}/changes</link>
-    <description>Changes issuers made to card rates, fees, welcome offers and credits, with the old and new terms.</description>
+    <description>Changes banks made to card rates, fees, welcome offers and credits, with the old and new terms.</description>
     <language>en-us</language>
     <lastBuildDate>${rfc822(facts.latestRelease)}</lastBuildDate>
 ${items.join('\n')}

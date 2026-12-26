@@ -21,6 +21,7 @@ import {
   type ExploreQuery,
 } from '../src/engine/explore.ts'
 import { EPSILON } from '../src/engine/compare.ts'
+import { afterIrsFee } from '../src/engine/irs-fee.ts'
 import { noteOnly } from '../src/engine/recommend.ts'
 import {
   membershipText,
@@ -68,6 +69,8 @@ import {
   NETWORK_NAMES,
   freeNightText,
   freeNightValueText,
+  costsBelowZero,
+  returnFigure,
   NIGHT_NO_CAP,
   midSentence,
   onlineAssumption,
@@ -171,6 +174,7 @@ import {
 } from './pages/year-end.ts'
 import {
   chipLinks,
+  costHtml,
   esc,
   fitDescription,
   fitSentences,
@@ -660,16 +664,17 @@ function siteCredit(e: ExploreEntry) {
     : null
 }
 
-function table(shown: ExploreEntry[]): string {
+function table(r: Exploration, shown: ExploreEntry[]): string {
   const rows = shown
     .map((e, i) => {
       const lines = [
         ...(e.reminder === undefined ? [] : [e.reminder]),
         ...requirementLines(e.cardId, e.requirements, untilShort(e)),
       ]
-      const upgrade = membershipUpgradeText(catalog, e.withMembership)
+      const left = afterIrsFee(catalog, r.merchant, e, null)
+      const upgrade = membershipUpgradeText(catalog, left.withMembership)
       if (upgrade) lines.push(upgrade)
-      return `<li><span class="rank">${String(i + 1)}</span>${art(e.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a> <span class="rate">${pct(e.effectiveReturnPct)}</span></span><span class="muted row-note">${esc(issuerName(e.issuer))} · ${esc(feeLabel(e.cardId))}</span>${lines.length > 0 ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div></li>`
+      return `<li><span class="rank">${String(i + 1)}</span>${art(e.cardId)}<div><span class="row-head"><a class="row-link" href="/cards/${e.cardId}">${esc(shortName(e.cardId))}</a> <span class="rate">${costHtml(returnFigure(left.effectiveReturnPct), costsBelowZero(left.effectiveReturnPct))}</span></span><span class="muted row-note">${esc(issuerName(e.issuer))} · ${esc(feeLabel(e.cardId))}</span>${lines.length > 0 ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div></li>`
     })
     .join('')
   return `<ol class="cards">${rows}</ol>`
@@ -875,8 +880,11 @@ const ranked = (r: Exploration) =>
 // "With a Verizon wireless or Fios account, Verizon Visa earns 4%." for
 // the cards that need one and would have placed in the table.
 function membersOnly(r: Exploration): string {
-  const lines = membersOnlyLines(catalog, membersShown(r), (e) =>
-    shortName(e.cardId),
+  const lines = membersOnlyLines(
+    catalog,
+    membersShown(r),
+    (e) => shortName(e.cardId),
+    { payment: r.merchant, amount: null },
   )
   return lines.map((l) => `<p class="small">${esc(l)}</p>`).join('')
 }
@@ -951,10 +959,13 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
         ? ` in ${thisQuarter}`
         : ''
       : null
-  const rate = top ? pct(top.effectiveReturnPct) : ''
+  const net = (e: ExploreEntry) => afterIrsFee(catalog, r.merchant, e, null)
+  const left = top && net(top)
+  const rate = left ? pct(left.effectiveReturnPct) : ''
+  const afterFee = left === top ? '' : ' after the IRS fee'
   // A rate that needs a travel site says which, and the rows say only what.
   const via = viaSites(tied.length > 1 ? tied : top ? [top] : [])
-  const titleRate = `${rate}${via}${rateTitles ?? ''}`
+  const titleRate = `${rate}${afterFee}${via}${rateTitles ?? ''}`
   const shortest = (id: string) => cards.get(id)?.short_name ?? shortName(id)
   const answerTitles =
     top === undefined || only || rateTitles === null
@@ -1006,7 +1017,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
   )
   const count = String(r.ranked.length)
   const back = (e: ExploreEntry) =>
-    e.currency === 'cash' ? ' cash back' : ' in points'
+    afterFee || (e.currency === 'cash' ? ' cash back' : ' in points')
   const credit = r.credits[0]
   const noFee = shown.find(isAvailableNoFee)
   const conditions = top
@@ -1033,14 +1044,14 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
       : []
   const ranking = !top
     ? fitDescription([
-        `Which credit card earns the most ${where}, compared across ${String(catalog.cards.length)} cards from issuer terms.`,
+        `Which credit card earns the most ${where}, compared across ${String(catalog.cards.length)} cards from bank terms.`,
         `Which credit card earns the most ${where}.`,
       ])
     : fitSentences(
         (tied.length > 1
           ? [
-              `${String(tied.length)} of ${count} credit cards tie for the most ${where}: ${rate}${tied.every((e) => e.currency === 'cash') ? ' cash back' : ' back'}, including ${ownTied && owned ? `${owned.cards.length > 1 ? 'one of ' : ''}${possessive(owned.owner)} own ${owned.cards.length > 1 ? 'cards' : 'card'}, ` : ''}${shortName(named?.cardId ?? top.cardId)}.`,
-              `${String(tied.length)} credit cards tie for the most ${where}: ${rate}.`,
+              `${String(tied.length)} of ${count} credit cards tie for the most ${where}: ${rate}${afterFee || (tied.every((e) => e.currency === 'cash') ? ' cash back' : ' back')}, including ${ownTied && owned ? `${owned.cards.length > 1 ? 'one of ' : ''}${possessive(owned.owner)} own ${owned.cards.length > 1 ? 'cards' : 'card'}, ` : ''}${shortName(named?.cardId ?? top.cardId)}.`,
+              `${String(tied.length)} credit cards tie for the most ${where}: ${rate}${afterFee}.`,
             ]
           : [
               `${shortName(top.cardId)} earns the most of ${count} credit cards ${where}: ${rate}${back(top)}.`,
@@ -1051,7 +1062,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
           until.map((l) => `${l}.`),
           lead
             ? [
-                `For a business, ${shortName(lead.cardId)} earns ${pct(lead.effectiveReturnPct)}.`,
+                `For a business, ${shortName(lead.cardId)} ${afterFee ? 'nets' : 'earns'} ${pct(net(lead).effectiveReturnPct)}.`,
               ]
             : [],
           own && !(tied.length > 1 && ownTied) ? [own.text] : [],
@@ -1114,7 +1125,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
       ])}
       ${creditGroup(r)}
       <h2>Top ${String(shown.length)} cards${r.credits.length > 0 ? ' by rate' : ''} ${page.merchant === null ? 'for' : 'at'} ${esc(subject)}</h2>
-      ${table(shown)}
+      ${table(r, shown)}
       ${travelSiteLines(page, r)}
       ${membersOnly(r)}
       ${r.perks.map((p) => `<p>${esc(p.text)}</p>`).join('')}
@@ -1146,7 +1157,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
               '@type': 'ListItem',
               position: i + 1,
               name: cards.get(e.cardId)?.name ?? e.cardId,
-              description: `${pct(e.effectiveReturnPct)} back${viaSite(e)}; ${feeLabel(e.cardId)}`,
+              description: `${returnFigure(net(e).effectiveReturnPct)}${afterFee || ' back'}${viaSite(e)}; ${feeLabel(e.cardId)}`,
             })),
           },
         }),
@@ -1159,7 +1170,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
       color: cardColor(catalog, top.cardId),
       kicker: `Best card ${page.merchant === null ? 'for' : 'at'}`,
       name: page.merchant?.name ?? capitalize(subject),
-      line: `${shortName(top.cardId)}: ${pct(top.effectiveReturnPct)}${top.through ? viaSite(top) : top.currency === 'cash' ? ' cash back' : ' in points'}`,
+      line: `${shortName(top.cardId)}: ${rate}${top.through ? viaSite(top) : back(top)}`,
     })
   return layout({
     title,
@@ -1244,7 +1255,7 @@ function renderIndex(all: Page[]): string {
       <details class="fine"><summary>Fine print</summary><p>Each page ranks every personal card earnrate tracks that's open to new applicants, each set up at its best for that purchase: the right bonus-category pick, any activation done, and no spending cap used up yet. For a kind of travel (flights, hotels, car rentals, cruises), each card's rate through its own travel site counts where it earns more than booking direct, and the card's line says which site; a named airline, hotel or rental company is ranked booked direct. Where a business card earns more than all of them, the page names it on a line of its own. Points are counted at what each program's points are worth as cash or travel credit (1¢ for most); transferring them to airlines or hotels can be worth more. Annual fees aren't subtracted; to weigh them against your own spending, see <a href="/#spending">Best setups</a>.</p></details>`
   return layout({
     title: fitTitle(['Best credit card for every store and category']),
-    description: `Which credit card earns the most at ${String(all.filter((p) => p.merchant).length)} stores and ${String(all.filter((p) => !p.merchant).length)} spending categories, from issuer terms. No affiliate links.`,
+    description: `Which credit card earns the most at ${String(all.filter((p) => p.merchant).length)} stores and ${String(all.filter((p) => !p.merchant).length)} spending categories, from bank terms. No affiliate links.`,
     path: '/best/',
     body,
     crumbs: [{ name: 'Best cards', path: '/best/' }],
@@ -1797,6 +1808,33 @@ type Clause = {
   kind: 'bonus' | 'site' | 'base' | 'partner'
 }
 
+// What the stores of a member's rate earn without the membership: "3%
+// without it", or, where only some of them do, one store from each rule that
+// says so: "3% at Amazon and Whole Foods Market without it".
+function withoutMembership(card: Card, rules: Rule[], member: Rule[]) {
+  const stores = new Set(member.flatMap((r) => r.match.merchants ?? []))
+  const found = rules.filter(
+    (r) =>
+      r.requires === undefined &&
+      !r.match.categories?.length &&
+      r.match.merchants?.length &&
+      r.match.merchants.every((id) => stores.has(id)) &&
+      r.rate > card.base_rate,
+  )
+  const rate = Math.max(...found.map((r) => r.rate))
+  const pays = found.filter((r) => r.rate === rate)
+  if (pays.length === 0) return null
+  const covered = new Set(pays.flatMap((r) => r.match.merchants ?? []))
+  const names = pays.flatMap((r) => r.match.merchants?.slice(0, 1) ?? [])
+  return {
+    rate,
+    what:
+      covered.size === stores.size
+        ? 'without it'
+        : `at ${listed(names.map((id) => merchantName(id) ?? id))} without it`,
+  }
+}
+
 // The card's best everyday categories, its best single-store bonus (Prime
 // Visa at Amazon) and its best rate through its own travel site, which
 // answers about a kind of travel count; the rest stay in the full list
@@ -1869,6 +1907,8 @@ function headlineFor(card: Card): Clause[] {
       rate: best.rate,
       what: `at ${listed(names)}${membership ? ` with ${membershipName(membership)}` : ''}${payment ? ` ${PAYMENT_PHRASES[payment]}` : ''}`,
     })
+    const plain = membership ? withoutMembership(card, current, same) : null
+    if (plain) clauses.splice(1, 0, plain)
   }
   const sites = current
     .filter(
@@ -2361,7 +2401,7 @@ function renderCardIndex(): string {
     )
     .join('')
   return layout({
-    title: fitTitle(['Credit card rewards rates, from issuer terms']),
+    title: fitTitle(['Credit card rewards rates, from bank terms']),
     description: `Earning rates, caps and annual fees for ${String(catalog.cards.length)} U.S. credit cards, each quoted from the bank's own terms. No affiliate links.`,
     path: '/cards/',
     crumbs: [{ name: 'Cards', path: '/cards/' }],
@@ -3000,7 +3040,7 @@ function renderCompareIndex(pairs: ComparePair[]): string {
     )
     .join('')
   return layout({
-    title: fitTitle(['Credit card comparisons, from issuer terms']),
+    title: fitTitle(['Credit card comparisons, from bank terms']),
     description: fitDescription([
       `${String(pairs.length)} side-by-side credit card comparisons: rates by purchase, fees, welcome offers and which earns more at typical spending, from the banks' terms. No affiliate links.`,
       `${String(pairs.length)} side-by-side credit card comparisons: rates, fees, welcome offers and which earns more, from the banks' terms.`,

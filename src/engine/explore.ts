@@ -105,6 +105,7 @@ import {
   type OtherBooking,
 } from './travel-sites.ts'
 import { termQuote } from './gift-cards.ts'
+import { afterIrsFee } from './irs-fee.ts'
 import { supportingQuote } from './quotes.ts'
 import {
   isOtherTax,
@@ -982,19 +983,25 @@ export function shownCategoryNote(
 }
 
 // "With a Verizon wireless or Fios account, Verizon Visa Card earns 4%." A
-// card that earns nothing here, or less, isn't worth joining for.
+// card that earns nothing here, or less, isn't worth joining for. `tax`: the
+// purchase, where the rows beside the line show what the IRS fee leaves.
 export function membersOnlyLines(
   catalog: Catalog,
   entries: ExploreEntry[],
   name: (e: ExploreEntry) => string = (e) => e.cardName,
+  tax?: { payment: MerchantResolution; amount: number | null },
 ): string[] {
   return ifMemberLines(
     catalog,
     entries
-      .filter((e) => e.effectiveReturnPct > 0)
       .map((e) => ({
+        e,
+        left: tax ? afterIrsFee(catalog, tax.payment, e, tax.amount) : e,
+      }))
+      .filter(({ left }) => left.effectiveReturnPct > 0)
+      .map(({ e, left }) => ({
         membership: e.needsMembership ?? '',
-        text: `${name(e)} earns ${pct(e.effectiveReturnPct)}`,
+        text: `${name(e)} ${left === e ? 'earns' : 'nets'} ${pct(left.effectiveReturnPct)}`,
       })),
   )
 }

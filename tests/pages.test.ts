@@ -1396,6 +1396,54 @@ describe('the built static pages', () => {
     )
   })
 
+  test('a card page that opens on a member rate says the rate without it', () => {
+    const opening = (id: string) =>
+      unescape(
+        /<p class="answer">(.*?)<\/p>/s
+          .exec(
+            readFileSync(path.join(out, 'cards', `${id}.html`), 'utf8'),
+          )?.[1]
+          ?.replace(/<[^>]+>/g, '') ?? '',
+      )
+    expect(opening('chase-prime-visa')).toContain(
+      'with Amazon Prime, 3% at Amazon and Whole Foods Market without it, 2% at',
+    )
+    expect(opening('onepay-cashrewards-mastercard')).toContain(
+      'with Walmart+ membership, 3% without it and 1.5% on everything else',
+    )
+    expect(opening('amazon-store-card')).not.toContain('without')
+  })
+
+  test('page titles and descriptions say bank, not issuer', () => {
+    const said = pages.filter(({ html }) =>
+      [
+        /<title>([^<]*)<\/title>/.exec(html)?.[1],
+        /<meta\s+name="description"\s+content="([^"]*)"/.exec(html)?.[1],
+      ].some((text) => /\bissuers?\b/i.test(text ?? '')),
+    )
+    expect(said.map(({ file }) => file)).toEqual([])
+  })
+
+  test("the taxes page's rows show what its first line says the IRS fee leaves", () => {
+    const html = readFileSync(path.join(out, 'best', 'tax.html'), 'utf8')
+    const ahead = /comes out about ([\d.]+%) ahead/.exec(html)?.[1]
+    const rows = [
+      ...(/<ol class="cards">.*?<\/ol>/s.exec(html)?.[0] ?? '').matchAll(
+        /<span class="rate">(.*?)<\/span><\/span><span class="muted/g,
+      ),
+    ].map((m) => m[1])
+    expect(rows).toHaveLength(10)
+    expect(rows[0]).toBe(ahead)
+    const said = [
+      /<title>([^<]*)/.exec(html)?.[1],
+      /"description":\s*"([^"]*; [^"]*)"/.exec(html)?.[1],
+    ]
+    for (const text of said)
+      expect(text).toContain(`${ahead ?? ''} after the IRS fee`)
+    for (const row of rows)
+      expect(row).toMatch(/^([\d.]+%|<span data-cost>Costs [\d.]+%<\/span>)$/)
+  })
+
   test("a store page's How it codes reads as its ranking does", () => {
     const page = (slug: string) =>
       unescape(

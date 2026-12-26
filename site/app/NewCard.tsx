@@ -31,6 +31,7 @@ import {
   type WalletWhatIf,
 } from '../../src/engine/simulate.ts'
 import {
+  atBrandOnly,
   capitalize,
   creditsCountedText,
   creditsOnlyIf,
@@ -238,7 +239,10 @@ function OfferRow({
   locked: boolean
   onChange: (op: LocalOp) => void
 }) {
-  const terms = offerShortTerms(o, currencyName(catalog, o.currency))
+  const terms = atBrandOnly(
+    offerShortTerms(o, currencyName(catalog, o.currency)),
+    o.brandOnly,
+  )
   // A card the bank likely won't open has no place in the ranking.
   const rank = o.refused === null ? place : null
   return (

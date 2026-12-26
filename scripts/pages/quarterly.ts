@@ -464,11 +464,11 @@ function descriptionFor(ctx: PageContext, q: Quarter): string {
         ? `${ctx.shortName(c.card.id)}: not posted yet`
         : `${ctx.shortName(c.card.id)}: ${listed(c.rules.map((r) => `${pct(r.rate)} ${ctx.ruleWhatRaw(c.card, r)}`))}`,
     )
-  const tail = 'Caps, activation deadlines and issuer terms.'
+  const tail = 'Caps, activation deadlines and bank terms.'
   return fitDescription([
     `${q.label}: ${parts.join('; ')}. ${tail}`,
-    `${q.label}: ${listed(parts.map((p) => p.split(':')[0] ?? ''))} quarterly bonus categories, rates, caps, activation deadlines and issuer terms.`,
-    `${q.label} rotating bonus categories, rates, caps and activation deadlines, from issuer terms.`,
+    `${q.label}: ${listed(parts.map((p) => p.split(':')[0] ?? ''))} quarterly bonus categories, rates, caps, activation deadlines and bank terms.`,
+    `${q.label} rotating bonus categories, rates, caps and activation deadlines, from bank terms.`,
   ])
 }
 
