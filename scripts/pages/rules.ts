@@ -90,7 +90,12 @@ export function ruleKit(catalog: Catalog, today: string) {
   function ruleConditions(
     card: Card,
     rule: Rule,
-    omit: { cap?: boolean; activation?: boolean; dates?: boolean } = {},
+    omit: {
+      cap?: boolean
+      activation?: boolean
+      dates?: boolean
+      membership?: boolean
+    } = {},
   ): string[] {
     const lines: string[] = []
     const excluded = exclusionLine(card, rule)
@@ -100,7 +105,7 @@ export function ruleKit(catalog: Catalog, today: string) {
     if (rule.geography === 'us_only') lines.push('U.S. purchases only')
     if (rule.geography === 'foreign_only')
       lines.push('Purchases outside the U.S. only')
-    if (rule.requires?.membership !== undefined)
+    if (rule.requires?.membership !== undefined && omit.membership !== true)
       lines.push(`With ${membershipName(rule.requires.membership)}`)
     if (rule.requires?.activation === true && omit.activation !== true)
       lines.push(activationLine(issuerName(card.issuer), rule, today))

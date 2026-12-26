@@ -848,6 +848,11 @@ ol.rules > li {
   grid-template-columns: 1fr auto;
 }
 
+.rate-with {
+  display: block;
+  font-size: 14px;
+}
+
 .rate-group {
   margin: 0 0 10px;
 }
