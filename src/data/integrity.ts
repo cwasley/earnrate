@@ -2,7 +2,11 @@ import type { Card, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { noteHash } from '../schema/checks.ts'
 import { cruiseProblems } from './cruise-integrity.ts'
-import { autoPayProblems, purchaseTermsProblems } from './terms-integrity.ts'
+import {
+  autoPayProblems,
+  purchaseTermsProblems,
+  territoriesProblems,
+} from './terms-integrity.ts'
 import {
   findMerchant,
   resolveMerchant,
@@ -1712,6 +1716,7 @@ export function catalogProblems(catalog: Catalog): string[] {
   problems.push(...cruiseProblems(catalog))
   problems.push(...purchaseTermsProblems(catalog, merchantIds))
   problems.push(...autoPayProblems(catalog, merchantIds))
+  problems.push(...territoriesProblems(catalog))
   const issuers = new Set(catalog.issuers.map((i) => i.id))
   for (const card of catalog.cards) {
     problems.push(...cardProblems(card, catalog, merchantIds))

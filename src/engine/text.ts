@@ -1309,7 +1309,7 @@ export const NETWORK_NAMES: Record<string, string> = {
 export const ACCEPTANCE_UNCHECKED = 'Check which cards it takes.'
 
 export const TERRITORY_FEES =
-  'In U.S. territories, foreign fees are counted in case a bank charges them.'
+  "In U.S. territories, foreign fees count unless a bank's terms rule them out."
 
 export const FOREIGN_ASSUMPTION =
   'Treats this as a purchase outside the U.S.: each card is ranked after its foreign transaction fee.'

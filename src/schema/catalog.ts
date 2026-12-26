@@ -15,6 +15,7 @@ import type { Port } from './ports.ts'
 import type { Protections } from './protections.ts'
 import type { PurchaseTerms } from './purchase-terms.ts'
 import type { TaxPayments } from './tax-payments.ts'
+import type { Territories } from './territories.ts'
 import type { TravelSite } from './travel-sites.ts'
 
 export type Catalog = {
@@ -57,6 +58,9 @@ export type Catalog = {
   // Each cruise line's onboard account from data/cruise-lines.yaml, kept
   // out of the app's catalog file the same way.
   cruiseLines?: CruiseLine[]
+  // How banks treat U.S. territories, from data/territories.yaml, kept out
+  // of the app's catalog file the same way.
+  territories?: Territories
   // When each card last passed the source check, from checks/sources.json
   // (outside data/, so a check is never a data release).
   checks?: SourceStatus

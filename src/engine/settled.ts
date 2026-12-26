@@ -506,7 +506,7 @@ function walletVariants(
 
   const currencies = new Set<string>()
   for (const { card, held } of candidates) {
-    const fee = foreignFeeFor(card, purchase)
+    const fee = foreignFeeFor(catalog, card, purchase)
     const valuation = cardValuation(catalog, wallet, card)
     const { id } = card
     if (fee > 0 && card.foreign_transaction_fee === null)

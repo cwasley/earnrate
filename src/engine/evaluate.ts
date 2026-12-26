@@ -14,6 +14,7 @@ import {
 } from './intro.ts'
 import { effectiveMemberships } from './memberships.ts'
 import { inEffect, periodKey } from './periods.ts'
+import { countsAsUs } from './territories.ts'
 import type { Channel, MerchantResolution, Purchase } from './types.ts'
 
 export type PurchaseContext = {
@@ -22,6 +23,7 @@ export type PurchaseContext = {
   mcc: number | null
   channel: Channel | null
   country: string
+  asUs?: ReadonlySet<string> // cards whose bank counts `country` as the U.S.
   date: string
   amount: number | null
   memberships: Set<string>
@@ -60,6 +62,7 @@ export function purchaseContext(
         : singleMcc(catalog, category),
     channel,
     country: purchase.country,
+    asUs: countsAsUs(catalog, purchase.country),
     date: purchase.date,
     amount: purchase.amount,
     memberships: new Set(
@@ -289,7 +292,12 @@ function applicability(
     return 'no'
 
   if (rule.channel !== 'any' && rule.channel !== ctx.channel) return 'no'
-  if (rule.geography === 'us_only' && ctx.country !== 'US') return 'no'
+  if (
+    rule.geography === 'us_only' &&
+    ctx.country !== 'US' &&
+    !ctx.asUs?.has(card.id)
+  )
+    return 'no'
   // Location stands in for billing and processing. A local USD transaction
   // in a U.S. territory doesn't qualify for the foreign-purchase bonus.
   if (

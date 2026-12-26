@@ -478,7 +478,7 @@ function membershipUpgrades(
       merchant.category,
       purchase,
     )
-    const fee = foreignFeeFor(card, purchase)
+    const fee = foreignFeeFor(catalog, card, purchase)
     const pct =
       evaluateCard(card, held, ctx).best.rate *
         cardValuation(catalog, wallet, card, options.heldCards).centsPerUnit -
