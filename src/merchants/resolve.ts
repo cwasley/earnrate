@@ -90,9 +90,11 @@ function lookup(
 // an alias also matches the start of a longer name, in installed iPhone
 // apps too.
 const WHOLE_NAMES: Record<string, string> = {
+  'at cosco': 'costco',
   'b&h': 'bh-photo',
   'blue bottle': 'blue-bottle-coffee',
   budget: 'budget',
+  cosco: 'costco',
   iberia: 'iberia-airlines',
   knotts: 'knotts-berry-farm',
   national: 'national-car-rental',
@@ -300,8 +302,26 @@ const THING_THEN_SITE =
 // Chase Travel"), or nothing earnrate knows (a brand of another kind on a
 // site that is itself one kind of booking).
 type Booked =
-  | { booked: Merchant; name: string; brand: string | null; site: string }
+  | {
+      booked: Merchant
+      name: string
+      brand: string | null
+      site: string
+      likely?: boolean
+    }
   | { none: true }
+
+// Sites that rent out homes. No data says what they sell, so a trip's other
+// bookings there are a likely answer, never a sure one.
+const HOME_RENTALS = new Set([
+  'airbnb',
+  'evolve-vacation-rental',
+  'homestay-com',
+  'plum-guide',
+  'vacasa',
+  'vrbo',
+])
+const NOT_AT_HOME_RENTALS = ['flight', 'car rental', 'cruise']
 
 // A booking on a card's travel site, said either way round: "activities
 // booked through Capital One Travel", "hotel via Chase Travel", "Capital
@@ -392,7 +412,14 @@ function siteBooking(
   }
   const atAgency = (agency: Merchant, words: string): Booked | undefined => {
     const thing = bookingThing(words)
-    if (kinds.has(thing)) return kindBooked(agency, thing, agency.name)
+    const likely = (kind: string | undefined) =>
+      HOME_RENTALS.has(agency.id) &&
+      NOT_AT_HOME_RENTALS.some((word) => kindOf(word) === kind)
+    if (kinds.has(thing))
+      return {
+        ...kindBooked(agency, thing, agency.name),
+        likely: likely(kindOf(thing)),
+      }
     const brand = brandIn(words)
     return brand
       ? {
@@ -400,6 +427,7 @@ function siteBooking(
           name: `${brand.name} through ${agency.name}`,
           brand: brand.name,
           site: agency.name,
+          likely: likely(kindIn.get(brand.category)),
         }
       : undefined
   }
@@ -640,6 +668,7 @@ function resolveQuery(
       ...fromMerchant(catalog, booking.booked, source, input, channel, false),
       resolvedName: booking.name,
       bookedThrough: { brand: booking.brand, site: booking.site },
+      ...(booking.likely && { confidence: 'medium' as const }),
     }
   }
   if (booking) {

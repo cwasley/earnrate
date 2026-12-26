@@ -235,7 +235,7 @@ async function pageScore(
   env: ReportsEnv,
 ): Promise<LinkScore | null> {
   const store = env.REPORTS
-  if (!store || request.method !== 'GET' || (await busy(request, env)))
+  if (!store || request.method !== 'GET' || (await busy(request, env, 'page:')))
     return null
   const { metadata } = await store.getWithMetadata(storeKey(id))
   return metadata === null ? null : storedScore(metadata)
@@ -257,11 +257,16 @@ async function remove(
 }
 
 // Opening and deleting links each read the store, so one address can't
-// read it without end.
-async function busy(request: Request, env: ReportsEnv): Promise<boolean> {
+// read it without end. A link's page and its data are both read each time
+// it's opened, so the page is counted apart: one opening spends one of each.
+async function busy(
+  request: Request,
+  env: ReportsEnv,
+  prefix: '' | 'page:' = '',
+): Promise<boolean> {
   const ip = request.headers.get('cf-connecting-ip')
   if (!env.LIMITER || !ip) return false
-  return !(await env.LIMITER.limit({ key: ip })).success
+  return !(await env.LIMITER.limit({ key: `${prefix}${ip}` })).success
 }
 
 // The site's own 404 page, for an address under /r that isn't a link.

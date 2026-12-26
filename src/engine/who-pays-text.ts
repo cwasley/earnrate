@@ -292,8 +292,10 @@ function protectionText(
       ? ''
       : ` with a ${money(first.deductible)} deductible`
   // Only the sentences following the named card and trade are free of checkout labels.
-  const terms = note.how ? note.text.slice(note.text.lastIndexOf(note.how)) : ''
-  return `${product(catalog, first.cardId)} comes with ${what}${limit}${deductible}. ${terms}`.trim()
+  const terms = note.lead
+    ? note.text.slice(note.text.indexOf(note.lead) + note.lead.length)
+    : ''
+  return `${product(catalog, first.cardId)} comes with ${what}${limit}${deductible}.${terms}`
 }
 
 function headline(result: WhoPaysResult, other: string) {

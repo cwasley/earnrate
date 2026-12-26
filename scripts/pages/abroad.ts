@@ -349,7 +349,7 @@ export function abroadPage(
         <div><span class="tile-name">Charge a fee</span><span class="tile-num">${String(charging.length)}<small> cards</small></span><span class="muted">${highestFee > 0 ? `Up to ${esc(pct(highestFee))} of each purchase` : ''}</span></div>
       </div>`
   const title = fitTitle([
-    'Best credit cards to use abroad, from issuer terms',
+    'Best credit cards to use abroad, from bank terms',
     'Best credit cards to use abroad',
   ])
   const description = fitDescription([

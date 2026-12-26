@@ -1133,7 +1133,7 @@
 - {
     id: netflix,
     name: Netflix,
-    aliases: [streaming (netflix)],
+    aliases: [streaming (netflix), netflx],
     domains: [netflix.com],
     category: streaming,
   }

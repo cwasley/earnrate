@@ -3,6 +3,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import { EPSILON } from './compare.ts'
 import { isFederalTax, type Payment } from './federal-tax.ts'
 import { cheapestFee, lowestPercent } from './tax-payments.ts'
+import { roundCents } from './text.ts'
 
 // The lowest fee an IRS processor charges this card on a federal tax, as a
 // percent of the payment. 0 for any other purchase, and where the fees
@@ -19,6 +20,37 @@ export function irsFeePct(
   return amount
     ? (cheapestFee(tax, amount, kind).fee / amount) * 100
     : lowestPercent(tax, kind)
+}
+
+// A ranked row's figures less that fee, for a ranking whose line above says
+// what the first card nets. Any other purchase's row comes back as it is.
+export function afterIrsFee<
+  T extends {
+    cardId: string
+    effectiveReturnPct: number
+    earned: number | null
+    withMembership?: { membership: string; effectiveReturnPct: number }[]
+  },
+>(catalog: Catalog, payment: Payment, row: T, amount: number | null): T {
+  const card = catalog.cards.find((c) => c.id === row.cardId)
+  const fee = irsFeePct(catalog, payment, card, amount)
+  if (fee === 0) return row
+  // Exact, so 2.625% less 1.75% reads as 0.88%, not 0.87%.
+  const less = (pct: number) => Math.round((pct - fee) * 1e6) / 1e6
+  return {
+    ...row,
+    effectiveReturnPct: less(row.effectiveReturnPct),
+    earned:
+      row.earned === null || amount === null
+        ? row.earned
+        : roundCents(row.earned - (amount * fee) / 100),
+    ...(row.withMembership && {
+      withMembership: row.withMembership.map((m) => ({
+        ...m,
+        effectiveReturnPct: less(m.effectiveReturnPct),
+      })),
+    }),
+  }
 }
 
 const RANKED_AFTER_FEE =

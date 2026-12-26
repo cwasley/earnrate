@@ -116,9 +116,12 @@ export function yourCards(
     const { text, lead = '', how = '' } = t.note
     const at = text.indexOf(lead)
     // Any other card's own coverage comes before the lead; the bank's
-    // condition ends the text.
+    // condition comes after it, on either side of what the cover needs.
     const others = text.slice(0, at).trim()
-    const condition = text.slice(at + lead.length + 1 + how.length).trim()
+    const condition = text
+      .slice(at + lead.length)
+      .replace(how, '')
+      .trim()
     const said = condition === '' || (t.terms?.includes(condition) ?? false)
     // With a country picked, a list of others left out isn't about this trip.
     const elsewhere =
@@ -127,7 +130,7 @@ export function yourCards(
     return {
       html: `${title}<p>${t.coverage === null ? '' : `<span class="cover">${t.coverage === 'primary' ? 'Primary' : 'Secondary'}</span> `}${card}${t.terms === null ? '' : ` · ${esc(t.terms)}`}${said || elsewhere ? '' : `. ${esc(condition)}`}</p>`,
       how: [
-        `${card} for a rental car: ${esc(how)}${elsewhere ? ` ${esc(condition)}` : ''}`,
+        `${card} for a rental car: ${elsewhere ? `${esc(condition)} ` : ''}${esc(how)}`,
         ...(others === '' ? [] : [linked(others)]),
       ],
     }

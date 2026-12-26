@@ -262,11 +262,15 @@ const STEPS: Step[] = [
         .getByRole('button', { name: /^I use all of/ })
         .first()
         .click()
-      await page
-        .getByRole('button', { name: /^I use none of/ })
+      const none = page.getByRole('button', { name: /^I use none of/ }).first()
+      const group = none.locator(
+        'xpath=ancestor::div[@class="credit-picks-card"]',
+      )
+      await none.click()
+      await group
+        .locator('.credit-use[aria-pressed="true"]')
         .first()
-        .click()
-      await page.waitForSelector('.credit-use:not([aria-pressed="true"])')
+        .waitFor({ state: 'detached' })
       await settle()
       const added = (await classes()).filter((c) => !before.has(c))
       check(

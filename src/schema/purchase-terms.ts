@@ -62,6 +62,19 @@ export const PurchaseTermsSchema = z.strictObject({
       evidence: z.array(PerkEvidence).min(1),
     }),
   ),
+  // Kinds of place a card's bonus might cover, where its terms list others
+  // and don't say. It earns its everyday rate there, and an answer that `as`
+  // (the kind the bonus does cover) would change isn't a sure one.
+  unclear: z
+    .array(
+      z.strictObject({
+        card: KebabId,
+        categories: z.array(CategoryId).min(1),
+        as: CategoryId,
+        evidence: z.array(PerkEvidence).min(1),
+      }),
+    )
+    .default([]),
 })
 
 export type PurchaseTerms = z.output<typeof PurchaseTermsSchema>

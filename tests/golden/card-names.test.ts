@@ -30,6 +30,17 @@ const listed = (typed: string, from = catalog) =>
     .filter((c) => cardMatchesTyped(from, c, shortName, typed))
     .map((c) => c.id)
 
+const closest = (typed: string) => {
+  const by = catalog.cards
+    .filter((c) => cardMatchesTyped(catalog, c, shortName, typed))
+    .map((c) => ({
+      id: c.id,
+      close: cardCloseness(catalog, c, shortName, typed),
+    }))
+  const best = Math.min(...by.map((c) => c.close))
+  return by.filter((c) => c.close === best).map((c) => c.id)
+}
+
 const ATMOS = [
   'bank-of-america-atmos-rewards-ascent',
   'bank-of-america-atmos-rewards-business',
@@ -171,16 +182,7 @@ describe('the name shown beside a card’s own', () => {
 })
 
 describe('typing exactly the name shown beside a card', () => {
-  const AMAZON = [
-    'amazon-store-card',
-    'usbank-amazon-business',
-    'usbank-amazon-prime-business',
-  ]
-
   goldenTest('lists it after the cards their own names find', () => {
-    expect(ids('amazon', plain)).toEqual(AMAZON)
-    expect(ids('amazon')).toEqual([...AMAZON, 'chase-prime-visa'])
-    expect(search('Amazon').cards.at(-1)?.matched).toBe('for Amazon')
     expect(search('American Airlines').cards.at(-1)?.matched).toBe(
       'for American Airlines',
     )
@@ -195,17 +197,16 @@ describe('typing exactly the name shown beside a card', () => {
   })
 
   goldenTest('in the lists too, the furthest from what was typed', () => {
-    expect(listed('amazon').sort()).toEqual(ids('amazon').sort())
     expect(listed('american airlines').sort()).toEqual(
       ids('american airlines').sort(),
     )
     const close = (id: string) => {
       const card = catalog.cards.find((c) => c.id === id)
       if (!card) throw new Error(id)
-      return cardCloseness(catalog, card, shortName, 'amazon')
+      return cardCloseness(catalog, card, shortName, 'american airlines')
     }
-    expect(close('chase-prime-visa')).toBeGreaterThan(
-      Math.max(...listed('amazon', plain).map(close)),
+    expect(close('citi-aadvantage-globe')).toBeGreaterThan(
+      Math.max(...listed('american airlines', plain).map(close)),
     )
   })
 
@@ -235,6 +236,8 @@ describe('typing exactly a card’s short form', () => {
 
 describe('what most people mean by an Amazon or Prime card', () => {
   goldenTest.each([
+    'amazon',
+    'Amazon',
     'amazon card',
     'Amazon credit card',
     'prime card',
@@ -247,20 +250,14 @@ describe('what most people mean by an Amazon or Prime card', () => {
     )
     expect(listed(typed)).toContain('chase-prime-visa')
   })
+
+  goldenTest('says why, and the lists put it first too', () => {
+    expect(search('amazon').cards[0]?.matched).toBe('for Amazon')
+    expect(closest('amazon')).toEqual(['chase-prime-visa'])
+  })
 })
 
 describe('the closest first', () => {
-  const closest = (typed: string) => {
-    const by = catalog.cards
-      .filter((c) => cardMatchesTyped(catalog, c, shortName, typed))
-      .map((c) => ({
-        id: c.id,
-        close: cardCloseness(catalog, c, shortName, typed),
-      }))
-    const best = Math.min(...by.map((c) => c.close))
-    return by.filter((c) => c.close === best).map((c) => c.id)
-  }
-
   goldenTest('counts another name typed', () => {
     expect(closest('amazon visa')).toEqual(['chase-prime-visa'])
     expect(closest('ba visa')).toEqual(['chase-british-airways'])
@@ -311,7 +308,7 @@ describe('what other names never change', () => {
 
   test('the cards, or their order, that a search by an other name finds by their own', () => {
     for (const name of names) {
-      if (/^(?:BA|(?:Amazon|Prime) .*card)$/.test(name)) continue
+      if (/^(?:BA|Amazon|(?:Amazon|Prime) .*card)$/.test(name)) continue
       if (REUSED.includes(name)) continue
       const before = ids(name, plain)
       if (search(name, plain).exact && name !== 'Target RedCard')

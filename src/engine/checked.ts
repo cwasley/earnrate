@@ -133,10 +133,10 @@ export function checkedDetail(c: Checked, issuer: string): string {
 
 const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 
-// Whether a page is on the issuer's own site: a label of its host starts with
-// the issuer's name or a search word (creditcards.chase.com is Chase's,
-// www.barclaycardus.com Barclays'), so a store card's offer on nordstrom.com
-// isn't TD Bank's.
+// Whether a page is on the issuer's own site: a label of its host is the
+// issuer's name or a search word, with or without "us" (creditcards.chase.com
+// is Chase's, www.barclaycardus.com Barclays'), so a store card's offer on
+// nordstrom.com isn't TD Bank's, nor citizensbank.com Citi's.
 function onIssuerSite(
   url: string,
   issuer: Pick<Issuer, 'name' | 'search'>,
@@ -148,12 +148,12 @@ function onIssuerSite(
   return host
     .split('.')
     .slice(0, -1)
-    .some((label) => words.some((w) => label.startsWith(w)))
+    .some((label) => words.some((w) => label === w || label === `${w}us`))
 }
 
 // An offer's date: "offer seen on Amex's page Dec 4, 2026" after a check,
-// "offer seen on the card's page Dec 4, 2026" when an offer quote is on
-// another site than the issuer's (a partner's, as for store cards), "per the
+// "offer seen on the card's page Dec 4, 2026" when no offer quote is on
+// the issuer's site (a partner's, as for store cards), "per the
 // bank's page as of Nov 4, 2026" from the review.
 export function offerSeenText(
   c: Checked,
@@ -163,9 +163,7 @@ export function offerSeenText(
   if (c.by === 'review') return `per the bank's page as of ${shortDate(c.day)}`
   const quotes = checkedQuotes(card, 'offers')
   const whose =
-    issuer !== undefined &&
-    quotes.length > 0 &&
-    quotes.every((e) => onIssuerSite(e.url, issuer))
+    issuer !== undefined && quotes.some((e) => onIssuerSite(e.url, issuer))
       ? possessive(issuer.name)
       : "the card's"
   return `offer seen on ${whose} page ${shortDate(c.day)}`

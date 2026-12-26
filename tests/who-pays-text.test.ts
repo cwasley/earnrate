@@ -421,6 +421,13 @@ test('rental protection includes limits even with a checkout label', () => {
   expect(compare('Hertz', wallet).view.spoken).toContain('New York residents')
 })
 
+test("a rental's left-out countries are said before the waiver", () => {
+  const [text] = compare('Hertz', [active], []).view.protections
+  expect(text).toContain(
+    'Not for rentals in Ireland, Northern Ireland, Israel or Jamaica. It pays after',
+  )
+})
+
 test('tax net estimates say they assume cap room', () => {
   const { view, result } = compare(
     'taxes',

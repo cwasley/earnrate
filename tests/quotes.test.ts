@@ -40,6 +40,16 @@ describe('the quote backing a rule at a store', () => {
     )
   })
 
+  test('finds a category whose whole name is a short word', () => {
+    const card = cardWith({}, [
+      'on purchases when you activate',
+      'amusement parks, aquariums, zoos and dance halls',
+    ])
+    expect(pick(card, { category: 'entertainment.zoos' })).toBe(
+      'amusement parks, aquariums, zoos and dance halls',
+    )
+  })
+
   test('never cites what the rule leaves out for what it pays', () => {
     const card = cardWith(
       {

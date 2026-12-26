@@ -32,7 +32,17 @@ rules:
       }
     # Paid by entertainment-other, by their codes on Venmo's list.
     exclude:
-      { categories: [entertainment.amusement_parks, entertainment.attractions] }
+      {
+        categories:
+          [
+            entertainment.amusement_parks,
+            entertainment.attractions,
+            entertainment.zoos,
+            entertainment.aquariums,
+            entertainment.bowling,
+            entertainment.record_store,
+          ],
+      }
     rate: 3
     note: Movie theaters, concert and theatrical promoters, pro sports, streaming and other subscription TV, radio or streaming, sporting goods stores, and membership sports and recreation clubs (gyms, golf, tennis, swimming).
     named:

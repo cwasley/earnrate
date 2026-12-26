@@ -866,7 +866,10 @@ describe('tools', () => {
     )
     const result = await client.callTool({ name: 'list_wallet', arguments: {} })
     expect(result.isError).toBe(true)
-    expect(text(result)).toMatch(/nope-card: not in the card catalog/)
+    expect(text(result)).toContain(
+      "card 1 in your wallet isn't in this version of earnrate",
+    )
+    expect(text(result)).not.toContain('nope-card')
   })
 })
 

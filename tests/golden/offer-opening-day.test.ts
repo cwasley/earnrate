@@ -433,10 +433,10 @@ describe('terms already typed or saved', () => {
   )
 
   test('correcting the date under one offer moves only the deadline', () => {
-    expect(bonusOf(correct(october, '2026-11-01'))).toEqual({
+    expect(bonusOf(correct(october, '2026-10-31'))).toEqual({
       ...october,
-      opened: '2026-11-01',
-      by: '2027-04-01',
+      opened: '2026-10-31',
+      by: '2027-03-31',
     })
   })
 

@@ -69,6 +69,18 @@ describe('an activation that would beat the pick', () => {
     )
   })
 
+  test('keeps the year of a deadline in another year', () => {
+    const r = ask(
+      wallet(GOLD_AND_FLEX),
+      'whole foods',
+      '2027-01-05',
+      '2026-12-20',
+    )
+    expect(r.activateFirst?.text).toBe(
+      "Activate Freedom Flex's bonus by Mar 14, 2027 to earn 5% here.",
+    )
+  })
+
   test('waits for activation to open before suggesting the next quarter', () => {
     const nextBonus = (today: string) =>
       ask(
@@ -200,6 +212,15 @@ describe('a category choice with nothing picked that would beat the pick', () =>
     expect(r.pickFirst?.text).toBe(
       'Cash+ earns 5% here if TV, internet & streaming is one of your 5% picks.',
     )
+  })
+
+  test('says it of the pick itself', () => {
+    const r = ask(wallet(['usbank-cash-plus']), 'netflix', '2026-12-08')
+    expect(r.decision?.cardId).toBe('usbank-cash-plus')
+    expect(r.pickFirst?.text).toBe(
+      'Cash+ earns 5% here if TV, internet & streaming is one of your 5% picks.',
+    )
+    expect(r.notes[0]).toBe(r.pickFirst?.text)
   })
 
   test('names the card by its saved checkout label', () => {

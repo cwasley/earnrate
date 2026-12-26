@@ -77,8 +77,8 @@ A purchase can say how it's paid (`card`, `apple-pay`, `google-pay` or `paypal`)
 Merchant types some cards name that have no earnrate category, so they fall to `other`.
 
 - `bank-of-america-customized-cash-rewards`: Online Shopping's excluded non-retail services are a list of examples; services it doesn't name, and charities, have no rule of their own.
-- `capital-one-savor`, `capital-one-savorone`, `discover-it-cash-back`: aquariums, zoos, record stores, pool halls and bowling alleys earn the entertainment rate; collegiate sporting events are excluded.
-- `bank-of-america-premium-rewards`: travel includes art galleries, aquariums and zoos.
+- `capital-one-savor`, `capital-one-savorone`, `discover-it-cash-back`: pool halls earn the entertainment rate; collegiate sporting events are excluded.
+- `bank-of-america-premium-rewards`: travel includes art galleries.
 - `usbank-smartly`: gift cards, business-to-business merchants and third-party bill payment earn 2% at every Smartly tier and don't count toward the $10,000.
 - `venmo-credit-card`: cable, satellite and pay TV earn 3% as entertainment, but earnrate's `tv_internet` also covers internet service, which earns 1%.
 - `usaa-eagle-adapt`, `usaa-eagle-ascend`, `usaa-eagle-ascend-secured`: cable and satellite TV count as live entertainment, but `tv_internet` also covers internet service, so it's left out of that category.
