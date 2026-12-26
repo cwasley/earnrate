@@ -18,6 +18,10 @@
       card: capital-one-quicksilver-secured
       summary: 'Capital One Quicksilver Secured is new: 1.5% everywhere with no annual fee, opened with a refundable deposit of $200 or more.'
       source: https://www.capitalone.com/credit-cards/quicksilver-secured/
+    - cause: correction
+      cards: [capital-one-savor, capital-one-savorone]
+      summary: "Prime Video earns 1%, not 3%: Capital One's page leaves it out of streaming."
+      source: https://www.capitalone.com/credit-cards/savor/
 
 - version: '2026.12.26'
   date: 2026-12-26

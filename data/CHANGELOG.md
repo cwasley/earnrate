@@ -11,6 +11,8 @@ Three more Capital One cards, bringing the catalog to 159, read from Capital One
 
 Capital One's pages don't show any of the three cards' network. Mastercard comes from the pages' embedded data, as for its other cards, and each file's `todo` says so.
 
+Prime Video earns 1% on Savor and SavorOne, not 3%. Both card pages say "Some services, such as Prime Video, AT&T TV and Verizon FIOS On Demand, are excluded" from streaming ([Savor](https://www.capitalone.com/credit-cards/savor/), [SavorOne](https://www.capitalone.com/credit-cards/savorone/)). Netflix, Hulu and Disney+ count, as before.
+
 ## 2026.12.26
 
 Purchases in U.S. territories (American Samoa, Guam, the Northern Mariana Islands, Puerto Rico, the U.S. Virgin Islands) follow each bank's own words, in the new `data/territories.yaml`. Every rate limited to U.S. purchases had been left out there, and every foreign transaction fee counted. Purchases in the U.S. and in other countries are unchanged. Every page was read on 2026-12-26.
