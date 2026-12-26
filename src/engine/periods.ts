@@ -58,6 +58,15 @@ export function localToday(now = new Date()): string {
   ].join('-')
 }
 
+// The day a change or pass is for: the device's own, when it's within a day
+// of the server's, so the evening of a period's last day stays in it.
+export const deviceDay = (sent: unknown, server: string): string =>
+  typeof sent === 'string' &&
+  /^\d{4}-\d{2}-\d{2}$/.test(sent) &&
+  Math.abs(daysBetween(sent, server)) <= 1
+    ? sent
+    : server
+
 // The period a card's picks are filed under in a wallet. Picks that carry
 // over (until_changed) are never compared, so they file under the calendar
 // year. null when the card's picks reset on different schedules.

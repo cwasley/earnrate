@@ -36,6 +36,7 @@ export const PassWalletSchema = z.strictObject({
         id: true,
         checkout_label: true,
         chosen: true,
+        next_chosen: true,
         activated: true,
       }),
     )
@@ -187,6 +188,7 @@ export function passContents(
         // This period's picks on a card whose issuer doesn't backdate late
         // ones (Cash+): a date would read as time still left to choose.
         if (
+          item.row.next !== true &&
           item.row.button === 'Pick' &&
           lateBusinessDays(catalog, item.cardId) !== null
         )
