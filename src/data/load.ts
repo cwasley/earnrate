@@ -10,7 +10,13 @@ import { ApplePoiSchema, type ApplePoi } from '../schema/apple-poi.ts'
 import { CardSchema, type Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { CategoriesFileSchema } from '../schema/category.ts'
-import { SourceStatusSchema, type SourceStatus } from '../schema/checks.ts'
+import {
+  ownPasses,
+  PassesSchema,
+  SourceStatusSchema,
+  withPasses,
+  type SourceStatus,
+} from '../schema/checks.ts'
 import { ChangesFileSchema, type Release } from '../schema/changes.ts'
 import { CostcoTravelSchema } from '../schema/costco-travel.ts'
 import { CountryCurrenciesSchema } from '../schema/country-currencies.ts'
@@ -64,10 +70,13 @@ export function checksFile(
   return path.join(dir, '..', 'checks', 'sources.json')
 }
 
-export async function loadChecks(
-  file: string | null,
-): Promise<SourceStatus | undefined> {
-  if (file === null) return undefined
+export const passesFileBeside = (sourcesFile: string): string =>
+  path.join(path.dirname(sourcesFile), 'passes.json')
+
+async function readChecks<S extends z.ZodType>(
+  file: string,
+  schema: S,
+): Promise<z.output<S> | undefined> {
   let text: string
   try {
     text = await readFile(file, 'utf8')
@@ -76,10 +85,26 @@ export async function loadChecks(
       return undefined
     throw e
   }
-  const parsed = SourceStatusSchema.safeParse(JSON.parse(text))
+  const parsed = schema.safeParse(JSON.parse(text))
   if (!parsed.success)
     throw new Error(`${file}: ${parsed.error.issues[0]?.message ?? 'invalid'}`)
   return parsed.data
+}
+
+// The status file, with every set of quotes passes.json beside it keeps.
+export async function loadChecks(
+  file: string | null,
+): Promise<SourceStatus | undefined> {
+  if (file === null) return undefined
+  const [status, passes] = await Promise.all([
+    readChecks(file, SourceStatusSchema),
+    // Damaged, it costs only the older sets: a run must still read and record.
+    readChecks(passesFileBeside(file), PassesSchema).catch((e: unknown) => {
+      console.warn(`Reading no earlier checks. ${String(e)}`)
+      return undefined
+    }),
+  ])
+  return status && passes ? withPasses(status, passes) : status
 }
 
 const cardFiles = async (dir: string) =>
@@ -147,7 +172,7 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     readYaml(path.join(dir, 'territories.yaml'), TerritoriesSchema),
     loadChecks(checksFile(dir)),
   ])
-  return {
+  const catalog: Catalog = {
     ...catalogOf({
       categories,
       currencies,
@@ -168,8 +193,8 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     costcoTravel,
     cruiseLines,
     territories,
-    ...(checks ? { checks } : {}),
   }
+  return checks ? { ...catalog, checks: ownPasses(checks, catalog) } : catalog
 }
 
 // The data files as written, with the data version, for the iPhone app's

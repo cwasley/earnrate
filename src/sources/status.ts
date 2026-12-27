@@ -4,16 +4,21 @@ import type { Catalog } from '../schema/catalog.ts'
 import {
   CHECKED_BY,
   checkedQuotes,
+  keepPass,
+  passOf,
+  passSets,
   quotesHash,
+  statusFrom,
   type CheckedBy,
   type CheckMode,
   type CheckPass,
+  type PassesFile,
   type SourceStatus,
 } from '../schema/checks.ts'
 import { shortDate } from '../engine/text.ts'
 import { pageKey } from './text.ts'
 import type { SourcesReport } from './check.ts'
-import { PageResultSchema, type PageStatus } from './pages.ts'
+import { PageResultSchema, pagePass, type PageStatus } from './pages.ts'
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
@@ -170,52 +175,41 @@ export function handResults(
 }
 
 function merged(
-  before: CheckPass | undefined,
+  sets: CheckPass[],
   result: ModeResult | undefined,
   day: string,
-): CheckPass | undefined {
-  if (!result?.passed) return before
-  const same = before?.hash === result.hash
-  // A date never moves backwards: a run merged late, or re-run on an older
-  // commit's quotes, keeps a later pass whatever its hash.
-  if (before && before.passed > day) return before
-  const varied =
-    result.varied === true
-      ? day
-      : same && before.varied !== undefined
-        ? before.varied
-        : undefined
-  return {
+): CheckPass[] {
+  if (!result?.passed) return sets
+  const { hash, by } = result
+  const varied = result.varied ? day : sets.find((p) => p.hash === hash)?.varied
+  return keepPass(sets, {
     passed: day,
-    hash: result.hash,
-    by: result.by,
+    hash,
+    by,
     ...(varied === undefined ? {} : { varied }),
-  }
+  })
 }
 
-// The status file after a run: each card that passed gets the run's day
-// and how it was checked; a card that didn't keeps its earlier date. With
-// `known`, cards no longer in the catalog drop out.
+// The status after a run: each card that passed gets the run's day on the
+// quotes the run read; its other sets, and cards that didn't pass, keep
+// theirs. With `known`, a card no longer in the catalog leaves `cards`, and
+// its passes stay in `earlier` for commits that have it.
 export function applyResults(
   previous: SourceStatus,
   results: RunResults,
   known?: ReadonlySet<string>,
 ): SourceStatus {
-  const cards: SourceStatus['cards'] = {}
-  for (const [id, entry] of Object.entries(previous.cards))
-    if (!known || known.has(id)) cards[id] = entry
-  for (const r of results.cards) {
-    if (known && !known.has(r.id)) continue
-    const before = cards[r.id] ?? {}
-    const offers = merged(before.offers, r.offers, results.day)
-    const full = merged(before.full, r.full, results.day)
-    if (offers || full)
-      cards[r.id] = {
-        ...(offers ? { offers } : {}),
-        ...(full ? { full } : {}),
-      }
-  }
-  return { version: 1, cards }
+  const ran = new Map(results.cards.map((r) => [r.id, r]))
+  return statusFrom(
+    [
+      ...Object.keys(previous.cards),
+      ...Object.keys(previous.earlier ?? {}),
+      ...ran.keys(),
+    ],
+    (id, mode) =>
+      merged(passSets(previous, id, mode), ran.get(id)?.[mode], results.day),
+    (id) => known?.has(id) ?? (ran.has(id) || previous.cards[id] !== undefined),
+  )
 }
 
 export function recordStatus(
@@ -233,15 +227,17 @@ export function recordStatus(
   )
 }
 
-// Cards by id and each entry's keys in one order, so a run changes only the
-// lines whose dates moved.
+const entry = (p: CheckPass): CheckPass => ({
+  passed: p.passed,
+  hash: p.hash,
+  by: p.by,
+  ...(p.varied === undefined ? {} : { varied: p.varied }),
+})
+
+// checks/sources.json: each card's newest passes, cards by id and each
+// entry's keys in one order, so a run changes only the lines whose dates
+// moved. Released commits parse it strictly: no new fields.
 export function formatStatus(status: SourceStatus): string {
-  const entry = (p: CheckPass): CheckPass => ({
-    passed: p.passed,
-    hash: p.hash,
-    by: p.by,
-    ...(p.varied === undefined ? {} : { varied: p.varied }),
-  })
   const cards = Object.fromEntries(
     Object.keys(status.cards)
       .sort()
@@ -257,6 +253,26 @@ export function formatStatus(status: SourceStatus): string {
       }),
   )
   return `${JSON.stringify({ version: 1, cards }, null, 2)}\n`
+}
+
+// checks/passes.json: the same with every set kept, the newest included.
+export function formatPasses(status: SourceStatus): string {
+  const ids = [
+    ...new Set([
+      ...Object.keys(status.cards),
+      ...Object.keys(status.earlier ?? {}),
+    ]),
+  ].sort()
+  const file: PassesFile = { version: 1, cards: {} }
+  for (const id of ids) {
+    const offers = passSets(status, id, 'offers').map(entry)
+    const full = passSets(status, id, 'full').map(entry)
+    file.cards[id] = {
+      ...(offers.length > 0 ? { offers } : {}),
+      ...(full.length > 0 ? { full } : {}),
+    }
+  }
+  return `${JSON.stringify(file, null, 2)}\n`
 }
 
 // The verdict the run's own mode decides the date by: the full one on
@@ -280,9 +296,8 @@ export function handCheck(
   const verdict = runVerdict(results, card)
   const mode: CheckMode =
     results.run === 'offers' || card.full === undefined ? 'offers' : 'full'
-  const pass = status?.cards[card.id]?.[mode]
-  if (!verdict || pass?.by !== 'hand' || pass.hash !== verdict.hash) return null
-  return pass.passed
+  const pass = verdict && passOf(status, card.id, mode, verdict.hash)
+  return pass?.by === 'hand' ? pass.passed : null
 }
 
 // The cards that make the run red: every card whose shown date would be
@@ -305,10 +320,9 @@ export const failingPages = (
   status: PageStatus | undefined,
 ): string[] =>
   (results.pages ?? [])
-    .filter(({ url, hash, passed }) => {
-      const entry = status?.pages[url]
-      return !passed && !(entry?.hash === hash && entry.passed >= results.day)
-    })
+    .filter(
+      (p) => !p.passed && (pagePass(p, status)?.passed ?? '') < results.day,
+    )
     .map((p) => p.url)
 
 // The command that records a hand check of these cards.

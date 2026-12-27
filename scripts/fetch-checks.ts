@@ -1,7 +1,8 @@
-// Before a build: checks/sources.json from origin's source-checks branch,
-// which only the source-check workflows write, so a stale checkout can never
-// show older checked dates than the last run's. With no such branch yet the
-// file is removed and pages show review dates, as before. EARNRATE_CHECKS
+// Before a build: checks/sources.json, with passes.json and pages.json beside
+// it, from origin's source-checks branch, which only the source-check
+// workflows write, so a stale checkout can never show older checked dates
+// than the last run's. With no such branch yet the files are removed and
+// pages show review dates, as before. EARNRATE_CHECKS
 // set names another file (or none, when empty) instead of fetching. Run by a
 // build (GUARDED_BUILDS), it then fails when a card would show a date before
 // the last weekly check, or a page the data cites has none in 7 days
@@ -14,7 +15,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { loadCatalog } from '../src/data/load.ts'
+import { loadCatalog, passesFileBeside } from '../src/data/load.ts'
 import { localToday } from '../src/engine/periods.ts'
 import { SourceStatusSchema } from '../src/schema/checks.ts'
 import {
@@ -39,6 +40,7 @@ import {
 const run = promisify(execFile)
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const FILE = path.join(ROOT, 'checks', 'sources.json')
+const PASSES = passesFileBeside(FILE)
 const PAGES = pagesFileBeside(FILE)
 const BRANCH = 'source-checks'
 const REF = `refs/remotes/origin/${BRANCH}`
@@ -101,6 +103,7 @@ if (given === '') {
       process.exit(1)
     }
     await rm(FILE, { force: true })
+    await rm(PASSES, { force: true })
     await rm(PAGES, { force: true })
     console.log(`No ${BRANCH} branch on origin yet: pages show review dates.`)
   } else {
@@ -112,18 +115,18 @@ if (given === '') {
     console.log(
       `Checked dates for ${String(Object.keys(status.cards).length)} cards from origin/${BRANCH}.`,
     )
-    const { stdout: listed } = await git(
-      'ls-tree',
-      '--name-only',
-      REF,
-      'checks/pages.json',
-    )
-    if (listed.trim() === '') await rm(PAGES, { force: true })
-    else
-      await writeFile(
-        PAGES,
-        (await git('show', `${REF}:checks/pages.json`)).stdout,
-      )
+    // Neither is on the branch until a run writes it.
+    const beside = async (file: string) => {
+      const name = `checks/${path.basename(file)}`
+      const { stdout: listed } = await git('ls-tree', '--name-only', REF, name)
+      if (listed.trim() === '') {
+        await rm(file, { force: true })
+        return
+      }
+      await writeFile(file, (await git('show', `${REF}:${name}`)).stdout)
+    }
+    await beside(PASSES)
+    await beside(PAGES)
     await guard(await loadPageStatus(PAGES))
   }
 }
