@@ -37,6 +37,40 @@ const indexes = new WeakMap<
   { size: number; index: Map<string, Merchant> }
 >()
 
+// A store's address on a phone, and the ones a store that sells goods also
+// uses for itself. Elsewhere "shop." is another kind of purchase: Netflix's
+// and Hilton's sell souvenirs, and Xfinity's "mobile." is phone service.
+const PHONE_ADDRESS = ['m']
+const STORE_ADDRESSES = [...PHONE_ADDRESS, 'mobile', 'shop', 'store', 'smile']
+const SELLS_GOODS = new Set([
+  'clothing',
+  'convenience_store',
+  'cosmetics',
+  'department_store',
+  'drugstore',
+  'electronics',
+  'furniture',
+  'grocery',
+  'home_improvement',
+  'liquor_store',
+  'office_supply',
+  'online_retail',
+  'pet_store',
+  'sporting_goods',
+  'superstore',
+  'toy_store',
+  'warehouse_club',
+])
+
+const otherAddresses = ({ category, domains }: Merchant): string[] => {
+  const sellsGoods = SELLS_GOODS.has(category.split('.')[0] ?? '')
+  return domains.flatMap((domain) =>
+    (sellsGoods ? STORE_ADDRESSES : PHONE_ADDRESS).map(
+      (first) => `${first}.${normalizeMerchantName(domain)}`,
+    ),
+  )
+}
+
 function buildIndex(merchants: Merchant[]): Map<string, Merchant> {
   const cached = indexes.get(merchants)
   if (cached?.size === merchants.length) return cached.index
@@ -46,6 +80,8 @@ function buildIndex(merchants: Merchant[]): Map<string, Merchant> {
       index.set(normalizeMerchantName(key), m)
     }
   }
+  for (const m of merchants)
+    for (const key of otherAddresses(m)) if (!index.has(key)) index.set(key, m)
   indexes.set(merchants, { size: merchants.length, index })
   return index
 }
@@ -715,9 +751,9 @@ function resolveQuery(
     }
   }
 
-  const typedDomain = found.domains.some(
-    (d) => normalizeMerchantName(d) === query,
-  )
+  const typedDomain =
+    found.domains.some((d) => normalizeMerchantName(d) === query) ||
+    otherAddresses(found).includes(query)
   const store = fromMerchant(
     catalog,
     found,
