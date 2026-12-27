@@ -929,7 +929,7 @@ function categoryWords(categories: Catalog['categories']): CategoryWords {
 // A category from everyday words: an alias ("groceries") first, then the
 // name, then the id, so "grocery" means supermarkets rather than the parent.
 export function findCategory(catalog: Catalog, text: string): string | null {
-  const wanted = plainWords(text)
+  const wanted = plainWords(text.replace(/^\s*https?:\/\//i, ''))
   if (wanted === '') return null
   // "grocery store" finds "grocery stores", "drugstore" "drugstores", and
   // "home utility" "home utilities".
@@ -1064,25 +1064,37 @@ export function stateOfficeTitle(merchant: MerchantResolution): string | null {
   return `${STATE_CODE.test(state) ? state.toUpperCase() : capitals(state)} ${office === 'dmv' ? 'DMV' : capitals(office)}`
 }
 
-// One of the 50 states or D.C., named alone, or the U.S. itself: still a
-// U.S. purchase. Georgia is left out because it's also a country.
+// One of the 50 states or D.C., alone or after a city ("in Austin, TX"), or
+// the U.S. itself: still a U.S. purchase. Georgia is left out because it's
+// also a country.
 const OTHER_US_PLACE =
   /^(?:(?:the\s+)?u\.?s\.?(?:a\.?)?|(?:the\s+)?united states(?: of america)?|america|washington state|d\.?c\.?|district of columbia|washington,? d\.?c\.?)$/i
 export const namesUsState = (words: string): boolean => {
   const place = /^(?:in|at) (.+)$/.exec(
     words.trim().toLowerCase().replace(/\s+/g, ' '),
   )?.[1]
+  if (place === undefined) return false
+  // A state's name after a city needs its comma: Baja California isn't one.
+  const named = [place, /, ?(\D+)$/.exec(place)?.[1] ?? '']
+  const code = /(?:^|[ ,])([a-z]{2})(?: \d{5}(?:-\d{4})?)?$/.exec(place)?.[1]
   return (
-    place !== undefined &&
-    place !== 'georgia' &&
-    (STATE_NAME.test(place) || OTHER_US_PLACE.test(place))
+    OTHER_US_PLACE.test(place) ||
+    named.some((s) => s !== 'georgia' && STATE_NAME.test(s)) ||
+    (code !== undefined && STATE_CODE.test(code))
   )
 }
+
+const MONTH =
+  '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
+const WHEN = new RegExp(`^in (?:${MONTH}(?: 20\\d\\d)?|20\\d\\d)$`, 'i')
+// "in december" says when, not where.
+export const namesWhen = (words: string): boolean =>
+  WHEN.test(words.trim().replace(/\s+/g, ' '))
 
 // How it's bought, not where, ending the text: what's bought before them
 // resolves as it would alone, paid the way they name.
 const CHANNEL_AT_END =
-  /^(.+?)\s+(in store|in-store|in stores|in person|in app|in the app)$/i
+  /^(.+?)\s+(in store|in-store|in stores|in the store|in person|in app|in the app)$/i
 
 // The store some words are or start with, and the part that names it.
 export const knownStore = (

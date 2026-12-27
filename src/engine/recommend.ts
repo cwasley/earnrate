@@ -110,7 +110,7 @@ import {
   codesAs,
   creditAnswerText,
   categoryAs,
-  categoryScope,
+  purchaseScope,
   creditFirstText,
   creditLeadDetail,
   creditLeadText,
@@ -172,6 +172,7 @@ import {
   widerTakenText,
   addAnniversaryText,
   placeAssumption,
+  placeUnread,
   ACCEPTANCE_UNCHECKED,
   foreignFeeAssumption,
 } from './text.ts'
@@ -1855,7 +1856,7 @@ function assumptionsFor(
   if (merchant.source === 'none') {
     // The unknown-store warning already says it.
   } else if (merchant.source === 'category') {
-    assumptions.push(categoryScope(catalog, merchant.category))
+    assumptions.push(purchaseScope(catalog, merchant))
     const like = likeAssumption(merchant)
     if (like !== null) assumptions.push(like)
   } else if (
@@ -2934,7 +2935,7 @@ export function recommend(
             effectiveReturnPct: top.effectiveReturnPct,
             confidence: pickConfidence(
               purchase,
-              unchecked,
+              unchecked || placeUnread(merchant, isForeign(purchase)),
               entries,
               chosen,
               heldWouldTake ? (passedAbroad?.entry ?? null) : null,
@@ -3109,18 +3110,19 @@ function bonusPick(
   return pick
 }
 
-// Unchecked networks cap confidence at medium even when fees are certain.
+// Unchecked networks, and a place the answer didn't use, cap confidence at
+// medium even when fees are certain.
 // A possible fee matters if the pick pays it or dropping it would change
 // the winner, including ties and welcome bonuses.
 function pickConfidence(
   purchase: Purchase,
-  acceptanceUnchecked: boolean,
+  unchecked: boolean,
   entries: readonly Entry[],
   chosen: Entry,
   bonusCard: Entry | null,
   confidence: Confidence,
 ): Confidence {
-  if (acceptanceUnchecked && confidence === 'high') return 'medium'
+  if (unchecked && confidence === 'high') return 'medium'
   const unsure = (e: Entry) =>
     e.fee > 0 &&
     (e.card.foreign_transaction_fee === null || isUsTerritory(purchase.country))

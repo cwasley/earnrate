@@ -3,6 +3,14 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.27'
+  date: 2026-12-27
+  changes:
+    - cause: addition
+      categories: [government.taxes]
+      field: aliases
+      summary: '"Internal Revenue Service" and "Pay1040" find taxes, as "IRS" does.'
+
 - version: '2026.12.26.1'
   date: 2026-12-26
   changes:
