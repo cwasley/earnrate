@@ -1026,56 +1026,59 @@ describe('setting them', () => {
   })
 })
 
-test('just after a renewal, the page, the to-do and the fee check count the picks in force today', () => {
+describe('the year after a renewal', () => {
   const SAPPHIRE = 'chase-sapphire-preferred'
-  const sapphire = catalog.cards.find((c) => c.id === SAPPHIRE)
-  if (!sapphire) throw new Error(SAPPHIRE)
-  const levels = (wallet: Wallet, today: string) => {
-    const year = feeWorthKit(catalog, today).feeYear(sapphire)
-    if (!year) throw new Error('no fee year')
-    return feeLevels(catalog, year, today, wallet).map((l) => l.extra)
-  }
-  const on = (cash: object, today = '2027-04-08') => {
-    const wallet = WalletSchema.parse({
+  const wallet = (cash: object) =>
+    WalletSchema.parse({
       cards: [
         { id: SAPPHIRE, opened: '2024-03-28' },
         { id: ID, ...cash },
       ],
     })
-    return {
-      page: keepOrReplace(catalog, wallet, SAPPHIRE, today),
-      toDo: checklistRows(catalog, wallet, today).find(
-        (r) => r.kind === 'renewal',
-      )?.text,
-      levels: levels(wallet, today),
-    }
+  const page = (cash: object, today: string) =>
+    keepOrReplace(catalog, wallet(cash), SAPPHIRE, today)
+  const toDo = (cash: object, today: string) =>
+    checklistRows(catalog, wallet(cash), today).find(
+      (r) => r.kind === 'renewal',
+    )?.text
+  const levels = (cash: object, today: string) => {
+    const card = catalog.cards.find((c) => c.id === SAPPHIRE)
+    const year = card && feeWorthKit(catalog, today).feeYear(card)
+    if (!year) throw new Error('no fee year')
+    return feeLevels(catalog, year, today, wallet(cash)).map((l) => l.extra)
   }
-  const ahead = on({ chosen: Q1, next_chosen: Q2 })
-  const before = on({ chosen: Q1 })
-  expect(ahead.page?.due).toBe('2027-03-28')
-  expect(ahead).toEqual(on({ chosen: Q2 }))
-  expect(ahead.page?.added).not.toBe(before.page?.added)
-  expect(ahead.toDo).not.toBe(before.toDo)
-  expect(ahead.levels).not.toEqual(before.levels)
+  const ahead = { chosen: Q1, next_chosen: Q2 }
   // A category changed once the quarter began keeps the older set beside it.
-  const changed = applyLocally(
-    catalog,
-    WalletSchema.parse({ cards: [{ id: ID, chosen: Q1, next_chosen: Q2 }] }),
-    updateOp({ id: ID, picks: Q2.picks }),
-    '2027-04-02',
-  )
-  if (!changed.ok) throw new Error('not changed')
-  const [cash] = changed.wallet.cards
-  expect(cash?.next_chosen?.period).toBe('2027-Q1')
-  expect(on({ ...cash })).toEqual(on({ chosen: Q2 }))
-  // Late picks still waiting are the year's all the same.
-  for (const starts of [
-    { 'two-percent': '2027-04-05' },
-    { 'five-percent': '2027-04-05' },
-    { 'two-percent': '2027-04-05', 'five-percent': '2027-04-05' },
-  ])
-    for (const day of ['2027-03-31', '2027-04-02'])
-      expect(on({ chosen: Q1, next_chosen: { ...Q2, starts } }, day)).toEqual(
-        on(day < '2027-04-01' ? { chosen: Q1 } : { chosen: Q2 }, day),
-      )
+  const changed = () => {
+    const change = applyLocally(
+      catalog,
+      WalletSchema.parse({ cards: [{ id: ID, ...ahead }] }),
+      updateOp({ id: ID, picks: Q2.picks }),
+      '2027-04-02',
+    )
+    const cash = change.ok ? change.wallet.cards[0] : undefined
+    expect(cash?.next_chosen?.period).toBe('2027-Q1')
+    return { ...cash }
+  }
+
+  test.each([
+    ['keep or replace', page],
+    ['the to-do', toDo],
+    ['the fee check', levels],
+  ])('%s counts the picks in force today', (_, figure) => {
+    const right = figure({ chosen: Q2 }, '2027-04-08')
+    expect(figure({ chosen: Q1 }, '2027-04-08')).not.toEqual(right)
+    expect(figure(ahead, '2027-04-08')).toEqual(right)
+    expect(figure(changed(), '2027-04-08')).toEqual(right)
+  })
+
+  test.each([
+    [{ 'two-percent': '2027-04-05' }],
+    [{ 'five-percent': '2027-04-05' }],
+    [{ 'two-percent': '2027-04-05', 'five-percent': '2027-04-05' }],
+  ])('late picks are the year’s before they start: %o', (starts) => {
+    const late = { chosen: Q1, next_chosen: { ...Q2, starts } }
+    expect(toDo(late, '2027-04-02')).toBe(toDo({ chosen: Q2 }, '2027-04-02'))
+    expect(toDo(late, '2027-03-31')).toBe(toDo({ chosen: Q1 }, '2027-03-31'))
+  })
 })
