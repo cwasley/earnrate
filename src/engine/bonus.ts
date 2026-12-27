@@ -158,8 +158,9 @@ export function bonusTerms(
 }
 
 // Whether the tracked bonus has posted, which ends it whatever spending was
-// tracked. A month before the account opened is an earlier bonus's, and
-// `false` can mean "not yet", so neither ends it.
+// tracked. `false` can mean "not yet", and a month before the account opened,
+// or over a year before the deadline, is an earlier bonus's: a new one on an
+// old card is saved with the card's own opening date.
 export function bonusPosted(
   held: Pick<WalletCard, 'bonus' | 'bonus_received'>,
 ): boolean {
@@ -167,7 +168,8 @@ export function bonusPosted(
   return (
     bonus !== undefined &&
     typeof month === 'string' &&
-    month >= bonus.opened.slice(0, 7)
+    month >= bonus.opened.slice(0, 7) &&
+    (bonus.by === undefined || month >= addMonths(bonus.by, -12).slice(0, 7))
   )
 }
 

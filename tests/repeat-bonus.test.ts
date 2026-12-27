@@ -4,9 +4,10 @@ import {
   repeatRuleParts,
 } from '../src/engine/repeat-bonus.ts'
 import { activationText } from '../src/engine/text.ts'
+import { pastFromHeld } from '../src/engine/wallet-change.ts'
 import { CardSchema } from '../src/schema/card.ts'
 import type { Catalog } from '../src/schema/catalog.ts'
-import { WalletSchema } from '../src/schema/wallet.ts'
+import { WalletSchema, type WalletCard } from '../src/schema/wallet.ts'
 
 const TODAY = '2026-11-17'
 
@@ -150,6 +151,38 @@ describe('repeat sign-up bonus rules', () => {
         ],
       }),
     ).toMatchObject({ state: 'not-yet', from: '2027-03' })
+  })
+
+  test('a new bonus met on an old card sets the wait, held or in the history', () => {
+    const wallet = WalletSchema.parse({
+      cards: [
+        {
+          id: 'sw-plus',
+          opened: '2019-03-01',
+          bonus_received: '2019-06',
+          bonus: {
+            opened: '2019-03-01',
+            spent: 3000,
+            spend: 3000,
+            by: '2025-05-20',
+            met: '2025-03',
+          },
+        },
+      ],
+    })
+    const [held] = wallet.cards
+    const past = pastFromHeld(held as WalletCard, '2026-11-20')
+    expect(past).toEqual({
+      id: 'sw-plus',
+      opened: '2019-03',
+      closed: '2026-11',
+      bonus_met: '2025-03',
+    })
+    for (const w of [wallet, { past_cards: [past] }])
+      expect(check('sw-premier', w)).toMatchObject({
+        state: 'not-yet',
+        from: '2027-03',
+      })
   })
 
   test('the wait passed means eligible again', () => {

@@ -66,6 +66,28 @@ const todo = (w: Wallet) =>
 const IN_PROGRESS = 'Welcome bonus: $500 of $4,000 · 27 days left'
 
 describe('#71 a welcome bonus that has posted is over, whatever spending was tracked', () => {
+  goldenTest(
+    "#71i a new bonus on a card opened years ago isn't ended by the first one's month",
+    () => {
+      const again = (received: string) =>
+        WalletSchema.parse({
+          cards: [
+            { id: BCP },
+            {
+              id: CSP,
+              opened: '2019-03-01',
+              bonus_received: received,
+              bonus: { ...TRACKED, opened: '2019-03-01', by: '2027-01-20' },
+            },
+          ],
+        })
+      expect(answer(again('2019-06')).decision?.cardId).toBe(CSP)
+      expect(todo(again('2019-06'))).toHaveLength(1)
+      expect(state(again('2026-10'))).toBe('met')
+      expect(answer(again('2026-10')).decision?.cardId).toBe(BCP)
+    },
+  )
+
   goldenTest('#71a answers stop picking the card to finish it', () => {
     const before = answer(wallet())
     expect(before.decision?.cardId).toBe(CSP)
