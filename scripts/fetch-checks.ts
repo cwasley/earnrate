@@ -1,7 +1,8 @@
 // Before a build: checks/sources.json, with passes.json and pages.json beside
 // it, from origin's source-checks branch, which only the source-check
-// workflows write, so a stale checkout can never show older checked dates than the last run's. With no such branch yet the
-// file is removed and pages show review dates, as before. EARNRATE_CHECKS
+// workflows write, so a stale checkout can never show older checked dates
+// than the last run's. With no such branch yet the files are removed and
+// pages show review dates, as before. EARNRATE_CHECKS
 // set names another file (or none, when empty) instead of fetching. Run by a
 // build (GUARDED_BUILDS), it then fails when a card would show a date before
 // the last weekly check, or a page the data cites has none in 7 days
@@ -16,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { loadCatalog, passesFileBeside } from '../src/data/load.ts'
 import { localToday } from '../src/engine/periods.ts'
-import { PassesSchema, SourceStatusSchema } from '../src/schema/checks.ts'
+import { SourceStatusSchema } from '../src/schema/checks.ts'
 import {
   loadPageStatus,
   loadWeeklyPages,
@@ -120,14 +121,11 @@ if (given === '') {
       const { stdout: listed } = await git('ls-tree', '--name-only', REF, name)
       if (listed.trim() === '') {
         await rm(file, { force: true })
-        return null
+        return
       }
-      const text = (await git('show', `${REF}:${name}`)).stdout
-      await writeFile(file, text)
-      return text
+      await writeFile(file, (await git('show', `${REF}:${name}`)).stdout)
     }
-    const passes = await beside(PASSES)
-    if (passes !== null) PassesSchema.parse(JSON.parse(passes))
+    await beside(PASSES)
     await beside(PAGES)
     await guard(await loadPageStatus(PAGES))
   }

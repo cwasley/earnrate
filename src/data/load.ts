@@ -98,7 +98,11 @@ export async function loadChecks(
   if (file === null) return undefined
   const [status, passes] = await Promise.all([
     readChecks(file, SourceStatusSchema),
-    readChecks(passesFileBeside(file), PassesSchema),
+    // Damaged, it costs only the older sets: a run must still read and record.
+    readChecks(passesFileBeside(file), PassesSchema).catch((e: unknown) => {
+      console.warn(`Reading no earlier checks. ${String(e)}`)
+      return undefined
+    }),
   ])
   return status && passes ? withPasses(status, passes) : status
 }

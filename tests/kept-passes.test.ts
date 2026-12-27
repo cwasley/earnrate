@@ -11,7 +11,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { GUARD_PASSED } from '../scripts/shown-dates.ts'
 import { DATA_DIR, loadCatalog, loadChecks } from '../src/data/load.ts'
 import {
@@ -254,6 +254,18 @@ describe('the files', () => {
     rmSync(path.join(path.dirname(file), 'passes.json'))
     expect(await loadChecks(file)).toEqual(after(passed(newer, '2099-01-07')))
   })
+
+  test.each(['', '{"version": 1, "cards": {', '{"version": 9}'])(
+    'a damaged passes.json (%j) costs only the older sets',
+    async (text) => {
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const file = save(after(passed(newer, '2099-01-07')))
+      writeFileSync(path.join(path.dirname(file), 'passes.json'), text)
+      expect(await loadChecks(file)).toEqual(after(passed(newer, '2099-01-07')))
+      expect(warned).toHaveBeenCalledOnce()
+      warned.mockRestore()
+    },
+  )
 })
 
 describe('the date guard', () => {
