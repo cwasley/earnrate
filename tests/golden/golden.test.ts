@@ -2895,7 +2895,7 @@ describe('#38 yearly free nights', () => {
     "#38a until the cardholder says they use it, the night doesn't offset the fee, and the check says what it would",
     () => {
       expect(renewal(ihg())?.text).toMatch(
-        /^IHG One Rewards Premier Credit Card renews around Nov 15, 2026 \(\$150 fee\)\. At typical spending, it earns about \$\d+ a year more than your other cards would: about \$\d+ a year short of the fee\. Counts hotels booked direct, where the 5% Citi Double Cash earns through Citi Travel doesn't apply\. Its anniversary free night \(up to \$250\) isn't counted until you say you use it; with it, up to about \$\d+ a year ahead\. Check with Chase before the fee posts\.$/,
+        /^IHG One Rewards Premier Credit Card renews around Nov 15, 2026 \(\$150 fee\)\. At typical spending and \$1,000 a year at IHG, it earns about \$\d+ a year more than your other cards would: about \$\d+ a year short of the fee\. Counts hotels booked direct, where the 5% Citi Double Cash earns through Citi Travel doesn't apply\. Its anniversary free night \(up to \$250\) isn't counted until you say you use it; with it, up to about \$\d+ a year ahead\. Check with Chase before the fee posts\.$/,
       )
     },
   )

@@ -2848,11 +2848,15 @@ export function feeCardExtrasText(
     credits: number
     freeNights: number
     ownNights: number
+    bags?: number
   },
   voice: Voice = 'you',
 ): string {
   const creditDollars = roundCents(r.credits - r.freeNights - r.ownNights)
   const extras = [
+    ...((r.bags ?? 0) > 0
+      ? [`${wholeDollars(r.bags ?? 0)} in free checked bags`]
+      : []),
     ...(creditDollars > 0
       ? [
           `${wholeDollars(creditDollars)} in credits ${voice === 'you' ? 'you use' : 'used'}`,
@@ -2894,6 +2898,15 @@ export function renewalNoticeText(
   return `${name} renews around ${day} with ${renewalFeeWords(r, true)}.`
 }
 
+// "$1,000 a year at Southwest", the spending counted at a card's own brand;
+// empty where the person's own amounts hold it already.
+export const atBrandText = (
+  brand: { name: string; use: { yearly: number; typed: boolean } } | null,
+): string =>
+  brand === null || brand.use.typed
+    ? ''
+    : `${wholeDollars(brand.use.yearly)} a year at ${brand.name}`
+
 // The renewal check on the to-do list. A card well ahead gets one short
 // line; one that's close or behind gets the parts of the math.
 export function renewalText(
@@ -2914,15 +2927,22 @@ export function renewalText(
     against: string | null
     typical: boolean
     direct?: string | null
+    brand?: { name: string; use: { yearly: number; typed: boolean } } | null
+    bags?: number
   },
 ): string {
   const when = `${name} renews around ${shortDate(r.due)} (${renewalFeeWords(r)})`
   const direct = r.direct ? ` ${r.direct}` : ''
   // The free night is what puts it ahead: give the math and name it.
   const tipped = r.freeNights > 0 && r.net >= 0 && r.net < r.freeNights
+  const there = atBrandText(r.brand ?? null)
+  const counting = listed([
+    ...(there === '' ? [] : [there]),
+    ...((r.bags ?? 0) > 0 ? ['free checked bags'] : []),
+  ])
   if (r.net >= r.fee && !tipped)
-    return `${when}: it's paying for itself, about ${wholeDollars(r.net)} a year ahead after the fee.${direct}`
-  const basis = r.typical ? 'At typical spending' : 'On your spending'
+    return `${when}: it's paying for itself, about ${wholeDollars(r.net)} a year ahead after the fee${counting === '' ? '' : `, counting ${counting}`}.${direct}`
+  const basis = `${r.typical ? 'At typical spending' : 'On your spending'}${there === '' ? '' : ` and ${there}`}`
   const over =
     r.against === null
       ? 'your other cards would'
