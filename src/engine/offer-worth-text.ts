@@ -9,7 +9,13 @@ import {
   type FoodLine,
   type SpendingSummary,
 } from './spending-range.ts'
-import { irsCardFees, listed, pct, wholeDollars } from './text.ts'
+import {
+  irsCardFees,
+  itsBonusAfterFeeText,
+  listed,
+  pct,
+  wholeDollars,
+} from './text.ts'
 
 // What a card is worth to someone who gets it.
 export type WorthMerit = 'keep' | 'bonus' | 'even' | 'credits' | 'not'
@@ -100,36 +106,40 @@ export const afterText = (yearTwo: number): string =>
 
 type Months = { from: number; to: number }
 
-// "That's 3 to 6 months of your spending.", then the IRS card fees taken off
-// the bonus, if any.
-export const bonusTimeText = (months: Months, irsFee?: number) => {
-  const irs = irsCardFees(irsFee)
-  return `${
-    months.from === months.to
-      ? `About ${monthsText(months)}.`
-      : `That's ${monthsText(months)}.`
-  }${irs === null ? '' : ` Counted after ${irs}.`}`
-}
+// "That's 3 to 6 months of your spending."
+export const bonusTimeText = (months: Months) =>
+  months.from === months.to
+    ? `About ${monthsText(months)}.`
+    : `That's ${monthsText(months)}.`
+
+// In its place where the minimum takes federal taxes that cost a fee: those
+// are paid a few times a year, so no number of months would be true.
+export const bonusAfterFeeText = (irsFee: number) =>
+  `Counted after ${irsCardFees(irsFee)}.`
 
 // For a bonus that takes federal taxes whose card fee is more than it's worth.
 export const bonusBelowFeeText = (irsFee: number) =>
   belowFee('Reaching it', irsFee)
 const belowFee = (what: string, irsFee: number) =>
-  `${what} would cost ${irsCardFees(irsFee) ?? 'IRS card fees'}, more than it's worth, so it isn't counted.`
+  `${what} would cost ${irsCardFees(irsFee)}, more than it's worth, so it isn't counted.`
 
 const monthsText = ({ from, to }: Months) =>
   `${from === to ? '' : `${String(from)} to `}${String(to)} month${to === 1 ? '' : 's'} of your spending`
 
 // The same with the offer's terms on another line. `months`: null when it
-// may take more than the person spends, or cost more than it's worth.
-export const itsBonusText = (months: Months | null, irsFee?: number) => {
-  if (months === null)
-    return irsFee === undefined
+// may take more than the person spends.
+export const itsBonusText = (b: {
+  counted: boolean
+  months: Months | null
+  irsFee?: number
+}) =>
+  b.irsFee !== undefined
+    ? b.counted
+      ? itsBonusAfterFeeText(b.irsFee)
+      : belowFee('Its bonus', b.irsFee)
+    : b.months === null
       ? "Its bonus may take more than you spend, so it isn't counted."
-      : belowFee('Its bonus', irsFee)
-  const irs = irsCardFees(irsFee)
-  return `Its bonus takes ${months.from === months.to ? 'about ' : ''}${monthsText(months)}.${irs === null ? '' : ` It counts after ${irs}.`}`
-}
+      : `Its bonus takes ${b.months.from === b.months.to ? 'about ' : ''}${monthsText(b.months)}.`
 
 // What to say of a bonus beside its offer: how long it takes gives way to
 // the line about the card's fee, and why it isn't counted never does. Null

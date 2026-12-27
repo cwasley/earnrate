@@ -120,17 +120,13 @@ function ask(
 describe('#76 federal taxes that go toward a welcome bonus cost their IRS fee', () => {
   goldenTest('#76a the whole $4,000 minimum paid as tax: $70', () => {
     const a = ask('new', { taxes: 2000 })
-    expect(a.plan.minimumSpend).toEqual({
-      reachable: true,
-      weeks: 13,
-      irsFee: 70,
-    })
+    expect(a.plan.minimumSpend).toEqual({ reachable: true, irsFee: 70 })
+    expect(a.listed.bonusMonths).toBeNull()
     expect(a.plan.twoYears).toBe(680)
     expect(a.offer.bonusValue).toBe(750)
     expect(a.offer.firstYearValue).toBe(680)
     expect(a.bonus).toBe(680)
-    const said =
-      'About 3 months of your spending. Counted after about $70 in IRS card fees.'
+    const said = 'Counted after about $70 in IRS card fees.'
     expect(a.view.bonusLine).toBe(said)
     expect(a.listed.bonusLine).toBe(said)
     expect(a.text).toContain(said)
@@ -138,8 +134,9 @@ describe('#76 federal taxes that go toward a welcome bonus cost their IRS fee', 
       'The bonus alone is worth about $680 after about $70 in IRS card fees.',
     )
     expect(a.worth).toContain(
-      'Its bonus takes about 3 months of your spending. It counts after about $70 in IRS card fees.',
+      'Its bonus counts after about $70 in IRS card fees.',
     )
+    expect(`${a.text} ${a.worth}`).not.toMatch(/of your spending|weeks/)
   })
 
   goldenTest('#76b only what other spending leaves short is charged', () => {
@@ -181,6 +178,8 @@ describe('#76 federal taxes that go toward a welcome bonus cost their IRS fee', 
     expect(a.plan.twoYears).toBe(0)
     expect(a.bonus).toBe(0)
     expect(a.listed.bonusCounted).toBe(false)
+    expect(a.plan.minimumSpend).not.toHaveProperty('weeks')
+    expect(`${a.text} ${a.worth}`).not.toMatch(/of your spending|weeks/)
     const why =
       "Reaching it would cost about $70 in IRS card fees, more than it's worth, so it isn't counted."
     expect(a.view.bonusLine).toBe(why)
@@ -231,14 +230,32 @@ describe('#76 federal taxes that go toward a welcome bonus cost their IRS fee', 
     }
   })
 
-  goldenTest('#76k the minimum in words', () => {
+  goldenTest('#76k the minimum in words, with no length', () => {
     const at = (irsFee: number, reachable: boolean) =>
-      minimumSpendText(4000, 3, { reachable, weeks: 13, irsFee }, false)
+      minimumSpendText(4000, 3, { reachable, irsFee }, false)
     expect(at(70, true)).toBe(
-      'The $4,000 minimum takes about 13 weeks of all your spending, and about $70 in IRS card fees.',
+      'Its bonus counts after about $70 in IRS card fees.',
+    )
+    expect(at(0.3, true)).toBe(
+      'Its bonus counts after less than $1 in IRS card fees.',
     )
     expect(at(70, false)).toBe(
-      "The $4,000 minimum would take about $70 in IRS card fees, more than the bonus is worth, so the bonus isn't counted.",
+      "Reaching the $4,000 minimum would cost about $70 in IRS card fees, more than the bonus is worth, so the bonus isn't counted.",
+    )
+    expect(
+      minimumSpendText(4000, 3, { reachable: true, weeks: 12 }, false),
+    ).toBe('The $4,000 minimum takes about 12 weeks of all your spending.')
+  })
+
+  goldenTest('#76q beside the offer: the fee, not how long it takes', () => {
+    const a = ask(
+      'amex-blue-cash-preferred',
+      { groceries: 300, taxes: 2000 },
+      QUICKSILVER,
+      loaded,
+    )
+    expect(a.text).toContain(
+      'Up to $300 after $3,000 in purchases within 6 months. Counted after about $21 in IRS card fees.',
     )
   })
 })

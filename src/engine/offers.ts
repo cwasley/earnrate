@@ -115,7 +115,7 @@ export type OfferSummary = {
 
 export type MinimumSpend = {
   reachable: boolean
-  weeks: number
+  weeks?: number // absent with an `irsFee`
   // Dollars in IRS card fees on the federal taxes it takes (bonusSpending),
   // absent when it takes none. Not reachable with one: the fee is more than
   // the bonus is worth.
@@ -125,7 +125,8 @@ export type MinimumSpend = {
 export type OfferPlan = {
   extraRewards: number // a year, beyond the wallet without it
   // Whether the minimum spend fits in the window with all spending on the
-  // card, and how many weeks of it that takes; null with no minimum.
+  // card, and how many weeks of it that takes, unless it takes taxes that
+  // cost a fee; null with no minimum.
   minimumSpend: MinimumSpend | null
   // extraRewards, plus the bonus less its IRS card fees if reachable, less
   // first-year fees
@@ -396,11 +397,7 @@ export function minimumSpend(
   const short = spend - free * months
   if (taxes > 0 && short > 0 && (free + taxes) * months >= spend) {
     const irsFee = roundCents((short * feePct) / 100)
-    return {
-      reachable: value > irsFee,
-      weeks: Math.ceil(months * WEEKS_A_MONTH),
-      irsFee,
-    }
+    return { reachable: value > irsFee, irsFee }
   }
   const weeks = free > 0 ? Math.ceil(spend / (free / WEEKS_A_MONTH)) : Infinity
   return {

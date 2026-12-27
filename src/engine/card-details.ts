@@ -234,7 +234,7 @@ export function cardWorthAnswer(
     // The search gives the offer's terms on a line of their own.
     ...(bonus === null || bonusSaid(view, bonus) === null
       ? []
-      : [itsBonusText(bonus.months, bonus.irsFee)]),
+      : [itsBonusText(bonus)]),
     ...(eligibilityNote === null ? [] : [eligibilityNote]),
     ...(counted.length > 0
       ? [

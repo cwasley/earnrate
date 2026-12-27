@@ -25,6 +25,7 @@ import {
   bestYearText,
   BONUS_NOT_COUNTED,
   BONUS_UNLIKELY,
+  bonusAfterFeeText,
   bonusBelowFeeText,
   bonusTimeText,
   CREDITS_NOT_COUNTED,
@@ -196,7 +197,7 @@ type Bonus = {
   unlikely: boolean // the bank likely won't give it to this person
   counted: boolean // reached, and not unlikely
   // How long the minimum takes, from the top amount to the low one; null
-  // with no minimum or when it isn't counted.
+  // with no minimum, when it isn't counted or where it has an `irsFee`.
   months: { from: number; to: number } | null
 }
 
@@ -247,7 +248,7 @@ function bonusOf(
     unlikely,
     counted: reached && !unlikely,
     months:
-      low === null || !reached || unlikely
+      low === null || !reached || unlikely || irsFee !== undefined
         ? null
         : {
             from: months(minimumAt('top')),
@@ -265,9 +266,11 @@ const bonusLineOf = (bonus: Bonus | null): string | null =>
         ? bonus.irsFee === undefined
           ? BONUS_NOT_COUNTED
           : bonusBelowFeeText(bonus.irsFee)
-        : bonus.months === null
-          ? null
-          : bonusTimeText(bonus.months, bonus.irsFee)
+        : bonus.irsFee !== undefined
+          ? bonusAfterFeeText(bonus.irsFee)
+          : bonus.months === null
+            ? null
+            : bonusTimeText(bonus.months)
 
 // What a bonus counts for: nothing, or its value less its IRS card fees.
 const countedValue = (bonus: Bonus | null) =>
@@ -310,7 +313,7 @@ const plansOf =
   (level: RangeLevel): OfferPlan => {
     const minimum = minimumAt(level)
     // No tax is paid for a bonus the bank likely won't give.
-    const { irsFee, ...terms } = minimum ?? { reachable: true, weeks: 0 }
+    const { irsFee, ...terms } = minimum ?? { reachable: true }
     const plan = offerPlan(
       card,
       bonus?.counted === true ? bonus.value : 0,

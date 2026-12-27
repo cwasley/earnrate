@@ -684,7 +684,8 @@ export const OfferComparisonSchema = z.object({
           minimumSpend: z
             .object({
               reachable: z.boolean(),
-              weeks: z.number(),
+              // Absent with an irsFee: how long isn't known then.
+              weeks: z.number().optional(),
               // Dollars in IRS card fees on the taxes the minimum takes, taken
               // off the bonus. Not reachable with one: the fees are more than
               // the bonus is worth.
@@ -717,7 +718,8 @@ export const OfferComparisonSchema = z.object({
       group: z.enum(['keep', 'bonus', 'unlikely']).nullable().optional(),
       then: z.string().optional(), // "Then about even"
       bonusCounted: z.boolean().optional(),
-      // Months of spending the minimum takes; null when it isn't counted.
+      // Months of spending the minimum takes; null when it isn't counted or
+      // takes taxes that cost a fee.
       bonusMonths: z
         .object({ from: z.number(), to: z.number() })
         .nullable()

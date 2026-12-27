@@ -3064,7 +3064,7 @@ export function withWelcomeBonusText(
     yearOne: number
     yearTwo: number
     twoYears: number
-    minimumSpend: { reachable: boolean; weeks: number; irsFee?: number } | null
+    minimumSpend: { reachable: boolean; weeks?: number; irsFee?: number } | null
   },
   offer: { spend: number; months: number },
   typical: boolean,
@@ -3093,11 +3093,12 @@ export const atBrandOnly = (text: string, brandOnly: string | undefined) =>
   brandOnly === undefined ? text : `${text} · ${brandOnly} only`
 
 // What the federal taxes a bonus takes cost to pay by card: "about $70 in IRS
-// card fees". Null for none, or one that rounds to nothing.
-export const irsCardFees = (dollars: number | undefined) =>
-  Math.round(dollars ?? 0) < 1
-    ? null
-    : `about ${wholeDollars(dollars ?? 0)} in IRS card fees`
+// card fees".
+export const irsCardFees = (dollars: number) =>
+  `${Math.round(dollars) < 1 ? 'less than $1' : `about ${wholeDollars(dollars)}`} in IRS card fees`
+
+export const itsBonusAfterFeeText = (irsFee: number) =>
+  `Its bonus counts after ${irsCardFees(irsFee)}.`
 
 // The welcome bonus less the first year's fee: "The bonus alone is worth
 // about $355 after the first year's fee.", or "The bonus alone falls $150
@@ -3110,7 +3111,7 @@ export function bonusAloneText(
   irsFee?: number,
 ) {
   const r = Math.round(value)
-  const irs = irsCardFees(irsFee)
+  const irs = irsFee === undefined ? null : irsCardFees(irsFee)
   const after = irs === null ? '' : ` after ${irs}`
   if (brandOnly !== undefined && firstYearFee === 0)
     return `${atBrandOnly(`Bonus worth about ${money(r)}${after}`, brandOnly)}.`
@@ -3128,15 +3129,16 @@ export function bonusAloneText(
 export function minimumSpendText(
   spend: number,
   months: number,
-  m: { reachable: boolean; weeks: number; irsFee?: number },
+  m: { reachable: boolean; weeks?: number; irsFee?: number },
   typical: boolean,
 ): string {
   const whose = typical ? 'typical spending' : 'your spending'
-  const irs = irsCardFees(m.irsFee)
-  if (!m.reachable && irs !== null)
-    return `The ${money(spend)} minimum would take ${irs}, more than the bonus is worth, so the bonus isn't counted.`
+  if (m.irsFee !== undefined)
+    return m.reachable
+      ? itsBonusAfterFeeText(m.irsFee)
+      : `Reaching the ${money(spend)} minimum would cost ${irsCardFees(m.irsFee)}, more than the bonus is worth, so the bonus isn't counted.`
   return m.reachable
-    ? `The ${money(spend)} minimum takes about ${String(m.weeks)} weeks of all ${whose}${irs === null ? '' : `, and ${irs}`}.`
+    ? `The ${money(spend)} minimum takes about ${String(m.weeks ?? 0)} weeks of all ${whose}.`
     : `The ${money(spend)} minimum in ${String(months)} months is more than ${whose}, so the bonus isn't counted.`
 }
 
