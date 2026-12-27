@@ -5,6 +5,7 @@ import {
   enteredNone,
   paysBagFees,
   pricedPerks,
+  tripsFor,
 } from '../../src/engine/brand-use.ts'
 import { checklist } from '../../src/engine/checklist.ts'
 import {
@@ -23,6 +24,7 @@ import {
   type Spending,
 } from '../../src/engine/renewal.ts'
 import {
+  BRAND_LEVELS,
   resolveSpendLines,
   simulateAdditions,
   spendLineFor,
@@ -357,5 +359,24 @@ describe("golden #72: a card's own brand and free bags count the same on every s
     const delta = listed.replacements.find((x) => x.cardId === DELTA)
     expect([listed.renewal.bags, delta?.bags]).toEqual([340, 340])
     expect(keepOrReplaceText(catalog, listed).split(EACH)).toHaveLength(2)
+  })
+
+  test('#72l trips go evenly between the levels, and are the same as a level at its own amount', () => {
+    for (const l of Object.values(BRAND_LEVELS))
+      expect(tripsFor(l.yearly)).toBe(l.trips)
+    expect(
+      [0, 299, 300, 649, 650, 700, 996, 1000, 1008, 2000, 2700, 9000].map(
+        tripsFor,
+      ),
+    ).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 3, 5, 6, 6])
+    const w = wallet([PRIORITY, ...OTHERS])
+    const at = (monthly: number) =>
+      figures(w, PRIORITY, own({ groceries: 500, Southwest: monthly }))
+    expect([at(83).r.bags, at(84).r.bags]).toEqual([270, 270])
+    const said =
+      'Trips come from your amount: 1 round trip from $300 a year, 3 at $1,000 and 6 from $3,000, evenly in between.'
+    const { v, k } = at(120)
+    expect(v.said).toContain(said)
+    expect(keepOrReplaceText(catalog, k).split(said)).toHaveLength(2)
   })
 })

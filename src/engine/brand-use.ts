@@ -128,14 +128,19 @@ export const enteredNone = (
       .map((r) => spendLineFor(catalog, r.what, 1)),
   ).flatMap((l) => l.merchant.merchantId ?? [])
 
-// Round trips for dollars a year at the brand: those of the highest level
-// the amount reaches, none below the lowest.
-export const tripsFor = (yearly: number): number =>
-  Object.values(BRAND_LEVELS).reduce(
-    (trips, l) =>
-      yearly >= l.yearly - 0.005 ? Math.max(trips, l.trips) : trips,
-    0,
-  )
+// Round trips for dollars a year at the brand: evenly between the levels, to
+// a whole trip, none below the lowest and the highest's at most.
+export function tripsFor(yearly: number): number {
+  const dollars = yearly + 0.005
+  const levels = Object.values(BRAND_LEVELS)
+  const at = levels.findLastIndex((l) => dollars >= l.yearly)
+  const from = levels[at]
+  const to = levels[at + 1]
+  if (from === undefined) return 0
+  if (to === undefined) return from.trips
+  const share = (dollars - from.yearly) / (to.yearly - from.yearly)
+  return Math.round(from.trips + share * (to.trips - from.trips))
+}
 
 export type BrandUse = {
   brand: CardBrand
@@ -334,11 +339,9 @@ export function brandCounted(
 }
 
 // Said where the trips come from the person's own amount.
-export const TRIPS_TEXT = `Trips are worked out from that: ${Object.values(
-  BRAND_LEVELS,
-)
-  .map(
-    (l, i) =>
-      `${String(l.trips)}${i === 0 ? ` round ${l.trips === 1 ? 'trip' : 'trips'}` : ''} from ${wholeDollars(l.yearly)} a year`,
-  )
-  .join(', ')}.`
+const {
+  rarely,
+  few,
+  often,
+}: Record<BrandLevel, { trips: number; yearly: number }> = BRAND_LEVELS
+export const TRIPS_TEXT = `Trips come from your amount: ${String(rarely.trips)} round ${rarely.trips === 1 ? 'trip' : 'trips'} from ${wholeDollars(rarely.yearly)} a year, ${String(few.trips)} at ${wholeDollars(few.yearly)} and ${String(often.trips)} from ${wholeDollars(often.yearly)}, evenly in between.`
