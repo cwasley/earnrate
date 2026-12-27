@@ -2914,7 +2914,7 @@ function renewalFeeWords(
 }
 
 // The fee coming and when, without whether it's worth paying: the iPhone
-// app's reminder, whose tap opens the fee section for that. It's read
+// app's reminder, whose tap opens Keep or replace for that. It's read
 // within a month of the date, so the date has no year.
 export function renewalNoticeText(
   name: string,
