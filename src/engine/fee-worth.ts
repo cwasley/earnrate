@@ -678,7 +678,8 @@ const PLAIN: Markup = { esc: (s) => s, strong: (s) => s }
 // at a store and named for its kind ("Streaming services" at Netflix) reads
 // as the kind.
 export const lineWords = (l: ResolvedLine) =>
-  l.merchant.source === 'category' || l.label !== l.merchant.resolvedName
+  l.merchant.source === 'category' ||
+  !l.label.startsWith(l.merchant.resolvedName)
     ? midSentence(l.label)
     : l.label
 

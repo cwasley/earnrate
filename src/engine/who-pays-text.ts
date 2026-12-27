@@ -13,7 +13,7 @@ import {
   PAYMENT_PHRASES,
   brandOnlyHeadline,
   capitalize,
-  categoryScope,
+  purchaseScope,
   codesAs,
   categoryPhrase,
   currencyName,
@@ -264,7 +264,7 @@ function assumptions(catalog: Catalog, rec: Recommendation) {
   if (labels.length) {
     const { merchant } = rec
     if (merchant.source === 'category')
-      publicLines.push(categoryScope(catalog, merchant.category))
+      publicLines.push(purchaseScope(catalog, merchant))
     else if (merchant.merchantId && merchant.category !== 'other')
       publicLines.push(codesAs(catalog, merchant))
     const points = pointValuesText(catalog, rec.ranked)

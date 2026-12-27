@@ -851,7 +851,9 @@ export function flatNote(r: ReportStart): string {
 // A spending line mid-sentence: "supermarkets", "other travel", "TV and
 // internet service", but "Amazon" as it is.
 export const lineName = (catalog: Catalog, label: string) =>
-  catalog.categories.some((c) => c.name === label) || /^Other /.test(label)
+  catalog.categories.some(
+    ({ name }) => label === name || label.startsWith(`${name} in `),
+  ) || /^Other /.test(label)
     ? midSentence(label)
     : label
 

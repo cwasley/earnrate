@@ -2,6 +2,7 @@ import {
   categoryResolution,
   otherInCategory,
   findCategory,
+  resolveMerchantById,
   resolvePlace,
 } from '../merchants/resolve.ts'
 import type { Card } from '../schema/card.ts'
@@ -9,6 +10,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { allCreditsYear, usedCreditsYear, type CreditsYear } from './credits.ts'
 import {
+  earnAlike,
   evaluateCard,
   purchaseContext,
   usableAt,
@@ -256,7 +258,7 @@ export function resolveSpendLines(
           l.typed === undefined ? merchant : { ...merchant, input: l.typed },
       }
     })
-  return foldTaxes(catalog, resolved)
+  return foldLines(catalog, resolved)
 }
 
 export const otherLabel = (name: string) =>
@@ -265,10 +267,7 @@ export const otherLabel = (name: string) =>
 // Federal taxes count less the IRS fee and any other tax doesn't, so a year
 // has at most one line of each: "Taxes" and "Other taxes". Lines are found by
 // label, and a shared link carries only these two names.
-export function foldTaxes(
-  catalog: Catalog,
-  lines: ResolvedLine[],
-): ResolvedLine[] {
+function foldTaxes(catalog: Catalog, lines: ResolvedLine[]): ResolvedLine[] {
   const folded: ResolvedLine[] = []
   for (const line of lines) {
     const { category } = line.merchant
@@ -288,6 +287,94 @@ export function foldTaxes(
     else
       folded.push({ ...line, label, merchant: { ...merchant, input: label } })
   }
+  return folded
+}
+
+// A kind answered as at one store (streaming) is a purchase there.
+const boughtAt = (
+  catalog: Catalog,
+  merchant: MerchantResolution,
+): MerchantResolution =>
+  (merchant.like &&
+    resolveMerchantById(catalog, merchant.like.merchantId, merchant.channel)) ??
+  merchant
+
+// What a line's rates come from, besides how it's paid.
+const boughtAs = (at: MerchantResolution): string =>
+  JSON.stringify([
+    at.source === 'category',
+    at.merchantId,
+    at.category,
+    at.likelyMcc,
+    at.accepts,
+    at.giftCard,
+    at.inside,
+    at.cashLike,
+    at.bookedThrough,
+  ])
+
+const nameOf = (l: ResolvedLine) => l.label.toLowerCase()
+
+function samePurchase(
+  catalog: Catalog,
+  a: ResolvedLine,
+  b: ResolvedLine,
+): boolean {
+  const at = boughtAt(catalog, a.merchant)
+  const other = boughtAt(catalog, b.merchant)
+  return (
+    boughtAs(at) === boughtAs(other) &&
+    (at.channel === other.channel || earnAlike(catalog, at, other))
+  )
+}
+
+function foldSame(catalog: Catalog, lines: ResolvedLine[]): ResolvedLine[] {
+  const folded: ResolvedLine[] = []
+  for (const line of lines) {
+    const at = folded.findIndex(
+      (l) => nameOf(l) === nameOf(line) && samePurchase(catalog, l, line),
+    )
+    const first = folded[at]
+    if (first) {
+      const plain = [first, line].find((l) => !l.merchant.channelWords)
+      folded[at] = {
+        ...(plain ?? first),
+        monthly: first.monthly + line.monthly,
+      }
+    } else folded.push(line)
+  }
+  return folded
+}
+
+// Lines that only share a name, each by a name of its own: how it's paid, or
+// what was typed.
+function nameApart(lines: ResolvedLine[]): ResolvedLine[] {
+  const typed = (l: ResolvedLine) => l.merchant.input.trim()
+  return lines.map((line) => {
+    const alike = lines.filter((l) => nameOf(l) === nameOf(line))
+    if (alike.length === 1) return line
+    const how = line.merchant.channelWords
+    if (how !== undefined)
+      return { ...line, label: `${line.label} ${how.toLowerCase()}` }
+    const plain = alike.filter((l) => !l.merchant.channelWords)
+    const keeps =
+      plain.find((l) => typed(l).toLowerCase() === nameOf(l)) ?? plain[0]
+    return line === keeps ? line : { ...line, label: typed(line) }
+  })
+}
+
+// Lines are found by label, so no two may share one. The same purchase in
+// other words ("dining" and "restaurants"), or paid in a way no card tells
+// apart ("restaurants in store"), is one line. Two that only share a name
+// both stay ("Amazon" and "Amazon in store", "Target" and "target.com").
+export function foldLines(
+  catalog: Catalog,
+  lines: ResolvedLine[],
+): ResolvedLine[] {
+  let folded = foldSame(catalog, foldTaxes(catalog, lines))
+  // Twice, since what was typed can be a third line's name.
+  for (let pass = 0; pass < 2; pass++)
+    folded = foldSame(catalog, nameApart(folded))
   return folded
 }
 

@@ -4,7 +4,7 @@ import type { MerchantResolution } from './types.ts'
 export type Payment = Pick<MerchantResolution, 'category' | 'input' | 'place'>
 
 const NOT_FEDERAL = /\b(?:state|city|county|local|property|real estate)\b/i
-const FEDERAL = /\b(?:irs|federal|1040)\b/i
+const FEDERAL = /\b(?:irs|internal revenue services?|federal|(?:pay)?1040)\b/i
 const ANY_TAX =
   /^(?:\W*\b(?:my|the|government|income|estimated|quarterly|back|tax(?:e?s)?|payments?|bills?)\b)+\W*$/i
 

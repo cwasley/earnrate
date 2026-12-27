@@ -12,7 +12,7 @@ import {
 } from '../../src/merchants/resolve.ts'
 import type { Picks } from '../../src/engine/explore.ts'
 import {
-  foldTaxes,
+  foldLines,
   otherLabel,
   type ResolvedLine,
 } from '../../src/engine/simulate.ts'
@@ -271,7 +271,7 @@ function readLink(catalog: Catalog, text: string): ReportLink {
   const lines =
     spendPart === undefined
       ? null
-      : foldTaxes(
+      : foldLines(
           catalog,
           list(spendPart).map((token) => readLine(catalog, tables, token)),
         )

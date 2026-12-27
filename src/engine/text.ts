@@ -8,6 +8,7 @@ import type {
   Rule,
 } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import type { Category } from '../schema/category.ts'
 import type { TravelSite } from '../schema/travel-sites.ts'
 import { Network } from '../schema/common.ts'
 import type { WalletCard } from '../schema/wallet.ts'
@@ -15,6 +16,8 @@ import {
   findCategory,
   findMerchant,
   namesUsState,
+  namesWhen,
+  normalizeMerchantName,
   onlineCategory,
   stateOfficeTitle,
 } from '../merchants/resolve.ts'
@@ -557,6 +560,21 @@ export function categoryScope(catalog: Catalog, id: string): string {
     : `${ranks}; ${listed(excludes.map((x) => categoryPhrase(catalog, x)))} don't count.`
 }
 
+// The alias written with capitals ("IRS") that some words are, in the plural
+// too, or start with.
+const capitalAlias = ({ aliases }: Category, asked: string) => {
+  const lower = asked.toLowerCase()
+  return aliases.find((a) => {
+    const alias = a.toLowerCase()
+    return (
+      a !== alias &&
+      (lower === alias ||
+        lower === `${alias}s` ||
+        lower.startsWith(`${alias} `))
+    )
+  })
+}
+
 // The everyday words someone asked about a kind of purchase in ("groceries",
 // "eating out"), which title its answer, with categoryScope underneath. Null
 // for the category's own name ("supermarket" included), for a store, which
@@ -584,13 +602,26 @@ export function askedWords(
     return null
   // An alias written with capitals ("IRS") keeps them however it was typed,
   // "irs payments" included.
-  const lower = asked.toLowerCase()
-  const cased = category?.aliases.find(
-    (a) =>
-      a !== a.toLowerCase() &&
-      (lower === a.toLowerCase() || lower.startsWith(`${a.toLowerCase()} `)),
-  )
+  const cased = category && capitalAlias(category, asked)
   return cased === undefined ? asked : `${cased}${asked.slice(cased.length)}`
+}
+
+const COFFEE_WORDS = /\b(?:coffee|cafes?)\b/
+
+// What an answer ranks. A cafe's is coffee shops, which its category (fast
+// food) goes by another name for.
+export function purchaseScope(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+): string {
+  const category = catalog.categories.find((c) => c.id === merchant.category)
+  const place = category?.places?.find((p) => COFFEE_WORDS.test(midSentence(p)))
+  const asked = askedWords(catalog, merchant)
+  return place === undefined ||
+    asked === null ||
+    !COFFEE_WORDS.test(normalizeMerchantName(asked))
+    ? categoryScope(catalog, merchant.category)
+    : `Ranks purchases at ${midSentence(place)}s.`
 }
 
 // Asked words as a title: "Groceries", "EV" for "ev". A web address keeps
@@ -624,8 +655,10 @@ export const categoryTitleMid = (
   const office = stateOfficeTitle(merchant)
   if (office) return office
   const asked = askedWords(catalog, merchant)
-  return asked === null
-    ? categoryPhrase(catalog, merchant.category)
+  if (asked === null) return categoryPhrase(catalog, merchant.category)
+  const category = catalog.categories.find((c) => c.id === merchant.category)
+  return category && capitalAlias(category, asked) !== undefined
+    ? asked
     : midSentence(askedTitle(asked))
 }
 
@@ -634,7 +667,7 @@ export const categoryTitleMid = (
 export const askedScope = (catalog: Catalog, merchant: MerchantResolution) =>
   askedWords(catalog, merchant) === null
     ? null
-    : categoryScope(catalog, merchant.category)
+    : purchaseScope(catalog, merchant)
 
 // The same for several stores: "stores that count as supermarkets".
 export const categoryAsMany = (catalog: Catalog, id: string) =>
@@ -1004,6 +1037,18 @@ export function placeAssumption(
     ? `Didn't use "${place.words}": ranked this as a U.S. purchase.`
     : `Didn't use "${place.words}": ranked this as a U.S. purchase. ${SAY_ABROAD}`
 }
+
+// Words after "in" that could name a place outside the U.S., where the answer
+// would be another one.
+export const placeUnread = (
+  { place }: MerchantResolution,
+  foreign: boolean,
+): boolean =>
+  place !== undefined &&
+  !place.abroad &&
+  !foreign &&
+  !namesUsState(place.words) &&
+  !namesWhen(place.words)
 
 // The reason an online store's purchases count as online ones, for answers
 // and the store's page: "since Chewy sells online".
