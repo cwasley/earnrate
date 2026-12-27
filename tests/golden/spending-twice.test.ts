@@ -109,6 +109,101 @@ describe('#73 one kind of spending typed twice is one line', () => {
     ])
   })
 
+  goldenTest('#73f one paid the same way for every card is one line', () => {
+    for (const spend of [
+      [
+        ['dining', 100],
+        ['restaurants in store', 900],
+      ],
+      [
+        ['starbucks in store', 100],
+        ['starbucks', 900],
+      ],
+    ] satisfies Spend[])
+      expect(shown(spend)).toEqual([
+        [spend[1]?.[0] === 'starbucks' ? 'Starbucks' : 'Restaurants', 1000],
+      ])
+  })
+
+  goldenTest('#73g ways of paying a card tells apart keep their own', () => {
+    for (const [typed, name] of [
+      ['starbucks in app', 'Starbucks'],
+      ['amazon in store', 'Amazon'],
+    ] as const) {
+      const plain = name.toLowerCase()
+      expect(
+        shown([
+          [plain, 100],
+          [typed, 200],
+        ]),
+      ).toEqual([
+        [name, 100],
+        [typed.replace(plain, name), 200],
+      ])
+      expect(shown([[typed, 200]])).toEqual([[name, 200]])
+    }
+    expect(
+      gaps([
+        ['restaurants', 1000],
+        ['restaurants in app', 500],
+      ]).map((g) => gapText(catalog, g).split(',')[0]),
+    ).toEqual(['On restaurants', 'On restaurants in app'])
+    expect(
+      shown([
+        ['target in store', 100],
+        ['target in app', 200],
+        ['restaurants in app', 300],
+        ['dining', 400],
+      ]),
+    ).toEqual([
+      ['Target in store', 100],
+      ['Target in app', 200],
+      ['Restaurants in app', 300],
+      ['Restaurants', 400],
+    ])
+  })
+
+  goldenTest('#73h no two lines share a name, and none is lost', () => {
+    const words = [
+      'target',
+      'target.com',
+      'starbucks',
+      'dining',
+      'restaurants',
+      'groceries',
+      'supermarkets',
+      'streaming',
+      'netflix',
+      'Streaming (Netflix)',
+      'Streaming (Hulu)',
+      'hulu',
+      'other travel',
+      'flights',
+      'gas',
+      'taxes',
+      'property tax',
+      'foo',
+      'Foo',
+    ]
+    const ways = [
+      '',
+      ' in store',
+      ' in person',
+      ' in app',
+      ' in paris',
+      ' gift card',
+    ]
+    const all = words.flatMap((w) =>
+      ways.map((how): [string, number] => [`${w}${how}`, 1]),
+    )
+    for (const spend of [all, [...all].reverse()]) {
+      const lines = shown(spend)
+      const labels = lines.map(([label]) => String(label).toLowerCase())
+      expect(labels).toEqual([...new Set(labels)])
+      expect(lines.reduce((sum, [, n]) => sum + Number(n), 0)).toBe(all.length)
+    }
+  })
+
   goldenTest('#73e a report link made with both opens with one', () => {
     const [line] = linesOf([['dining', 100]])
     if (!line) throw new Error('no line')

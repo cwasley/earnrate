@@ -324,6 +324,73 @@ function applicability(
   return 'applies'
 }
 
+// Whether two purchases in the U.S. meet the same rules of every card,
+// whatever its holder picks and whenever they're made, so that no card earns
+// more on one of them.
+export function earnAlike(
+  catalog: Catalog,
+  a: MerchantResolution,
+  b: MerchantResolution,
+): boolean {
+  const [at, other] = [a, b].map((m) =>
+    purchaseContext(
+      catalog,
+      { valuations: {}, memberships: [], cards: [] },
+      m,
+      m.category,
+      { amount: null, date: '2000-01-01', country: 'US' },
+    ),
+  )
+  if (!at || !other) return false
+  return catalog.cards.every((card) =>
+    card.rules.every((rule) => {
+      const date = rule.valid_from ?? rule.valid_to ?? at.date
+      const membership = rule.requires?.membership
+      const choice = card.choices.find((c) => c.id === rule.match.choice)
+      const chosenIn =
+        periodKey(
+          choice && choice.period !== 'until_changed'
+            ? choice.period
+            : 'calendar_year',
+          date,
+          null,
+        ) ?? ''
+      const picks = choice ? Object.keys(choice.options) : [null]
+      return picks.every((pick) => {
+        const held: WalletCard = {
+          id: card.id,
+          cap_usage: {},
+          activated: [],
+          ...(choice &&
+            pick !== null && {
+              chosen: {
+                period: chosenIn,
+                picks: { [choice.id]: [pick] },
+              },
+            }),
+        }
+        const { picked } = pickedCategories(card, held, date)
+        const met = (ctx: PurchaseContext) =>
+          applicability(
+            card,
+            rule,
+            {
+              ...ctx,
+              date,
+              amount: rule.min_amount ?? null,
+              memberships: new Set(
+                membership === undefined ? [] : [membership],
+              ),
+            },
+            held,
+            picked,
+          )
+        return met(at) === met(other)
+      })
+    }),
+  )
+}
+
 // A cap's key in the wallet's cap_usage: the shared cap's id, or the rule's
 // id for a cap written on the rule.
 export function capByKey(card: Card, key: string): Cap | undefined {
