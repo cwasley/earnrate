@@ -23,8 +23,11 @@ import { signedDollars } from './next-card-text.ts'
 import {
   afterText,
   bestYearText,
+  BONUS_LEAVES_OUT_TAXES,
   BONUS_NOT_COUNTED,
   BONUS_UNLIKELY,
+  bonusAfterFeeText,
+  bonusBelowFeeText,
   bonusTimeText,
   CREDITS_NOT_COUNTED,
   CREDITS_TICKED,
@@ -48,12 +51,15 @@ import {
   type WorthVerdict,
 } from './offer-worth-text.ts'
 import {
+  bonusFee,
+  bonusSpending,
   compareOffers,
   minimumSpend,
   offerEligibility,
   offerPlan,
   RANKED_LEAD,
   WEEKS_A_MONTH,
+  type MinimumSpend,
   type OfferEligibility,
   type OfferFilters,
   type OfferPlan,
@@ -186,43 +192,70 @@ export function worthRuns(
 type Bonus = {
   value: number // dollars
   reached: boolean // the low amount reaches it
+  // Dollars in IRS card fees at the middle amount (MinimumSpend.irsFee), taken
+  // off `value` when it's counted, or why it isn't. Absent when unlikely.
+  irsFee?: number
+  // It isn't reached because its terms don't count taxes.
+  taxesLeftOut?: true
   unlikely: boolean // the bank likely won't give it to this person
   counted: boolean // reached, and not unlikely
   // How long the minimum takes, from the top amount to the low one; null
-  // with no minimum or when it isn't counted.
+  // with no minimum, when it isn't counted or where it has an `irsFee`.
   months: { from: number; to: number } | null
 }
 
-type Terms = { spend: number; months: number; days: number | null }
+type Terms = {
+  spend: number
+  months: number
+  days: number | null
+  value: number // dollars
+}
 
-// An offer's minimum spend at a monthly amount, by the days where the bank
-// gives days: 90 of them is less than three months of spending.
-const minimumAt = (offer: Terms, monthly: number) =>
-  minimumSpend(
-    offer.spend,
-    offer.days === null ? offer.months : (offer.days * 12) / 365,
-    monthly,
-  )
+type MinimumAt = (level: RangeLevel) => MinimumSpend | null
+
+// An offer's minimum spend at each amount, by the days where the bank gives
+// days: 90 of them is less than three months of spending.
+const minimumsOf =
+  (
+    catalog: Catalog,
+    runs: WorthRuns,
+    spending: SpendingAmounts,
+    card: Card,
+    offer: Terms | null,
+  ): MinimumAt =>
+  (level) => {
+    if (offer === null) return null
+    const { lines, monthly } = spending[level]
+    return minimumSpend(
+      offer.spend,
+      offer.days === null ? offer.months : (offer.days * 12) / 365,
+      bonusSpending(catalog, card, lines, monthly, runs[level].tried(card)),
+      offer.value,
+    )
+  }
 
 function bonusOf(
-  offer: Terms & { value: number },
-  spending: SpendingAmounts,
+  value: number,
+  minimumAt: MinimumAt,
   unlikely: boolean,
 ): Bonus {
-  const low = minimumAt(offer, spending.low.monthly)
+  const low = minimumAt('low')
   const reached = low === null || low.reachable
-  const months = (minimum: OfferPlan['minimumSpend']) =>
+  const irsFee = unlikely ? undefined : minimumAt('middle')?.irsFee
+  const months = (minimum: MinimumSpend | null) =>
     Math.max(1, Math.round((minimum?.weeks ?? 0) / WEEKS_A_MONTH))
   return {
-    value: offer.value,
+    value,
     reached,
+    ...(irsFee === undefined ? {} : { irsFee }),
+    ...(low?.taxesLeftOut ? { taxesLeftOut: true } : {}),
     unlikely,
     counted: reached && !unlikely,
     months:
-      low === null || !reached || unlikely
+      low === null || !reached || unlikely || irsFee !== undefined
         ? null
         : {
-            from: months(minimumAt(offer, spending.top.monthly)),
+            from: months(minimumAt('top')),
             to: months(low),
           },
   }
@@ -234,10 +267,20 @@ const bonusLineOf = (bonus: Bonus | null): string | null =>
     : bonus.unlikely
       ? BONUS_UNLIKELY
       : !bonus.reached
-        ? BONUS_NOT_COUNTED
-        : bonus.months === null
-          ? null
-          : bonusTimeText(bonus.months)
+        ? bonus.irsFee !== undefined
+          ? bonusBelowFeeText(bonus.irsFee)
+          : bonus.taxesLeftOut
+            ? BONUS_LEAVES_OUT_TAXES
+            : BONUS_NOT_COUNTED
+        : bonus.irsFee !== undefined
+          ? bonusAfterFeeText(bonus.irsFee)
+          : bonus.months === null
+            ? null
+            : bonusTimeText(bonus.months)
+
+// What a bonus counts for: nothing, or its value less its IRS card fees.
+const countedValue = (bonus: Bonus | null) =>
+  bonus?.counted === true ? bonus.value - (bonus.irsFee ?? 0) : 0
 
 // As fee answers and simulations count them.
 const paidBy = (catalog: Catalog, wallet: Wallet, spending: SpendingAmounts) =>
@@ -268,21 +311,27 @@ const membershipLineOf = (
 const plansOf =
   (
     runs: WorthRuns,
-    spending: SpendingAmounts,
     card: Card,
-    offer: Terms | null,
+    minimumAt: MinimumAt,
     bonus: Bonus | null,
     membershipFee: number,
   ) =>
   (level: RangeLevel): OfferPlan => {
-    const minimum =
-      offer === null ? null : minimumAt(offer, spending[level].monthly)
+    const minimum = minimumAt(level)
+    // No tax is paid for a bonus the bank likely won't give.
+    const { irsFee, ...terms } = minimum ?? { reachable: true }
     const plan = offerPlan(
       card,
       bonus?.counted === true ? bonus.value : 0,
       minimum === null
         ? null
-        : { ...minimum, reachable: bonus?.reached === true },
+        : {
+            ...terms,
+            reachable: bonus?.reached === true,
+            ...(irsFee === undefined || bonus?.unlikely === true
+              ? {}
+              : { irsFee }),
+          },
       runs[level].tried(card),
     )
     return {
@@ -396,9 +445,7 @@ export type WorthComparison = {
 
 // First-year value, less a bonus the bank likely won't give.
 const firstYear = (o: OfferSummary) =>
-  o.ineligible === null
-    ? o.firstYearValue
-    : roundCents(o.firstYearValue - o.bonusValue)
+  o.ineligible === null ? o.firstYearValue : roundCents(-(o.firstYearFee ?? 0))
 
 const worthOrder = (a: WorthOffer, b: WorthOffer) =>
   b.plan.twoYears - a.plan.twoYears ||
@@ -443,9 +490,11 @@ export function worthOffers(
         o.points ?? undefined,
         o.dollars ?? undefined,
       ) ?? 0
-    const bonus = bonusOf({ ...o, value }, spending, o.ineligible !== null)
+    const terms = { ...o, value }
+    const minimumAt = minimumsOf(catalog, runs, spending, card, terms)
+    const bonus = bonusOf(value, minimumAt, o.ineligible !== null)
     const membershipFee = membershipFeeOf(catalog, card, paid)
-    const at = plansOf(runs, spending, card, o, bonus, membershipFee)
+    const at = plansOf(runs, card, minimumAt, bonus, membershipFee)
     return { card, bonus, membershipFee, at }
   }
   const worthOf = <T extends OfferSummary>(o: T) => {
@@ -456,7 +505,11 @@ export function worthOffers(
     const worth = groupOf(
       plan,
       () => [at('low'), at('top')],
-      bonus.counted ? bonus.value : 0,
+      countedValue(bonus),
+    )
+    // By the window's days, where compareOffers goes by months.
+    const firstYearValue = roundCents(
+      bonus.value - (o.firstYearFee ?? 0) - bonusFee(plan.minimumSpend),
     )
     const refused = cardRefusal(catalog, who, o.cardId, today)
     const group: WorthOffer['group'] =
@@ -464,6 +517,8 @@ export function worthOffers(
     return [
       {
         ...o,
+        firstYearValue,
+        firstYearValueIfCreditsUsed: roundCents(firstYearValue + o.credits),
         plan,
         group,
         bonusCounted: bonus.counted,
@@ -608,27 +663,25 @@ export function cardWorthBasis(
   const terms =
     offer === null
       ? null
-      : { ...offer, days: offerDays(catalog, card.id, offer) ?? null }
+      : {
+          ...offer,
+          days: offerDays(catalog, card.id, offer) ?? null,
+          value:
+            bonusDollars(
+              card,
+              cardValuation(catalog, wallet, card).centsPerUnit,
+              offer.points,
+              offer.dollars,
+            ) ?? 0,
+        }
+  const minimumAt = minimumsOf(catalog, runs, spending, card, terms)
   const bonus =
     terms === null
       ? null
-      : bonusOf(
-          {
-            ...terms,
-            value:
-              bonusDollars(
-                card,
-                cardValuation(catalog, wallet, card).centsPerUnit,
-                terms.points,
-                terms.dollars,
-              ) ?? 0,
-          },
-          spending,
-          eligibility.ineligible !== null,
-        )
+      : bonusOf(terms.value, minimumAt, eligibility.ineligible !== null)
   const paid = paidBy(catalog, wallet, spending)
   const membershipFee = membershipFeeOf(catalog, card, paid)
-  const at = plansOf(runs, spending, card, terms, bonus, membershipFee)
+  const at = plansOf(runs, card, minimumAt, bonus, membershipFee)
   const years = (level: RangeLevel): Years => {
     const { yearOne, yearTwo, twoYears } = at(level)
     return { yearOne, yearTwo, twoYears }
@@ -758,7 +811,7 @@ export function cardWorthView(
   const chosen = b.credits.filter((c) => picked.includes(c.id))
   const now = withCredits(chosen)
   const { yearOne, yearTwo, twoYears } = now.middle
-  const counted = b.bonus?.counted === true ? b.bonus.value : 0
+  const counted = countedValue(b.bonus)
   const merit: WorthMerit =
     groupOf(now.middle, () => [now.low, now.top], counted) ??
     (isAhead(twoYears)

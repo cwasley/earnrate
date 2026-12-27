@@ -123,7 +123,10 @@ export function walletNotes(catalog: Catalog, rec: Recommendation) {
           )) &&
         line.includes(`${remaining} more to spend by ${date}`),
     )
-    if (goal && previous) {
+    if (bonus.stillCosts !== undefined) {
+      callouts.push(bonus.stillCosts)
+      moved.add(bonus.stillCosts)
+    } else if (goal && previous) {
       callouts.push(goal)
       moved.add(previous)
       if (previous.startsWith("You're behind pace on ")) {

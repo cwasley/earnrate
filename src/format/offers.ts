@@ -73,7 +73,12 @@ export function formatOffers(
       sentences([
         offerAsOfText(o),
         counted
-          ? bonusAloneText(o.firstYearValue, o.firstYearFee, o.brandOnly)
+          ? bonusAloneText(
+              o.firstYearValue,
+              o.firstYearFee,
+              o.brandOnly,
+              o.plan?.minimumSpend?.irsFee,
+            )
           : null,
       ]),
       ...[

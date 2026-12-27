@@ -264,6 +264,9 @@ const RecommendationSchema = z.object({
       daysLeft: z.number(),
       value: z.number().nullable(),
       costHere: z.number().nullable(),
+      // On a federal tax, when paying by card loses more than the bonus is
+      // worth: say this, not that the bonus is a reason to pay.
+      stillCosts: z.string().optional(),
     })
     .nullable(),
   // No amount given: a held card leads on a credit here that's ready to use.
@@ -679,7 +682,17 @@ export const OfferComparisonSchema = z.object({
         .object({
           extraRewards: z.number(),
           minimumSpend: z
-            .object({ reachable: z.boolean(), weeks: z.number() })
+            .object({
+              reachable: z.boolean(),
+              // Absent with an irsFee: how long isn't known then.
+              weeks: z.number().optional(),
+              // Dollars in IRS card fees on the taxes the minimum takes, taken
+              // off the bonus. Not reachable with one: the fees are more than
+              // the bonus is worth.
+              irsFee: z.number().optional(),
+              // Not reachable because the bonus's terms don't count taxes.
+              taxesLeftOut: z.literal(true).optional(),
+            })
             .nullable(),
           yearOne: z
             .number()
@@ -707,7 +720,8 @@ export const OfferComparisonSchema = z.object({
       group: z.enum(['keep', 'bonus', 'unlikely']).nullable().optional(),
       then: z.string().optional(), // "Then about even"
       bonusCounted: z.boolean().optional(),
-      // Months of spending the minimum takes; null when it isn't counted.
+      // Months of spending the minimum takes; null when it isn't counted or
+      // takes taxes that cost a fee.
       bonusMonths: z
         .object({ from: z.number(), to: z.number() })
         .nullable()
@@ -1151,6 +1165,9 @@ const SimulationSchema = z.object({
       earned: z.number(),
       returnPct: z.number(),
       cards: z.array(z.string()),
+      // Dollars a year of federal taxes each card took, by card id, when more
+      // than one did or the rest would have earned less than the IRS fee.
+      taxesOnCards: z.record(z.string(), z.number()).optional(),
       // Cards that took some of this line through their own travel site:
       // say the reminder with the card.
       through: z

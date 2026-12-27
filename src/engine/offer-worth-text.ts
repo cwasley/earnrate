@@ -9,7 +9,13 @@ import {
   type FoodLine,
   type SpendingSummary,
 } from './spending-range.ts'
-import { listed, pct, wholeDollars } from './text.ts'
+import {
+  irsCardFees,
+  itsBonusAfterFeeText,
+  listed,
+  pct,
+  wholeDollars,
+} from './text.ts'
 
 // What a card is worth to someone who gets it.
 export type WorthMerit = 'keep' | 'bonus' | 'even' | 'credits' | 'not'
@@ -49,6 +55,8 @@ export const NO_NEW_CARD = "You don't need a new card"
 export const NONE_KEEP = 'None of these is worth keeping'
 export const BONUS_NOT_COUNTED =
   "That may be more than you spend, so it isn't counted."
+export const BONUS_LEAVES_OUT_TAXES =
+  "Taxes don't count toward it, so it isn't counted."
 export const BONUS_UNLIKELY =
   "The bank likely won't give you its bonus, so it isn't counted."
 export const CREDITS_NOT_COUNTED =
@@ -106,15 +114,37 @@ export const bonusTimeText = (months: Months) =>
     ? `About ${monthsText(months)}.`
     : `That's ${monthsText(months)}.`
 
+// In its place where the minimum takes federal taxes that cost a fee: those
+// are paid a few times a year, so no number of months would be true.
+export const bonusAfterFeeText = (irsFee: number) =>
+  `Counted after ${irsCardFees(irsFee)}.`
+
+// For a bonus that takes federal taxes whose card fee is more than it's worth.
+export const bonusBelowFeeText = (irsFee: number) =>
+  belowFee('Reaching it', irsFee)
+const belowFee = (what: string, irsFee: number) =>
+  `${what} would cost ${irsCardFees(irsFee)}, more than it's worth, so it isn't counted.`
+
 const monthsText = ({ from, to }: Months) =>
   `${from === to ? '' : `${String(from)} to `}${String(to)} month${to === 1 ? '' : 's'} of your spending`
 
 // The same with the offer's terms on another line. `months`: null when it
 // may take more than the person spends.
-export const itsBonusText = (months: Months | null) =>
-  months === null
-    ? "Its bonus may take more than you spend, so it isn't counted."
-    : `Its bonus takes ${months.from === months.to ? 'about ' : ''}${monthsText(months)}.`
+export const itsBonusText = (b: {
+  counted: boolean
+  months: Months | null
+  irsFee?: number
+  taxesLeftOut?: true
+}) =>
+  b.irsFee !== undefined
+    ? b.counted
+      ? itsBonusAfterFeeText(b.irsFee)
+      : belowFee('Its bonus', b.irsFee)
+    : b.months === null
+      ? b.taxesLeftOut
+        ? "Taxes don't count toward its bonus, so it isn't counted."
+        : "Its bonus may take more than you spend, so it isn't counted."
+      : `Its bonus takes ${b.months.from === b.months.to ? 'about ' : ''}${monthsText(b.months)}.`
 
 // What to say of a bonus beside its offer: how long it takes gives way to
 // the line about the card's fee, and why it isn't counted never does. Null

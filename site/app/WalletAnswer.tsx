@@ -207,7 +207,7 @@ export function WalletAnswer({
           <strong>
             <CardLink id={held.id} />
           </strong>
-          {rec.bonus ? ` ${FOR_WELCOME_BONUS}` : ''}
+          {rec.bonus && !costs ? ` ${FOR_WELCOME_BONUS}` : ''}
           {rec.taxNet
             ? `${costs ? '' : ':'} ${lowerFirst(rec.taxNet.headline)}.`
             : brandHeadline

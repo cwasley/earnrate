@@ -156,6 +156,7 @@ import {
   percentagePoints,
   pointValuesText,
   possessive,
+  taxStillCostsText,
   roundCents,
   periodKeyWords,
   periodPhrase,
@@ -2416,12 +2417,21 @@ export function recommend(
       ? null
       : roundCents(bestDollars - earned)
   }
+  // What a business card's IRS fee, or a personal one's beside it, costs on
+  // the rest of its bonus's spending. With an amount, bonusCost has it.
+  const feeGapCost = (entry: Entry, remaining: number) =>
+    purchase.amount === null &&
+    regular &&
+    Math.abs(entry.irsFee - regular.irsFee) > EPSILON
+      ? roundCents((remaining * (kept(regular) - kept(entry))) / 100)
+      : null
   const open = bonusPick(
     catalog,
     wallet,
     counted.filter((e) => !feeHeld(e)),
     purchase.date,
     bonusCost,
+    feeGapCost,
   )
   const passedAbroad = bonusPick(
     catalog,
@@ -2429,7 +2439,23 @@ export function recommend(
     counted.filter(feeHeld),
     purchase.date,
     (e) => bonusCost(e, e.rateReturnPct + e.fee),
+    feeGapCost,
   )
+  // What a federal tax on this card comes to with its open bonus: below zero,
+  // the bonus doesn't make up for the fee.
+  const taxAfterBonus = (e: Entry, remaining: number, value: number) =>
+    roundCents(((e.charged ?? remaining) * kept(e)) / 100 + value)
+  const inProgress = isFederalTax(merchant)
+    ? counted.flatMap((e) => {
+        const status = openBonus(catalog, wallet, e, purchase.date)
+        return status === null ? [] : [{ e, ...status }]
+      })
+    : []
+  const bonusesFallShort =
+    inProgress.length > 0 &&
+    inProgress.every(
+      (b) => b.value !== null && taxAfterBonus(b.e, b.remaining, b.value) < 0,
+    )
   const gap = open && winner ? kept(winner) - kept(open.entry) : Infinity
   // Already the best card, it's the pick anyway: a tie needs no note.
   const isBest = open !== null && open.entry === first
@@ -2496,7 +2522,7 @@ export function recommend(
   const toGo = open
     ? `${money(open.status.remaining ?? 0)} more by ${shortDate(open.status.deadline ?? purchase.date)}`
     : ''
-  if (open && isBest && !bonus)
+  if (open && isBest && !bonus && !bonusesFallShort)
     notes.push(
       `${displayName(open.entry)} is the best card here anyway, and this counts toward its welcome bonus (${toGo}).`,
     )
@@ -2697,12 +2723,43 @@ export function recommend(
     const comparison = brandOnlyAbroadText(catalog, top, ranked)
     if (comparison) notes[chargingAt] = comparison
   }
+  const taxFee =
+    chosen && top
+      ? taxFeeLines(
+          catalog,
+          merchant,
+          {
+            id: chosen.card.id,
+            name: displayName(chosen),
+            business: chosen.card.business,
+            returnPct: top.effectiveReturnPct,
+          },
+          purchase.amount,
+          top.earned === null
+            ? null
+            : top.earned +
+                (top.milestoneBonus?.dollars ?? 0) +
+                (top.credit?.dollars ?? 0),
+          bonus !== null || bonusesFallShort,
+        )
+      : null
   let bonusResult: Recommendation['bonus'] = null
   if (bonus && top && regular) {
     const { status } = bonus
     const remaining = status.remaining ?? 0
     const deadline = status.deadline ?? purchase.date
     const daysLeft = status.daysLeft ?? 0
+    const after =
+      status.value === null || !isFederalTax(merchant)
+        ? 0
+        : taxAfterBonus(bonus.entry, remaining, status.value)
+    const stillCosts =
+      status.value !== null && after < 0
+        ? taxStillCostsText(
+            status.value,
+            purchase.amount === null ? { remaining } : { short: -after },
+          )
+        : null
     bonusResult = {
       cardId: top.cardId,
       checkoutLabel: top.checkoutLabel,
@@ -2711,6 +2768,7 @@ export function recommend(
       daysLeft,
       value: status.value,
       costHere,
+      ...(stillCosts === null ? {} : { stillCosts }),
     }
     const pace =
       daysLeft >= 7
@@ -2720,17 +2778,18 @@ export function recommend(
       status.value === null ? '' : `, worth about ${money(status.value)}`
     const feesDiffer = Math.abs(bonus.entry.irsFee - regular.irsFee) > EPSILON
     notes.unshift(
-      ties
-        ? `${displayName(bonus.entry)} earns as much here as any of your cards, so it's the pick: it helps its welcome bonus, ${money(remaining)} more to spend by ${shortDate(deadline)}${worth}.`
-        : `You're behind pace on ${possessive(displayName(bonus.entry))} welcome bonus: ${money(remaining)} more to spend by ${shortDate(deadline)}${pace}${worth}.${
-            costHere === 0 || (isBest && costHere === null)
-              ? ''
-              : costHere === null
-                ? feesDiffer
-                  ? ` After the IRS fee, it ${earnsWords(kept(bonus.entry))} here and ${displayName(regular)} ${earnsWords(kept(regular))}.`
-                  : ` ${bonusRatesText(top.effectiveReturnPct, regular.rateReturnPct, displayName(regular))}`
-                : ` ${feesDiffer ? 'After the IRS fee, using' : 'Using'} it here earns ${money(costHere)} less than ${displayName(regular)}${status.value === null ? '' : ', which the bonus outweighs'}.`
-          }`,
+      stillCosts ??
+        (ties
+          ? `${displayName(bonus.entry)} earns as much here as any of your cards, so it's the pick: it helps its welcome bonus, ${money(remaining)} more to spend by ${shortDate(deadline)}${worth}.`
+          : `You're behind pace on ${possessive(displayName(bonus.entry))} welcome bonus: ${money(remaining)} more to spend by ${shortDate(deadline)}${pace}${worth}.${
+              costHere === 0 || (isBest && costHere === null)
+                ? ''
+                : costHere === null
+                  ? feesDiffer
+                    ? ` After the IRS fee, it ${earnsWords(kept(bonus.entry))} here and ${displayName(regular)} ${earnsWords(kept(regular))}.`
+                    : ` ${bonusRatesText(top.effectiveReturnPct, regular.rateReturnPct, displayName(regular))}`
+                  : ` ${feesDiffer ? 'After the IRS fee, using' : 'Using'} it here earns ${money(costHere)} less than ${displayName(regular)}${status.value === null ? '' : ', which the bonus outweighs'}.`
+            }`),
     )
   }
 
@@ -2754,26 +2813,6 @@ export function recommend(
         merchant.category,
         entries.map((entry) => entry.card),
       )
-  const taxFee =
-    chosen && top
-      ? taxFeeLines(
-          catalog,
-          merchant,
-          {
-            id: chosen.card.id,
-            name: displayName(chosen),
-            business: chosen.card.business,
-            returnPct: top.effectiveReturnPct,
-          },
-          purchase.amount,
-          top.earned === null
-            ? null
-            : top.earned +
-                (top.milestoneBonus?.dollars ?? 0) +
-                (top.credit?.dollars ?? 0),
-          bonusResult !== null,
-        )
-      : null
   const leadCredit = leader?.credit
   const then = entries.find((e) => !leads.includes(e))
   let creditLead: Recommendation['creditLead'] = null
@@ -3071,6 +3110,20 @@ function perkLines(
   })
 }
 
+function openBonus(
+  catalog: Catalog,
+  wallet: Wallet,
+  entry: Entry,
+  date: string,
+): (BonusStatus & { remaining: number }) | null {
+  const status = bonusStatus(catalog, wallet, entry.held, date)
+  return status?.state === 'open' &&
+    status.remaining !== null &&
+    date >= status.opened
+    ? { ...status, remaining: status.remaining }
+    : null
+}
+
 // The open welcome bonus that most needs this purchase: the one with the most
 // spend still needed per day left. Only a bonus behind pace takes the pick
 // (`behind`); one on pace is only mentioned.
@@ -3080,6 +3133,7 @@ function bonusPick(
   entries: Entry[],
   date: string,
   costOf: (entry: Entry) => number | null,
+  feeGapCost: (entry: Entry, remaining: number) => number | null,
 ) {
   let pick: {
     entry: Entry
@@ -3089,15 +3143,12 @@ function bonusPick(
     cost: number | null
   } | null = null
   for (const entry of entries) {
-    const status = bonusStatus(catalog, wallet, entry.held, date)
-    if (
-      status?.state !== 'open' ||
-      status.remaining === null ||
-      date < status.opened
-    )
-      continue
+    const status = openBonus(catalog, wallet, entry, date)
+    if (status === null) continue
     const cost = costOf(entry)
-    if (status.value !== null && cost !== null && status.value <= cost) continue
+    const given = cost ?? feeGapCost(entry, status.remaining)
+    if (status.value !== null && given !== null && status.value <= given)
+      continue
     const behind = behindPace(status, date)
     const pace = status.remaining / Math.max(1, status.daysLeft ?? 1)
     if (
@@ -3280,9 +3331,9 @@ function bonusWording(
       ? `About ${wholeDollars(b.remaining / (b.daysLeft / 7))} a week to reach the bonus.`
       : ''
   return {
-    lead: `${goal} ${alternative}`,
+    lead: b.stillCosts ?? `${goal} ${alternative}`,
     detail: [
-      pace,
+      b.stillCosts === undefined ? pace : '',
       milestone ??
         (same || tied ? alternative : `Without the bonus, ${rates}.`),
     ]
