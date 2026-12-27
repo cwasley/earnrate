@@ -28,6 +28,8 @@ const SAVOR = 'capital-one-savor'
 const QUICKSILVER = 'capital-one-quicksilver'
 const FLEX = 'chase-freedom-flex'
 const INK = 'chase-ink-business-cash'
+const UNLIMITED_INK = 'chase-ink-business-unlimited'
+const DOUBLE = 'citi-double-cash'
 const made = (id: string, extra: object = {}) =>
   CardSchema.parse({
     id,
@@ -61,6 +63,7 @@ const catalog: Catalog = {
     made('one'),
     made('two', { base_rate: 2 }),
     made('capped', TAXED_3),
+    made('held-business', { base_rate: 3, business: true }),
     made('new', { welcome_offer: BONUS }),
     made('new-fee', { welcome_offer: BONUS, annual_fee: 95 }),
     made('new-business', { welcome_offer: BONUS, business: true }),
@@ -257,6 +260,60 @@ describe('#76 federal taxes that go toward a welcome bonus cost their IRS fee', 
     expect(a.text).toContain(
       'Up to $300 after $3,000 in purchases within 6 months. Counted after about $21 in IRS card fees.',
     )
+  })
+
+  goldenTest(
+    '#76r a business card costs more than the card taxes are on',
+    () => {
+      // $6,000 at 2.89% less the 1.75% already paid.
+      const a = ask(UNLIMITED_INK, { taxes: 2000 }, DOUBLE, loaded)
+      expect(a.plan.minimumSpend).toEqual({ reachable: true, irsFee: 68.4 })
+      expect(a.view.bonusLine).toBe('Counted after about $68 in IRS card fees.')
+      expect(a.plan.twoYears).toBe(a.offer.bonusValue - 68.4)
+      // The same next to the no-fee 2% card, with none saved.
+      const spending = spendingAmounts(loaded, {
+        lines: linesOf({ taxes: 2000 }, loaded),
+      })
+      const basis = cardWorthBasis(
+        loaded,
+        holding(),
+        UNLIMITED_INK,
+        DATE,
+        spending,
+      )
+      expect(basis?.bonus?.irsFee).toBe(68.4)
+      // Only $3,000 of it is tax.
+      expect(
+        ask(
+          UNLIMITED_INK,
+          { taxes: 2000, 'everything else': 1000 },
+          DOUBLE,
+          loaded,
+        ).plan.minimumSpend?.irsFee,
+      ).toBe(34.2)
+    },
+  )
+
+  goldenTest('#76s with no card for them, it costs the whole fee', () => {
+    expect(
+      ask(UNLIMITED_INK, { taxes: 2000 }, QUICKSILVER, loaded).plan.minimumSpend
+        ?.irsFee,
+    ).toBe(173.4)
+  })
+
+  goldenTest('#76t taxes on a business card cost no more on any card', () => {
+    for (const id of ['new', 'new-business']) {
+      const a = ask(id, { taxes: 2000 }, 'held-business')
+      expect(a.plan.minimumSpend).toEqual({ reachable: true, weeks: 9 })
+      expect(a.bonus).toBe(750)
+    }
+  })
+
+  goldenTest('#76u taxes that cost the least count first', () => {
+    // $1,500 already goes on the capped card: 1.14% more. $2,500 doesn't:
+    // the whole 2.89%.
+    const a = ask('new-business', { taxes: 2000 }, 'capped')
+    expect(a.plan.minimumSpend?.irsFee).toBe(89.35)
   })
 })
 

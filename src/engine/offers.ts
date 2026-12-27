@@ -9,9 +9,9 @@ import {
   offerDays,
   offerOutside,
 } from './bonus.ts'
+import { EPSILON, HALF_CENT } from './compare.ts'
 import { allCreditsYear } from './credits.ts'
 import { matchesFilters } from './explore.ts'
-import { isFederalTax } from './federal-tax.ts'
 import { irsFeePct } from './irs-fee.ts'
 import type { Spending } from './renewal.ts'
 import {
@@ -338,13 +338,18 @@ export const offerOrder = (a: OfferSummary, b: OfferSummary) =>
 
 export const WEEKS_A_MONTH = 52 / 12
 
+const sum = (ns: number[]) => ns.reduce((t, n) => t + n, 0)
+
 // A month's spending as it goes toward a card's welcome bonus. `taxes`:
-// federal taxes the year with the card (`simulation`) leaves off every card,
-// since none earns the IRS fee back, so paying them for the bonus adds
-// `feePct`, a fee no yearly total has. `free`: all the rest. Taxes the year
-// has on a card are free, because its total already counts them after the
-// fee. Taxes the bank won't count toward the bonus are in neither.
-export type BonusSpending = { free: number; taxes: number; feePct: number }
+// federal taxes that cost more in IRS fees on this card than the year with it
+// (`simulation`) counts, by how much more (`feePct`), least first: the whole
+// fee where no card earns it back, so none takes them, and on a business card
+// the difference from the personal card they go on. `free`: all the rest.
+// Taxes the bank won't count toward the bonus are in neither.
+export type BonusSpending = {
+  free: number
+  taxes: { monthly: number; feePct: number }[]
+}
 
 export function bonusSpending(
   catalog: Catalog,
@@ -356,9 +361,8 @@ export function bonusSpending(
   },
 ): BonusSpending {
   const { lines: year } = tried.direct?.simulation ?? tried.addition.simulation
+  const taxes: BonusSpending['taxes'] = []
   let free = monthly
-  let taxes = 0
-  let fees = 0
   for (const [i, line] of countedLines(catalog, lines).entries()) {
     const { merchant } = line
     if (!isTaxPayment(merchant.category)) continue
@@ -366,20 +370,35 @@ export function bonusSpending(
       free -= line.monthly
       continue
     }
-    const feePct = irsFeePct(catalog, merchant, card, line.monthly)
+    const feeOn = (id: string) =>
+      irsFeePct(
+        catalog,
+        merchant,
+        // The no-fee card of `fee_baseline` isn't in the catalog: personal.
+        catalog.cards.find((c) => c.id === id),
+        line.monthly,
+      )
+    const feePct = feeOn(card.id)
     const paid = year[i]
-    if (!isFederalTax(merchant) || feePct === 0 || paid === undefined) continue
-    if (paid.cards.length > 0 && paid.taxesOnCards === undefined) continue
-    const off = Math.max(0, line.monthly - (paid.taxesOnCards ?? 0) / 12)
-    free -= off
-    taxes += off
-    fees += off * feePct
+    if (feePct === 0 || paid === undefined) continue
+    const [only] = paid.cards
+    const onCards = Object.entries(
+      paid.taxesOnCards ?? (only === undefined ? {} : { [only]: paid.spend }),
+    ).map(([id, yearly]) => ({
+      monthly: yearly / 12,
+      feePct: feePct - feeOn(id),
+    }))
+    const unpaid = line.monthly - sum(onCards.map((t) => t.monthly))
+    for (const t of [...onCards, { monthly: unpaid, feePct }]) {
+      if (t.feePct <= EPSILON || t.monthly < HALF_CENT) continue
+      free -= t.monthly
+      taxes.push(t)
+    }
   }
   return {
     // To the cent, so float noise never leaves a minimum a hair short.
     free: free === monthly ? monthly : roundCents(free),
-    taxes,
-    feePct: taxes > 0 ? fees / taxes : 0,
+    taxes: taxes.sort((a, b) => a.feePct - b.feePct),
   }
 }
 
@@ -390,13 +409,21 @@ export function bonusSpending(
 export function minimumSpend(
   spend: number,
   months: number,
-  { free, taxes, feePct }: BonusSpending,
+  { free, taxes }: BonusSpending,
   value: number,
 ): MinimumSpend | null {
   if (spend <= 0) return null
   const short = spend - free * months
-  if (taxes > 0 && short > 0 && (free + taxes) * months >= spend) {
-    const irsFee = roundCents((short * feePct) / 100)
+  const taxed = roundCents(sum(taxes.map((t) => t.monthly)))
+  if (taxes.length > 0 && short > 0 && (free + taxed) * months >= spend) {
+    let left = short
+    let fees = 0
+    for (const t of taxes) {
+      const used = Math.min(left, t.monthly * months)
+      fees += (used * t.feePct) / 100
+      left -= used
+    }
+    const irsFee = roundCents(fees)
     return { reachable: value > irsFee, irsFee }
   }
   const weeks = free > 0 ? Math.ceil(spend / (free / WEEKS_A_MONTH)) : Infinity

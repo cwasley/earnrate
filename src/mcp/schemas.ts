@@ -1163,9 +1163,9 @@ const SimulationSchema = z.object({
       earned: z.number(),
       returnPct: z.number(),
       cards: z.array(z.string()),
-      // Dollars a year of federal taxes that went on a card, when the rest
-      // would have earned less than the IRS fee.
-      taxesOnCards: z.number().optional(),
+      // Dollars a year of federal taxes each card took, by card id, when more
+      // than one did or the rest would have earned less than the IRS fee.
+      taxesOnCards: z.record(z.string(), z.number()).optional(),
       // Cards that took some of this line through their own travel site:
       // say the reminder with the card.
       through: z

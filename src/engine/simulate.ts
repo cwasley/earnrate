@@ -126,9 +126,9 @@ export type LineResult = {
   earned: number
   returnPct: number
   cards: string[] // card ids that took this spend, most first
-  // Dollars a year of federal taxes that went on a card, only where some did
-  // and the rest would have earned less than the IRS fee.
-  taxesOnCards?: number
+  // Dollars a year of federal taxes each card took, by card id, only where
+  // more than one did or the rest would have earned less than the IRS fee.
+  taxesOnCards?: Record<string, number>
   // Cards that took some of it through their own travel site, with the
   // reminder their rate needs ("Only for hotels booked through Citi
   // Travel."). Only on lines that count travel sites, and only when one did.
@@ -807,8 +807,13 @@ export function simulateWallet(
       earned: roundCents(r.earned),
       returnPct: r.spend > 0 ? (r.earned / r.spend) * 100 : 0,
       cards: cardIds,
-      ...(cardIds.length > 0 && r.unpaid > EPSILON
-        ? { taxesOnCards: roundCents(r.spend - r.unpaid) }
+      ...(isFederalTax(line.merchant) &&
+      (cardIds.length > 1 || (cardIds.length === 1 && r.unpaid > EPSILON))
+        ? {
+            taxesOnCards: Object.fromEntries(
+              [...r.byCard].map(([id, n]) => [id, roundCents(n)]),
+            ),
+          }
         : {}),
       ...(through.length > 0 ? { through } : {}),
       ...(parts
