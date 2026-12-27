@@ -2,12 +2,11 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import {
+  brandCounted,
   brandUse,
-  perkCountedText,
   perkDollars,
   perksAdded,
-  shortBrand,
-  type BrandUse,
+  type BrandCounted,
 } from './brand-use.ts'
 import { ALL_PERSONAL_CARDS, matchesFilters } from './explore.ts'
 import { nightStates, usedCreditsYear } from './credits.ts'
@@ -114,11 +113,7 @@ export type Renewal = {
   nightsUnvalued: number
   // Its own airline, hotel or store: the spending counted there, in
   // rewardsAdded, and the checked bags it makes free. Null for other cards.
-  brand: {
-    name: string // "Southwest"
-    use: BrandUse
-    perks: string[] // how the bags were counted, or why not
-  } | null
+  brand: BrandCounted | null
   bags: number // whole dollars a year
   // rewardsAdded + credits + bags - fee. Beside other cards it's the fee
   // section's whole-dollar figure next to them (`feeNet`).
@@ -362,16 +357,7 @@ export function renewalCheck(
     nightsNotCountedOwn:
       notCounted.length > 0 && notCounted.every((n) => n.own !== null),
     nightsUnvalued: nights.filter((n) => !n.skipped && n.worth === null).length,
-    brand:
-      use === null
-        ? null
-        : {
-            name: shortBrand(use.brand),
-            use,
-            perks: perks
-              .filter((p) => p.full > 0)
-              .map((p) => perkCountedText(use.brand, p)),
-          },
+    brand: use === null ? null : brandCounted(use, perks),
     bags,
     net:
       against === null

@@ -19,6 +19,7 @@ import {
   brandLine,
   brandOf,
   brandSpendingText,
+  CREDIT_EACH_TEXT,
   perkCountedText,
   perkDollars,
   perksAdded,
@@ -977,6 +978,10 @@ export function feeCheckBasis(
       : perksOn(BRAND_LEVELS[BRAND_LEVEL].trips, beside).map((p) =>
           perkCountedText(brand, p),
         )),
+    typed !== 0 &&
+    perksOn(BRAND_LEVELS[BRAND_LEVEL].trips, beside).some((p) => p.shared)
+      ? CREDIT_EACH_TEXT
+      : '',
     typed !== null && typed > 0 && counted.length > 0 ? TRIPS_TEXT : '',
     `The regular ${wholeDollars(card.annual_fee ?? 0)} annual fee${membershipFee > 0 ? `, and ${MEMBERSHIP_AS_FEE}` : ''}; no welcome bonus or first-year rates.`,
     entry === undefined ? EARNING_ONLY : '',

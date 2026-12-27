@@ -275,7 +275,7 @@ describe("golden #72: a card's own brand and free bags count the same on every s
       const rows = Object.fromEntries(
         TYPICAL_MONTHLY_SPEND.map((l) => [l.what, l.monthly]),
       )
-      const parent = figures(w, id, own({ ...rows, [brand]: 200 }))
+      const parent = heldFigures(w, id, own({ ...rows, [brand]: 200 }))
       const { r, k, v, section } = figures(w, id, own({ ...rows, [sub]: 200 }))
       expect(r.brand?.use).toMatchObject({ yearly: 2400, typed: true })
       expect([section, k.added, r.net]).toEqual([
@@ -288,11 +288,74 @@ describe("golden #72: a card's own brand and free bags count the same on every s
       expect(v.said).toContain(said)
       expect(keepOrReplaceText(catalog, k)).toContain(said)
       const none = enteredNone(catalog, [{ what: sub, monthly: 0 }])
-      const never = figures(w, id, own(rows, none))
+      const never = heldFigures(w, id, own(rows, none))
       expect(never.r.brand?.use).toMatchObject({ yearly: 0, typed: true })
       expect(never.v.said.join(' ')).toContain(`you entered $0 at ${sub}.`)
       const both = own({ ...rows, [brand]: 100, [sub]: 100 })
-      expect(figures(w, id, both).r.brand?.use.yearly).toBe(2400)
+      expect(heldFigures(w, id, both).r.brand?.use.yearly).toBe(2400)
     },
   )
+
+  test("#72j a card in its place counts its own airline's bags only on an amount entered there", () => {
+    const gold = wallet([
+      {
+        id: 'amex-gold',
+        enrolled: cardOf('amex-gold').credits.map((c) => c.id),
+      },
+      ...OTHERS,
+    ])
+    const rows = { groceries: 500, 'everything else': 800 }
+    const delta = own({ ...rows, Delta: 250 })
+    const { k } = figures(gold, 'amex-gold', delta)
+    expect(k.replacements[0]).toMatchObject({ cardId: DELTA, bags: 540 })
+    expect(Math.round(k.replacements[0]?.net ?? 0)).toBe(390)
+    expect(k.outcome).toBe('ahead')
+    const text = keepOrReplaceText(catalog, k)
+    for (const said of [
+      'checked bags, statement credits',
+      'Each cheaper card is counted with free checked bags only if it gives them at Delta.',
+      'The Delta spending is yours: $3,000 a year. Free first checked bag: Delta charges $45 a bag each way, counted on every flight.',
+    ])
+      expect(text).toContain(said)
+
+    const priority = figures(wallet([PRIORITY, ...OTHERS]), PRIORITY, delta)
+    const listed = priority.k.replacements.find((x) => x.cardId === DELTA)
+    expect(Math.round(listed?.net ?? 0)).toBe(390)
+    expect(priority.k.added).toBe(priority.section)
+    expect(keepOrReplaceText(catalog, priority.k)).toContain(
+      'Each cheaper card is counted on the same Southwest spending, and with free checked bags only if it gives them there or at Delta.',
+    )
+
+    for (const none of [typical, own(rows), own(rows, ['delta'])]) {
+      const said = figures(gold, 'amex-gold', none).k
+      expect(said.replacements.every((x) => x.bags === 0)).toBe(true)
+      expect(keepOrReplaceText(catalog, said)).toContain(PERKS_NOT_COUNTED)
+    }
+    expect(
+      keepOrReplaceText(
+        catalog,
+        figures(wallet([PRIORITY, ...OTHERS]), PRIORITY).k,
+      ),
+    ).toContain('only if it gives them there.')
+  })
+
+  test("#72k a credit that pays bag fees comes off each airline's card, and the note says so", () => {
+    const EACH =
+      "A credit that pays bag fees comes off each airline's card, since each is weighed by itself."
+    const platinum = { id: 'amex-platinum', enrolled: ['airline-fee'] }
+    const two = figures(wallet([DELTA, PRIORITY, platinum]), DELTA)
+    expect(two.r.bags).toBe(70)
+    expect(two.v.said).toContain(EACH)
+    expect(two.r.brand?.perks).toContain(EACH)
+    const one = figures(wallet([DELTA, platinum]), DELTA)
+    expect(one.v.said).not.toContain(EACH)
+    const listed = figures(
+      wallet([PRIORITY, platinum, ...OTHERS]),
+      PRIORITY,
+      own({ groceries: 500, Southwest: 250, Delta: 250 }),
+    ).k
+    const delta = listed.replacements.find((x) => x.cardId === DELTA)
+    expect([listed.renewal.bags, delta?.bags]).toEqual([340, 340])
+    expect(keepOrReplaceText(catalog, listed).split(EACH)).toHaveLength(2)
+  })
 })

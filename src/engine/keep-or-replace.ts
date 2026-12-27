@@ -6,10 +6,14 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { bonusDollars } from './bonus.ts'
 import {
+  brandCounted,
   brandSpendingText,
+  brandUse,
+  CREDIT_EACH_TEXT,
   perkDollars,
   perksAdded,
   TRIPS_TEXT,
+  type BrandCounted,
 } from './brand-use.ts'
 import { byAcceptance, HALF_CENT } from './compare.ts'
 import { unsaidCreditsYear, type CreditsYear } from './credits.ts'
@@ -83,8 +87,15 @@ export const OTHER_PERKS =
 export const PERKS_NOT_COUNTED = `This counts only earning, statement credits, free nights and fees: ${OTHER_PERKS}.`
 const PERKS_BUT_BAGS = `This counts only earning, checked bags, statement credits, free nights and fees: ${OTHER_PERKS}.`
 
+// Every card the answer weighs in the held card's place by name.
+const namedInPlace = (k: KeepOrReplace): Replacement[] => [
+  ...k.replacements,
+  ...(k.samePoints === null ? [] : [k.samePoints]),
+  ...(k.transfer?.result.replacements.slice(0, 1) ?? []),
+]
+
 export const perksNotCounted = (k: KeepOrReplace): string =>
-  k.renewal.bags > 0 || k.replacements.some((r) => r.bags > 0)
+  k.renewal.bags > 0 || namedInPlace(k).some((r) => r.bags > 0)
     ? PERKS_BUT_BAGS
     : PERKS_NOT_COUNTED
 
@@ -111,6 +122,9 @@ export type Replacement = {
   // What it adds to the wallet in the held card's place, a year after its fee.
   net: number
   bags: number // the part of `net` from checked bags it makes free
+  // Its own airline, when that isn't the held card's and the person entered
+  // an amount there: its bags count on that.
+  elsewhere: BrandCounted | null
   // `net` as a percent of what the held card adds, rounded; null when the
   // held card adds nothing after its fee.
   share: number | null
@@ -244,12 +258,31 @@ function weigh(
     },
     cheaper,
   )
-  const bagsOf = (id: string) =>
-    use === null
-      ? 0
-      : perkDollars(
-          perksAdded(catalog, id, use.brand, use.trips, without.cards, start),
-        )
+  // Bags count at the held card's brand, and at another airline only on an
+  // amount the person entered there.
+  const bagsAt = (id: string) => {
+    const c = catalog.cards.find((x) => x.id === id)
+    const own = c && countBrand ? brandUse(catalog, c, spending) : null
+    const same = own?.brand.merchant === use?.brand.merchant
+    const at = same ? use : own?.typed === true ? own : null
+    if (at === null) return { bags: 0, elsewhere: null }
+    const perks = perksAdded(
+      catalog,
+      id,
+      at.brand,
+      at.trips,
+      without.cards,
+      start,
+    )
+    return {
+      bags: perkDollars(perks),
+      elsewhere:
+        same || perks.every((p) => p.full === 0)
+          ? null
+          : brandCounted(at, perks),
+    }
+  }
+  const bagsOf = (id: string) => bagsAt(id).bags
   const networkOf = (id: string) =>
     catalog.cards.find((c) => c.id === id)?.network ?? 'visa'
   const withBags = <T extends Addition>(list: T[]): T[] =>
@@ -275,7 +308,7 @@ function weigh(
       alternatives,
       annualFee: a.annualFee,
       net: a.gain,
-      bags: bagsOf(a.cardId),
+      ...bagsAt(a.cardId),
       share: share(a.gain),
       feeSaved: roundCents(fee - a.annualFee),
       credits,
@@ -815,19 +848,42 @@ export function replacementExtras(catalog: Catalog, r: Replacement): string[] {
 }
 
 function brandAssumes(k: KeepOrReplace, where: string): string[] {
-  const { brand } = k.renewal
-  if (brand === null) return []
-  const { use, name, perks } = brand
-  return [
-    `${brandSpendingText(use.brand, use)}${use.typed ? '' : ` Add ${name} as its own line${where} to count your own amount.`}`,
-    ...perks,
-    ...(use.typed && perks.length > 0 ? [TRIPS_TEXT] : []),
-    ...(k.replacements.length > 0
-      ? [
-          `Each cheaper card is counted on the same ${listed(use.at)} spending${k.renewal.bags > 0 ? ', and with free checked bags only if it gives them' : ''}.`,
-        ]
+  const { brand, bags } = k.renewal
+  const inPlace = namedInPlace(k)
+  const elsewhere = inPlace.flatMap((r, i) =>
+    r.elsewhere === null ||
+    inPlace.findIndex((x) => x.elsewhere?.name === r.elsewhere?.name) !== i
+      ? []
+      : [{ ...r.elsewhere, bags: r.bags }],
+  )
+  const counted = [...(brand === null ? [] : [brand]), ...elsewhere]
+  const bagsAt = [
+    ...(bags > 0 || inPlace.some((r) => r.bags > 0 && r.elsewhere === null)
+      ? ['there']
       : []),
+    ...elsewhere.flatMap((b) => (b.bags > 0 ? [`at ${b.name}`] : [])),
   ]
+  const onlyIf = `with free checked bags only if it gives them ${listed(bagsAt, 'or')}`
+  const lines = [
+    ...counted.flatMap(({ use, name, perks }) => [
+      `${brandSpendingText(use.brand, use)}${use.typed ? '' : ` Add ${name} as its own line${where} to count your own amount.`}`,
+      ...perks,
+    ]),
+    ...(counted.filter((b) => b.paid).length > 1 ? [CREDIT_EACH_TEXT] : []),
+    ...(counted.some((b) => b.use.typed && b.perks.length > 0)
+      ? [TRIPS_TEXT]
+      : []),
+    ...(k.replacements.length === 0
+      ? []
+      : brand !== null
+        ? [
+            `Each cheaper card is counted on the same ${listed(brand.use.at)} spending${bagsAt.length > 0 ? `, and ${onlyIf}` : ''}.`,
+          ]
+        : bagsAt.length > 0
+          ? [`Each cheaper card is counted ${onlyIf}.`]
+          : []),
+  ]
+  return [...new Set(lines)]
 }
 
 // What the figures assume.

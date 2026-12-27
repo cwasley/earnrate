@@ -220,6 +220,8 @@ export type CountedPerk = {
   given: string | null
   // Held cards' credits in use that would pay the fee without this card.
   paid: { card: string; credit: string; yearly: number }[]
+  // Such a credit also comes off another held airline card's bags.
+  shared: boolean
 }
 
 // What a card's counted perks add on `trips` round trips, beside the
@@ -266,6 +268,12 @@ export function perksAdded(
           : Math.max(0, full - paid.reduce((sum, p) => sum + p.yearly, 0)),
       given: giver === undefined ? null : shortCardName(giver.card.name),
       paid,
+      shared:
+        paid.length > 0 &&
+        held.some(
+          ({ card }) =>
+            pricedPerks(catalog, card.id, brandOf(catalog, card)).length > 0,
+        ),
     }
   })
 }
@@ -294,6 +302,35 @@ export function perkCountedText(brand: CardBrand, p: CountedPerk): string {
   const charges = `${label}: ${shortBrand(brand)} charges ${wholeDollars(p.price.each_way)} a bag each way, counted on every flight`
   if (p.paid.length === 0) return `${charges}.`
   return `${charges}, less ${listed(p.paid.map((c) => `the ${wholeDollars(c.yearly)} ${possessive(`your ${c.card}`)} ${c.credit} credit can pay`))}.`
+}
+
+// Said where one answer, or the wallet, has two airlines' cards, so a credit
+// never reads as paying both.
+export const CREDIT_EACH_TEXT =
+  "A credit that pays bag fees comes off each airline's card, since each is weighed by itself."
+
+// A card's own brand as it was counted.
+export type BrandCounted = {
+  name: string // "Southwest"
+  use: BrandUse
+  perks: string[] // how the bags were counted, or why not
+  paid: boolean // a held credit comes off them
+}
+
+export function brandCounted(
+  use: BrandUse,
+  perks: CountedPerk[],
+): BrandCounted {
+  const counted = perks.filter((p) => p.full > 0)
+  return {
+    name: shortBrand(use.brand),
+    use,
+    perks: [
+      ...counted.map((p) => perkCountedText(use.brand, p)),
+      ...(counted.some((p) => p.shared) ? [CREDIT_EACH_TEXT] : []),
+    ],
+    paid: counted.some((p) => p.paid.length > 0),
+  }
 }
 
 // Said where the trips come from the person's own amount.
