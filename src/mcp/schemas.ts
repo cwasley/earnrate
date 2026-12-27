@@ -264,6 +264,9 @@ const RecommendationSchema = z.object({
       daysLeft: z.number(),
       value: z.number().nullable(),
       costHere: z.number().nullable(),
+      // On a federal tax, when paying by card loses more than the bonus is
+      // worth: say this, not that the bonus is a reason to pay.
+      stillCosts: z.string().optional(),
     })
     .nullable(),
   // No amount given: a held card leads on a credit here that's ready to use.

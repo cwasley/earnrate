@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { walletNotes } from '../../site/app/answer-page.ts'
 import { loadCatalog } from '../../src/data/load.ts'
 import { cardWorthAnswer } from '../../src/engine/card-details.ts'
 import {
@@ -8,11 +9,12 @@ import {
 } from '../../src/engine/offer-answer.ts'
 import { cardWorthBasis, cardWorthView } from '../../src/engine/offer-worth.ts'
 import { compareOffers, type OfferFilters } from '../../src/engine/offers.ts'
-import { recommend } from '../../src/engine/recommend.ts'
+import { answerWording, recommend } from '../../src/engine/recommend.ts'
 import { resolveSpendLines, spendLineFor } from '../../src/engine/simulate.ts'
 import { spendingAmounts } from '../../src/engine/spending-range.ts'
 import { minimumSpendText } from '../../src/engine/text.ts'
 import { formatOffers } from '../../src/format/offers.ts'
+import { formatRecommendation } from '../../src/format/recommendation.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import { CardSchema } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
@@ -22,6 +24,10 @@ import { purchase } from './fixtures.ts'
 const goldenTest = test
 const loaded = await loadCatalog()
 const DATE = '2026-12-27'
+const SAVOR = 'capital-one-savor'
+const QUICKSILVER = 'capital-one-quicksilver'
+const FLEX = 'chase-freedom-flex'
+const INK = 'chase-ink-business-cash'
 const made = (id: string, extra: object = {}) =>
   CardSchema.parse({
     id,
@@ -238,44 +244,113 @@ describe('#76 federal taxes that go toward a welcome bonus cost their IRS fee', 
 })
 
 describe('#76 paying the IRS with a bonus in progress', () => {
+  type Progress = { dollars: number; by?: string; spend?: number }
   const pay = (
-    dollars: number,
-    other: string,
-    amount: number | null,
+    bonuses: Record<string, Progress>,
+    others: string[],
+    amount: number | null = 3000,
     typed = 'irs',
-  ) =>
-    recommend(
-      catalog,
+  ) => {
+    const bought = purchase(typed, { amount, date: DATE })
+    const rec = recommend(
+      loaded,
       WalletSchema.parse({
         cards: [
-          {
-            id: 'new',
+          ...Object.entries(bonuses).map(([id, b]) => ({
+            id,
             bonus: {
-              opened: '2026-10-05',
+              opened: '2026-10-15',
               spent: 0,
-              spend: 4000,
-              by: '2027-01-05',
-              dollars,
+              spend: 3000,
+              by: '2027-01-15',
+              ...b,
             },
-          },
-          { id: other },
+          })),
+          ...others.map((id) => ({ id })),
         ],
       }),
-      purchase(typed, { amount, date: DATE }),
-      resolvePlace(catalog, typed, null),
+      bought,
+      resolvePlace(loaded, typed, null),
       { today: DATE },
     )
-
-  goldenTest('#76l a bonus worth less than the fee is no reason to pay', () => {
-    for (const amount of [4000, null]) {
-      expect(pay(750, 'one', amount).bonus?.cardId).toBe('new')
-      expect(pay(60, 'one', amount).bonus).toBeNull()
+    return {
+      pick: rec.decision?.cardId,
+      bonus: rec.bonus,
+      costs: rec.taxNet?.headline,
+      lead: answerWording(loaded, rec).welcomeBonus?.lead,
+      note: rec.categoryNote,
+      callouts: walletNotes(loaded, rec).callouts,
+      text: formatRecommendation(rec, bought, loaded),
     }
-    expect(pay(60, 'one', 4000, 'state tax').bonus?.cardId).toBe('new')
-    expect(pay(60, 'one', 4000, 'costco').bonus?.cardId).toBe('new')
+  }
+  const STILL = 'It can still make sense when it gets you to a welcome bonus.'
+
+  goldenTest('#76l every card pays the fee, so it decides nothing', () => {
+    // $30 - $52.50 + $50 = $27.50 ahead, against $7.50 behind.
+    const savor = pay({ [SAVOR]: { dollars: 50 } }, [QUICKSILVER])
+    expect(savor.pick).toBe(SAVOR)
+    expect(savor.bonus?.costHere).toBe(15)
+    expect(savor.lead).toBe(
+      'Spend $3,000 more by Jan 15, 2027 for the welcome bonus, worth about $50. With Capital One Quicksilver Cash Rewards you’d earn $15 more here.',
+    )
+    expect(savor.text).toContain(
+      'Use Capital One Savor Rewards Credit Card for its welcome bonus: costs about $22.50 after the IRS fee.',
+    )
+    // $30 - $52.50 + $30 = $7.50 ahead, against $22.50 behind.
+    const flex = pay({ [FLEX]: { dollars: 30 } }, [SAVOR])
+    expect(flex.pick).toBe(FLEX)
+    expect(flex.bonus?.costHere).toBeNull()
   })
 
-  goldenTest('#76m taxes a card pays anyway can help any bonus', () => {
-    expect(pay(60, 'two', 4000).bonus?.cardId).toBe('new')
+  goldenTest('#76m a business card is judged after its own fee', () => {
+    // $30 - $86.70 + $80 = $23.30 ahead, against $7.50 behind.
+    const at80 = pay({ [INK]: { dollars: 80 } }, [QUICKSILVER])
+    expect(at80.pick).toBe(INK)
+    expect(at80.costs).toBe('Costs about $56.70 after the IRS fee')
+    expect(at80.bonus?.costHere).toBe(49.2)
+    for (const amount of [3000, null]) {
+      const at49 = pay({ [INK]: { dollars: 49 } }, [QUICKSILVER], amount)
+      expect(at49.pick).toBe(QUICKSILVER)
+      expect(at49.bonus).toBeNull()
+      const at50 = pay({ [INK]: { dollars: 50 } }, [QUICKSILVER], amount)
+      expect(at50.pick).toBe(INK)
+    }
+  })
+
+  goldenTest('#76n a loss the bonus leaves is said, not urged', () => {
+    // $30 - $52.50 + $20 = $2.50 behind, still less than $7.50.
+    const a = pay({ [SAVOR]: { dollars: 20 } }, [QUICKSILVER])
+    expect(a.pick).toBe(SAVOR)
+    const said =
+      'Even with its welcome bonus, worth about $20, paying this by card costs about $2.50 more than it earns.'
+    expect(a.lead).toBe(said)
+    expect(a.callouts).toEqual([said])
+    expect(a.text).toContain(
+      'Capital One Savor Rewards Credit Card costs about $22.50 after the IRS fee.',
+    )
+    expect(a.text).toContain(said)
+    expect(a.text).not.toMatch(/Use |behind pace|outweighs/)
+    const b = pay({ [SAVOR]: { dollars: 20 } }, [QUICKSILVER], null)
+    expect(b.lead).toBe(
+      'Even with its welcome bonus, worth about $20, paying $3,000 of taxes by card costs more than it earns.',
+    )
+  })
+
+  goldenTest('#76o nor is a bonus that makes up for nothing', () => {
+    // Quicksilver loses $7.50, and Savor $22.50 for its $15.
+    const a = pay({ [SAVOR]: { dollars: 15 } }, [QUICKSILVER])
+    expect(a.pick).toBe(QUICKSILVER)
+    expect(a.text).toContain(
+      'Capital One Quicksilver Cash Rewards Credit Card costs about $7.50 after the IRS fee.',
+    )
+    expect(a.text).not.toMatch(/Use |welcome bonus/)
+    expect(pay({}, [QUICKSILVER, SAVOR]).note).toContain(STILL)
+  })
+
+  goldenTest('#76p any other tax or store is judged as before', () => {
+    for (const typed of ['state tax', 'target'])
+      expect(
+        pay({ [FLEX]: { dollars: 5 } }, [SAVOR], 3000, typed).bonus?.cardId,
+      ).toBe(FLEX)
   })
 })

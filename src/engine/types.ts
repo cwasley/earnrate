@@ -199,6 +199,9 @@ export type Recommendation = {
     daysLeft: number
     value: number | null // dollars, at the wallet's point values
     costHere: number | null // dollars less than the best earner, when the amount is known
+    // On a federal tax that costs more than it earns even with the bonus:
+    // says so, in place of any reason to pay it with the card.
+    stillCosts?: string
   } | null
   // With no amount, a held card's credit here that's ready to use (needs no
   // enrolling or is marked enrolled, money left this period, no minimum

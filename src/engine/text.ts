@@ -796,6 +796,19 @@ export function taxFeeText(p: {
   return `After the lowest IRS ${p.business ? 'fee for business cards' : 'card fee'}, ${charged}, ${p.card} ${outcome}.${welcome}`
 }
 
+// On a federal tax that loses more than the open welcome bonus it's for is
+// worth: `short` dollars on this payment, or, with no amount, on the
+// `remaining` spending the bonus needs.
+export const taxStillCostsText = (
+  value: number,
+  on: { short: number } | { remaining: number },
+) =>
+  `Even with its welcome bonus, worth about ${money(value)}, paying ${
+    'short' in on
+      ? `this by card costs about ${dollarsAndCents(on.short)}`
+      : `${money(on.remaining)} of taxes by card costs`
+  } more than it earns.`
+
 // A tax payment's headline in the pick's place: what the card nets after
 // the lowest IRS card fee, in dollars on a payment or in percent without
 // one. Never a minus.
@@ -1233,17 +1246,19 @@ export function nameInSentence(
 }
 
 // With one card that costs more than it earns there's nothing to recommend:
-// "Wells Fargo Active Cash costs 1%", never "Use" it.
+// "Wells Fargo Active Cash costs 1%", never "Use" it. The same with any
+// number of cards on a federal tax, which needs no card.
 export const onlyCosts = (rec: {
   ranked: { effectiveReturnPct: number }[]
   taxNet: { headline: string } | null
-  bonus: unknown
+  bonus: { stillCosts?: string } | null
 }): boolean =>
-  rec.ranked.length === 1 &&
-  rec.bonus === null &&
-  (rec.taxNet
-    ? /^Costs /.test(rec.taxNet.headline)
-    : costsBelowZero(rec.ranked[0]?.effectiveReturnPct ?? 0))
+  rec.taxNet
+    ? (rec.bonus === null || rec.bonus.stillCosts !== undefined) &&
+      /^Costs /.test(rec.taxNet.headline)
+    : rec.ranked.length === 1 &&
+      rec.bonus === null &&
+      costsBelowZero(rec.ranked[0]?.effectiveReturnPct ?? 0)
 
 export const LIKELY_ANSWER = 'This is a likely answer, not a sure one.'
 
