@@ -19,6 +19,7 @@ export type BonusStatus = {
   remaining: number | null
   daysLeft: number | null
   value: number | null // dollars, at the wallet's point values
+  // 'met' too once it has posted, however little spending was tracked
   state: 'open' | 'met' | 'expired' | 'incomplete'
 }
 
@@ -156,6 +157,20 @@ export function bonusTerms(
   }
 }
 
+// Whether the tracked bonus has posted, which ends it whatever spending was
+// tracked. A month before the account opened is an earlier bonus's, and
+// `false` can mean "not yet", so neither ends it.
+export function bonusPosted(
+  held: Pick<WalletCard, 'bonus' | 'bonus_received'>,
+): boolean {
+  const { bonus, bonus_received: month } = held
+  return (
+    bonus !== undefined &&
+    typeof month === 'string' &&
+    month >= bonus.opened.slice(0, 7)
+  )
+}
+
 export function bonusStatus(
   catalog: Catalog,
   wallet: Wallet,
@@ -188,7 +203,17 @@ export function bonusStatus(
     deadline,
     value: value === null ? null : roundCents(value),
   }
-  if (spend === null || deadline === null) {
+  const daysLeft = deadline === null ? null : daysBetween(today, deadline)
+  const firstPurchase =
+    spend === 0 && offer && offerOutside(catalog, card.id, offer)
+  if (bonusPosted(held))
+    return {
+      ...base,
+      remaining: firstPurchase ? null : 0,
+      daysLeft,
+      state: 'met',
+    }
+  if (spend === null || daysLeft === null) {
     return {
       ...base,
       remaining: null,
@@ -196,13 +221,10 @@ export function bonusStatus(
       state: 'incomplete',
     }
   }
-  const firstPurchase =
-    spend === 0 && offer && offerOutside(catalog, card.id, offer)
   const remaining = firstPurchase
     ? null
     : roundCents(Math.max(0, spend - bonus.spent))
   const met = firstPurchase ? bonus.spent > 0 : remaining === 0
-  const daysLeft = daysBetween(today, deadline)
   return {
     ...base,
     remaining,

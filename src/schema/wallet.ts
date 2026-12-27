@@ -144,7 +144,8 @@ export const WalletCardSchema = z.strictObject({
     )
     .optional(),
   // The month the welcome bonus posted, or false when the card never paid
-  // one. Issuers count repeat-bonus waits from it.
+  // one. Issuers count repeat-bonus waits from it, and a month on or after
+  // the tracked bonus's opening ends that bonus (bonusPosted).
   bonus_received: z.union([YearMonth, z.literal(false)]).optional(),
 })
 
