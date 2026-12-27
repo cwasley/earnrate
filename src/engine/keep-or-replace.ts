@@ -5,7 +5,13 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { bonusDollars } from './bonus.ts'
-import { HALF_CENT } from './compare.ts'
+import {
+  brandSpendingText,
+  perkDollars,
+  perksAdded,
+  TRIPS_TEXT,
+} from './brand-use.ts'
+import { byAcceptance, HALF_CENT } from './compare.ts'
 import { unsaidCreditsYear, type CreditsYear } from './credits.ts'
 import { evaluateCard, purchaseContext } from './evaluate.ts'
 import { ALL_PERSONAL_CARDS, idealHolding } from './explore.ts'
@@ -36,6 +42,7 @@ import {
   type ResolvedLine,
 } from './simulate.ts'
 import {
+  atBrandText,
   capitalize,
   categoryPhrase,
   creditsOnlyIf,
@@ -74,6 +81,12 @@ export const OTHER_PERKS =
   'earnrate has nothing on lounge access, travel insurance, elite status or other perks, so weigh those yourself'
 
 export const PERKS_NOT_COUNTED = `This counts only earning, statement credits, free nights and fees: ${OTHER_PERKS}.`
+const PERKS_BUT_BAGS = `This counts only earning, checked bags, statement credits, free nights and fees: ${OTHER_PERKS}.`
+
+export const perksNotCounted = (k: KeepOrReplace): string =>
+  k.renewal.bags > 0 || k.replacements.some((r) => r.bags > 0)
+    ? PERKS_BUT_BAGS
+    : PERKS_NOT_COUNTED
 
 // Asked before it's worked out, since the answer weighs many cards.
 export const KEEP_OR_REPLACE = 'Keep or replace?'
@@ -97,6 +110,7 @@ export type Replacement = {
   annualFee: number
   // What it adds to the wallet in the held card's place, a year after its fee.
   net: number
+  bags: number // the part of `net` from checked bags it makes free
   // `net` as a percent of what the held card adds, rounded; null when the
   // held card adds nothing after its fee.
   share: number | null
@@ -158,8 +172,11 @@ export function keepOrReplace(
   cardId: string,
   today: string,
   spending: Spending = { lines: typicalSpendLines(catalog), typical: true },
+  // False counts the spending as given and no checked bags, for a report
+  // whose own total has neither.
+  countBrand = true,
 ): KeepOrReplace | null {
-  const k = weigh(catalog, wallet, cardId, today, spending)
+  const k = weigh(catalog, wallet, cardId, today, spending, countBrand)
   const card = catalog.cards.find((c) => c.id === cardId)
   const cents = card ? TRANSFER_VALUES[card.currency] : undefined
   if (!k || !card || cents === undefined) return k
@@ -170,6 +187,7 @@ export function keepOrReplace(
     cardId,
     today,
     spending,
+    countBrand,
   )
   return result === null ? k : { ...k, transfer: { cents, result } }
 }
@@ -180,6 +198,7 @@ function weigh(
   cardId: string,
   today: string,
   spending: Spending,
+  countBrand: boolean,
 ): KeepOrReplace | null {
   const card = catalog.cards.find((c) => c.id === cardId)
   const held = saved.cards.find((c) => c.id === cardId)
@@ -189,12 +208,23 @@ function weigh(
   const due = renewalDue(held, today)
   const start = due ?? today
   const wallet = walletForYear(catalog, saved, start, today)
-  const renewal = renewalCheck(catalog, wallet, card, start, spending)
+  const renewal = renewalCheck(
+    catalog,
+    wallet,
+    card,
+    start,
+    spending,
+    countBrand,
+  )
+  // The same year for every card: what's spent at the held card's brand goes
+  // to whichever card would earn the most there.
+  const use = renewal.brand?.use ?? null
+  const lines = use?.lines ?? spending.lines
   const alone = !wallet.cards.some(
     (c) => c.id !== cardId && catalog.cards.some((x) => x.id === c.id),
   )
   const added = alone
-    ? roundCents(renewal.walletRewards + renewal.credits - fee)
+    ? roundCents(renewal.walletRewards + renewal.credits + renewal.bags - fee)
     : renewal.net
   const without: Wallet = {
     ...wallet,
@@ -202,10 +232,10 @@ function weigh(
   }
   const cheaper = (c: Card) =>
     c.network !== 'store' && c.annual_fee !== undefined && c.annual_fee < fee
-  const { additions, membersOnly } = simulateAdditions(
+  const tried = simulateAdditions(
     catalog,
     without,
-    spending.lines,
+    lines,
     {
       filters: { ...ALL_PERSONAL_CARDS, business: card.business },
       memberships: wallet.memberships,
@@ -214,6 +244,24 @@ function weigh(
     },
     cheaper,
   )
+  const bagsOf = (id: string) =>
+    use === null
+      ? 0
+      : perkDollars(
+          perksAdded(catalog, id, use.brand, use.trips, without.cards, start),
+        )
+  const networkOf = (id: string) =>
+    catalog.cards.find((c) => c.id === id)?.network ?? 'visa'
+  const withBags = <T extends Addition>(list: T[]): T[] =>
+    list
+      .map((a) => ({ ...a, gain: roundCents(a.gain + bagsOf(a.cardId)) }))
+      .sort(
+        (a, b) =>
+          gainOrder(a, b) ||
+          byAcceptance(networkOf(a.cardId), networkOf(b.cardId)),
+      )
+  const additions = withBags(tried.additions)
+  const membersOnly = withBags(tried.membersOnly)
   const sharesPoints = (c: Card) =>
     card.currency !== 'cash' && c.currency === card.currency
   const share = (net: number) =>
@@ -227,6 +275,7 @@ function weigh(
       alternatives,
       annualFee: a.annualFee,
       net: a.gain,
+      bags: bagsOf(a.cardId),
       share: share(a.gain),
       feeSaved: roundCents(fee - a.annualFee),
       credits,
@@ -282,7 +331,7 @@ function weigh(
   ]
   const taxes = taxNotes(
     catalog,
-    spending.lines,
+    lines,
     catalog.cards.filter((c) => named.includes(c.id)),
   )
   return {
@@ -310,7 +359,7 @@ function weigh(
     samePoints,
     ...(taxes.length > 0 ? { taxes } : {}),
     transfer: null,
-    hidden: hiddenRates(catalog, wallet, card, spending.lines, start),
+    hidden: hiddenRates(catalog, wallet, card, lines, start),
   }
 }
 
@@ -587,7 +636,8 @@ export function keepOrReplaceMath(k: KeepOrReplace): string {
     k.due === null
       ? 'Over the next 12 months'
       : `For the year after it renews around ${shortDate(k.due)}`
-  const basis = k.typical ? 'at typical U.S. spending' : 'on your spending'
+  const there = atBrandText(k.renewal.brand)
+  const basis = `${k.typical ? 'at typical U.S. spending' : 'on your spending'}${there === '' ? '' : ` and ${there}`}`
   const earns = k.alone
     ? feeCardEarnsText(k.renewal.walletRewards, null, `the ${k.name}`)
     : feeCardEarnsText(
@@ -764,6 +814,22 @@ export function replacementExtras(catalog: Catalog, r: Replacement): string[] {
   return lines
 }
 
+function brandAssumes(k: KeepOrReplace, where: string): string[] {
+  const { brand } = k.renewal
+  if (brand === null) return []
+  const { use, name, perks } = brand
+  return [
+    `${brandSpendingText(use.brand, use)}${use.typed ? '' : ` Add ${name} as its own line${where} to count your own amount.`}`,
+    ...perks,
+    ...(use.typed && perks.length > 0 ? [TRIPS_TEXT] : []),
+    ...(k.replacements.length > 0
+      ? [
+          `Each cheaper card is counted on the same ${name} spending${k.renewal.bags > 0 ? ', and with free checked bags only if it gives them' : ''}.`,
+        ]
+      : []),
+  ]
+}
+
 // What the figures assume.
 export function keepOrReplaceAssumes(
   catalog: Catalog,
@@ -774,6 +840,7 @@ export function keepOrReplaceAssumes(
     k.typical
       ? `Uses rough typical U.S. monthly spending; your own amounts${where} give a closer answer.`
       : 'Uses the monthly amounts you entered.',
+    ...brandAssumes(k, where),
     ...(k.taxes ?? []),
     ...(k.points === null
       ? []
@@ -823,7 +890,7 @@ export function keepOrReplaceText(catalog: Catalog, k: KeepOrReplace): string {
     ),
     ...k.members,
     keepOrReplaceMath(k),
-    PERKS_NOT_COUNTED,
+    perksNotCounted(k),
     ...keepOrReplaceAssumes(catalog, k),
   ]
     .filter((s) => s !== '')

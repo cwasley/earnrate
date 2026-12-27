@@ -6,14 +6,28 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import {
   perkLabel,
-  perkPrice,
   TOP_PERK_KINDS,
   type Brand,
   type CardPerk,
   type CountedPerkKind,
 } from '../schema/perks.ts'
 import { WalletCardSchema, type Wallet } from '../schema/wallet.ts'
-import { resolveMerchantById } from '../merchants/resolve.ts'
+import {
+  BAGS,
+  BRAND_LEVEL,
+  BRAND_NAMES,
+  brandLine,
+  brandOf,
+  brandSpendingText,
+  perkCountedText,
+  perkDollars,
+  perksAdded,
+  pricedPerks,
+  shortBrand,
+  TRIPS_TEXT,
+  tripsFor,
+  typedAtBrand,
+} from './brand-use.ts'
 import { EPSILON, HALF_CENT } from './compare.ts'
 import { paidMembershipFor } from './checkout.ts'
 import { allCreditsYear, creditChoices } from './credits.ts'
@@ -36,9 +50,13 @@ import { irsFeePct } from './irs-fee.ts'
 import { creditWorth } from './held-text.ts'
 import { membershipCosts, paidMemberships } from './memberships.ts'
 import { liveMilestones } from './milestones.ts'
-import { renewalDue, type Spending } from './renewal.ts'
 import {
-  BRAND_BAGS_A_TRIP,
+  addedParts,
+  coveredDollars,
+  renewalDue,
+  type Spending,
+} from './renewal.ts'
+import {
   BRAND_LEVELS,
   directBookingText,
   simulateSingles,
@@ -116,6 +134,8 @@ type Side = {
   rows: BasisRow[]
 }
 
+type LevelPerk = { label: string; detail: string; value: number }
+
 type LevelBasis = {
   id: FeeCheckLevelId
   name: string // "Typical", "A few trips"
@@ -123,12 +143,14 @@ type LevelBasis = {
   short: string // the same beside its question: "$1,990 a month"
   lead: string // the sentence's start: "At typical spending"
   baseline: Side & { curve: Curve }
-  cards: Side | null
+  // `perks`: the counted perks beside those cards, where that differs from
+  // `perks` below.
+  cards: (Side & { perks?: LevelPerk[] }) | null
   // Next to the person's cards, when a travel line is booked direct for
   // every card: what's said ("Counts flights booked direct, …") and the
   // card's own site bookings still counted, in place of the basis's.
   direct: { text: string; sites: string; was: string } | null
-  perks: { label: string; detail: string; value: number }[] // counted here
+  perks: LevelPerk[] // counted here
   // What's counted as an answer in words says it, where nothing can be
   // tapped: the one brand level used, and a credit left out by what it needs.
   said: { baseline: string[]; cards: string[] | null }
@@ -256,24 +278,6 @@ const BRAND_ASKS: Record<Brand['kind'], (name: string) => string> = {
   hotel: (name) => `Stay at ${name}?`,
   store: (name) => `Shop at ${name}?`,
 }
-const BRAND_NAMES: Record<Brand['kind'], Record<BrandLevel, string>> = {
-  airline: { rarely: 'Rarely', few: 'A few trips', often: 'Often' },
-  hotel: { rarely: 'Rarely', few: 'A few stays', often: 'Often' },
-  store: { rarely: 'Rarely', few: 'Sometimes', often: 'Often' },
-}
-// An answer in words names the level by its label: "a few trips a year",
-// "shopping there sometimes".
-const BRAND_DOING: Record<Brand['kind'], string> = {
-  airline: 'flying it',
-  hotel: 'staying there',
-  store: 'shopping there',
-}
-const brandLevelSaid = (kind: Brand['kind'], id: BrandLevel) => {
-  const label = BRAND_NAMES[kind][id].toLowerCase()
-  return label.startsWith('a ')
-    ? `${label} a year`
-    : `${BRAND_DOING[kind]} ${label}`
-}
 const BRAND_IDS = Object.keys(BRAND_LEVELS) as BrandLevel[]
 const SPENDING_IDS = Object.keys(SPENDING_LEVELS) as SpendingLevel[]
 
@@ -309,12 +313,6 @@ const rateWords = (r: FeeRate, afterIrsFee = false) => {
 const roundTrips = (n: number) =>
   `${String(n)} round ${n === 1 ? 'trip' : 'trips'}`
 const tripCount = (n: number) => `${String(n)} ${n === 1 ? 'trip' : 'trips'}`
-const shortBrand = (b: { name: string; short_name?: string | undefined }) =>
-  b.short_name ?? b.name
-
-const BAGS =
-  BRAND_BAGS_A_TRIP === 1 ? 'one bag' : `${String(BRAND_BAGS_A_TRIP)} bags`
-
 // Whole dollars that add up to the whole-dollar `total`: each rounded, then
 // the dollar or two rounding lost or gained moved to the rows it moves
 // least. Among rows it moves as little, a dollar gained goes to the first
@@ -538,12 +536,11 @@ function cardsSide(
       added: b.added,
     }
   }
-  const total = Math.max(0, level.extra)
   const everyYear = Math.max(
     0,
     sum(level.bonuses.filter(own).map((b) => b.added)),
   )
-  const points = Math.min(total, everyYear)
+  const { points, earning } = addedParts(level.extra, everyYear)
   const earned: BasisRow[] = [
     ...(level.lines ?? []).map((x) => ({
       part: 'earning' as const,
@@ -555,7 +552,7 @@ function cardsSide(
   ]
   return {
     points,
-    earning: total - points,
+    earning,
     rows: [
       ...(everyYear >= HALF_CENT
         ? [
@@ -646,27 +643,43 @@ export function feeCheckBasis(
   const cents = valuation.centsPerUnit
   const currency = currencyName(catalog, card.currency)
 
-  const listing = (perks.brands ?? []).find((b) => b.cards.includes(card.id))
-  const brandAt =
-    listing === undefined
-      ? null
-      : resolveMerchantById(catalog, listing.merchant, null)
-  const brand =
-    listing === undefined || brandAt === null
-      ? null
-      : { ...listing, name: brandAt.resolvedName, at: brandAt }
+  const brand = brandOf(catalog, card)
+  // The person's own dollars a year there. They're in `base` already, so the
+  // tap is on spending, not on how much they use the brand.
+  const typed =
+    brand === null || spending === null ? null : typedAtBrand(brand, spending)
   const entry = (perks.card_perks ?? []).find((p) => p.card === card.id)
   const inOrderShown = [...(entry?.perks ?? [])].sort(
     (a, b) => a.order - b.order,
   )
-  const priced = (p: CardPerk) =>
-    brand !== null && p.brand === brand.merchant
-      ? perkPrice(perks, p)
-      : undefined
-  const counted = inOrderShown.flatMap((perk) => {
-    const price = priced(perk)
-    return price === undefined ? [] : [{ perk, price }]
-  })
+  const counted = pricedPerks(catalog, card.id, brand)
+  const start = held === null ? today : (renewalDue(held, today) ?? today)
+  const perksOn = (trips: number, beside: boolean) =>
+    perksAdded(
+      catalog,
+      card.id,
+      brand,
+      trips,
+      beside ? (wallet?.cards ?? []) : [],
+      start,
+    )
+  const perkRows = (trips: number, beside: boolean): LevelPerk[] =>
+    perksOn(trips, beside).flatMap((p) =>
+      p.full === 0 || p.given !== null
+        ? []
+        : [
+            {
+              label: perkLabel(p.perk),
+              detail: `${String(trips * 2)} flights, ${BAGS} each, ${wholeDollars(p.price.each_way)} a bag at ${brand === null ? '' : shortBrand(brand)}`,
+              value: p.value,
+            },
+          ],
+    )
+  // The card's side beside the person's cards, with the perks they change.
+  const besideCards = (side: Side, trips: number): LevelBasis['cards'] =>
+    perkDollars(perksOn(trips, true)) === perkDollars(perksOn(trips, false))
+      ? side
+      : { ...side, perks: perkRows(trips, true) }
 
   const options = {
     filters: {
@@ -786,18 +799,13 @@ export function feeCheckBasis(
           was: sitesOn([]),
         }
   const levels: Omit<LevelBasis, 'said'>[] = []
-  if (brand !== null) {
+  if (brand !== null && typed === null) {
     for (const id of BRAND_IDS) {
       const { trips, yearly } = BRAND_LEVELS[id]
-      const brandLine: ResolvedLine = {
-        label: brand.name,
-        monthly: yearly / 12,
-        merchant: brand.at,
-      }
-      const lines = [...base, brandLine]
+      const there = brandLine(brand, yearly)
+      const lines = [...base, there]
       const run = alone(lines)
-      const flights = trips * 2
-      const next = nextToCards(lines, [...bonusLines, brandLine], () => run)
+      const next = nextToCards(lines, [...bonusLines, there], () => run)
       const typical = next?.find((l) => l.level === 'typical')
       levels.push({
         id,
@@ -818,13 +826,9 @@ export function feeCheckBasis(
         cards:
           typical === undefined
             ? null
-            : cardsSide(catalog, card, typical, federal),
+            : besideCards(cardsSide(catalog, card, typical, federal), trips),
         direct: directOf(typical),
-        perks: counted.map(({ perk, price }) => ({
-          label: perkLabel(perk),
-          detail: `${String(flights)} flights, ${BAGS} each, ${wholeDollars(price.each_way)} a bag at ${shortBrand(brand)}`,
-          value: flights * BRAND_BAGS_A_TRIP * price.each_way,
-        })),
+        perks: perkRows(trips, false),
       })
     }
   } else {
@@ -848,6 +852,7 @@ export function feeCheckBasis(
     for (const id of SPENDING_IDS) {
       const factor = SPENDING_LEVELS[id]
       const level = next?.find((l) => l.level === id)
+      const trips = tripsFor((typed ?? 0) * factor)
       levels.push({
         id,
         name: id === 'typical' && yours ? 'Yours' : LEVEL_NAMES[id],
@@ -859,9 +864,11 @@ export function feeCheckBasis(
           runs.get(factor) ?? typicalRun,
         ),
         cards:
-          level === undefined ? null : cardsSide(catalog, card, level, federal),
+          level === undefined
+            ? null
+            : besideCards(cardsSide(catalog, card, level, federal), trips),
         direct: directOf(level),
-        perks: [],
+        perks: perkRows(trips, false),
       })
     }
   }
@@ -870,7 +877,7 @@ export function feeCheckBasis(
     catalog,
     card,
     held ?? WalletCardSchema.parse({ id: card.id }),
-    today,
+    start,
     valuations,
   )
   const credits = choices.flatMap((x) =>
@@ -891,27 +898,41 @@ export function feeCheckBasis(
 
   const starting = credits.filter((x) => x.membership === null)
   const leftOut = credits.filter((x) => x.membership !== null)
-  const year = allCreditsYear(catalog, card, today, valuations, held)
+  const year = allCreditsYear(catalog, card, start, valuations, held)
   const onlyIf = year.creditIds.length === 0 ? '' : creditsOnlyIf(year, true)
   const yearly = yearlyPointsCounted(catalog, card)
   const saved =
     card.currency !== 'cash' && valuations[card.currency] !== undefined
   const sites = sitesOn([])
-  const start = held === null ? today : (renewalDue(held, today) ?? today)
   // `said`: the level an answer in words is at; null for the screen's lines.
-  const shared = (said: FeeCheckLevelId | null, siteLine = sites) => [
+  // `beside`: next to the person's cards.
+  const shared = (
+    said: FeeCheckLevelId | null,
+    beside: boolean,
+    siteLine = sites,
+  ) => [
     card.currency === 'cash'
       ? 'Cash back at face value.'
       : `${currency} at ${num(cents)}¢ each, ${saved ? 'your saved value' : "earnrate's default"}.`,
     `${yours ? `The spending is yours, about ${wholeDollars(monthly)} a month` : `The spending is a typical month of about ${wholeDollars(monthly)}`}, the same every month.`,
     brand === null
       ? ''
-      : said !== null && said in BRAND_LEVELS
-        ? `${shortBrand(brand)} spending comes on top: ${wholeDollars(BRAND_LEVELS[said as BrandLevel].yearly)} a year, about right for ${brandLevelSaid(brand.kind, said as BrandLevel)}.`
-        : `${shortBrand(brand)} spending comes on top: ${inOrder(
-            BRAND_IDS.map((id) => wholeDollars(BRAND_LEVELS[id].yearly)),
-            'or',
-          )} a year.`,
+      : typed !== null
+        ? brandSpendingText(brand, {
+            yearly: typed,
+            typed: true,
+            level: BRAND_LEVEL,
+          })
+        : said !== null && said in BRAND_LEVELS
+          ? brandSpendingText(brand, {
+              yearly: BRAND_LEVELS[said as BrandLevel].yearly,
+              typed: false,
+              level: said as BrandLevel,
+            })
+          : `${shortBrand(brand)} spending comes on top: ${inOrder(
+              BRAND_IDS.map((id) => wholeDollars(BRAND_LEVELS[id].yearly)),
+              'or',
+            )} a year.`,
     ...taxNotes(catalog, base, [card]),
     siteLine,
     credits.length === 0
@@ -946,21 +967,23 @@ export function feeCheckBasis(
         ? `Its ${FREE_NIGHT_NAME} isn't counted until you say what it's worth to you.`
         : `Its ${FREE_NIGHT_NAME} isn't counted: with no point cap, what it's worth depends on the hotel.`,
     yearly === null ? '' : `It counts ${yearly}.`,
-    ...counted.map(
-      ({ perk, price }) =>
-        `${perkLabel(perk)}: ${brand === null ? '' : shortBrand(brand)} charges ${wholeDollars(price.each_way)} a bag each way, counted on every flight.`,
-    ),
+    ...(brand === null || typed === 0
+      ? []
+      : perksOn(BRAND_LEVELS[BRAND_LEVEL].trips, beside).map((p) =>
+          perkCountedText(brand, p),
+        )),
+    typed !== null && typed > 0 && counted.length > 0 ? TRIPS_TEXT : '',
     `The regular ${wholeDollars(card.annual_fee ?? 0)} annual fee${membershipFee > 0 ? `, and ${MEMBERSHIP_AS_FEE}` : ''}; no welcome bonus or first-year rates.`,
     entry === undefined ? EARNING_ONLY : '',
   ]
-  const named = inOrderShown.filter((p) => priced(p) === undefined)
+  const named = inOrderShown.filter((p) => !counted.some((c) => c.perk === p))
   const [legendKind] = counted.map((x) => x.price.kind)
   const saidDirect = (said: FeeCheckLevelId | null) =>
     said === null ? null : (levels.find((l) => l.id === said)?.direct ?? null)
   const countedFor = (said: FeeCheckLevelId | null) => ({
     baseline: [
       `Compared with a no-fee card that earns ${pct(rate)} on everything. Spending counts only where this card earns more.`,
-      ...shared(said),
+      ...shared(said, false),
     ].filter((s) => s !== ''),
     cards:
       withCard === null
@@ -969,7 +992,7 @@ export function feeCheckBasis(
             held !== null
               ? 'What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.'
               : 'What it adds is what your cards would earn a year with it, less what they earn now on the same spending, each purchase on the card that earns the most.',
-            ...shared(said, saidDirect(said)?.sites),
+            ...shared(said, true, saidDirect(said)?.sites),
             start === today
               ? ''
               : `The year counted starts at its renewal, ${shortDate(start)}.`,
@@ -994,12 +1017,12 @@ export function feeCheckBasis(
             }
           : { name: 'Your cards', note: 'next to your cards', opens: true },
     tap:
-      brand === null
+      brand === null || typed !== null
         ? { kind: 'spending', ask: SPENDING_ASK, level: 'typical' }
         : {
             kind: 'brand',
             ask: BRAND_ASKS[brand.kind](shortBrand(brand)),
-            level: 'few',
+            level: BRAND_LEVEL,
           },
     levels: levels.map((l) => ({ ...l, said: countedFor(l.id) })),
     credits,
@@ -1085,6 +1108,10 @@ export function feeCheckCollapsed(v: FeeCheckView): string[] {
   ]
 }
 
+// The counted perks at a level, next to the person's cards or a no-fee one.
+const perksIn = (l: LevelBasis, against: FeeCheckAgainst): LevelPerk[] =>
+  (against === 'cards' ? l.cards?.perks : undefined) ?? l.perks
+
 // The section after a tap: a level (Less, Typical or More, or how much the
 // brand is used), the credits picked and what it's compared with. Left
 // out, each is as the section opens: a held card's credits as marked, and
@@ -1123,9 +1150,10 @@ export function feeCheckView(
   const credits = Math.round(sum(chosen.map((x) => x.yearly)))
   const points = Math.round(side.points)
   const earning = Math.round(side.earning)
-  const perkValues = lv.perks.map((p) => Math.round(p.value))
+  const lvPerks = perksIn(lv, against)
+  const perkValues = lvPerks.map((p) => Math.round(p.value))
   const perks = sum(perkValues)
-  const covered = credits + points + earning + perks
+  const covered = coveredDollars({ credits, points, earning, perks })
   const call = feeCall(covered - credits, credits, b.fee, false)
   const fee = wholeDollars(b.fee)
 
@@ -1217,7 +1245,7 @@ export function feeCheckView(
     return (
       Math.round(s.points) +
       Math.round(s.earning) +
-      sum(l.perks.map((p) => Math.round(p.value)))
+      sum(perksIn(l, against).map((p) => Math.round(p.value)))
     )
   }
   const tap =
@@ -1257,7 +1285,7 @@ export function feeCheckView(
       .filter((r) => r.part === 'points')
       .map((r) => rowOf(r, earnedSum < 0 ? Math.round(r.added) : points)),
     ...earnedRows.filter((r) => !r.zero),
-    ...lv.perks.map((p, i) => rowOf(p, perkValues[i] ?? 0)),
+    ...lvPerks.map((p, i) => rowOf(p, perkValues[i] ?? 0)),
     ...earnedRows.filter((r) => r.zero),
   ]
   const onlyLines = points === 0 && perks === 0 && earning > 0

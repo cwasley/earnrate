@@ -1,4 +1,5 @@
 import { catalog } from 'virtual:catalog'
+import { enteredNone } from '../../src/engine/brand-use.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
 import {
   resolveSpendLines,
@@ -26,5 +27,5 @@ export function savedSpending(): Spending {
     }
   return lines.length === 0
     ? { lines: typicalSpendLines(catalog), typical: true }
-    : { lines, typical }
+    : { lines, typical, none: enteredNone(catalog, rows) }
 }

@@ -556,7 +556,8 @@ export function reportFeeCards(
   const { wallet } = reportWallet(catalog, input, today, spending)
   return wallet.cards.flatMap((held) => {
     if (only !== undefined && held.id !== only) return []
-    const k = keepOrReplace(catalog, wallet, held.id, today, spending)
+    // On the report's own spending: its sentences split the report's total.
+    const k = keepOrReplace(catalog, wallet, held.id, today, spending, false)
     if (!k) return []
     const unsaid = k.unsaid
     const credits = keepOrReplaceUnsaid(k, voice)

@@ -8,7 +8,7 @@ import {
   keepOrReplaceHeadline,
   keepOrReplaceMath,
   keepOrReplaceUnsaid,
-  PERKS_NOT_COUNTED,
+  perksNotCounted,
   replacementExtras,
   replacementKept,
   replacementShort,
@@ -53,7 +53,7 @@ export function KeepOrReplace({
     transferText(catalog, k),
     hiddenRatesText(k, SPENDING_TAB),
     keepOrReplaceMath(k),
-    PERKS_NOT_COUNTED,
+    perksNotCounted(k),
     ...keepOrReplaceAssumes(catalog, k, SPENDING_TAB),
   ].filter((t) => t !== '')
   const others = [

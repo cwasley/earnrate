@@ -108,6 +108,7 @@ import {
   withCreditsPer,
   type CompareRow,
 } from './picture-text.ts'
+import { enteredNone } from '../../src/engine/brand-use.ts'
 import {
   FEE_CHECK_TITLE,
   type FeeCheckBasis,
@@ -177,7 +178,9 @@ const TYPICAL: Spending = { lines: typicalSpendLines(catalog), typical: true }
 // their own.
 function spendingOf(rows: Row[] | null): Spending {
   const lines = spendingLines(catalog, rows)
-  return lines === null ? TYPICAL : { lines, typical: false }
+  return lines === null
+    ? TYPICAL
+    : { lines, typical: false, none: enteredNone(catalog, rows ?? []) }
 }
 
 type ReportCard = ReportInput['cards'][number]
