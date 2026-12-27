@@ -11,6 +11,7 @@ import {
   type ResolvedLine,
 } from '../../src/engine/simulate.ts'
 import { currencyValuation } from '../../src/engine/valuation.ts'
+import { heldOn } from '../../src/engine/wallet-on.ts'
 import type { ReportInput } from '../../src/engine/wallet-report.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
@@ -39,6 +40,7 @@ function validPicks(card: Card, picks: Picks | undefined): Picks {
 export function walletReportInput(
   catalog: Catalog,
   wallet: Wallet,
+  today: string,
 ): ReportInput {
   return {
     cards: wallet.cards.flatMap((h) => {
@@ -49,7 +51,7 @@ export function walletReportInput(
       return [
         {
           id: h.id,
-          picks: validPicks(card, h.chosen?.picks),
+          picks: validPicks(card, heldOn(card, h, today).chosen?.picks),
           ...(m.used.length > 0 ? { used: m.used } : {}),
           ...(m.skipped.length > 0 ? { skipped: m.skipped } : {}),
           ...(Object.keys(nights).length > 0 ? { nights } : {}),
@@ -93,9 +95,10 @@ export function ownParts(
   wallet: Wallet | null,
   rows: Row[] | null,
   spending: boolean,
+  today: string,
 ): OwnParts | null {
   if (!wallet) return null
-  const input = walletReportInput(catalog, wallet)
+  const input = walletReportInput(catalog, wallet, today)
   if (input.cards.length === 0) return null
   return { input, lines: spending ? spendingLines(catalog, rows) : null }
 }
@@ -106,7 +109,8 @@ export function ownReport(
   wallet: Wallet | null,
   rows: Row[] | null,
   spending: boolean,
+  today: string,
 ): string | null {
-  const parts = ownParts(catalog, wallet, rows, spending)
+  const parts = ownParts(catalog, wallet, rows, spending, today)
   return parts && encodeReport(catalog, parts).slice(2)
 }

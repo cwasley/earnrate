@@ -4,8 +4,14 @@
 // to /api/wallet on this site's own origin, which holds the sign-in in a
 // cookie this script can't read. Nothing else is ever sent.
 import { tracksUse } from '../../src/engine/credits.ts'
+import { picksAhead } from '../../src/engine/dated-actions.ts'
 import { capByKey } from '../../src/engine/evaluate.ts'
-import { choicePeriod, periodKey } from '../../src/engine/periods.ts'
+import { pickPeriod } from '../../src/engine/link-codes.ts'
+import {
+  choicePeriod,
+  localToday,
+  periodKey,
+} from '../../src/engine/periods.ts'
 import type { SetupNote } from '../../src/engine/setup.ts'
 import { listedFew } from '../../src/engine/text.ts'
 import { EMPTY_WALLET } from '../../src/engine/transient.ts'
@@ -23,6 +29,8 @@ import {
   type PastCardInput,
   type WalletChange,
 } from '../../src/engine/wallet-change.ts'
+import { listedPicks } from '../../src/engine/wallet-on.ts'
+import type { Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import {
   FIXED_WELCOME_UNSUPPORTED,
@@ -254,8 +262,28 @@ export function applyLocally(
   }
 }
 
-// Only current-period totals carry over. A saved bonus travels separately
-// so add_card never treats it as a new reward.
+// The picks saved as this period's own, as the card lists them: one it
+// doesn't would have the whole change refused.
+function listedNow(
+  card: Card,
+  held: WalletCard,
+  today: string,
+): Record<string, string[]> | null {
+  const { chosen } = held
+  const period = choicePeriod(card)
+  if (!chosen || !period || chosen.period !== periodKey(period, today, null))
+    return null
+  const picks = card.choices
+    .map((c) => [c.id, listedPicks(c, chosen.picks[c.id] ?? [])] as const)
+    .filter(([, ids]) => ids.length > 0)
+  return picks.length > 0 ? Object.fromEntries(picks) : null
+}
+
+// Only current-period totals carry over. Both sets of picks go as saved, with
+// their periods: one alone, or filed again under today's, can bring back
+// older picks. This period's go as picks too, for a server from before `chosen`;
+// a newer one lets `chosen` win. A saved bonus travels separately so add_card
+// never treats it as a new reward.
 export function heldToInput(
   catalog: Catalog,
   held: WalletCard,
@@ -268,22 +296,18 @@ export function heldToInput(
   if (held.opened) input.opened = held.opened
   if (held.activated.length > 0) input.activated = held.activated
   if (held.enrolled && held.enrolled.length > 0) input.enrolled = held.enrolled
+  if (held.chosen) input.chosen = held.chosen
   if (held.next_chosen) input.nextChosen = held.next_chosen
   const card = catalog.cards.find((c) => c.id === held.id)
   if (held.bonus_received !== undefined)
     input.bonusReceived =
       held.bonus_received === false ? 'none' : held.bonus_received
   if (!card) return input
+  const picks = listedNow(card, held, today)
+  if (picks) input.picks = picks
   const anniversary = held.anniversary ?? null
   const now = (period: Parameters<typeof periodKey>[0]) =>
     periodKey(period, today, anniversary)
-  const pickPeriod = choicePeriod(card)
-  if (
-    held.chosen &&
-    pickPeriod !== null &&
-    held.chosen.period === periodKey(pickPeriod, today, null)
-  )
-    input.picks = held.chosen.picks
   const caps = Object.entries(held.cap_usage).filter(([key, u]) => {
     const cap = capByKey(card, key)
     return cap !== undefined && u.period === now(cap.period)
@@ -332,8 +356,9 @@ export function restoreOp(
 
 // "Combine them": every card from both, the Claude wallet's settings where a
 // card is in both, the memberships of both, and point values from both (the
-// Claude wallet's where both set one). Sent as changes, never as a whole
-// wallet.
+// Claude wallet's where both set one). On a card with picks made ahead, a
+// quarter's that only this browser has carry over too. Sent as changes, never
+// as a whole wallet.
 export function combineOps(
   catalog: Catalog,
   claude: Wallet,
@@ -344,6 +369,28 @@ export function combineOps(
   const ops: LocalOp[] = browser.cards
     .filter((c) => !held.has(c.id))
     .map((c) => restoreOp(catalog, c, today))
+  for (const mine of browser.cards) {
+    const theirs = claude.cards.find((c) => c.id === mine.id)
+    const card = catalog.cards.find((c) => c.id === mine.id)
+    if (!theirs || !card || !picksAhead(catalog, card.id, today)) continue
+    const now = pickPeriod(card, today)
+    if (now === null) continue
+    const own = [theirs.chosen, theirs.next_chosen].flatMap(
+      (s) => s?.period ?? [],
+    )
+    const picks = own.includes(now) ? null : listedNow(card, mine, today)
+    const next = mine.next_chosen
+    const ahead =
+      next && next.period >= now && !own.some((p) => p >= next.period)
+    if (picks || ahead)
+      ops.push(
+        updateOp({
+          id: mine.id,
+          ...(picks ? { picks } : {}),
+          ...(ahead ? { nextChosen: next } : {}),
+        }),
+      )
+  }
   const memberships = [
     ...new Set([...claude.memberships, ...browser.memberships]),
   ]
@@ -665,17 +712,25 @@ function inTurn<T>(run: () => Promise<T>): Promise<T> {
 export function syncRequest(
   op: WalletOp | null,
   send: Fetch = (input, init) => fetch(input, init),
+  day = localToday(),
 ): Promise<SyncResult> {
-  return inTurn(() => request(op, send))
+  return inTurn(() => request(op, send, day))
 }
 
-async function request(op: WalletOp | null, send: Fetch): Promise<SyncResult> {
+async function request(
+  op: WalletOp | null,
+  send: Fetch,
+  day: string,
+): Promise<SyncResult> {
   let response: Response
   try {
-    const change =
-      op?.tool === 'add_card' && op.input.bonus
-        ? { ...op, supportsRestoreCard: true }
-        : op
+    const change = op && {
+      ...op,
+      day,
+      ...(op.tool === 'add_card' && op.input.bonus
+        ? { supportsRestoreCard: true }
+        : {}),
+    }
     response = await send('/api/wallet', {
       method: op ? 'POST' : 'GET',
       headers: {

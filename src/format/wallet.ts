@@ -17,10 +17,12 @@ import { checkedLine } from '../engine/checked.ts'
 import { pickedCategories } from '../engine/evaluate.ts'
 import { choicePeriod, periodKey } from '../engine/periods.ts'
 import type { MerchantResolution } from '../engine/types.ts'
+import { heldOn, lateWaiting } from '../engine/wallet-on.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { cardText } from './card-text.ts'
 import {
+  alreadyCounting,
   ANNIVERSARY,
   CAP_PERIODS,
   capitalize,
@@ -31,6 +33,7 @@ import {
   monthDay,
   NETWORK_NAMES,
   capNamed,
+  countedName,
   idsLine,
   periodKeyWords,
   pastCardMonths,
@@ -114,7 +117,7 @@ export function formatWalletSummary(
     ]
     if (c.rates.length > 0) lines.push(`  Earns: ${c.rates.join('; ')}.`)
     if (c.onlyAt) lines.push(`  Works only at ${c.onlyAt.join(', ')}.`)
-    if (c.chosen) {
+    if (c.chosen && (c.chosen.current || !c.nextChosen?.now)) {
       const picks = Object.entries(c.chosen.pickNames)
         .map(([choice, names]) => `${choice}: ${names.join(', ')}`)
         .join('; ')
@@ -128,9 +131,10 @@ export function formatWalletSummary(
             ? `  Picks: ${picks}. They stay until the user changes them.`
             : c.chosen.automatic
               ? `  Expected for ${c.chosen.periodName}${until}: ${picks}. ${c.issuerName} applies the bonus where the most is spent; set the expected category again after that.`
-              : `  Picks for ${c.chosen.periodName}${until}: ${picks}. Pick again after that.`,
+              : `  Picks for ${c.chosen.periodName}${until}: ${picks}.${c.nextChosen ? '' : ' Pick again after that.'}`,
       )
     }
+    if (c.nextChosen) lines.push(`  ${c.nextChosen.text}.`)
     if (c.activatedNow.length > 0)
       lines.push(`  Activated: ${c.activatedNow.join('; ')}.`)
     if (c.toActivate.length > 0)
@@ -177,6 +181,9 @@ export function formatWalletSummary(
     const ids = idsLine([
       ...Object.entries(c.chosen?.picks ?? {}).map(
         ([choice, options]) => [`${choice} picks`, options] as const,
+      ),
+      ...Object.entries(c.nextChosen?.picks ?? {}).map(
+        ([choice, options]) => [`next ${choice} picks`, options] as const,
       ),
       ['activated', c.activated],
       ['to activate', c.toActivateIds],
@@ -298,11 +305,16 @@ export function stalePicksText(
   date: string,
 ): string | null {
   const card = catalog.cards.find((c) => c.id === cardId)
-  const held = wallet.cards.find((c) => c.id === cardId)
-  if (!card || !held) return null
+  const saved = wallet.cards.find((c) => c.id === cardId)
+  if (!card || !saved) return null
+  const held = heldOn(card, saved, date)
   const { staleChoice } = pickedCategories(card, held, date)
   const period = choicePeriod(card)
   if (staleChoice === null || period === null) return null
+  // Picks made late don't count on that day, so nothing needs matching.
+  const late = lateWaiting(card, saved, date)
+  if (late && card.choices.every((c) => c.default || late.picks[c.id]))
+    return null
   const key = periodKey(period, date, null) ?? ''
   return `Nothing was recorded: ${possessive(held.checkout_label ?? cardText(catalog).shortName(cardId))} category picks on file are ${periodPhrase(period, staleChoice)}, and this purchase is from ${periodPhrase(period, key).replace(/^for /, '')}, so it can't be matched to that period's picks or cap.`
 }
@@ -316,18 +328,11 @@ function staleText(stale: BookedPurchase['stale'], whose: string): string {
       s.periodKind === 'cardmember_year'
         ? 'this cardmember year'
         : periodPhrase(s.periodKind, s.counting).replace(/^for /, '')
-    const name =
-      s.kind === 'cap'
-        ? 'cap'
-        : s.kind === 'milestone'
-          ? 'spend bonus'
-          : creditCalled(s)
-    counting.set(words, [...(counting.get(words) ?? []), name])
+    counting.set(words, [...(counting.get(words) ?? []), countedName(s)])
   }
   return listed(
-    [...counting].map(
-      ([words, names], i) =>
-        `${i === 0 ? whose : 'its'} ${listed(names)} ${names.length === 1 ? 'is' : 'are'} already counting ${words}`,
+    [...counting].map(([words, names], i) =>
+      alreadyCounting(i === 0 ? whose : 'its', names, words),
     ),
   )
 }

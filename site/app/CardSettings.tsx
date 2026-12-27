@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import {
   creditChoices,
@@ -18,11 +18,20 @@ import {
   pickedCount,
   pickLegend,
 } from '../../src/engine/held-text.ts'
+import { pickPeriod } from '../../src/engine/link-codes.ts'
 import { milestoneSummaries } from '../../src/engine/milestones.ts'
-import { localToday } from '../../src/engine/periods.ts'
+import {
+  NEXT_QUARTER,
+  picksNext,
+  picksNow,
+  SAME_PICKS,
+  THIS_QUARTER,
+  type PicksStart,
+} from '../../src/engine/next-picks.ts'
+import { localToday, periodKey } from '../../src/engine/periods.ts'
 import { anniversaryOf, type Spending } from '../../src/engine/renewal.ts'
 import { optionName, pickName } from '../../src/engine/rule-text.ts'
-import { cardInfo } from '../../src/engine/setup.ts'
+import { cardInfo, type CardChoiceInfo } from '../../src/engine/setup.ts'
 import {
   capitalize,
   choiceName,
@@ -35,6 +44,7 @@ import {
   MAX_NIGHT_VALUE,
   type CardInput,
 } from '../../src/engine/wallet-change.ts'
+import type { Card } from '../../src/schema/card.ts'
 import type { Wallet, WalletCard } from '../../src/schema/wallet.ts'
 import {
   changedMarks,
@@ -43,11 +53,13 @@ import {
 } from '../../src/engine/credit-marks.ts'
 import { CreditPicks } from './CreditPicks.tsx'
 import { enrollAsk, usedSoFarShown } from './credit-enroll.ts'
+import { clearedStarts, noteCleared } from './cleared-picks.ts'
 import { openedChange, spentChange, trackingChange } from './bonus-change.ts'
 import { draftShown, type Draft } from './draft.ts'
 import { MONTH_NAMES } from './month-pick.ts'
 import { cards, issuerName } from './format.ts'
 import { KeepOrReplace } from './KeepOrReplace.tsx'
+import { dayTurned, useToday } from './today.ts'
 import {
   COMPARE_CHEAPER,
   KEEP_OR_REPLACE,
@@ -132,13 +144,16 @@ function Anniversary({
   )
 }
 
-// A number field that saves when the visitor leaves it or presses Enter.
+// A number field that saves when the visitor leaves it or presses Enter. One
+// for a period (`period`, by day) goes empty when the next begins: its total
+// was for the last one.
 function SavedNumber({
   label,
   value,
   placeholder,
   min,
   max,
+  period,
   onSave,
 }: {
   label: string
@@ -146,11 +161,20 @@ function SavedNumber({
   placeholder?: string
   min?: string
   max?: string
-  onSave: (text: string) => void
+  period?: (day: string) => string | null
+  onSave: (text: string) => Promise<string | null> | null
 }) {
-  const [text, setText] = useDraft(value)
+  const [draft, setDraft] = useState<Draft<string>>(null)
+  const key = () => `${period?.(localToday()) ?? ''} ${value}`
+  const shown = () => draftShown(draft, value, key())
   const commit = () => {
-    if (text !== value) onSave(text)
+    const text = shown()
+    dayTurned()
+    if (text === value) return
+    // Refused: back to what's saved, unless something newer is typed.
+    void onSave(text)?.then((refused) => {
+      if (refused !== null) setDraft((d) => (d?.value === text ? null : d))
+    })
   }
   return (
     <label class="field">
@@ -161,8 +185,8 @@ function SavedNumber({
         min={min}
         max={max}
         placeholder={placeholder}
-        value={text}
-        onInput={(e) => setText(e.currentTarget.value)}
+        value={shown()}
+        onInput={(e) => setDraft({ value: e.currentTarget.value, over: key() })}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === 'Enter') commit()
@@ -175,6 +199,89 @@ function SavedNumber({
 // Credits a to-do row opened Settings for: their tiles, or with `used`, the
 // "Used so far" box under Credit details.
 export type CreditFocus = { ids: string[]; used: boolean }
+// Or 'next': next quarter's picks.
+export type SettingsFocus = CreditFocus | 'next'
+
+const Starts = ({ start }: { start: PicksStart }) => (
+  <p class="picks-start" data-late={start.late ? '' : undefined}>
+    {start.text}
+  </p>
+)
+
+// One choice's options as chips, up to as many as the card takes.
+function PickChips({
+  card,
+  choice,
+  legend,
+  chosen,
+  start,
+  onPick,
+}: {
+  card: Card
+  choice: CardChoiceInfo
+  legend: string
+  chosen: string[]
+  start: PicksStart | undefined
+  onPick: (ids: string[]) => void
+}) {
+  const one = choice.pick === 1
+  const listedOptions = choice.options.filter(
+    (o) =>
+      pickName(catalog, card, choice.id, o) !==
+      optionName(catalog, card, choice.id, o),
+  )
+  return (
+    <fieldset class="picks">
+      <legend>
+        {legend}
+        <span class="muted"> · {pickedCount(chosen.length, choice.pick)}</span>
+      </legend>
+      {start === undefined ? null : <Starts start={start} />}
+      <div
+        class="chips"
+        role={one ? 'radiogroup' : 'group'}
+        aria-label={pickCalled(choiceName(choice.id), 2)}
+      >
+        {choice.options.map((option) => {
+          const on = chosen.includes(option)
+          return (
+            <button
+              type="button"
+              class="chip"
+              key={option}
+              role={one ? 'radio' : undefined}
+              aria-checked={one ? on : undefined}
+              aria-pressed={one ? undefined : on}
+              disabled={!one && !on && chosen.length >= choice.pick}
+              onClick={() => {
+                if (one && on) return
+                onPick(
+                  one
+                    ? [option]
+                    : on
+                      ? chosen.filter((o) => o !== option)
+                      : [...chosen, option],
+                )
+              }}
+            >
+              {capitalize(pickName(catalog, card, choice.id, option))}
+            </button>
+          )
+        })}
+      </div>
+      {listedOptions.map((option) => (
+        <details class="pick-info" key={option}>
+          <summary>
+            Which stores are {pickName(catalog, card, choice.id, option)}?
+          </summary>
+          <p class="muted small">
+            {capitalize(optionName(catalog, card, choice.id, option))}.
+          </p>
+        </details>
+      ))}
+    </fieldset>
+  )
+}
 
 // A card's Settings. Every control saves as it changes, through the same
 // wallet change My wallet makes everywhere (and sync, when it's on).
@@ -183,7 +290,7 @@ export function CardSettings({
   held,
   asked,
   onAsk,
-  focus,
+  focus: focusOn,
   save,
   onRemove,
   onClose,
@@ -192,7 +299,7 @@ export function CardSettings({
   wallet: Wallet
   held: WalletCard
   asked: boolean // "Keep or replace?" is showing its answer
-  focus: CreditFocus | null
+  focus: SettingsFocus | null
   onAsk: () => void
   // The change, or why it was refused.
   save: (input: Omit<CardInput, 'id'>) => Promise<string | null>
@@ -200,8 +307,9 @@ export function CardSettings({
   onClose: () => void
   spending: () => Spending
 }) {
+  const focus = focusOn === 'next' ? null : focusOn
   const card = cards.get(held.id)
-  const today = localToday()
+  const today = useToday()
   const info = card ? cardInfo(catalog, card, wallet, today) : null
   const [error, setError] = useState<string | null>(null)
   const [tracking, setTracking] = useDraft(held.bonus !== undefined)
@@ -209,28 +317,55 @@ export function CardSettings({
   const [opened, setOpened] = useDraft(held.opened ?? held.bonus?.opened ?? '')
   // Spending typed before there's a date to save the bonus with.
   const [unsaved, setUnsaved] = useState('')
+  const [ahead, setAhead] = useState(focusOn === 'next')
+  const editor = useRef<HTMLDivElement>(null)
+  const sameTapped = useRef(false)
+  // "Same as this quarter" goes once it's tapped: on to the chips it set.
+  useEffect(() => {
+    if (!sameTapped.current || editor.current?.querySelector('.picks-same'))
+      return
+    sameTapped.current = false
+    editor.current
+      ?.querySelector<HTMLElement>(
+        '.chip[aria-pressed="true"], .chip[aria-checked="true"]',
+      )
+      ?.focus()
+  })
   if (!info || !card) return null
+  const anniversary = held.anniversary ?? null
   const milestones = milestoneSummaries(card, held, today)
   const trackedSpend = milestones.find((m) => m.tracked)
   const credits = creditStates(catalog, card, held, today)
   const nights = nightStates(catalog, wallet.valuations, card, held)
   const choices = creditChoices(catalog, card, held, today, wallet.valuations)
-  const picks = held.chosen?.picks ?? {}
+  const next = picksNext(catalog, card, held, today, issuerName(info.issuer))
+  const shown = ahead && next !== null ? next : picksNow(card, held, today)
 
-  const change = (input: Omit<CardInput, 'id'>) => {
-    void save(input).then(setError)
+  const change = async (
+    input: Omit<CardInput, 'id'>,
+  ): Promise<string | null> => {
+    dayTurned()
+    // Drawn on another day: "this quarter" may be another one now.
+    if (
+      (input.picks ?? input.nextPicks) &&
+      pickPeriod(card, today) !== pickPeriod(card, localToday())
+    )
+      return null
+    const refused = await save(input)
+    if (refused !== null) sameTapped.current = false
+    setError(refused)
+    return refused
   }
   const spent = held.bonus ? String(held.bonus.spent) : unsaved
-  const changeIf = (input: Omit<CardInput, 'id'> | null) => {
-    if (input) change(input)
-  }
+  const changeIf = (input: Omit<CardInput, 'id'> | null) =>
+    input ? change(input) : null
   const saveTracking = (on: boolean) => {
     setTracking(on)
-    changeIf(trackingChange(held, on, opened, unsaved))
+    void changeIf(trackingChange(held, on, opened, unsaved))
   }
   const saveOpened = (date: string) => {
     setOpened(date)
-    changeIf(
+    void changeIf(
       openedChange(held, date, {
         tracking,
         introRates: info.introRates.length > 0,
@@ -240,7 +375,7 @@ export function CardSettings({
   }
   const saveSpent = (text: string) => {
     setUnsaved(text)
-    changeIf(spentChange(held, opened, text))
+    return changeIf(spentChange(held, opened, text))
   }
 
   const offer = offerLine(catalog, card, today, opened, held.bonus)
@@ -249,70 +384,79 @@ export function CardSettings({
   const anniversaryText = anniversaryLabel(info.needsAnniversary, fee)
 
   return (
-    <div class="editor">
+    <div class="editor" ref={editor}>
       {error ? <p class="callout">{error}</p> : null}
-      {info.choices.map((choice) => {
-        const chosen = picks[choice.id] ?? []
-        const one = choice.pick === 1
-        const pick = (option: string) => {
-          const on = chosen.includes(option)
-          const next = one
-            ? [option]
-            : on
-              ? chosen.filter((o) => o !== option)
-              : [...chosen, option]
-          change({ picks: { [choice.id]: next } })
-        }
-        const listedOptions = choice.options.filter(
-          (o) =>
-            pickName(catalog, card, choice.id, o) !==
-            optionName(catalog, card, choice.id, o),
-        )
-        return (
-          <fieldset class="picks" key={choice.id}>
-            <legend>
-              {pickLegend(catalog, card, wallet, choice, today)}
-              <span class="muted">
-                {' '}
-                · {pickedCount(chosen.length, choice.pick)}
-              </span>
-            </legend>
-            <div
-              class="chips"
-              role={one ? 'radiogroup' : 'group'}
-              aria-label={pickCalled(choiceName(choice.id), 2)}
-            >
-              {choice.options.map((option) => {
-                const on = chosen.includes(option)
-                return (
-                  <button
-                    type="button"
-                    class="chip"
-                    key={option}
-                    role={one ? 'radio' : undefined}
-                    aria-checked={one ? on : undefined}
-                    aria-pressed={one ? undefined : on}
-                    disabled={!one && !on && chosen.length >= choice.pick}
-                    onClick={() => pick(option)}
-                  >
-                    {capitalize(pickName(catalog, card, choice.id, option))}
-                  </button>
-                )
-              })}
-            </div>
-            {listedOptions.map((option) => (
-              <details class="pick-info" key={option}>
-                <summary>
-                  Which stores are {pickName(catalog, card, choice.id, option)}?
-                </summary>
-                <p class="muted small">
-                  {capitalize(optionName(catalog, card, choice.id, option))}.
-                </p>
-              </details>
-            ))}
-          </fieldset>
-        )
-      })}
+      {next === null ? null : (
+        <div
+          class="segments picks-when"
+          role="radiogroup"
+          aria-label="Which quarter"
+        >
+          {[THIS_QUARTER, NEXT_QUARTER].map((label) => (
+            <label key={label}>
+              <input
+                type="radio"
+                name={`${held.id}-picks-when`}
+                checked={ahead === (label === NEXT_QUARTER)}
+                onChange={() => setAhead(label === NEXT_QUARTER)}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+      )}
+      {shown === next && next.ask !== null ? (
+        <p class="muted small picks-ask">{next.ask}</p>
+      ) : null}
+      {shown === next && next.same !== null ? (
+        <div class="row-buttons picks-same">
+          <button
+            type="button"
+            onClick={() => {
+              sameTapped.current = true
+              void change({
+                nextPicks: next.same ?? {},
+                ...clearedStarts(held.id, localToday()),
+              })
+            }}
+          >
+            {SAME_PICKS}
+          </button>
+        </div>
+      ) : null}
+      {shown.starts === null ? null : <Starts start={shown.starts} />}
+      {info.choices
+        .filter((c) => shown !== next || c.period !== 'until_changed')
+        .map((choice) => (
+          <PickChips
+            key={`${choice.id}-${String(shown === next)}`}
+            card={card}
+            choice={choice}
+            legend={pickLegend(
+              catalog,
+              card,
+              wallet,
+              choice,
+              shown === next ? next.quarterStart : today,
+              next === null,
+            )}
+            chosen={shown.picks[choice.id] ?? []}
+            start={shown.startsBy[choice.id]}
+            onPick={(ids) => {
+              const picks = { [choice.id]: ids }
+              const from = shown.from[choice.id]
+              const starts = clearedStarts(held.id, localToday())
+              void change(
+                shown === next
+                  ? { nextPicks: picks, ...starts }
+                  : { picks, ...starts },
+              ).then((refused) => {
+                if (refused === null && ids.length === 0 && from !== undefined)
+                  noteCleared(held.id, choice.id, from)
+              })
+            }}
+          />
+        ))}
       {info.activation.length > 0 ? (
         <fieldset>
           <legend>
@@ -341,7 +485,7 @@ export function CardSettings({
                     checked={on}
                     disabled={opens !== undefined}
                     onChange={(e) => {
-                      change({
+                      void change({
                         activated: e.currentTarget.checked
                           ? [...held.activated, rule]
                           : held.activated.filter((r) => !group.includes(r)),
@@ -374,7 +518,10 @@ export function CardSettings({
                 held,
                 changedMarks(heldMarks(card, held), tap),
               )
-              change({ enrolled: marks.used, skippedCredits: marks.skipped })
+              void change({
+                enrolled: marks.used,
+                skippedCredits: marks.skipped,
+              })
             }}
           />
           <details class="how credit-details" open={focus?.used === true}>
@@ -396,6 +543,7 @@ export function CardSettings({
                     placeholder="0"
                     min="0"
                     max={String(c.periodAmount)}
+                    period={(day) => periodKey(c.period, day, anniversary)}
                     onSave={(text) =>
                       change({
                         creditUsed: {
@@ -435,7 +583,7 @@ export function CardSettings({
                   max={String(MAX_NIGHT_VALUE)}
                   onSave={(text) => {
                     const t = text.trim()
-                    change({
+                    return change({
                       nightValues: {
                         [n.night.id]:
                           t === '' ? null : Number(t.replace(/[$,]/g, '')),
@@ -452,7 +600,7 @@ export function CardSettings({
         <Anniversary
           hint={anniversaryText}
           value={anniversaryOf(held)}
-          onSave={(anniversary) => change({ anniversary })}
+          onSave={(anniversary) => void change({ anniversary })}
         />
       ) : null}
       {info.introRates.length > 0 ? (
@@ -547,12 +695,17 @@ export function CardSettings({
                 value={trackedSpend ? String(trackedSpend.spent) : ''}
                 placeholder="Not tracked"
                 min="0"
+                period={(day) =>
+                  milestones
+                    .map((m) => periodKey(m.period, day, anniversary))
+                    .join(' ')
+                }
                 onSave={(text) => {
-                  if (text === '') return
+                  if (text === '') return null
                   // Every purchase counts toward every milestone, so one
                   // total sets them all.
                   const dollars = Math.max(0, Number(text) || 0)
-                  change({
+                  return change({
                     milestoneSpent: Object.fromEntries(
                       milestones.map((m) => [m.id, dollars]),
                     ),

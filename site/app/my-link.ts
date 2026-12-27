@@ -50,7 +50,13 @@ export const myLink = linkUpdater({
     }
   },
   current: (spending) =>
-    ownReport(catalog, loadWallet(), spending ? readRows() : null, spending),
+    ownReport(
+      catalog,
+      loadWallet(),
+      spending ? readRows() : null,
+      spending,
+      localToday(),
+    ),
   // My wallet's badge's score: the same job, so either one's answer serves both.
   score: (spending, wait) => {
     const job = linkJob(spending)

@@ -41,7 +41,7 @@ let base: ScoreInput
 beforeAll(async () => {
   catalog = await loadCatalog()
   const wallet = parseWalletText(await readFile(EXAMPLE_WALLET, 'utf8'))
-  report = walletReportInput(catalog, wallet)
+  report = walletReportInput(catalog, wallet, SCORE_TODAY)
   base = walletScoreInput(catalog, wallet, SCORE_TODAY)
 })
 
@@ -164,7 +164,7 @@ describe('the score on /rate', () => {
         cards: [{ id, enrolled: ['anniversary-night'], ...more }],
       })
       const { start, job } = pageJob(
-        walletReportInput(catalog, wallet),
+        walletReportInput(catalog, wallet, SCORE_TODAY),
         walletScoreInput(catalog, wallet, SCORE_TODAY),
         typical(catalog),
       )
@@ -276,7 +276,7 @@ describe('banks the person skips', () => {
       ...(skipped.length > 0 ? { skipped_issuers: skipped } : {}),
     })
     const { job } = pageJob(
-      walletReportInput(catalog, wallet),
+      walletReportInput(catalog, wallet, SCORE_TODAY),
       walletScoreInput(catalog, wallet, SCORE_TODAY),
       typical(catalog),
     )
@@ -318,7 +318,11 @@ describe('banks the person skips', () => {
       cards: [{ id: 'citi-double-cash' }],
       skipped_issuers: ['chase'],
     })
-    const { skippedIssuers, ...input } = walletReportInput(catalog, wallet)
+    const { skippedIssuers, ...input } = walletReportInput(
+      catalog,
+      wallet,
+      SCORE_TODAY,
+    )
     expect(skippedIssuers).toEqual(['chase'])
     expect(
       encodeReport(catalog, {

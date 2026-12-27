@@ -137,7 +137,7 @@ function rateBasis(card: Card, wallet: Wallet, range: SpendingRangeId | null) {
   const spending = spendingFor(range)
   const { wallet: read } = reportWallet(
     catalog,
-    walletReportInput(catalog, wallet),
+    walletReportInput(catalog, wallet, TODAY),
     TODAY,
     spending,
   )

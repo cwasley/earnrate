@@ -3153,6 +3153,32 @@ a.chip {
   font-size: 13px;
 }
 
+.editor .picks-when {
+  margin: 0 0 10px;
+}
+
+.editor .picks-ask {
+  margin: 0 0 8px;
+}
+
+.editor .picks-same {
+  margin: 0 0 12px;
+}
+
+.editor .picks-start {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.editor .picks-start[data-late] {
+  width: fit-content;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .editor .picks .chips {
   margin: 4px 0 8px;
 }

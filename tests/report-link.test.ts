@@ -191,7 +191,7 @@ describe('your own report link', () => {
     const page = (picks: Record<string, Picks> = {}): ScoreJob => ({
       input: ownScoreInput(
         walletScoreInput(catalog, held, TODAY),
-        walletReportInput(catalog, held),
+        walletReportInput(catalog, held, TODAY),
         picks,
       ),
       today: TODAY,
@@ -416,7 +416,7 @@ describe("your link's report", () => {
       memberships: ['amazon-prime'],
       valuations: { MR: 1.6 },
     }
-    const report = ownReport(catalog, w, null, true)
+    const report = ownReport(catalog, w, null, true, TODAY)
     if (report === null) throw new Error('no report')
     const decoded = decodeReport(catalog, `w=${report}`)
     if (!decoded.ok) throw new Error(decoded.message)
@@ -447,11 +447,13 @@ describe("your link's report", () => {
       TODAY,
     )
     if (!valued.ok || !marked.ok) throw new Error(id)
-    expect(walletReportInput(catalog, valued.wallet).cards[0]?.nights).toEqual({
+    expect(
+      walletReportInput(catalog, valued.wallet, TODAY).cards[0]?.nights,
+    ).toEqual({
       'anniversary-night': 612,
     })
-    expect(ownReport(catalog, valued.wallet, null, true)).toBe(
-      ownReport(catalog, marked.wallet, null, true),
+    expect(ownReport(catalog, valued.wallet, null, true, TODAY)).toBe(
+      ownReport(catalog, marked.wallet, null, true, TODAY),
     )
   })
 
@@ -461,8 +463,8 @@ describe("your link's report", () => {
       { what: 'Dining', monthly: 402 },
       { what: 'Groceries', monthly: 600 },
     ]
-    expect(ownReport(catalog, w, rows, false)).not.toContain('///')
-    const withSpend = ownReport(catalog, w, rows, true) ?? ''
+    expect(ownReport(catalog, w, rows, false, TODAY)).not.toContain('///')
+    const withSpend = ownReport(catalog, w, rows, true, TODAY) ?? ''
     const decoded = decodeReport(catalog, `w=${withSpend}`)
     expect(decoded.ok && decoded.link.lines?.map((l) => l.monthly)).toEqual([
       400, 600,
@@ -471,15 +473,18 @@ describe("your link's report", () => {
   })
 
   test('a wallet with no card earnrate lists makes no report', () => {
-    expect(ownReport(catalog, null, null, false)).toBeNull()
+    expect(ownReport(catalog, null, null, false, TODAY)).toBeNull()
     const w = wallet('amex-gold')
-    expect(ownReport(catalog, { ...w, cards: [] }, null, false)).toBeNull()
+    expect(
+      ownReport(catalog, { ...w, cards: [] }, null, false, TODAY),
+    ).toBeNull()
     expect(
       ownReport(
         catalog,
         { ...w, cards: [{ id: 'no-such-card', cap_usage: {}, activated: [] }] },
         null,
         false,
+        TODAY,
       ),
     ).toBeNull()
   })

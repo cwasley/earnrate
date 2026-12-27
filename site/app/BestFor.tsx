@@ -57,6 +57,7 @@ import type { PaymentMethod } from '../../src/schema/card.ts'
 import type { Purchase } from './ThisPurchase.tsx'
 import { CardArt } from './CardArt.tsx'
 import { CardLink, CardText, MEMBER_CARDS } from './CardLink.tsx'
+import { useToday } from './today.ts'
 import { track } from './track.ts'
 import { SearchInput } from './SearchInput.tsx'
 import { Suggestions } from './Suggestions.tsx'
@@ -494,6 +495,7 @@ export function BestFor({
   )
   const kind = picked?.query === query ? picked.kind : null
   const { abroad, payment } = purchase
+  const today = useToday()
   const yours = scope === 'yours'
   const hasCards = (wallet?.cards.length ?? 0) > 0
   // From the first card added under Your cards until Done.
@@ -518,7 +520,18 @@ export function BestFor({
             saved,
             kind,
           ),
-    [yours, empty, asked, amount, abroad, payment, settings, saved, kind],
+    [
+      yours,
+      empty,
+      asked,
+      amount,
+      abroad,
+      payment,
+      settings,
+      saved,
+      kind,
+      today,
+    ],
   )
   const rec = useMemo(
     () =>
@@ -537,6 +550,7 @@ export function BestFor({
       abroad,
       payment,
       kind,
+      today,
     ],
   )
   const example = useMemo(

@@ -46,6 +46,7 @@ import {
   wholeDollars,
 } from './text.ts'
 import { currencyValuation } from './valuation.ts'
+import { walletOn } from './wallet-on.ts'
 import { yearlyPointsCounted, yearlyPointsText } from './yearly-points.ts'
 
 export const STEP = 50 // dollars a month between the amounts tried
@@ -547,7 +548,7 @@ function bonusesAdded(
     .filter((b) => Math.abs(b.added) >= HALF_CENT)
 }
 
-// The card at each spending level. With `wallet` (one that holds the card
+// The card at each spending level. With `saved` (a wallet that holds the card
 // and others), what it adds to that wallet on `base` (the typical month when
 // not given; the spending `w` was worked out on) with its bonus lines
 // scaled, from the renewal year when that's near, as Keep or replace
@@ -556,9 +557,10 @@ export function feeLevels(
   catalog: Catalog,
   w: FeeYear,
   today: string,
-  wallet: Wallet | null = null,
+  saved: Wallet | null = null,
   base: Spending | null = null,
 ): FeeLevel[] {
+  const wallet = saved && walletOn(catalog, saved, today)
   const typical =
     wallet === null
       ? []

@@ -23,6 +23,7 @@ import {
   type SimulationAllocation,
 } from './simulate.ts'
 import { cardValuation } from './valuation.ts'
+import { walletOn } from './wallet-on.ts'
 
 type Options = { start: string; lines: ResolvedLine[]; ids?: readonly string[] }
 
@@ -39,7 +40,9 @@ export function easyProjection(
       ? { ...entry, line: { ...line, direct: true } }
       : entry
   })
-  const held = new Map(owner.cards.map((h) => [h.id, h]))
+  const held = new Map(
+    walletOn(source, owner, start).cards.map((h) => [h.id, h]),
+  )
   const scope: 'held' | 'catalog' = held.size ? 'held' : 'catalog'
   const memberships =
     scope === 'held'

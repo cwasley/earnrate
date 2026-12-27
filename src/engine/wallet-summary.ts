@@ -61,6 +61,7 @@ import {
   listed,
   PAYMENT_PHRASES,
   periodPhrase,
+  nearDate,
   shortCardName,
   shortDate,
   activateWhen,
@@ -69,6 +70,7 @@ import {
   NETWORK_SHORT,
 } from './text.ts'
 import { cardValuation, currencyValuation } from './valuation.ts'
+import { lateWaiting, picksWaiting, walletOn } from './wallet-on.ts'
 
 export type CapSummary = {
   key: string // what cap_usage and record_purchase call it
@@ -157,6 +159,16 @@ export type CardSummary = {
     picks: Record<string, string[]>
     pickNames: Record<string, string[]> // the same picks, in words
   } | null
+  // Picks saved ahead that don't count yet: for the next period, or for this
+  // one when they were made after the bank's last day.
+  nextChosen?: {
+    period: string
+    now: boolean // for the period today is in
+    picks: Record<string, string[]>
+    pickNames: Record<string, string[]> // the same picks, in words
+    from: Record<string, string> // choice id → the first day its picks count
+    text: string // "Next quarter, from Apr 1: 5% on gyms and fitness"
+  }
   rates: string[] // the card's best rates right now, in words
   activated: string[]
   toActivate: string[] // bonuses current or starting soon, not yet activated, in words
@@ -629,6 +641,66 @@ function picksUntil(card: Card, key: string): string | null {
   return period === null ? null : periodEnd(period, key, null)
 }
 
+function nextChosen(
+  catalog: Catalog,
+  card: Card,
+  saved: WalletCard | undefined,
+  has: readonly string[],
+  today: string,
+): Pick<CardSummary, 'nextChosen'> {
+  const waiting = saved ? picksWaiting(card, saved, today) : null
+  const choices = Object.entries(waiting?.picks ?? {})
+  if (waiting === null || choices.length === 0) return {}
+  const named = choices.map(([id, options]) => ({
+    from: waiting.from[id] ?? '',
+    label: choiceLabel(catalog, card, id, has, today),
+    names: options.map((o) => optionName(catalog, card, id, o)),
+  }))
+  const days = [...new Set(named.map((n) => n.from))].sort()
+  const starts = days.map(
+    (day) =>
+      `from ${nearDate(day, today)}: ${named
+        .filter((n) => n.from === day)
+        .map((n) => `${n.label} on ${n.names.join(', ')}`)
+        .join('; ')}`,
+  )
+  const period = choicePeriod(card)?.replace('_', ' ') ?? 'period'
+  return {
+    nextChosen: {
+      period: waiting.period,
+      now: waiting.now,
+      picks: waiting.picks,
+      pickNames: Object.fromEntries(named.map((n) => [n.label, n.names])),
+      from: waiting.from,
+      text: waiting.now
+        ? capitalize(starts.join('; '))
+        : `Next ${period}, ${starts.join('; ')}`,
+    },
+  }
+}
+
+// The same for one card just saved: "Next quarter, from Apr 1: ...". With
+// `picks`, only when one of those choices was made late and still waits.
+export function nextPicksText(
+  catalog: Catalog,
+  wallet: Wallet,
+  cardId: string,
+  today: string,
+  picks?: Record<string, string[]>,
+): string | undefined {
+  const card = catalog.cards.find((c) => c.id === cardId)
+  const has = effectiveMemberships(
+    catalog,
+    wallet.memberships,
+    wallet.cards.map((c) => c.id),
+  )
+  const held = wallet.cards.find((c) => c.id === cardId)
+  if (!card || !held) return undefined
+  const late = picks && lateWaiting(card, held, today)?.picks
+  if (picks && !Object.keys(picks).some((id) => late?.[id])) return undefined
+  return nextChosen(catalog, card, held, has, today).nextChosen?.text
+}
+
 // What a cap covers, in words: "supermarkets", "the rotating bonus
 // categories". `key` is a shared cap's id or a rule with its own cap.
 export function capLabel(catalog: Catalog, card: Card, key: string): string {
@@ -700,9 +772,10 @@ function redemptionOf(
 
 export function walletSummary(
   catalog: Catalog,
-  wallet: Wallet,
+  saved: Wallet,
   today: string,
 ): WalletSummary {
+  const wallet = walletOn(catalog, saved, today)
   const cards: CardSummary[] = []
   for (const held of wallet.cards) {
     const card = catalog.cards.find((c) => c.id === held.id)
@@ -763,6 +836,17 @@ export function walletSummary(
             ),
           }
         : null,
+      ...nextChosen(
+        catalog,
+        card,
+        saved.cards[wallet.cards.indexOf(held)],
+        effectiveMemberships(
+          catalog,
+          wallet.memberships,
+          wallet.cards.map((c) => c.id),
+        ),
+        today,
+      ),
       rates: headlineRates(
         catalog,
         wallet,

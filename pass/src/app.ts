@@ -1,6 +1,6 @@
 // Stores and logs nothing (observability is off), and the request never
 // reaches any other service.
-import { daysBetween } from '../../src/engine/periods.ts'
+import { deviceDay } from '../../src/engine/periods.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { limitKey, readBody } from '../../remote/src/requests.ts'
 import {
@@ -48,15 +48,6 @@ const text = (status: number, body: string) =>
       'cache-control': 'no-store',
     },
   })
-
-// The browser's local date, so a pass made the evening of a quarter's last
-// day is for that quarter; anything more than a day from the server's is
-// ignored.
-function passDate(sent: string | null, now: Date): string {
-  const server = now.toISOString().slice(0, 10)
-  if (sent === null || !/^\d{4}-\d{2}-\d{2}$/.test(sent)) return server
-  return Math.abs(daysBetween(sent, server)) <= 1 ? sent : server
-}
 
 export function makePassWorker(deps: {
   catalog: Catalog
@@ -134,7 +125,7 @@ export function makePassWorker(deps: {
     if (!identity || !signer)
       return text(503, "Apple Wallet passes aren't set up yet.")
 
-    const date = passDate(form.get('date'), now())
+    const date = deviceDay(form.get('date'), now().toISOString().slice(0, 10))
     const { pass, strip } = passContents(
       deps.catalog,
       parsed.data,

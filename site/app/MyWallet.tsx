@@ -48,10 +48,12 @@ import { CardArt } from './CardArt.tsx'
 import { CardLink } from './CardLink.tsx'
 import { pastCardNote } from './card-history.ts'
 import { CardPicker } from './AddCards.tsx'
-import { CardSettings, hasFee, type CreditFocus } from './CardSettings.tsx'
+import { CardSettings, hasFee, type SettingsFocus } from './CardSettings.tsx'
 import { Logo } from './Logo.tsx'
 import { MONTH_LABELS, MonthAskField, monthFieldsFor } from './MonthAsk.tsx'
 import { MonthPick } from './MonthPick.tsx'
+import { picksNow } from '../../src/engine/next-picks.ts'
+import { useToday } from './today.ts'
 import { track } from './track.ts'
 import { sheetPictureSubtitle } from './sheet-picture-text.ts'
 import { highestTier, oneTierEach } from './tiers.ts'
@@ -155,9 +157,10 @@ function Plans({ detail }: { detail?: string | null }) {
 const SHEET_SHOWN = 3
 
 function WalletOverview({ wallet }: { wallet: Wallet }) {
+  const today = useToday()
   const sheet = useMemo(
-    () => cheatSheet(catalog, wallet, localToday()),
-    [wallet],
+    () => cheatSheet(catalog, wallet, today),
+    [wallet, today],
   )
   const [expanded, setExpanded] = useState(false)
   const abroad = sheet.rows.find((row) => row.label === ABROAD_ROW)
@@ -258,6 +261,8 @@ function WalletOverview({ wallet }: { wallet: Wallet }) {
 const renewalAsks = (held: WalletCard) =>
   hasFee(held) && anniversaryOf(held) === null
 
+type Focus = { cardId: string; n: number; on: SettingsFocus }
+
 function CardList({
   wallet,
   open,
@@ -272,26 +277,28 @@ function CardList({
   // The card whose Settings are showing; the to-do list can open one.
   open: string | null
   setOpen: (cardId: string | null) => void
-  // The credits a to-do row opened them for. A new one (`n`) opens them
-  // afresh, so a folded list or Credit details shows it.
-  focus: (CreditFocus & { cardId: string; n: number }) | null
+  // What a to-do row opened them for. A new one (`n`) opens them afresh, so a
+  // folded list, Credit details or next quarter's picks show.
+  focus: Focus | null
   // Cards whose "Keep or replace?" answer shows when their Settings do.
   asked: string[]
   onAsk: (cardId: string) => void
   save: (op: LocalOp) => Promise<string | null>
   onRemove: (cardId: string) => void
 }) {
+  const today = useToday()
   return (
     <ul class="held">
       {wallet.cards.map((held) => {
         const card = cards.get(held.id)
-        const info = card ? cardInfo(catalog, card, wallet, localToday()) : null
+        const info = card ? cardInfo(catalog, card, wallet, today) : null
+        const picks = card ? picksNow(card, held, today).picks : {}
         const needsPick = info?.choices.some(
-          (c) => c.default === null && !held.chosen?.picks[c.id],
+          (c) => c.default === null && !picks[c.id],
         )
         const note =
-          bonusLine(catalog, wallet, held, localToday()) ??
-          (card ? milestoneLine(card, held, localToday()) : null)
+          bonusLine(catalog, wallet, held, today) ??
+          (card ? milestoneLine(card, held, today) : null)
         return (
           <li key={held.id} data-held={held.id}>
             <button
@@ -328,7 +335,7 @@ function CardList({
                 wallet={wallet}
                 held={held}
                 asked={asked.includes(held.id)}
-                focus={focus?.cardId === held.id ? focus : null}
+                focus={focus?.cardId === held.id ? focus.on : null}
                 onAsk={() => onAsk(held.id)}
                 save={(input) => saveCard(updateOp({ id: held.id, ...input }))}
                 onClose={() => setOpen(null)}
@@ -723,11 +730,13 @@ function PointValues({
 // Rows past these wait behind "N more"; the list is soonest first.
 const TODO_SHOWN = 3
 
-type OpenCard = (cardId: string, keep?: boolean, credits?: CreditFocus) => void
+type OpenCard = (cardId: string, keep?: boolean, on?: SettingsFocus) => void
 
 // A credit row's button opens Settings at that credit: "Mark used" at its
-// Used so far box, Answer, Enroll and Set up at its tiles.
-function creditFocus(item: ChecklistRowItem): CreditFocus | undefined {
+// Used so far box, Answer, Enroll and Set up at its tiles. Next quarter's
+// "Pick" opens them at next quarter's chips.
+function settingsFocus(item: ChecklistRowItem): SettingsFocus | undefined {
+  if (item.row.next) return 'next'
   if (item.ref === undefined) return undefined
   if (item.kind === 'credit') return { ids: item.ref.split(','), used: true }
   if (item.kind === 'enroll') return { ids: item.ref.split(','), used: false }
@@ -764,7 +773,7 @@ function TodoButton({
       type="button"
       class="todo-go"
       onClick={() => {
-        onOpenCard(item.cardId, item.kind === 'renewal', creditFocus(item))
+        onOpenCard(item.cardId, item.kind === 'renewal', settingsFocus(item))
       }}
     >
       {button}
@@ -782,18 +791,19 @@ function ThisQuarter({
   wallet: Wallet
   onOpenCard: OpenCard
 }) {
+  const today = useToday()
   const items = useMemo(
     () =>
       checklistRows(
         catalog,
         wallet,
-        localToday(),
+        today,
         undefined,
         shortName,
         savedSpending(),
       ),
     // The spending rows come from storage and change only on the other tab.
-    [wallet],
+    [wallet, today],
   )
   const [open, setOpen] = useState(() => load('todo', { open: true }).open)
   const [all, setAll] = useState(false)
@@ -1225,7 +1235,7 @@ function useScoreSpending() {
 // the last rank until its own arrives.
 function useWalletRank(wallet: Wallet | null): ScoreRank | null | undefined {
   const spending = useScoreSpending()
-  const today = localToday()
+  const today = useToday()
   const waits = useMemo(() => badgeWaits(catalog, wallet), [wallet])
   const job = useMemo(
     () =>
@@ -1278,9 +1288,7 @@ export function MyWallet({
     other?: { label: string; run: () => void }
   } | null>(null)
   const [openCard, setOpenCard] = useState<string | null>(null)
-  const [focus, setFocus] = useState<
-    (CreditFocus & { cardId: string; n: number }) | null
-  >(null)
+  const [focus, setFocus] = useState<Focus | null>(null)
   const [keepAsked, setKeepAsked] = useState<string[]>([])
   const rank = useWalletRank(wallet)
   const askKeep = (cardId: string) => {
@@ -1369,13 +1377,12 @@ export function MyWallet({
 
   // Opens a card's Settings in Your cards and scrolls to it: from the to-do
   // list, and from a card page's "Add it to your wallet". `keep` opens its
-  // "Keep or replace?" answer; `credits` scrolls to those credits and puts
-  // the focus on the first.
-  const openCardSettings: OpenCard = (cardId, keep = false, credits) => {
+  // "Keep or replace?" answer; `on` scrolls to those credits and puts the
+  // focus on the first, or shows next quarter's picks, with the focus there.
+  const openCardSettings: OpenCard = (cardId, keep = false, on) => {
     setOpenCard(cardId)
-    setFocus((f) =>
-      credits ? { ...credits, cardId, n: (f?.n ?? 0) + 1 } : null,
-    )
+    setFocus((f) => (on ? { on, cardId, n: (f?.n ?? 0) + 1 } : null))
+    const credits = on === 'next' ? undefined : on
     if (keep) askKeep(cardId)
     requestAnimationFrame(() => {
       const card = `[data-held="${CSS.escape(cardId)}"]`
@@ -1395,6 +1402,10 @@ export function MyWallet({
       document
         .querySelector(keep ? `[data-keep="${CSS.escape(cardId)}"]` : card)
         ?.scrollIntoView({ block: 'start' })
+      if (on === 'next')
+        document
+          .querySelector<HTMLElement>(`${card} .picks-when input:checked`)
+          ?.focus({ preventScroll: true })
     })
   }
 

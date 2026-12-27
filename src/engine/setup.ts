@@ -63,6 +63,7 @@ import {
 import { cardLimits } from './card-pills.ts'
 import { QUICK_CARDS } from './quick-cards.ts'
 import { yearlyPointsLine } from './yearly-points.ts'
+import { heldOn, picksWaiting } from './wallet-on.ts'
 
 export type CardChoiceInfo = {
   id: string
@@ -685,15 +686,17 @@ export function searchCards(
 export function setupNotes(
   catalog: Catalog,
   wallet: Wallet,
-  held: WalletCard,
+  saved: WalletCard,
   today: string,
 ): SetupNote[] {
-  const card = catalog.cards.find((c) => c.id === held.id)
+  const card = catalog.cards.find((c) => c.id === saved.id)
   if (!card) return []
+  const held = heldOn(card, saved, today)
   const notes: SetupNote[] = []
   const name = held.checkout_label ?? card.name
 
   const { picked, staleChoice } = pickedCategories(card, held, today)
+  const waiting = picksWaiting(card, saved, today)
   const has = effectiveMemberships(
     catalog,
     wallet.memberships,
@@ -703,7 +706,7 @@ export function setupNotes(
     const current =
       held.chosen?.picks[choice.id] !== undefined &&
       (staleChoice === null || choice.period === 'until_changed')
-    if (current) continue
+    if (current || (waiting?.now && waiting.picks[choice.id])) continue
     const named = (ids: string[]) =>
       optionList(ids.map((o) => pickName(catalog, card, choice.id, o)))
     const options = named(Object.keys(choice.options))

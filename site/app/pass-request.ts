@@ -25,6 +25,7 @@ export function passForm(
         id: c.id,
         checkout_label: c.checkout_label,
         chosen: c.chosen,
+        next_chosen: c.next_chosen,
         activated: c.activated,
       })),
     }),

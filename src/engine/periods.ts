@@ -58,6 +58,29 @@ export function localToday(now = new Date()): string {
   ].join('-')
 }
 
+// The day a change or pass is for: the device's own, when it's a real date
+// within a day of the server's, so the evening of a period's last day stays in
+// it. Date.parse alone reads February 29, 2027 as March 1.
+export const deviceDay = (sent: unknown, server: string): string =>
+  typeof sent === 'string' &&
+  /^\d{4}-\d{2}-\d{2}$/.test(sent) &&
+  Math.abs(daysBetween(sent, server)) <= 1 &&
+  addDays(sent, 0) === sent
+    ? sent
+    : server
+
+// The wallet keeps one period per cap, credit and milestone, so a total from
+// an earlier one, or on a device whose day hasn't turned yet, would wipe the
+// later one's. A key of another kind ("2026-Q3" for a monthly pick) is neither.
+const shape = (key: string) => key.replace(/\d/g, '0')
+export const olderThan = (
+  stored: { period: string } | undefined,
+  period: string,
+): stored is { period: string } =>
+  stored !== undefined &&
+  shape(stored.period) === shape(period) &&
+  period < stored.period
+
 // The period a card's picks are filed under in a wallet. Picks that carry
 // over (until_changed) are never compared, so they file under the calendar
 // year. null when the card's picks reset on different schedules.

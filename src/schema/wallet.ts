@@ -86,10 +86,10 @@ export const WalletCardSchema = z.strictObject({
       picks: z.record(KebabId, z.array(KebabId).min(1)),
     })
     .optional(),
-  // Picks made before their period begins; no answer reads them. `starts` is
-  // the day a choice's picks count from when it isn't the period's first. Ids
-  // the card doesn't list aren't refused: the bank's list can change before
-  // then, and a refusal costs the whole wallet.
+  // Picks made before their period begins, read only through walletOn
+  // (src/engine/wallet-on.ts). `starts` is the day a choice's picks count from
+  // when it isn't the period's first. Ids the card doesn't list aren't refused:
+  // the bank's list can change by then, and a refusal costs the whole wallet.
   next_chosen: z
     .strictObject({
       period: PeriodKey,

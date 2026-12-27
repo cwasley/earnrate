@@ -573,7 +573,7 @@ describe('the score stored with a short report link', () => {
     if (owner.score === null || owner.rank === null) throw new Error('no score')
 
     const spending = { lines: typicalSpendLines(catalog), typical: true }
-    const held = walletReportInput(catalog, w)
+    const held = walletReportInput(catalog, w, TODAY)
     const start = reportStart(catalog, held, TODAY, spending)
     const report = encodeReport(catalog, {
       input: {
@@ -586,7 +586,7 @@ describe('the score stored with a short report link', () => {
       },
       lines: null,
     }).slice(2)
-    expect(report).not.toBe(ownReport(catalog, w, null, true))
+    expect(report).not.toBe(ownReport(catalog, w, null, true, TODAY))
     const decoded = decodeReport(catalog, `w=${report}`)
     if (!decoded.ok) throw new Error('bad report')
     const input = sharedScoreInput(catalog, decoded.link.input)

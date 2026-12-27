@@ -161,6 +161,12 @@ const cardFields = {
     .describe(
       'For cards where the cardholder picks bonus categories, the user\'s picks: choice id → option ids, as the card\'s search result lists them, e.g. {"five-percent": ["tv-internet-streaming", "fast-food"]}. Saved for the current period; [] clears a choice\'s picks.',
     ),
+  nextPicks: z
+    .record(z.string(), z.array(z.string()))
+    .optional()
+    .describe(
+      "The same for next quarter, for a card whose bank takes those picks ahead (U.S. Bank Cash+): what the user has already chosen at the bank. They take over when that quarter starts, or a few days later when chosen after the bank's last day. Refused until the bank's window opens.",
+    ),
   anniversary: z
     .string()
     .regex(

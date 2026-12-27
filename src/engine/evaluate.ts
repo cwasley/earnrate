@@ -16,6 +16,7 @@ import { effectiveMemberships } from './memberships.ts'
 import { inEffect, periodKey } from './periods.ts'
 import { countsAsUs } from './territories.ts'
 import type { Channel, MerchantResolution, Purchase } from './types.ts'
+import { lateWaiting } from './wallet-on.ts'
 
 export type PurchaseContext = {
   category: string
@@ -519,7 +520,7 @@ type PickUpgrade = {
 
 // For a choice with nothing picked this period and no default, the option
 // that would earn the most on this purchase once picked, when that beats
-// `rate`.
+// `rate`. Not one whose picks were made late and wait for their day.
 export function unpickedUpgrade(
   card: Card,
   held: WalletCard,
@@ -527,9 +528,10 @@ export function unpickedUpgrade(
   rate: number,
 ): PickUpgrade | null {
   const { picked } = pickedCategories(card, held, ctx.date)
+  const late = lateWaiting(card, held, ctx.date)
   let best: PickUpgrade | null = null
   for (const choice of card.choices) {
-    if (picked.has(choice.id)) continue
+    if (picked.has(choice.id) || late?.picks[choice.id]) continue
     const period =
       choice.period === 'until_changed'
         ? (held.chosen?.period ?? null)
@@ -553,6 +555,40 @@ export function unpickedUpgrade(
     }
   }
   return best
+}
+
+// Picks made late, waiting for their day, that would beat `rate` here: that
+// day, and the choice when others of the card's picks count already.
+export function startingUpgrade(
+  card: Card,
+  held: WalletCard,
+  ctx: PurchaseContext,
+  rate: number,
+): { from: string; choice: string | null } | null {
+  const late = lateWaiting(card, held, ctx.date)
+  if (late === null) return null
+  const { picked } = pickedCategories(card, held, ctx.date)
+  const counting = card.choices.some((c) => !c.default && picked.has(c.id))
+  const kept =
+    held.chosen?.period === late.period ? held.chosen.picks : undefined
+  let best: { from: string; choice: string | null; rate: number } | null = null
+  for (const [id, ids] of Object.entries(late.picks)) {
+    const there = evaluateCard(
+      card,
+      {
+        ...held,
+        chosen: { period: late.period, picks: { ...kept, [id]: ids } },
+      },
+      ctx,
+    ).best
+    if (there.rate > (best?.rate ?? rate) + EPSILON)
+      best = {
+        from: late.from[id] ?? '',
+        choice: counting ? id : null,
+        rate: there.rate,
+      }
+  }
+  return best && { from: best.from, choice: best.choice }
 }
 
 // The smallest purchase amount (one a rule on the card asks for) that would

@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { REFRESH_FOR_BONUS, type AccountStore } from '../data/store.ts'
+import { deviceDay } from '../engine/periods.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import { IsoDate, KebabId } from '../schema/common.ts'
 import {
   FIXED_WELCOME_UNSUPPORTED,
   hasFixedWelcomeCredit,
@@ -35,10 +37,10 @@ export type WalletApiDeps = {
 
 export type ApiAnswer = { status: number; body: Record<string, unknown> }
 
-// Only earnrate.dev gives it, when putting back a card it removed. Claude's
-// add_card doesn't take it.
-const nextChosen = WalletCardSchema.shape.next_chosen
-const AddCard = CardChange.extend({ nextChosen })
+// Only earnrate.dev gives them, when putting back a card it removed or
+// combining two wallets. Claude's tools don't take them.
+const { chosen, next_chosen: nextChosen } = WalletCardSchema.shape
+const AddCard = CardChange.extend({ chosen, nextChosen })
 const RestoreCard = AddCard.extend({
   bonus: WalletCardSchema.shape.bonus
     .unwrap()
@@ -55,6 +57,26 @@ const ChangeRequest = z.object({
 // each change runs the MCP tool's own handler, so the rules and refusals
 // can't drift between earnrate.dev and Claude.
 export function walletApi(deps: WalletApiDeps) {
+  const inputs = makeInputs(deps.catalog)
+  const own = walletApiOn(deps, inputs)
+  return {
+    read: own.read,
+    // A change is made on the browser's day: at 10 pm in California on a
+    // quarter's last day, the server's own is already in the next.
+    change: (body: unknown) => {
+      const sent = typeof body === 'object' && body !== null && 'day' in body
+      const day = deviceDay(sent ? body.day : null, deps.today())
+      return day === deps.today()
+        ? own.change(body)
+        : walletApiOn({ ...deps, today: () => day }, inputs).change(body)
+    },
+  }
+}
+
+function walletApiOn(
+  deps: WalletApiDeps,
+  inputs: ReturnType<typeof makeInputs>,
+) {
   const server: ServerDeps = {
     ...deps,
     savedWallets: 'account',
@@ -71,7 +93,7 @@ export function walletApi(deps: WalletApiDeps) {
         { cardId: args.cardId },
       ),
   }
-  const tools = walletHandlers(server, ctx, makeInputs(deps.catalog))
+  const tools = walletHandlers(server, ctx, inputs)
   const add: Handler<typeof AddCard> = {
     input: AddCard,
     run: (args) => tools.add_card.run(args),
@@ -95,6 +117,9 @@ export function walletApi(deps: WalletApiDeps) {
     })
   const UpdateCard = tools.update_card.input.extend({
     bonus: DateCorrection.nullable().optional(),
+    nextChosen,
+    // Settings' chips, cleared to pick others one at a time.
+    pickStarts: z.record(KebabId, IsoDate).optional(),
   })
   const update: Handler<typeof UpdateCard> = {
     input: UpdateCard,

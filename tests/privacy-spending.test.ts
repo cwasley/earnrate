@@ -15,6 +15,7 @@ import { carriesSpending } from '../site/rate/link.ts'
 import { ownReport } from '../site/rate/own-report.ts'
 import { newId, newKey } from '../site/report-ids.ts'
 import { EVENTS } from '../site/events.ts'
+import { TODAY } from './golden/fixtures.ts'
 import { ROOT } from './helpers.ts'
 
 const page = readFileSync(
@@ -143,7 +144,7 @@ describe('a report link never sends amounts unasked', () => {
         raw = l === null ? null : JSON.stringify(l)
       },
       current: (spending) =>
-        ownReport(catalog, wallet, spending ? at.rows : null, spending),
+        ownReport(catalog, wallet, spending ? at.rows : null, spending, TODAY),
       score: () => Promise.resolve(null),
       write: (_link, report) => {
         sent.push(report)

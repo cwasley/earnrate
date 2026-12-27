@@ -636,8 +636,8 @@ describe('category picks across the new year', () => {
     const picks = (date: string) =>
       checklistRows(catalog, wallet, date).filter((i) => i.kind === 'pick')
     expect(picks('2026-12-11')).toEqual([])
-    expect(picks('2026-12-12').map((i) => i.row.button)).toEqual([null])
-    expect(picks(DEC_31).map((i) => i.row.button)).toEqual([null])
+    expect(picks('2026-12-12').map((i) => i.row.next)).toEqual([true])
+    expect(picks(DEC_31).map((i) => i.row.next)).toEqual([true])
     for (const day of [JAN_1, '2027-01-02']) {
       const [pick, ...more] = picks(day)
       expect(more).toEqual([])
@@ -750,20 +750,20 @@ describe("next quarter's category picks, made when the to-do asks", () => {
     ],
   })
 
-  test("on Dec 20 the to-do says to choose next quarter's picks at U.S. Bank by its last day, with no button, and picks saved then are Q4's", () => {
+  test("on Dec 20 the to-do says to choose next quarter's picks at U.S. Bank by its last day, and picks saved then are Q4's", () => {
     const asks = (date: string) =>
       checklistRows(catalog, wallet, date).filter((i) => i.kind === 'pick')
     expect(asks('2026-12-11')).toEqual([])
     const [ask, ...more] = asks('2026-12-20')
     expect(more).toEqual([])
     expect(ask?.text).toBe(
-      "Choose U.S. Bank Cash+ Visa Signature Card's categories for next quarter at U.S. Bank by Dec 26, 2026, its last day to choose them. Then pick them here on Jan 1, 2027.",
+      "Choose U.S. Bank Cash+ Visa Signature Card's categories for next quarter at U.S. Bank by Dec 26, 2026, its last day to choose them. Pick them here too. They start Jan 1, 2027.",
     )
     expect(ask?.row).toMatchObject({
       title: "Choose next quarter's categories at U.S. Bank",
       when: 'by Dec 26',
       amount: null,
-      button: null,
+      button: 'Pick',
     })
     expect(ask?.due).toBe('2026-12-26')
     expect(asks('2027-01-01')[0]?.row.when).toBe('this quarter')
@@ -788,13 +788,13 @@ describe("next quarter's category picks, made when the to-do asks", () => {
     )
     expect(more).toEqual([])
     expect(late?.text).toBe(
-      "U.S. Bank's last day to choose U.S. Bank Cash+ Visa Signature Card's categories for next quarter was Dec 26, 2026. If you haven't chosen them, choose them there now: they start three business days after you choose and aren't backdated. Then pick them here on Jan 1, 2027.",
+      "U.S. Bank's last day to choose U.S. Bank Cash+ Visa Signature Card's categories for next quarter was Dec 26, 2026. If you haven't chosen them, choose them there now: they start three business days after you choose and aren't backdated. Pick them here too.",
     )
     expect(late?.row).toMatchObject({
       title: "Choose next quarter's categories at U.S. Bank",
       when: 'now',
       amount: 'starts 3 business days after choosing',
-      button: null,
+      button: 'Pick',
     })
     expect(late?.due).toBe(DEC_31)
   })

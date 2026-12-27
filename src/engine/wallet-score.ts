@@ -29,6 +29,7 @@ import {
   wholeDollars,
 } from './text.ts'
 import { currencyValuation } from './valuation.ts'
+import { walletOn } from './wallet-on.ts'
 import {
   fromSkipped,
   reportBest,
@@ -225,9 +226,10 @@ export function scratchBest(
 // point values.
 export function walletScoreInput(
   catalog: Catalog,
-  wallet: Wallet,
+  saved: Wallet,
   today: string,
 ): ScoreInput {
+  const wallet = walletOn(catalog, saved, today)
   return {
     cards: wallet.cards.flatMap((h) => {
       const card = catalog.cards.find((c) => c.id === h.id)
