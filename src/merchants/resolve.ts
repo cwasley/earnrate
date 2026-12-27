@@ -360,6 +360,20 @@ const HOME_RENTALS = new Set([
 ])
 const NOT_AT_HOME_RENTALS = ['flight', 'car rental', 'cruise']
 
+// The same in words after the site's name: "Vrbo plane tickets".
+function tripAtHomeRental(catalog: Catalog, site: Merchant, rest: string) {
+  if (!HOME_RENTALS.has(site.id)) return false
+  const trips = NOT_AT_HOME_RENTALS.map((trip) => findCategory(catalog, trip))
+  const words = rest.split(' ')
+  return words.some((_, from) =>
+    words.slice(from).some((_, more) => {
+      const said = words.slice(from, from + more + 1).join(' ')
+      const category = findCategory(catalog, said)
+      return category !== null && trips.includes(category)
+    }),
+  )
+}
+
 // A booking on a card's travel site, said either way round: "activities
 // booked through Capital One Travel", "hotel via Chase Travel", "Capital
 // One Travel rental cars". A kind of booking a site has no booking for but
@@ -762,7 +776,8 @@ function resolveQuery(
     channel,
     typedDomain,
   )
-  return fitsStore(catalog, match, query)
+  return fitsStore(catalog, match, query) &&
+    !tripAtHomeRental(catalog, found, rest)
     ? store
     : { ...store, confidence: 'medium' }
 }
@@ -1145,12 +1160,15 @@ export const knownStore = (
   return merchant ? { key: words, merchant } : null
 }
 
-// Whether other words after the store's name leave it only likely to be that
-// store, whatever else makes the answer unsure.
+// Whether the other words typed leave it only likely to be that store, or
+// what's bought there, whatever else makes the answer unsure.
 export function likelyName(
   catalog: Catalog,
-  { input, merchantId }: MerchantResolution,
+  { input, merchantId, confidence, ambiguity }: MerchantResolution,
 ): boolean {
+  // Only the words make a store that codes one way less than sure.
+  if (merchantId !== null && confidence === 'medium' && ambiguity === null)
+    return true
   const query = normalizeMerchantName(input)
   const found = knownStore(catalog, query)
   return found?.merchant.id === merchantId && !fitsStore(catalog, found, query)
