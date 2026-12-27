@@ -27,6 +27,9 @@ describe('which store pages are indexed', () => {
     const decided = decide(named).get('stater-bros')
     expect(decided?.reasons).toContain("a card's terms name it")
     expect(decided?.indexed).toBe(true)
+  }, 60_000)
+
+  test('a note about a store is not enough to index its page', () => {
     const noted = withMerchant('stater-bros', {
       note: 'Some locations take only debit.',
     })

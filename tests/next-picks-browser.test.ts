@@ -74,7 +74,7 @@ beforeAll(async () => {
         })
         res.end(body)
       },
-      () => res.writeHead(404).end(),
+      () => res.writeHead(404).end('Not found'),
     )
   })
   await new Promise<void>((done) => server.listen(0, done))
