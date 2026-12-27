@@ -929,7 +929,7 @@ function categoryWords(categories: Catalog['categories']): CategoryWords {
 // A category from everyday words: an alias ("groceries") first, then the
 // name, then the id, so "grocery" means supermarkets rather than the parent.
 export function findCategory(catalog: Catalog, text: string): string | null {
-  const wanted = plainWords(text)
+  const wanted = plainWords(text.replace(/^\s*https?:\/\//i, ''))
   if (wanted === '') return null
   // "grocery store" finds "grocery stores", "drugstore" "drugstores", and
   // "home utility" "home utilities".

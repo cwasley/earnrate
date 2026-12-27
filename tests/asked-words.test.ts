@@ -46,7 +46,17 @@ describe('everyday words for a kind of purchase', () => {
       'Internal Revenue Service',
       'Internal Revenue Service',
     ],
+    [
+      'internal revenue services',
+      'Internal Revenue Services',
+      'Internal Revenue Services',
+    ],
     ['pay1040', 'Pay1040', 'Pay1040'],
+    [
+      'https://www.pay1040.com',
+      'https://www.pay1040.com',
+      'https://www.pay1040.com',
+    ],
     ['franchise tax board', 'Franchise Tax Board', 'Franchise Tax Board'],
   ])('"%s" titles its answer "%s"', (typed, title, mid) => {
     const m = place(typed)

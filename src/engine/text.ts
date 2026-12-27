@@ -559,14 +559,19 @@ export function categoryScope(catalog: Catalog, id: string): string {
     : `${ranks}; ${listed(excludes.map((x) => categoryPhrase(catalog, x)))} don't count.`
 }
 
-// The alias written with capitals ("IRS") that some words are or start with.
+// The alias written with capitals ("IRS") that some words are, in the plural
+// too, or start with.
 const capitalAlias = ({ aliases }: Category, asked: string) => {
   const lower = asked.toLowerCase()
-  return aliases.find(
-    (a) =>
-      a !== a.toLowerCase() &&
-      (lower === a.toLowerCase() || lower.startsWith(`${a.toLowerCase()} `)),
-  )
+  return aliases.find((a) => {
+    const alias = a.toLowerCase()
+    return (
+      a !== alias &&
+      (lower === alias ||
+        lower === `${alias}s` ||
+        lower.startsWith(`${alias} `))
+    )
+  })
 }
 
 // The everyday words someone asked about a kind of purchase in ("groceries",

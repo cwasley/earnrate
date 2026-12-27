@@ -34,6 +34,11 @@ describe('#72 the IRS and its processor by their own names are federal taxes', (
     'Internal Revenue Service payment',
     'Pay1040',
     'pay1040.com',
+    'Internal Revenue Services',
+    'https://www.pay1040.com',
+    'https://pay1040.com/',
+    'https://www.irs.gov',
+    'http://irs.gov',
   ])('#72a "%s" says what the card nets after the fee', (typed) => {
     expect(isFederalTax(place(typed))).toBe(true)
     expect(answer(typed, [DOUBLE]).taxNet).toEqual(
@@ -60,5 +65,16 @@ describe('#72 the IRS and its processor by their own names are federal taxes', (
   goldenTest('#72c another tax office is still not federal', () => {
     expect(isFederalTax(place('franchise tax board'))).toBe(false)
     expect(isFederalTax(place('property tax'))).toBe(false)
+    expect(place('https://www.ftb.ca.gov').category).toBe('government.taxes')
+    expect(isFederalTax(place('https://www.ftb.ca.gov'))).toBe(false)
+  })
+
+  goldenTest('#72d an address that only looks like one is not', () => {
+    for (const typed of [
+      'https://irs.gov.example.com',
+      'https://irs.gov@example.com',
+      'https://pay1040.example.com',
+    ])
+      expect(place(typed).source).toBe('none')
   })
 })
