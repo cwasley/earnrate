@@ -17,9 +17,7 @@ env:
 
 jobs:
   bundle-on-mac:
-    # macos-15 (Apple silicon), not macos-latest (macos-26-arm64), whose pool
-    # often had no runner free.
-    runs-on: macos-15
+    runs-on: macos-latest
     # The check takes about a minute. This limit doesn't count the wait for a
     # runner: when GitHub has no Mac free it gives up on its own after about 15
     # minutes ("not acquired by Runner"), and retry-mac-runner.yml runs the job
