@@ -30,6 +30,12 @@ const FLEX = 'chase-freedom-flex'
 const INK = 'chase-ink-business-cash'
 const UNLIMITED_INK = 'chase-ink-business-unlimited'
 const DOUBLE = 'citi-double-cash'
+const SAPPHIRE = 'chase-sapphire-preferred'
+const LEAVES_OUT = [
+  'bilt-palladium',
+  'usaa-cashback-rewards-plus',
+  'usaa-eagle-adapt',
+]
 const made = (id: string, extra: object = {}) =>
   CardSchema.parse({
     id,
@@ -314,6 +320,58 @@ describe('#76 federal taxes that go toward a welcome bonus cost their IRS fee', 
     // the whole 2.89%.
     const a = ask('new-business', { taxes: 2000 }, 'capped')
     expect(a.plan.minimumSpend?.irsFee).toBe(89.35)
+  })
+
+  goldenTest("#76v taxes that don't count are why, only when they are", () => {
+    const why = "Taxes don't count toward it, so it isn't counted."
+    const short = "That may be more than you spend, so it isn't counted."
+    // USAA's offers end on a date, so none is on file.
+    const from: Catalog = {
+      ...loaded,
+      cards: loaded.cards.map((c) =>
+        LEAVES_OUT.includes(c.id) && c.welcome_offer === undefined
+          ? CardSchema.parse({
+              ...c,
+              requires_membership: undefined,
+              welcome_offer: { dollars: 200, spend: 1000, months: 3 },
+            })
+          : c,
+      ),
+    }
+    for (const id of LEAVES_OUT) {
+      for (const typed of ['taxes', 'state tax']) {
+        const a = ask(id, { groceries: 300, [typed]: 3000 }, QUICKSILVER, from)
+        expect(a.view.bonusLine).toBe(why)
+        expect(a.listed.bonusLine).toBe(why)
+        expect(a.text).not.toContain('more than you spend')
+        expect(a.worth).toContain(
+          "Taxes don't count toward its bonus, so it isn't counted.",
+        )
+        expect(a.plan.twoYears).toBe(
+          ask(id, { groceries: 300 }, QUICKSILVER, from).plan.twoYears,
+        )
+      }
+      for (const spend of [{ groceries: 50 }, { groceries: 50, taxes: 10 }]) {
+        const a = ask(id, spend, QUICKSILVER, from)
+        expect(a.view.bonusLine).toBe(short)
+        expect(a.plan.minimumSpend).not.toHaveProperty('taxesLeftOut')
+      }
+    }
+    // A card that takes them, on too little spending.
+    expect(
+      ask(SAPPHIRE, { groceries: 50, taxes: 10 }, QUICKSILVER, loaded).view
+        .bonusLine,
+    ).toBe(short)
+    expect(
+      minimumSpendText(
+        4000,
+        3,
+        { reachable: false, weeks: 58, taxesLeftOut: true },
+        false,
+      ),
+    ).toBe(
+      "Taxes don't count toward the $4,000 minimum, so the bonus isn't counted.",
+    )
   })
 })
 

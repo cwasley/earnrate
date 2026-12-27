@@ -3064,7 +3064,7 @@ export function withWelcomeBonusText(
     yearOne: number
     yearTwo: number
     twoYears: number
-    minimumSpend: { reachable: boolean; weeks?: number; irsFee?: number } | null
+    minimumSpend: MinimumTaken | null
   },
   offer: { spend: number; months: number },
   typical: boolean,
@@ -3125,11 +3125,18 @@ export function bonusAloneText(
   return `${atBrandOnly(text, brandOnly)}.`
 }
 
+type MinimumTaken = {
+  reachable: boolean
+  weeks?: number
+  irsFee?: number
+  taxesLeftOut?: true
+}
+
 // Whether a welcome offer's minimum spend fits, at the person's spending.
 export function minimumSpendText(
   spend: number,
   months: number,
-  m: { reachable: boolean; weeks?: number; irsFee?: number },
+  m: MinimumTaken,
   typical: boolean,
 ): string {
   const whose = typical ? 'typical spending' : 'your spending'
@@ -3137,6 +3144,8 @@ export function minimumSpendText(
     return m.reachable
       ? itsBonusAfterFeeText(m.irsFee)
       : `Reaching the ${money(spend)} minimum would cost ${irsCardFees(m.irsFee)}, more than the bonus is worth, so the bonus isn't counted.`
+  if (m.taxesLeftOut)
+    return `Taxes don't count toward the ${money(spend)} minimum, so the bonus isn't counted.`
   return m.reachable
     ? `The ${money(spend)} minimum takes about ${String(m.weeks ?? 0)} weeks of all ${whose}.`
     : `The ${money(spend)} minimum in ${String(months)} months is more than ${whose}, so the bonus isn't counted.`

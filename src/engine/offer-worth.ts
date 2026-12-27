@@ -23,6 +23,7 @@ import { signedDollars } from './next-card-text.ts'
 import {
   afterText,
   bestYearText,
+  BONUS_LEAVES_OUT_TAXES,
   BONUS_NOT_COUNTED,
   BONUS_UNLIKELY,
   bonusAfterFeeText,
@@ -194,6 +195,8 @@ type Bonus = {
   // Dollars in IRS card fees at the middle amount (MinimumSpend.irsFee), taken
   // off `value` when it's counted, or why it isn't. Absent when unlikely.
   irsFee?: number
+  // It isn't reached because its terms don't count taxes.
+  taxesLeftOut?: true
   unlikely: boolean // the bank likely won't give it to this person
   counted: boolean // reached, and not unlikely
   // How long the minimum takes, from the top amount to the low one; null
@@ -245,6 +248,7 @@ function bonusOf(
     value,
     reached,
     ...(irsFee === undefined ? {} : { irsFee }),
+    ...(low?.taxesLeftOut ? { taxesLeftOut: true } : {}),
     unlikely,
     counted: reached && !unlikely,
     months:
@@ -263,9 +267,11 @@ const bonusLineOf = (bonus: Bonus | null): string | null =>
     : bonus.unlikely
       ? BONUS_UNLIKELY
       : !bonus.reached
-        ? bonus.irsFee === undefined
-          ? BONUS_NOT_COUNTED
-          : bonusBelowFeeText(bonus.irsFee)
+        ? bonus.irsFee !== undefined
+          ? bonusBelowFeeText(bonus.irsFee)
+          : bonus.taxesLeftOut
+            ? BONUS_LEAVES_OUT_TAXES
+            : BONUS_NOT_COUNTED
         : bonus.irsFee !== undefined
           ? bonusAfterFeeText(bonus.irsFee)
           : bonus.months === null

@@ -690,6 +690,8 @@ export const OfferComparisonSchema = z.object({
               // off the bonus. Not reachable with one: the fees are more than
               // the bonus is worth.
               irsFee: z.number().optional(),
+              // Not reachable because the bonus's terms don't count taxes.
+              taxesLeftOut: z.literal(true).optional(),
             })
             .nullable(),
           yearOne: z

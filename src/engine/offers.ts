@@ -120,6 +120,8 @@ export type MinimumSpend = {
   // absent when it takes none. Not reachable with one: the fee is more than
   // the bonus is worth.
   irsFee?: number
+  // Not reachable, and would be if its terms counted taxes.
+  taxesLeftOut?: true
 }
 
 export type OfferPlan = {
@@ -345,10 +347,11 @@ const sum = (ns: number[]) => ns.reduce((t, n) => t + n, 0)
 // (`simulation`) counts, by how much more (`feePct`), least first: the whole
 // fee where no card earns it back, so none takes them, and on a business card
 // the difference from the personal card they go on. `free`: all the rest.
-// Taxes the bank won't count toward the bonus are in neither.
+// `leftOut`: taxes the bank won't count toward the bonus, in neither.
 export type BonusSpending = {
   free: number
   taxes: { monthly: number; feePct: number }[]
+  leftOut: number
 }
 
 export function bonusSpending(
@@ -363,11 +366,13 @@ export function bonusSpending(
   const { lines: year } = tried.direct?.simulation ?? tried.addition.simulation
   const taxes: BonusSpending['taxes'] = []
   let free = monthly
+  let leftOut = 0
   for (const [i, line] of countedLines(catalog, lines).entries()) {
     const { merchant } = line
     if (!isTaxPayment(merchant.category)) continue
     if (!bonusMerchantQualifies(catalog, card.id, merchant)) {
       free -= line.monthly
+      leftOut += line.monthly
       continue
     }
     const feeOn = (id: string) =>
@@ -399,6 +404,7 @@ export function bonusSpending(
     // To the cent, so float noise never leaves a minimum a hair short.
     free: free === monthly ? monthly : roundCents(free),
     taxes: taxes.sort((a, b) => a.feePct - b.feePct),
+    leftOut,
   }
 }
 
@@ -409,7 +415,7 @@ export function bonusSpending(
 export function minimumSpend(
   spend: number,
   months: number,
-  { free, taxes }: BonusSpending,
+  { free, taxes, leftOut }: BonusSpending,
   value: number,
 ): MinimumSpend | null {
   if (spend <= 0) return null
@@ -427,9 +433,13 @@ export function minimumSpend(
     return { reachable: value > irsFee, irsFee }
   }
   const weeks = free > 0 ? Math.ceil(spend / (free / WEEKS_A_MONTH)) : Infinity
+  const reachable = free * months >= spend
   return {
-    reachable: free * months >= spend,
+    reachable,
     weeks: Number.isFinite(weeks) ? weeks : 0,
+    ...(!reachable && (free + taxed + leftOut) * months >= spend
+      ? { taxesLeftOut: true }
+      : {}),
   }
 }
 

@@ -55,6 +55,8 @@ export const NO_NEW_CARD = "You don't need a new card"
 export const NONE_KEEP = 'None of these is worth keeping'
 export const BONUS_NOT_COUNTED =
   "That may be more than you spend, so it isn't counted."
+export const BONUS_LEAVES_OUT_TAXES =
+  "Taxes don't count toward it, so it isn't counted."
 export const BONUS_UNLIKELY =
   "The bank likely won't give you its bonus, so it isn't counted."
 export const CREDITS_NOT_COUNTED =
@@ -132,13 +134,16 @@ export const itsBonusText = (b: {
   counted: boolean
   months: Months | null
   irsFee?: number
+  taxesLeftOut?: true
 }) =>
   b.irsFee !== undefined
     ? b.counted
       ? itsBonusAfterFeeText(b.irsFee)
       : belowFee('Its bonus', b.irsFee)
     : b.months === null
-      ? "Its bonus may take more than you spend, so it isn't counted."
+      ? b.taxesLeftOut
+        ? "Taxes don't count toward its bonus, so it isn't counted."
+        : "Its bonus may take more than you spend, so it isn't counted."
       : `Its bonus takes ${b.months.from === b.months.to ? 'about ' : ''}${monthsText(b.months)}.`
 
 // What to say of a bonus beside its offer: how long it takes gives way to
