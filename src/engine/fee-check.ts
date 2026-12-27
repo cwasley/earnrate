@@ -60,6 +60,8 @@ import {
 import {
   BRAND_LEVELS,
   directBookingText,
+  projectedWallet,
+  simulateBeside,
   simulateSingles,
   taxNotes,
   countedLines,
@@ -737,13 +739,29 @@ export function feeCheckBasis(
   }
 
   const typicalRun = alone(base)
-  // An issuer's own categories depend on the cards beside it: `feeLevels`
-  // finds them there.
-  const ownPicks = Object.fromEntries(
-    Object.entries(typicalRun.cards[0]?.picks ?? {}).filter(
-      ([id]) => !card.choices.some((c) => c.id === id && c.automatic),
-    ),
-  )
+  // The best picks beside the person's cards, but for categories the issuer
+  // picks: `feeLevels` finds those.
+  const ownPicks = () => {
+    const beside =
+      wallet === null || card.choices.every((c) => c.automatic)
+        ? typicalRun
+        : simulateBeside(
+            catalog,
+            projectedWallet(wallet, catalog, today).cards,
+            card,
+            base,
+            {
+              ...options,
+              memberships: wallet.memberships,
+              held: wallet.cards.map((c) => c.id),
+            },
+          )
+    return Object.fromEntries(
+      Object.entries(beside.cards.at(-1)?.picks ?? {}).filter(
+        ([id]) => !card.choices.some((c) => c.id === id && c.automatic),
+      ),
+    )
+  }
   // The person's cards with this one among them, as `feeLevels` reads them.
   const withCard =
     wallet === null || !others
@@ -752,7 +770,7 @@ export function feeCheckBasis(
         ? wallet
         : {
             ...wallet,
-            cards: [...wallet.cards, idealHolding(card, today, ownPicks)],
+            cards: [...wallet.cards, idealHolding(card, today, ownPicks())],
           }
   // Lines that always get a row next to the person's cards: where the card
   // earns more than its everyday rate.

@@ -1053,7 +1053,8 @@ function combinations<T>(items: T[], size: number): T[][] {
 }
 
 // Pick sets worth trying: only options that raise the card's rate on one of
-// the lines, combined up to the number of picks the card allows.
+// the lines, combined up to the number of picks the card allows. A choice
+// with a default is also left as it is, which counts the default.
 export function candidatePicks(
   catalog: Catalog,
   card: Card,
@@ -1097,7 +1098,10 @@ export function candidatePicks(
           ]),
         )
     }
-    sets = sets.flatMap((s) => combos.map((c) => ({ ...s, [choice.id]: c })))
+    sets = sets.flatMap((s) => [
+      ...combos.map((c) => ({ ...s, [choice.id]: c })),
+      ...(choice.default ? [s] : []),
+    ])
   }
   return sets
 }

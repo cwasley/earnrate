@@ -325,3 +325,61 @@ describe('#78 a card whose issuer picks the categories counts its bonus with non
     }
   })
 })
+
+describe('#79 a card with a default category is weighed on it too', () => {
+  const beside = wallet([
+    'citi-double-cash',
+    {
+      id: CUSTOM,
+      chosen: {
+        period: '2027-01',
+        picks: { 'top-category': ['grocery-stores'] },
+      },
+    },
+  ])
+
+  test('#79a Bilt Obsidian keeps dining where another card has groceries', () => {
+    const next = added(beside, 'bilt-obsidian')
+    expect(Math.round(next.gain)).toBe(-58)
+    expect(next.picks).toEqual({})
+    const basis = feeCheckBasis(catalog, cardOf('bilt-obsidian'), TODAY, {
+      wallet: beside,
+    })
+    expect(basis && feeCheckView(basis, { picked: [] }).result).toBe(
+      '$58 short',
+    )
+  })
+
+  test.each(
+    catalog.cards
+      .filter((c) => c.choices.some((x) => x.default !== undefined))
+      .map((c) => c.id),
+  )('#79b %s never adds less than on its default', (id) => {
+    const card = cardOf(id)
+    for (const amounts of [
+      { Dining: 900 },
+      { 'Streaming (Netflix)': 100, Entertainment: 20 },
+      { Gas: 500, Drugstores: 40 },
+    ]) {
+      const year = spent(amounts)
+      const base = wallet([])
+      const run = (cards: Wallet['cards']) =>
+        simulateWallet(catalog, { ...base, cards }, year, TODAY).rewards
+      const { additions } = simulateAdditions(catalog, base, year, {
+        filters: {
+          kind: 'any',
+          business: card.business,
+          noAnnualFee: false,
+          issuer: null,
+          includeClosed: true,
+        },
+        memberships: [],
+        valuations: {},
+        start: TODAY,
+      })
+      expect(
+        additions.find((a) => a.cardId === id)?.extraRewards,
+      ).toBeGreaterThanOrEqual(run([idealHolding(card, TODAY)]))
+    }
+  })
+})
