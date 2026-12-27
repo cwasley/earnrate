@@ -421,6 +421,7 @@ export type FeeLevel = {
   // With `wallet`, travel lines booked direct for every card to count it
   // like with like (`renewalRuns`).
   direct: DirectBooking | null
+  assumed: string | null // `Simulation.assumed`, with `wallet`
 }
 
 // What takes a line and what it returns there, in percent: an average when
@@ -582,6 +583,7 @@ export function feeLevels(
         lines: null,
         bonuses: [],
         direct: null,
+        assumed: null,
       }
     const scaledLines = typical.map((l) =>
       w.everywhere || bonus.has(l.label)
@@ -661,6 +663,7 @@ export function feeLevels(
       lines,
       bonuses: bonusesAdded(catalog, runs.withCard, runs.without),
       direct: runs.direct,
+      assumed: runs.withCard.assumed ?? null,
     }
   })
 }

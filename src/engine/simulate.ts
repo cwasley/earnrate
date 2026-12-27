@@ -63,6 +63,8 @@ import {
   pct,
   roundCents,
   periodKeysText,
+  assumedCategoriesText,
+  listed,
   shortCardName,
   wholeDollars,
   possessive,
@@ -71,6 +73,7 @@ import {
   inOrder,
   type Voice,
 } from './text.ts'
+import { pickName } from './rule-text.ts'
 import type { MerchantResolution, TravelSiteBooking } from './types.ts'
 import { cardValuation, countsAt } from './valuation.ts'
 import { walletOn } from './wallet-on.ts'
@@ -204,6 +207,9 @@ export type Simulation = {
   // included: the cards' `rewards` add up to the simulation's.
   byCard: CardResult[]
   notes: string[]
+  // The categories counted for cards whose issuer picks them, where the
+  // person saved none (`simulateHeld`).
+  assumed?: string
 }
 
 export type CardResult = {
@@ -1159,6 +1165,102 @@ export function bestSimulation(
   return best
 }
 
+// A held card's automatic choices with nothing saved: the issuer applies the
+// bonus itself, so a year counts it on the best options for the spending.
+const unsavedAutomatic = (card: Card, held: WalletCard): string[] =>
+  card.choices
+    .filter((c) => c.automatic && (held.chosen?.picks[c.id] ?? []).length === 0)
+    .map((c) => c.id)
+
+const withPicks = (held: WalletCard, card: Card, picks: Picks, date: string) =>
+  Object.keys(picks).length === 0
+    ? held
+    : { ...held, chosen: idealHolding(card, date, picks).chosen }
+
+// `simulateWallet` for cards a person holds, with every automatic choice
+// they saved nothing for on its best options for these lines beside the
+// other cards (`simulation.cards` has them). A saved choice stands.
+export function simulateHeld(
+  catalog: Catalog,
+  wallet: Wallet,
+  lines: ResolvedLine[],
+  start: string,
+  held: string[] = [],
+  parts = false,
+  // A card tried beside them, whose every choice is open too.
+  added: string | null = null,
+): Simulation {
+  const setsFor = (card: Card) =>
+    picksToTry(catalog, card, lines, wallet.memberships, start)
+  const run = (cards: WalletCard[]) =>
+    simulateWallet(
+      catalog,
+      { ...wallet, cards },
+      lines,
+      start,
+      held,
+      'you',
+      parts,
+    )
+  const open = wallet.cards.flatMap((h, at) => {
+    const card = catalog.cards.find((c) => c.id === h.id)
+    const choices =
+      card === undefined
+        ? []
+        : h.id === added
+          ? card.choices.map((c) => c.id)
+          : unsavedAutomatic(card, h)
+    return card && choices.length > 0 ? [{ at, card, choices }] : []
+  })
+  let cards = wallet.cards.map((h, i) => {
+    const mine = open.find((o) => o.at === i && h.id === added)
+    const [first] = mine ? setsFor(mine.card) : []
+    return mine && first ? withPicks(h, mine.card, first, start) : h
+  })
+  let best = run(cards)
+  // One card's best options depend on the others': go round until none moves.
+  for (let round = 0, moved = open.length > 0; moved && round < 4; round++) {
+    moved = false
+    for (const { at, card, choices } of open) {
+      const now = cards[at]
+      if (!now) continue
+      const saved = Object.entries(now.chosen?.picks ?? {}).filter(
+        ([id]) => !choices.includes(id),
+      )
+      for (const tried of setsFor(card)) {
+        const picks = Object.fromEntries([
+          ...saved,
+          ...Object.entries(tried).filter(([id]) => choices.includes(id)),
+        ])
+        const next = cards.map((h, i) =>
+          i === at ? withPicks(now, card, picks, start) : h,
+        )
+        const sim = run(next)
+        if (sim.net <= best.net + EPSILON) continue
+        best = sim
+        cards = next
+        moved = open.length > 1
+      }
+    }
+  }
+  const assumed = open.flatMap(({ at, card, choices }) => {
+    const names =
+      card.id === added
+        ? []
+        : choices.flatMap((id) =>
+            (cards[at]?.chosen?.picks[id] ?? []).map((o) =>
+              pickName(catalog, card, id, o),
+            ),
+          )
+    return names.length === 0
+      ? []
+      : [`${shortCardName(card.name)}, ${listed(names)}`]
+  })
+  return assumed.length === 0
+    ? best
+    : { ...best, assumed: assumedCategoriesText(assumed) }
+}
+
 const costs = (s: Simulation) => s.annualFees + s.membershipFees
 
 export const byNet = (a: Simulation, b: Simulation) =>
@@ -1585,13 +1687,17 @@ export function additionsRun(
 ): AdditionsRun {
   const projected = projectedWallet(wallet, catalog, options.start)
   const heldIds = wallet.cards.map((c) => c.id)
-  const current = simulateWallet(
+  const current = simulateHeld(
     catalog,
     projected,
     lines,
     options.start,
     heldIds,
   )
+  const open = projected.cards.some((h) => {
+    const card = catalog.cards.find((c) => c.id === h.id)
+    return card !== undefined && unsavedAutomatic(card, h).length > 0
+  })
   const has = membersOf(catalog, wallet.memberships, heldIds, lines)
   // The held cards' year and the words for each other way, the same for
   // every card tried.
@@ -1600,15 +1706,7 @@ export function additionsRun(
     const key = way.map((l) => (l.direct === true ? 'd' : 's')).join('')
     let sim = currents.get(key)
     if (!sim) {
-      sim = simulateWallet(
-        catalog,
-        projected,
-        way,
-        options.start,
-        heldIds,
-        'you',
-        true,
-      )
+      sim = simulateHeld(catalog, projected, way, options.start, heldIds, true)
       currents.set(key, sim)
     }
     return sim
@@ -1659,10 +1757,20 @@ export function additionsRun(
       valuations: wallet.valuations,
     }
     const simulateOn = (way: ResolvedLine[]) =>
-      bestSimulation(catalog, projected.cards, card, way, {
-        ...settings,
-        held: heldIds,
-      })
+      open
+        ? simulateHeld(
+            catalog,
+            walletWith(projected.cards, card, {}, settings),
+            way,
+            options.start,
+            heldIds,
+            options.parts,
+            card.id,
+          )
+        : bestSimulation(catalog, projected.cards, card, way, {
+            ...settings,
+            held: heldIds,
+          })
     const simulation = simulateOn(lines)
     const added = addedLikeWithLike(
       catalog,

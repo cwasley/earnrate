@@ -1208,6 +1208,9 @@ const SimulationSchema = z.object({
     z.object({ cardId: z.string(), spend: z.number(), rewards: z.number() }),
   ),
   notes: z.array(z.string()),
+  // The categories counted for cards whose issuer picks them, where the
+  // person saved none.
+  assumed: z.string().optional(),
 })
 
 export const SpendingSimulationSchema = z.object({
