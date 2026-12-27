@@ -48,8 +48,9 @@ export type MerchantResolution = {
   // Where it's paid, typed after what's bought: "in paris", or "abroad"
   // (one of a closed set of words) for a purchase outside the U.S.
   place?: { words: string; abroad: boolean }
-  // How it's paid, typed after what's bought: "in store", "in app". The
-  // answer then takes `channel` as given.
+  // How it's paid, typed after what's bought ("in store", "in app"), or
+  // anywhere with a store's name ("online", "website"). The answer then takes
+  // `channel` as given.
   channelWords?: string
   // A gift card, sold at this store: the words that say so, those that say
   // whose (`of`), whether it's the store's own, and how it's bought when
