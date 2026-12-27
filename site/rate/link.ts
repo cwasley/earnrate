@@ -11,13 +11,18 @@ import {
   resolveMerchantById,
 } from '../../src/merchants/resolve.ts'
 import type { Picks } from '../../src/engine/explore.ts'
-import type { ResolvedLine } from '../../src/engine/simulate.ts'
+import {
+  foldTaxes,
+  otherLabel,
+  type ResolvedLine,
+} from '../../src/engine/simulate.ts'
 import {
   codeTables,
   creditIds,
   optionKey,
   shortCode,
 } from '../../src/engine/link-codes.ts'
+import { isTaxPayment } from '../../src/engine/tax-payments.ts'
 import { num } from '../../src/engine/text.ts'
 import type { ReportInput } from '../../src/engine/wallet-report.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
@@ -80,9 +85,6 @@ export function reportCodes(catalog: Catalog): ReportCodes {
     ].sort(),
   }
 }
-
-const otherLabel = (name: string) =>
-  `Other ${name.charAt(0).toLowerCase()}${name.slice(1)}`
 
 // Spending rounded to the nearest $5 a month, as a link carries it; lines
 // that round to nothing, or that earnrate doesn't know, are dropped.
@@ -269,7 +271,10 @@ function readLink(catalog: Catalog, text: string): ReportLink {
   const lines =
     spendPart === undefined
       ? null
-      : list(spendPart).map((token) => readLine(catalog, tables, token))
+      : foldTaxes(
+          catalog,
+          list(spendPart).map((token) => readLine(catalog, tables, token)),
+        )
   if (lines !== null && (lines.length === 0 || lines.length > MAX_LINES))
     throw new Refused(DAMAGED)
   return { input: { cards, memberships, valuations }, lines }
@@ -296,14 +301,19 @@ function readLine(
   if (kind === 'c' || kind === 'o') {
     if (m[4] !== undefined) throw new Refused(DAMAGED)
     const category = categoryOf(ref)
+    const label = kind === 'o' ? otherLabel(category.name) : category.name
+    const merchant = (kind === 'o' ? otherInCategory : categoryResolution)(
+      catalog,
+      category.id,
+      null,
+    )
     return {
-      label: kind === 'o' ? otherLabel(category.name) : category.name,
+      label,
       monthly,
-      merchant: (kind === 'o' ? otherInCategory : categoryResolution)(
-        catalog,
-        category.id,
-        null,
-      ),
+      // What says whose tax it is.
+      merchant: isTaxPayment(category.id)
+        ? { ...merchant, input: label }
+        : merchant,
     }
   }
   const merchant = resolveMerchantById(catalog, ref, null)

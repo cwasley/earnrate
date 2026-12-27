@@ -79,6 +79,7 @@ import {
   sellsOnline,
   shortCardName,
   withArticle,
+  lowerFirst,
 } from '../src/engine/text.ts'
 import { cardProtections } from '../src/engine/protections.ts'
 import { protectionLabel, protectionTerms } from '../site/protection-text.ts'
@@ -1303,21 +1304,29 @@ function ruleRow(
   omit: RuleOmit,
 ) {
   const excluded = exclusionLine(card, rule)
-  const lines = ruleConditions(card, rule, omit).filter((l) => l !== excluded)
+  const lines = ruleConditions(card, rule, {
+    ...omit,
+    membership: true,
+  }).filter((l) => l !== excluded)
   const short = shortNote(rule.note)
   // A long list of stores of one kind is titled by the kind ("Select
   // streaming services"), with every store named in the fine print.
   const every = ruleWhat(card, rule)
   const title = capitalize(shortRuleWhat(catalog, rule, card))
   const rate = bareRate(rule.rate, card.currency)
+  const member = rule.requires?.membership
+  const needs = member === undefined ? '' : `With ${membershipName(member)}`
   return {
-    html: `<li><div><span class="row-head"><strong>${esc(title)}</strong> <span class="rate">${esc(rate)}</span></span>${rule.note && short ? `<span class="muted row-note">${esc(rule.note)}</span>` : ''}${lines.length > 0 ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div></li>`,
-    fine: rowFine(`${title} ${rate}`, [
-      title === every ? '' : `<p class="muted">${esc(every)}.</p>`,
-      rule.note && !short ? `<p class="muted">${esc(rule.note)}</p>` : '',
-      excluded ? `<p class="muted">${esc(excluded)}.</p>` : '',
-      ...(rule.ids ?? [rule.id]).map((id) => evidenceFor(card, id)),
-    ]),
+    html: `<li><div><span class="row-head"><strong>${esc(title)}${needs === '' ? '' : ` <span class="rate-with">${esc(needs)}</span>`}</strong> <span class="rate">${esc(rate)}</span></span>${rule.note && short ? `<span class="muted row-note">${esc(rule.note)}</span>` : ''}${lines.length > 0 ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div></li>`,
+    fine: rowFine(
+      `${title} ${rate}${needs === '' ? '' : ` ${lowerFirst(needs)}`}`,
+      [
+        title === every ? '' : `<p class="muted">${esc(every)}.</p>`,
+        rule.note && !short ? `<p class="muted">${esc(rule.note)}</p>` : '',
+        excluded ? `<p class="muted">${esc(excluded)}.</p>` : '',
+        ...(rule.ids ?? [rule.id]).map((id) => evidenceFor(card, id)),
+      ],
+    ),
   }
 }
 

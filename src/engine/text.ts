@@ -795,8 +795,32 @@ export function feeYearResult(net: number, even: boolean): string {
     : `Costs about ${wholeDollars(-net)}`
 }
 
+const OTHER_TAX_FEES = 'State and local tax offices set their own fees.'
+
 export const taxFeeAssumption = (processor: string) =>
-  `Assumes a federal tax payment through ${processor}, the IRS processor that charges the least for this card. State and local tax offices set their own fees.`
+  `Assumes a federal tax payment through ${processor}, the IRS processor that charges the least for this card. ${OTHER_TAX_FEES}`
+
+// The same on a year of federal taxes, for the personal and business cards
+// it's counted on. `fee`: the processor's dollar minimum where that's what a
+// month's payment is charged, else null.
+type YearFee = { percent: number; fee: number | null }
+export function taxYearText(p: {
+  personal: YearFee | null
+  business: YearFee | null
+}): string {
+  const said = (f: YearFee) =>
+    f.fee === null
+      ? pct(f.percent)
+      : `${dollarsAndCents(f.fee)} on a payment this size`
+  const figures = [
+    p.personal && said(p.personal),
+    p.business &&
+      (p.personal
+        ? `${said(p.business)} for business cards`
+        : said(p.business)),
+  ].filter((f) => f !== null)
+  return `Counts taxes as federal, at what's left after the lowest IRS ${p.personal ? 'card fee' : 'fee for business cards'} (${[...new Set(figures)].join(', or ')}), or $0 on a card that earns less. ${OTHER_TAX_FEES}`
+}
 
 // Leads the links to a category's cards, after its note.
 export const CATEGORY_CARDS_LEAD = 'More on each card:'

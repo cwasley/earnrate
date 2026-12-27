@@ -64,6 +64,7 @@ import {
   additionsRun,
   directBookingText,
   likeNotes,
+  taxNotes,
   type AdditionsRun,
   type MembersOnly,
 } from './simulate.ts'
@@ -688,6 +689,7 @@ export function cardWorthBasis(
     notes: [
       ...howWorthText(spending, against),
       ...likeNotes(spending.middle.lines),
+      ...taxNotes(catalog, spending.middle.lines, [card]),
       ...(direct === null ? [] : [directBookingText(direct)]),
     ],
   }
