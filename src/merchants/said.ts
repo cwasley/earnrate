@@ -540,13 +540,18 @@ export function withSaidOnline(
   const kind = read.find(
     (r) => r.source === 'category' && !within(r.category, OTHERWISE_ONLINE),
   )
-  // Titled by its own words, as "groceries in store" is.
-  if (!found && kind && ['none', 'category'].includes(asGiven.source))
+  const twoWays = kind?.category === SOLD_TWO_WAYS_ONLINE
+  // Titled by its own words, as "groceries in store" is. "Grocery online" is
+  // also the id of the delivery services' category.
+  if (
+    !found &&
+    kind &&
+    (asGiven.source === 'none' || (asGiven.source === 'category' && twoWays))
+  )
     return {
       ...kind,
       channelWords: said,
-      ...(kind.category === SOLD_TWO_WAYS_ONLINE &&
-        kind.channel === 'online' && { confidence: 'medium' }),
+      ...(twoWays && kind.channel === 'online' && { confidence: 'medium' }),
     }
   if (
     !found ||
@@ -577,7 +582,7 @@ const pickupPhrase = (before = '(?!)') =>
   new RegExp(
     `(?:(?<=^|\\s)(?:${before})[,\\s]+)*\\b(?:${PICKED_UP})\\b` +
       '(?:\\s+(?:(?:an?|my|the)\\s+)?(?:online\\s+)?orders?\\b)?' +
-      '(?:\\s+online\\b)?(?:,?\\s+(?:in|at)\\s+(?:the\\s+)?stores?\\b)?',
+      '(?:\\s+online\\b)?(?:,?\\s+(?:in|at)\\s+(?:the\\s+)?stores?\\b(?!\\.\\w))?',
     'gi',
   )
 // The words before it can end a name ("best buy pickup", "pet store pickup"),

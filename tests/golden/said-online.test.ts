@@ -129,6 +129,7 @@ describe('a kind of purchase typed with them is that kind online', () => {
     'grocery online',
     'online grocery store',
     'grocery online in texas',
+    'groceries in texas online',
   ])('%s is a supermarket’s site, likely', (typed) => {
     const [said, site] = [answer(typed), answer('kroger.com')]
     expect(find(typed)).toMatchObject({

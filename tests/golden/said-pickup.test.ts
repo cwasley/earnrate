@@ -65,6 +65,7 @@ describe('a pickup order the online rate would change is likely', () => {
     ['pickup at m.target.com in texas', 'target'],
     ['pick up groceries at target', 'target'],
     ['grocery pickup at walmart', 'walmart'],
+    ['pickup at store.nike.com', 'nike'],
     ['grocery pickup at target.com', 'target'],
     ['grocery pickup at m.target.com', 'target'],
     ['clothes pickup at target.com', 'target'],
