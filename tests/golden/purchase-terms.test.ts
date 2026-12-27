@@ -762,6 +762,19 @@ describe('sending money, betting, money orders and crypto', () => {
     )
   })
 
+  test('the usual-categories line is left out only when no card earns on a purchase like cash', () => {
+    const usual = (typed: string, cards: Held[]) =>
+      answer(typed, cards).assumptions.filter((a) => a.startsWith('Assumes'))
+    expect(usual('draftkings', [DOUBLE, GOLD])).toEqual([])
+    expect(usual('venmo', [DOUBLE, GOLD])).toEqual([])
+    expect(usual('draftkings', [DOUBLE, UNSURE])).toEqual([
+      'Assumes DraftKings falls outside the usual bonus categories.',
+    ])
+    expect(usual('michaels', ['capital-one-platinum'])).toContain(
+      'Assumes Michaels falls outside the usual bonus categories.',
+    )
+  })
+
   test('with nothing but 0% there is no pick', () => {
     const a = answer('venmo', [UNLIMITED, GOLD, ACTIVE])
     expect(a.decision).toBeNull()

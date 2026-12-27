@@ -57,8 +57,8 @@ describe('an activation that would beat the pick', () => {
       },
       catalog,
     ).split('\n')
-    expect(text[2]).toMatch(/^Use American Express Gold Card/)
-    expect(text[3]).toBe(DINING_LINE)
+    expect(text[3]).toMatch(/^Use American Express Gold Card/)
+    expect(text[4]).toBe(DINING_LINE)
     expect(text.filter((l) => l === DINING_LINE)).toHaveLength(1)
   })
 
