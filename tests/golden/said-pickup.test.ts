@@ -46,6 +46,25 @@ describe('a pickup order the online rate would change is likely', () => {
     ['walmart pickup order', 'walmart'],
     ['target curbside', 'target'],
     ['target curbside pickup in texas', 'target'],
+    ['pickup at target', 'target'],
+    ['pickup target', 'target'],
+    ['pick up at best buy', 'best buy'],
+    ['curbside pickup at target', 'target'],
+    ['curbside at target', 'target'],
+    ['pickup order from walmart', 'walmart'],
+    ['order pickup at target', 'target'],
+    ['in-store pickup at best buy', 'best buy'],
+    ['picking up an order at target in texas', 'target'],
+    ['buy online pick up in store best buy', 'best buy'],
+    ['buy online, pick up in store at Best Buy', 'best buy'],
+    ['order online and pick up at the store at target', 'target'],
+    ['online pickup at walmart', 'walmart'],
+    ['online best buy pickup', 'best buy'],
+    ['pickup at target online', 'target'],
+    ['pickup at target.com', 'target'],
+    ['pickup at m.target.com in texas', 'target'],
+    ['pick up groceries at target', 'target'],
+    ['grocery pickup at walmart', 'walmart'],
   ])('%s keeps the in-store card', (typed, store) => {
     const [said, inStore] = [answer(typed), answer(store)]
     expect(said.decision).toEqual({ ...inStore.decision, confidence: 'medium' })
@@ -76,6 +95,64 @@ describe('a pickup order the online rate would change is likely', () => {
   })
 })
 
+describe('a kind of purchase picked up is that kind', () => {
+  const wallet = walletOf('chase-sapphire-preferred')
+
+  test.each([
+    ['grocery pickup', 'grocery'],
+    ['groceries pickup', 'groceries'],
+    ['curbside grocery pickup', 'grocery'],
+    ['online grocery pickup', 'grocery'],
+    ['pick up groceries', 'groceries'],
+    ['groceries for pickup', 'groceries'],
+    ['grocery pickup order', 'grocery'],
+    ['pickup from the grocery store', 'grocery store'],
+  ])('%s is likely where paying online would earn more', (typed, kind) => {
+    const [said, inStore] = [answer(typed, wallet), answer(kind, wallet)]
+    expect(inStore.decision?.confidence).toBe('high')
+    expect(said.merchant).toMatchObject({ source: 'category', channel: null })
+    expect(said.decision).toEqual({ ...inStore.decision, confidence: 'medium' })
+    expect(said.ranked).toEqual(inStore.ranked)
+    expect(inStoreLines(said)).toEqual([PICKUP_ASSUMPTION])
+  })
+
+  test('and sure where it wouldn’t', () => {
+    const said = answer('grocery pickup', sameOnline)
+    expect(said.decision?.confidence).toBe('high')
+    expect(inStoreLines(said)).toEqual([])
+  })
+
+  test('the title names the kind', () => {
+    expect(
+      formatRecommendation(
+        answer('grocery pickup', wallet),
+        purchase('grocery pickup'),
+        catalog,
+      ),
+    ).toMatch(/^Grocery\n/)
+  })
+
+  test('with a channel given', () => {
+    expect(answer('grocery pickup', wallet, 'online').ranked).toEqual(
+      answer('grocery', wallet, 'online').ranked,
+    )
+  })
+})
+
+test.each([
+  'pickup',
+  'pickup at joes corner shop',
+  'pickup truck',
+  'pickup basketball',
+  'curbside',
+  'no pickup at target',
+])('%s is still unknown', (typed) => {
+  expect(answer(typed).merchant).toMatchObject({
+    source: 'none',
+    merchantId: null,
+  })
+})
+
 describe('a pickup order that’s the same either way stays sure', () => {
   test.each([
     'best buy online pickup',
@@ -83,6 +160,8 @@ describe('a pickup order that’s the same either way stays sure', () => {
     'walmart pickup order',
     'kroger pickup',
     'cvs pickup',
+    'pickup at target',
+    'buy online pick up in store best buy',
   ])('%s', (typed) => {
     const said = answer(typed, sameOnline)
     expect(said.decision?.confidence).toBe('high')

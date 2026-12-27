@@ -556,23 +556,67 @@ export function withSaidOnline(
 }
 
 // A pickup truck isn't an order picked up.
-const PICKUP = /\b(?:pick(?:ed|ing)?[- ]?up(?! trucks?\b)|curbside)\b/i
+const PICKED_UP = 'pick(?:ed|ing)?[- ]?up(?! trucks?\\b)|curbside'
+const PICKUP = new RegExp(`\\b(?:${PICKED_UP})\\b`, 'i')
 
-// "Best buy online pickup", "target curbside": whether the answer turns on
-// how it's paid is for the ranking to say.
+// The words said with it, before and after: "buy online, pick up in store".
+const HOW_ORDERED =
+  'buy|bought|buying|order|orders|ordered|ordering|online|and|&|then|curbside'
+const pickupPhrase = (before = '(?!)') =>
+  new RegExp(
+    `(?:(?<=^|\\s)(?:${before})[,\\s]+)*\\b(?:${PICKED_UP})\\b` +
+      '(?:\\s+(?:(?:an?|my|the)\\s+)?(?:online\\s+)?orders?\\b)?' +
+      '(?:\\s+online\\b)?(?:,?\\s+(?:in|at)\\s+(?:the\\s+)?stores?\\b)?',
+    'gi',
+  )
+// The words before it can end a name ("best buy pickup", "pet store pickup"),
+// so they're kept first.
+const PICKUP_PHRASES = [
+  pickupPhrase(),
+  pickupPhrase(HOW_ORDERED),
+  pickupPhrase(`${HOW_ORDERED}|in[- ]store|store`),
+]
+
+// "Best buy online pickup", "pickup at target", "grocery pickup": whether the
+// answer turns on how it's paid is for the ranking to say. `resolve` answers
+// the text left when the words for it are taken out.
 export function withSaidPickup(
   catalog: Catalog,
   text: string,
-  found: MerchantResolution,
+  asGiven: MerchantResolution,
   given: Channel | null,
+  resolve: Resolve,
 ): MerchantResolution {
   const words = PICKUP.exec(text)?.[0]
-  if (words === undefined || found.merchantId === null) return found
+  if (words === undefined) return asGiven
   const own = knownStore(catalog, normalizeMerchantName(text))?.key
-  if (own !== undefined && PICKUP.test(own)) return found
+  if (own !== undefined && PICKUP.test(own)) return asGiven
+  const isPlace = (r: MerchantResolution) =>
+    r.merchantId !== null || r.source === 'category'
+  // "Target.com pickup" isn't taken as online, so nor is "pickup at target.com".
+  const afterAddress = (t: string) =>
+    given === null ? t.replace(/\S\.[a-z]{2,}\S*/i, '$& pickup') : t
+  const read =
+    asGiven.source === 'none'
+      ? PICKUP_PHRASES.map((phrase) =>
+          resolve(
+            afterAddress(
+              text
+                .replace(phrase, ' ')
+                .trim()
+                .replace(/^(?:at|from|in|for|online)\s+/i, '')
+                .replace(/\s+(?:for|to|by|via|with)$/i, '')
+                .replace(/\s+/g, ' '),
+            ),
+          ),
+        ).find(isPlace)
+      : undefined
+  const found = read ?? asGiven
+  if (!isPlace(found)) return asGiven
   const { place, ...rest } = found
   return {
     ...rest,
+    ...(found.merchantId !== null && { input: asGiven.input }),
     // "In store pickup" isn't a place.
     ...(place && !/^in[- ]stores?\b/i.test(place.words) && { place }),
     ...(given === null && { pickup: words }),

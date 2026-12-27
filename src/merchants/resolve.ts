@@ -1169,13 +1169,14 @@ export function resolvePlace(
 ): MerchantResolution {
   const found = placeNamed(catalog, text, channel, placeKind)
   if (placeKind !== null) return found
-  const said = withSaid(catalog, text, found, (t) =>
-    placeNamed(catalog, t, channel, null),
-  )
+  const named = (t: string) => placeNamed(catalog, t, channel, null)
+  const said = withSaid(catalog, text, found, named)
   const placed = withSaidOnline(catalog, text, said, (t) =>
     resolvePlace(catalog, t, channel ?? 'online'),
   )
-  return withSaidPickup(catalog, text, placed, channel)
+  return withSaidPickup(catalog, text, placed, channel, (t) =>
+    withSaid(catalog, t, named(t), named),
+  )
 }
 
 function placeNamed(
