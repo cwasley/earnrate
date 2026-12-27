@@ -12,6 +12,7 @@ import {
   countsTravelSites,
   directBookingListText,
   likeNotes,
+  taxNotes,
   simulateAdditions,
   typicalSpendLines,
   type Addition,
@@ -522,6 +523,9 @@ export function compareOffers(
         : [],
     ),
   )
+  const counted = catalog.cards.filter(
+    (c) => held.has(c.id) || offers.some((o) => o.cardId === c.id),
+  )
   const notes = [
     only === null
       ? `Compares the ${String(catalog.cards.length)} cards earnrate knows, not every card on the market.`
@@ -536,6 +540,7 @@ export function compareOffers(
         .map((l) => l.label),
     ),
     ...likeNotes(spending.lines),
+    ...taxNotes(catalog, spending.lines, counted),
     ...(direct === null ? [] : [direct]),
     CREDITS_APART,
     ...(skipped.size > 0 && only === null

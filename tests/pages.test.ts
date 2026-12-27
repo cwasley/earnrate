@@ -312,7 +312,10 @@ describe('the built static pages', () => {
         .slice(1)
         .map((row) => {
           const rate = /<span class="rate">([^<]+)</.exec(row)?.[1] ?? ''
-          const member = /<li>(With [^<]+)<\/li>/.exec(row)?.[1]
+          const member =
+            /<span class="rate-with">(With [^<]+)<\/span><\/strong>/.exec(
+              row,
+            )?.[1]
           return member === undefined ? rate : `${rate} ${member}`
         })
     expect(rates('bank-of-america-customized-cash-rewards')).toEqual([

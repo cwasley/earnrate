@@ -13,6 +13,7 @@ import {
   taxFeeAssumption,
   taxFeeText,
   taxNetText,
+  taxYearText,
 } from './text.ts'
 
 export type CardKind = 'credit_card' | 'commercial_card'
@@ -143,6 +144,31 @@ export function taxFeeLines(
     net: { headline: taxNetText(net, paid !== null), note: text(false) },
     assumption: taxFeeAssumption(processor.name),
   }
+}
+
+// The note on a year of paying `monthly` toward a tax with these cards: what
+// its rewards count, or the store answer's warning where no fee is on file.
+// Null for any other spending, and where the fees aren't bundled.
+export function taxYearNote(
+  catalog: Catalog,
+  payment: Payment,
+  cards: readonly { business: boolean }[],
+  monthly: number,
+): string | null {
+  if (isOtherTax(payment)) return unknownFeeText(catalog, payment)
+  const tax = catalog.taxPayments
+  if (!tax || !isFederalTax(payment)) return null
+  const feeOn = (kind: CardKind) => {
+    const { processor, fee } = cheapestFee(tax, monthly, kind)
+    const { percent, minimum } = processor[kind]
+    return { percent, fee: fee <= minimum ? fee : null }
+  }
+  const business = cards.some((c) => c.business)
+  return taxYearText({
+    personal:
+      !business || cards.some((c) => !c.business) ? feeOn('credit_card') : null,
+    business: business ? feeOn('commercial_card') : null,
+  })
 }
 
 const dollars = (n: number) => `$${n.toFixed(2)}`

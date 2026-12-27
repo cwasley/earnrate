@@ -1160,13 +1160,53 @@ describe('rate limits', () => {
       expect((await from(d, OPENAI_IP, path, {}, env)).status, path).toBe(200)
   })
 
-  test("Anthropic's servers are still never limited", async () => {
+  test("calls from Anthropic's servers count per wallet, on a limit of their own", async () => {
+    const d = deployment()
+    const busy = (await startWallet(d)).token
+    const calm = (await startWallet(d)).token
+    const general = recording(false)
+    const counts = new Map<string, number>()
+    const env = {
+      LIMITER: general.limiter,
+      CLAUDE_WALLET_LIMITER: {
+        limit: ({ key }: { key: string }) => {
+          counts.set(key, (counts.get(key) ?? 0) + 1)
+          return Promise.resolve({ success: (counts.get(key) ?? 0) <= 2 })
+        },
+      },
+    }
+    const call = async (token: string) =>
+      (await from(d, ANTHROPIC_IP, '/', mcpCall(token), env)).status
+    expect([await call(busy), await call(busy)]).toEqual([200, 200])
+    expect(await call(busy)).toBe(429)
+    expect(await call(calm)).toBe(200)
+    expect([...counts.keys()]).toEqual([
+      expect.stringMatching(/^wallet:[0-9a-f]{32}$/),
+      expect.stringMatching(/^wallet:[0-9a-f]{32}$/),
+    ])
+    expect(general.keys).toEqual([])
+  })
+
+  test("other apps' servers never count on Claude's wallet limit", async () => {
+    const d = deployment()
+    const { token } = await startWallet(d)
+    const claude = recording(false)
+    const env = { CLAUDE_WALLET_LIMITER: claude.limiter }
+    expect((await from(d, OPENAI_IP, '/', mcpCall(token), env)).status).toBe(
+      200,
+    )
+    expect(claude.keys).toEqual([])
+  })
+
+  test("Anthropic's servers skip every limit but the one per wallet", async () => {
     const d = deployment()
     const { token } = await startWallet(d)
     const general = recording(false)
     const signIn = recording(false)
+    const wallets = recording()
     const env = {
       LIMITER: general.limiter,
+      CLAUDE_WALLET_LIMITER: wallets.limiter,
       SIGN_IN_LIMITER: signIn.limiter,
       UNCHECKED_LIMITER: recording(false).limiter,
     }
@@ -1192,6 +1232,7 @@ describe('rate limits', () => {
     ).not.toBe(429)
     expect(general.keys).toEqual([])
     expect(signIn.keys).toEqual([])
+    expect(wallets.keys).toHaveLength(1)
   })
 
   test("pages a person's browser loads are limited even from Anthropic's addresses", async () => {

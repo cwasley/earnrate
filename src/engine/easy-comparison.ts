@@ -116,6 +116,7 @@ function flexibleRun(
   const allocations: Allocations = []
   for (const event of events) {
     if (event.kind === 'unallocated') return null
+    if (event.kind === 'not_worth_fee') continue
     const entry = lines[event.lineIndex]
     const card = cards.get(event.cardId)
     if (!entry || !card || !easySupports(catalog, card, entry.line.merchant))
