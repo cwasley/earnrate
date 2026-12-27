@@ -83,6 +83,7 @@ import {
   TRAVEL_SITES_ASSUMPTION,
   unknownStoreExploreWarning,
   placeAssumption,
+  placeUnread,
   ACCEPTANCE_UNCHECKED,
   foreignFeeAssumption,
 } from './text.ts'
@@ -1156,7 +1157,11 @@ function exploreAssumptions(
 ): string[] {
   const assumptions: string[] = []
   const shown = topRanked(ranked, SHOWN)
-  if (likelyName(catalog, merchant)) assumptions.push(LIKELY_ANSWER)
+  if (
+    likelyName(catalog, merchant) ||
+    placeUnread(merchant, isForeign(purchase))
+  )
+    assumptions.push(LIKELY_ANSWER)
   if (merchant.source === 'category') {
     assumptions.push(categoryScope(catalog, merchant.category))
     const like = likeAssumption(merchant)

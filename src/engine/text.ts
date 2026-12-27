@@ -1005,6 +1005,14 @@ export function placeAssumption(
     : `Didn't use "${place.words}": ranked this as a U.S. purchase. ${SAY_ABROAD}`
 }
 
+// Words after "in" that could name a place outside the U.S., where the answer
+// would be another one.
+export const placeUnread = (
+  { place }: MerchantResolution,
+  foreign: boolean,
+): boolean =>
+  place !== undefined && !place.abroad && !foreign && !namesUsState(place.words)
+
 // The reason an online store's purchases count as online ones, for answers
 // and the store's page: "since Chewy sells online".
 export const sellsOnline = (name: string) => `since ${name} sells online`
