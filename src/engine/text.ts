@@ -16,6 +16,7 @@ import {
   findCategory,
   findMerchant,
   namesUsState,
+  namesWhen,
   normalizeMerchantName,
   onlineCategory,
   stateOfficeTitle,
@@ -1043,7 +1044,11 @@ export const placeUnread = (
   { place }: MerchantResolution,
   foreign: boolean,
 ): boolean =>
-  place !== undefined && !place.abroad && !foreign && !namesUsState(place.words)
+  place !== undefined &&
+  !place.abroad &&
+  !foreign &&
+  !namesUsState(place.words) &&
+  !namesWhen(place.words)
 
 // The reason an online store's purchases count as online ones, for answers
 // and the store's page: "since Chewy sells online".

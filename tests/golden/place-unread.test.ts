@@ -44,6 +44,9 @@ describe('#74 a place the answer did not use is never a sure answer', () => {
     'restaurants in france',
     'starbucks in tokyo',
     'restaurants in georgia',
+    'restaurants in tbilisi, georgia',
+    'restaurants in baja california',
+    'restaurants in chicago',
   ])('#74a "%s" is likely', (typed) => {
     expect(answer(typed, held).decision?.confidence).toBe('medium')
     expect(everyCard(typed).assumptions).toContain(LIKELY_ANSWER)
@@ -56,6 +59,15 @@ describe('#74 a place the answer did not use is never a sure answer', () => {
     'restaurants in the us',
     'restaurants near me',
     'starbucks in store',
+    'restaurants in NY',
+    'restaurants in Austin, TX',
+    'restaurants in austin tx',
+    'restaurants in Austin, TX 78701',
+    'restaurants in austin, texas',
+    'starbucks in ca',
+    'starbucks in december',
+    'restaurants in July 2027',
+    'starbucks in the store',
   ])('#74b "%s" stays sure', (typed) => {
     expect(answer(typed, held).decision?.confidence).toBe('high')
     expect(everyCard(typed).assumptions).not.toContain(LIKELY_ANSWER)
@@ -77,5 +89,20 @@ describe('#74 a place the answer did not use is never a sure answer', () => {
       return [r.decision?.cardId, r.decision?.effectiveReturnPct]
     }
     expect(at('restaurant in Paris')).toEqual(at('restaurant'))
+  })
+
+  goldenTest('#74e a territory stays likely, since cards differ there', () => {
+    const leads = (country: string) =>
+      everyCard('restaurants', country).ranked.slice(0, 5)
+    const ids = (country: string) => leads(country).map((r) => r.cardId)
+    for (const [name, code] of [
+      ['puerto rico', 'PR'],
+      ['guam', 'GU'],
+    ] as const) {
+      expect(ids(code)).not.toEqual(ids('US'))
+      expect(everyCard(`restaurants in ${name}`).assumptions).toContain(
+        LIKELY_ANSWER,
+      )
+    }
   })
 })
