@@ -41,6 +41,13 @@ describe('everyday words for a kind of purchase', () => {
       'Colorado Department of Revenue',
     ],
     ['rv park', 'RV park', 'RV park'],
+    [
+      'internal revenue service',
+      'Internal Revenue Service',
+      'Internal Revenue Service',
+    ],
+    ['pay1040', 'Pay1040', 'Pay1040'],
+    ['franchise tax board', 'Franchise Tax Board', 'Franchise Tax Board'],
   ])('"%s" titles its answer "%s"', (typed, title, mid) => {
     const m = place(typed)
     expect(m.source).toBe('category')

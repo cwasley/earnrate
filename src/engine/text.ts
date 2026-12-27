@@ -8,6 +8,7 @@ import type {
   Rule,
 } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import type { Category } from '../schema/category.ts'
 import type { TravelSite } from '../schema/travel-sites.ts'
 import { Network } from '../schema/common.ts'
 import type { WalletCard } from '../schema/wallet.ts'
@@ -557,6 +558,16 @@ export function categoryScope(catalog: Catalog, id: string): string {
     : `${ranks}; ${listed(excludes.map((x) => categoryPhrase(catalog, x)))} don't count.`
 }
 
+// The alias written with capitals ("IRS") that some words are or start with.
+const capitalAlias = ({ aliases }: Category, asked: string) => {
+  const lower = asked.toLowerCase()
+  return aliases.find(
+    (a) =>
+      a !== a.toLowerCase() &&
+      (lower === a.toLowerCase() || lower.startsWith(`${a.toLowerCase()} `)),
+  )
+}
+
 // The everyday words someone asked about a kind of purchase in ("groceries",
 // "eating out"), which title its answer, with categoryScope underneath. Null
 // for the category's own name ("supermarket" included), for a store, which
@@ -584,12 +595,7 @@ export function askedWords(
     return null
   // An alias written with capitals ("IRS") keeps them however it was typed,
   // "irs payments" included.
-  const lower = asked.toLowerCase()
-  const cased = category?.aliases.find(
-    (a) =>
-      a !== a.toLowerCase() &&
-      (lower === a.toLowerCase() || lower.startsWith(`${a.toLowerCase()} `)),
-  )
+  const cased = category && capitalAlias(category, asked)
   return cased === undefined ? asked : `${cased}${asked.slice(cased.length)}`
 }
 
@@ -641,8 +647,10 @@ export const categoryTitleMid = (
   const office = stateOfficeTitle(merchant)
   if (office) return office
   const asked = askedWords(catalog, merchant)
-  return asked === null
-    ? categoryPhrase(catalog, merchant.category)
+  if (asked === null) return categoryPhrase(catalog, merchant.category)
+  const category = catalog.categories.find((c) => c.id === merchant.category)
+  return category && capitalAlias(category, asked) !== undefined
+    ? asked
     : midSentence(askedTitle(asked))
 }
 
