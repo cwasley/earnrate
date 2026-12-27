@@ -1,4 +1,4 @@
-import type { MerchantResolution } from '../engine/types.ts'
+import type { Channel, MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { PurchaseWords } from '../schema/perks.ts'
 import {
@@ -547,5 +547,29 @@ export function withSaidOnline(
     ...(found.giftCard && {
       giftCard: { ...found.giftCard, how: found.giftCard.how ?? 'web' },
     }),
+  }
+}
+
+// A pickup truck isn't an order picked up.
+const PICKUP = /\b(?:pick(?:ed|ing)?[- ]?up(?! trucks?\b)|curbside)\b/i
+
+// "Best buy online pickup", "target curbside": whether the answer turns on
+// how it's paid is for the ranking to say.
+export function withSaidPickup(
+  catalog: Catalog,
+  text: string,
+  found: MerchantResolution,
+  given: Channel | null,
+): MerchantResolution {
+  const words = PICKUP.exec(text)?.[0]
+  if (words === undefined || found.merchantId === null) return found
+  const own = knownStore(catalog, normalizeMerchantName(text))?.key
+  if (own !== undefined && PICKUP.test(own)) return found
+  const { place, ...rest } = found
+  return {
+    ...rest,
+    // "In store pickup" isn't a place.
+    ...(place && !/^in[- ]stores?\b/i.test(place.words) && { place }),
+    ...(given === null && { pickup: words }),
   }
 }

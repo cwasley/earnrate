@@ -34,7 +34,7 @@ export type PurchaseContext = {
 }
 
 // PayPal checkout happens online, so paying through it says the channel.
-const paymentChannel = (
+export const paymentChannel = (
   channel: Channel | null,
   payment: PaymentMethod | null,
 ): Channel | null => channel ?? (payment === 'paypal' ? 'online' : null)

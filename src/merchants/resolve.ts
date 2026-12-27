@@ -4,7 +4,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
 import { stripProcessorPrefixes } from './descriptor.ts'
 import { fitsStore } from './longer-name.ts'
-import { withSaid, withSaidOnline } from './said.ts'
+import { withSaid, withSaidOnline, withSaidPickup } from './said.ts'
 import { STATE_CODE, STATE_NAME } from './states.ts'
 import type { Merchant } from '../schema/merchant.ts'
 
@@ -1136,9 +1136,10 @@ export function resolvePlace(
   const said = withSaid(catalog, text, found, (t) =>
     placeNamed(catalog, t, channel, null),
   )
-  return withSaidOnline(catalog, text, said, (t) =>
+  const placed = withSaidOnline(catalog, text, said, (t) =>
     resolvePlace(catalog, t, channel ?? 'online'),
   )
+  return withSaidPickup(catalog, text, placed, channel)
 }
 
 function placeNamed(

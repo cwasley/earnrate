@@ -1019,6 +1019,10 @@ export function onlineAssumption(
     : `Assumes an online purchase, ${sellsOnline(merchant.resolvedName)}.`
 }
 
+// An order picked up at the store, where paying online would change the pick.
+export const PICKUP_ASSUMPTION =
+  'Assumes an in-store purchase. An order paid online may earn the online rate.'
+
 // For a kind of purchase answered as at one store of its kind: "Assumes a
 // service like Netflix. Banks differ on which ones count."
 export const likeAssumption = (merchant: MerchantResolution): string | null =>

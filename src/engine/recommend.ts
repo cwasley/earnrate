@@ -6,6 +6,7 @@ import {
 import {
   checkoutChannel,
   PAYPAL_ONLINE_ASSUMPTION,
+  pickupUnsure,
 } from './checkout-channel.ts'
 import type { Exploration, ExploreEntry } from './explore.ts'
 import { milestoneCounts, saidTerms, termKey, termQuote } from './gift-cards.ts'
@@ -139,6 +140,7 @@ import {
   merchantCodeText,
   money,
   onlineAssumption,
+  PICKUP_ASSUMPTION,
   NETWORK_NAMES,
   NETWORK_SHORT,
   notEverywhereText,
@@ -1852,6 +1854,7 @@ function assumptionsFor(
   entries: Entry[],
   valuations: Wallet['valuations'],
   savedValues: readonly string[] = [],
+  pickup = false,
 ): string[] {
   const assumptions: string[] = []
   if (merchant.source === 'none') {
@@ -1914,6 +1917,8 @@ function assumptionsFor(
         ? `Assumes an in-store purchase. ${merchant.resolvedName} takes cards differently online.`
         : 'Assumes an in-store purchase.',
     )
+  } else if (pickup) {
+    assumptions.push(PICKUP_ASSUMPTION)
   }
   const online = onlineAssumption(catalog, merchant, purchase.channel)
   if (online !== null) {
@@ -2965,6 +2970,18 @@ export function recommend(
     },
   )
 
+  const pickup = pickupUnsure(
+    catalog,
+    asked,
+    merchant,
+    top,
+    (online) =>
+      recommend(catalog, saved, { ...asked, channel: 'online' }, online, {
+        ...asOptions,
+        checkSettled: false,
+      }).decision,
+  )
+
   const result: Recommendation = {
     decision:
       chosen && top
@@ -2974,7 +2991,7 @@ export function recommend(
             effectiveReturnPct: top.effectiveReturnPct,
             confidence: pickConfidence(
               purchase,
-              unchecked || placeUnread(merchant, isForeign(purchase)),
+              unchecked || pickup || placeUnread(merchant, isForeign(purchase)),
               entries,
               chosen,
               heldWouldTake ? (passedAbroad?.entry ?? null) : null,
@@ -3009,6 +3026,7 @@ export function recommend(
         entries,
         wallet.valuations,
         options.savedValues,
+        pickup,
       ),
       ...(checkout.assumption ? [checkout.assumption] : []),
       ...(siteCredit ? [siteCredit.assumption] : []),
