@@ -83,6 +83,7 @@ async function attempt(
     },
     env,
     say: (line) => said.push(line),
+    clock: { now: () => 0, sleep: () => Promise.reject(new Error('waited')) },
     versions: () =>
       Promise.resolve({ version: '0.2.45', dataVersion: '2026.12.12.2' }),
     notes: { file: '/tmp/notes', read: () => Promise.resolve(notes) },
@@ -235,7 +236,7 @@ describe('yarn deploy stops before deploying', () => {
     expect(ciCheck(gh(older, newer), SHA).text).toContain('runs/102')
     expect(ciCheck(gh(newer, older), SHA).outcome).toBe('stop')
     expect(ciCheck(gh(), SHA)).toEqual({
-      outcome: 'stop',
+      outcome: 'wait',
       text: 'No CI run for a1b2c3d yet. A push to main starts one; wait for it. Only for an urgent fix, --skip-ci deploys without this check.',
     })
   })
@@ -251,7 +252,7 @@ describe('yarn deploy stops before deploying', () => {
 
   test('when gh answers something that is not a list of runs', () => {
     const odd = {
-      outcome: 'stop',
+      outcome: 'wait',
       text: "gh's answer about CI for a1b2c3d wasn't a list of runs.",
     }
     for (const stdout of ['<html>', '{}', 'null', '"x"', '[null]', '[{}]'])
@@ -271,7 +272,7 @@ describe('yarn deploy stops before deploying', () => {
       signedOut,
     )
     expect(ciCheck(ran('', 1, 'HTTP 502: Bad gateway\nmore'), SHA)).toEqual({
-      outcome: 'stop',
+      outcome: 'wait',
       text: "gh couldn't read CI for a1b2c3d: HTTP 502: Bad gateway",
     })
   })
@@ -348,6 +349,7 @@ describe('yarn deploy, once the preflight passes', () => {
         '',
         'Summary',
         `  commit      a1b2c3d (${SHA})`,
+        `  CI          main's run on a1b2c3d: ${RUN_URL}`,
         '  earnrate    0.2.45',
         '  data        2026.12.12.2',
         '  remote      deployed',
@@ -381,6 +383,7 @@ describe('yarn deploy, once the preflight passes', () => {
     expect(parseDeployArgs(['site', 'remote', 'site'])).toEqual({
       workers: ['remote', 'site'],
       skipCi: false,
+      wait: false,
     })
   })
 
@@ -405,6 +408,7 @@ describe('yarn deploy, once the preflight passes', () => {
       '--skip-ci: CI FOR a1b2c3d WAS NOT CHECKED. It may be red or still running.'
     expect(r.out).toContain(`  WARN  ${skipped}`)
     expect(r.out).toContain(`  warning     ${skipped}`)
+    expect(r.out).toContain('  CI          not checked (--skip-ci)')
   })
 
   test('EARNRATE_STALE_DATES=warn deploys, and the summary says stale dates shipped', async () => {

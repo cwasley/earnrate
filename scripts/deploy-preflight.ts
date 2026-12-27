@@ -8,25 +8,29 @@ export type Worker = (typeof WORKERS)[number]
 // A finished command. `code` is null when the program isn't installed.
 export type Ran = { code: number | null; stdout: string; stderr: string }
 
-export type Check = { outcome: 'ok' | 'warn' | 'stop'; text: string }
+// wait: no for now, and asking again later may answer yes.
+export type Check = { outcome: 'ok' | 'warn' | 'stop' | 'wait'; text: string }
 
 const ok = (text: string): Check => ({ outcome: 'ok', text })
 const stop = (text: string): Check => ({ outcome: 'stop', text })
+const wait = (text: string): Check => ({ outcome: 'wait', text })
 
 const count = (n: number, noun: string) =>
   `${String(n)} ${noun}${n === 1 ? '' : 's'}`
 export const firstLine = (text: string) => text.trim().split('\n')[0] ?? ''
 
 export const USAGE =
-  'Usage: yarn deploy [remote] [site] [pass] [--skip-ci]\nNo names deploys all three, in that order.'
+  'Usage: yarn deploy [remote] [site] [pass] [--wait] [--skip-ci]\nNo names deploys all three, in that order. --wait gives CI up to 20 minutes.'
 
-export type DeployArgs = { workers: Worker[]; skipCi: boolean }
+export type DeployArgs = { workers: Worker[]; skipCi: boolean; wait: boolean }
+
+const FLAGS = ['--skip-ci', '--wait']
 
 export function parseDeployArgs(
   argv: string[],
 ): DeployArgs | { error: string } {
   const unknown = argv.filter(
-    (a) => a !== '--skip-ci' && !(WORKERS as readonly string[]).includes(a),
+    (a) => !FLAGS.includes(a) && !(WORKERS as readonly string[]).includes(a),
   )
   if (unknown.length > 0)
     return { error: `Not a Worker or a flag: ${unknown.join(', ')}` }
@@ -34,6 +38,7 @@ export function parseDeployArgs(
   return {
     workers: named.length === 0 ? [...WORKERS] : named,
     skipCi: argv.includes('--skip-ci'),
+    wait: argv.includes('--wait'),
   }
 }
 
@@ -107,33 +112,36 @@ export function originCheck(facts: OriginFacts): Check {
   return stop('HEAD is not origin/main.')
 }
 
-const runsCommand = (workflow: string, sha: string) => [
+const runsCommand = (workflow: string, sha: string, only: string[]) => [
   'run',
   'list',
   '--workflow',
   workflow,
   '--commit',
   sha,
-  '--branch',
-  'main',
-  '--event',
-  'push',
+  ...only,
   '--limit',
   '20',
   '--json',
-  'status,conclusion,url,createdAt',
+  'status,conclusion,url,createdAt,databaseId,attempt',
 ]
-export const CI_COMMAND = (sha: string) => runsCommand('ci.yml', sha)
-export const MAC_COMMAND = (sha: string) => runsCommand('mac-bundle.yml', sha)
+const ON_MAIN = ['--branch', 'main', '--event', 'push']
+export const CI_COMMAND = (sha: string) => runsCommand('ci.yml', sha, ON_MAIN)
+export const MAC_COMMAND = (sha: string) =>
+  runsCommand('mac-bundle.yml', sha, ON_MAIN)
+export const PR_CI_COMMAND = (sha: string) =>
+  runsCommand('ci.yml', sha, ['--event', 'pull_request'])
 
-type CiRun = {
+export type CiRun = {
   status: string
   conclusion: string | null
   url: string
   createdAt: string
+  databaseId?: number
+  attempt?: number
 }
 
-function ciRuns(stdout: string): CiRun[] | null {
+export function ciRuns(stdout: string): CiRun[] | null {
   let parsed: unknown
   try {
     parsed = JSON.parse(stdout)
@@ -165,7 +173,7 @@ const SKIP_HINT =
 
 // The newest run for the commit (a re-run keeps its run and takes its newest
 // attempt's state), undefined when it has none, or why gh couldn't say.
-function readRun(gh: Ran, what: string): Check | CiRun | undefined {
+export function readRun(gh: Ran, what: string): Check | CiRun | undefined {
   if (gh.code === null)
     return stop(
       `gh isn't installed, so ${what} can't be read. Install the GitHub CLI (brew install gh), then: gh auth login`,
@@ -173,15 +181,15 @@ function readRun(gh: Ran, what: string): Check | CiRun | undefined {
   if (gh.code !== 0) {
     const signedOut =
       gh.code === 4 || /gh auth login|HTTP 401|Bad credentials/i.test(gh.stderr)
-    return stop(
-      signedOut
-        ? `gh is signed out, so ${what} can't be read. Run: gh auth login`
-        : `gh couldn't read ${what}: ${firstLine(gh.stderr) || `exit ${String(gh.code)}`}`,
-    )
+    return signedOut
+      ? stop(`gh is signed out, so ${what} can't be read. Run: gh auth login`)
+      : wait(
+          `gh couldn't read ${what}: ${firstLine(gh.stderr) || `exit ${String(gh.code)}`}`,
+        )
   }
   const latest = newestRun(gh.stdout)
   if (latest === null)
-    return stop(`gh's answer about ${what} wasn't a list of runs.`)
+    return wait(`gh's answer about ${what} wasn't a list of runs.`)
   return latest
 }
 
@@ -190,11 +198,11 @@ export function ciCheck(gh: Ran, sha: string): Check {
   const latest = readRun(gh, `CI for ${short}`)
   if (latest && 'outcome' in latest) return latest
   if (latest === undefined)
-    return stop(
+    return wait(
       `No CI run for ${short} yet. A push to main starts one; wait for it. ${SKIP_HINT}`,
     )
   if (latest.status !== 'completed')
-    return stop(
+    return wait(
       `CI is still running for ${short} (${latest.status}): ${latest.url}\n        Wait for it to finish. ${SKIP_HINT}`,
     )
   if (latest.conclusion !== 'success')
@@ -209,7 +217,7 @@ export function ciCheck(gh: Ran, sha: string): Check {
 export function macCheck(gh: Ran, sha: string): Check {
   const short = sha.trim().slice(0, 7)
   const latest = readRun(gh, `the Mac bundle check for ${short}`)
-  if (latest && 'outcome' in latest) return latest
+  if (latest && 'outcome' in latest) return stop(latest.text)
   if (latest === undefined)
     return stop(
       `No Mac bundle run for ${short}. A push to main starts one for the commit it ends on: release that commit.`,
@@ -299,6 +307,7 @@ export type Live =
 
 export type Summary = {
   commit: string
+  ci: string
   version: string
   dataVersion: string
   deployed: Deployed[]
@@ -327,6 +336,7 @@ export function summaryLines(s: Summary): string[] {
   return [
     'Summary',
     row('commit', s.commit),
+    row('CI', s.ci),
     row('earnrate', s.version),
     row('data', s.dataVersion),
     ...s.deployed.map((d) => row(d.worker, deployedText(d, s.deployed))),
