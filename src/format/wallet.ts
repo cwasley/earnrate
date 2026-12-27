@@ -17,7 +17,7 @@ import { checkedLine } from '../engine/checked.ts'
 import { pickedCategories } from '../engine/evaluate.ts'
 import { choicePeriod, periodKey } from '../engine/periods.ts'
 import type { MerchantResolution } from '../engine/types.ts'
-import { heldOn } from '../engine/wallet-on.ts'
+import { heldOn, lateWaiting } from '../engine/wallet-on.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { cardText } from './card-text.ts'
@@ -309,6 +309,10 @@ export function stalePicksText(
   const { staleChoice } = pickedCategories(card, held, date)
   const period = choicePeriod(card)
   if (staleChoice === null || period === null) return null
+  // Picks made late don't count on that day, so nothing needs matching.
+  const late = lateWaiting(card, saved, date)
+  if (late && card.choices.every((c) => c.default || late.picks[c.id]))
+    return null
   const key = periodKey(period, date, null) ?? ''
   return `Nothing was recorded: ${possessive(held.checkout_label ?? cardText(catalog).shortName(cardId))} category picks on file are ${periodPhrase(period, staleChoice)}, and this purchase is from ${periodPhrase(period, key).replace(/^for /, '')}, so it can't be matched to that period's picks or cap.`
 }

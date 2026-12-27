@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { REFRESH_FOR_BONUS, type AccountStore } from '../data/store.ts'
 import { deviceDay } from '../engine/periods.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import { IsoDate, KebabId } from '../schema/common.ts'
 import {
   FIXED_WELCOME_UNSUPPORTED,
   hasFixedWelcomeCredit,
@@ -117,6 +118,8 @@ function walletApiOn(
   const UpdateCard = tools.update_card.input.extend({
     bonus: DateCorrection.nullable().optional(),
     nextChosen,
+    // Settings' chips, cleared to pick others one at a time.
+    pickStarts: z.record(KebabId, IsoDate).optional(),
   })
   const update: Handler<typeof UpdateCard> = {
     input: UpdateCard,

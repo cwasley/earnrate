@@ -1,7 +1,14 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { addDays, currentPeriodEnd, periodEnd, periodKey } from './periods.ts'
+import {
+  addDays,
+  choicePeriod,
+  currentPeriodEnd,
+  olderThan,
+  periodEnd,
+  periodKey,
+} from './periods.ts'
 
 type Picks = Record<string, string[]>
 
@@ -56,6 +63,44 @@ export function heldOn(card: Card, held: WalletCard, date: string): WalletCard {
   }
 }
 
+// A held card to change on `today`. A device already in the next period may
+// have saved its picks as `chosen`: here they're ones made ahead, so a change
+// to this period's keeps them.
+export function heldBefore(
+  card: Card,
+  held: WalletCard,
+  today: string,
+): WalletCard {
+  const { chosen, next_chosen: next, ...rest } = held
+  const kind = card.choices.some((c) => c.period !== 'until_changed')
+    ? choicePeriod(card)
+    : null
+  const period = kind && periodKey(kind, today, null)
+  if (!chosen || !period || !olderThan(chosen, period)) return held
+  const own = Object.fromEntries(
+    card.choices
+      .map((c) => [c.id, listedPicks(c, chosen.picks[c.id] ?? [])] as const)
+      .filter(([, ids]) => ids.length > 0),
+  )
+  const late = next?.period === chosen.period ? next : undefined
+  const ahead = nextChosen(
+    chosen.period,
+    { ...late?.picks, ...own },
+    Object.fromEntries(
+      Object.entries(late?.starts ?? {}).filter(
+        ([id]) => !Object.hasOwn(own, id),
+      ),
+    ),
+  )
+  return {
+    ...rest,
+    ...(next && next.period <= period
+      ? { chosen: { period: next.period, picks: next.picks } }
+      : {}),
+    ...(ahead ? { next_chosen: ahead } : {}),
+  }
+}
+
 export type PicksWaiting = {
   period: string
   now: boolean // for the period `date` is in, and starting late
@@ -105,6 +150,16 @@ export function picksWaiting(
   return Object.keys(out.picks).length > 0 || out.dropped.length > 0
     ? out
     : null
+}
+
+// The same, only for picks made late for the period `date` is in.
+export function lateWaiting(
+  card: Card,
+  held: WalletCard,
+  date: string,
+): PicksWaiting | null {
+  const waiting = picksWaiting(card, held, date)
+  return waiting?.now ? waiting : null
 }
 
 // next_chosen with only the start days its picks need, or null with no picks.

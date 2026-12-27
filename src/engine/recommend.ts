@@ -39,6 +39,7 @@ import {
   evaluateCard,
   acceptanceIn,
   paymentUpgrade,
+  startingUpgrade,
   unpickedUpgrade,
   purchaseContext,
   usableAt,
@@ -146,6 +147,7 @@ import {
   paidText,
   paymentUnknownText,
   bonusRatesText,
+  choiceName,
   costsBelowZero,
   earnsWords,
   unclearTermsText,
@@ -157,6 +159,7 @@ import {
   roundCents,
   periodKeyWords,
   periodPhrase,
+  pickCalled,
   shortCardName,
   shortDate,
   siteInsteadText,
@@ -211,7 +214,7 @@ import {
   travelSiteOf,
   type SiteBooking,
 } from './travel-sites.ts'
-import { walletOn } from './wallet-on.ts'
+import { lateWaiting, walletOn } from './wallet-on.ts'
 
 export const STALE_AFTER_DAYS = 180
 
@@ -317,6 +320,8 @@ type Entry = {
     // The picked option's own rate, before caps and fees.
     categoryPct: number
   } | null
+  // Picks made late that would earn more here from their own day on.
+  starting: { from: string; choice: string | null } | null
   // Counted for a kind of travel: the card's own travel site booking that
   // earns it more than booking direct, the reminder its rate needs, and
   // what it earns booked direct.
@@ -793,6 +798,7 @@ function rankEntries(
         rateReturnPct: picked.rate * valuation.centsPerUnit - fee,
         categoryPct: picked.nominal * valuation.centsPerUnit,
       },
+      starting: startingUpgrade(card, held, used, evaluation.best.rate),
       through,
       reminder: through
         ? siteReminder(through.site, kindPhrase(catalog, category))
@@ -1319,6 +1325,18 @@ function reasoningFor(
   return lines
 }
 
+// "Your picks start Apr 5." With others already counting: "Your 5% picks".
+function picksStartText(
+  card: Card,
+  { from, choice }: NonNullable<Entry['starting']>,
+  today: string,
+): string {
+  const many = card.choices.find((c) => c.id === choice)?.pick !== 1
+  const picks =
+    choice === null ? 'picks' : pickCalled(choiceName(choice), many ? 2 : 1)
+  return `Your ${picks} ${many ? 'start' : 'starts'} ${nearDate(from, today)}.`
+}
+
 // "nets 1%", or "costs 1%" once the fee outweighs what the card earns.
 const netsWords = (n: number) =>
   costsBelowZero(n) ? returnWords(n) : `nets ${pct(n)}`
@@ -1385,7 +1403,12 @@ function warningsFor(
       `Card data last verified ${shortDate(checked)} (${String(age)} days ago). Check the bank's terms before relying on it.`,
     )
   }
-  if (evaluation.staleChoice !== null) {
+  if (entry.starting !== null)
+    warnings.push(picksStartText(card, entry.starting, purchase.date))
+  else if (
+    evaluation.staleChoice !== null &&
+    lateWaiting(card, entry.held, purchase.date) === null
+  ) {
     warnings.push(
       `Your chosen categories are set for ${periodKeyWords(evaluation.staleChoice)}, not the current period, so chosen-category bonuses don't apply until you update them.`,
     )

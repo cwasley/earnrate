@@ -680,8 +680,14 @@ export async function runWalletCommand(
 
   const nextText = (result: SetupResult) => {
     const text =
-      result.ok && input.nextPicks !== undefined
-        ? nextPicksText(catalog, result.wallet, id, io.today)
+      result.ok && (input.nextPicks ?? input.picks) !== undefined
+        ? nextPicksText(
+            catalog,
+            result.wallet,
+            id,
+            io.today,
+            input.nextPicks ? undefined : input.picks,
+          )
         : undefined
     return text === undefined ? '' : `\n${text}.`
   }

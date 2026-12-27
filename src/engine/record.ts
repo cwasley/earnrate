@@ -23,7 +23,7 @@ import {
 } from './credits.ts'
 import { milestoneCounts } from './gift-cards.ts'
 import { milestoneProgress } from './milestones.ts'
-import type { Period } from './periods.ts'
+import { olderThan, type Period } from './periods.ts'
 import { roundCents, shortCardName } from './text.ts'
 import type { MerchantResolution, RecordedPurchase } from './types.ts'
 import { walletOn } from './wallet-on.ts'
@@ -401,16 +401,6 @@ export type BookedPurchase = {
   stale: StaleBooking[]
 }
 
-// The wallet keeps one period per cap, credit and milestone, so a purchase
-// recorded late from an earlier one would wipe the later one's total.
-const olderThan = (
-  stored: { period: string } | undefined,
-  period: string,
-): boolean =>
-  stored !== undefined &&
-  stored.period.length === period.length &&
-  period < stored.period
-
 export function bookPurchase(
   catalog: Catalog,
   wallet: Wallet,
@@ -466,7 +456,7 @@ export function bookPurchase(
       ? [
           {
             kind: 'cap' as const,
-            counting: capStored?.period ?? anyCap.period,
+            counting: capStored.period,
             periodKind: anyCap.periodKind,
           },
         ]

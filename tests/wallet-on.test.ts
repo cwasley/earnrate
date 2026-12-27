@@ -447,9 +447,74 @@ describe('saving next picks', () => {
     }
   })
 
-  test('picks saved once the quarter has begun count at once', () => {
+  test('chips cleared to pick others keep the choice’s first start day', () => {
+    const swap = (
+      first: string,
+      then: string,
+      from: string | undefined,
+      input: 'picks' | 'nextPicks' = 'nextPicks',
+    ) => {
+      const start = saved(MARCH, { nextPicks: NEXT }, first)
+      const none = saved(start, { [input]: { 'five-percent': [] } }, then)
+      const one = saved(
+        none,
+        {
+          [input]: { 'five-percent': ['fast-food'] },
+          ...(from ? { pickStarts: { 'five-percent': from } } : {}),
+        },
+        then,
+      )
+      const both = { 'five-percent': ['fast-food', 'movie-theaters'] }
+      return saved(one, { [input]: both }, then).cards[0]
+    }
+    const days = (card: ReturnType<typeof swap>) =>
+      card?.next_chosen?.starts?.['five-percent']
+    expect(days(swap('2027-03-26', '2027-03-30', '2027-04-01'))).toBeUndefined()
+    expect(days(swap('2027-03-30', '2027-03-31', '2027-04-02'))).toBe(
+      '2027-04-02',
+    )
+    // Without it, or with a day the bank couldn't have meant, it's a new choice.
+    for (const from of [undefined, '2027-03-01', '2027-06-01'])
+      expect(days(swap('2027-03-26', '2027-03-30', from))).toBe('2027-04-02')
+    const april = swap('2027-03-31', '2027-04-02', '2027-04-05', 'picks')
+    expect(april?.chosen).toEqual({ period: '2027-Q1', picks: NOW })
+    expect(april?.next_chosen).toEqual({
+      period: '2027-Q2',
+      picks: { ...NEXT, 'five-percent': NOW['five-percent'] },
+      starts: { 'five-percent': '2027-04-05', 'two-percent': '2027-04-05' },
+    })
+  })
+
+  test('a late pick changed once the quarter has begun keeps its day', () => {
     const late = saved(MARCH, { nextPicks: NEXT }, '2027-03-31')
-    for (const wallet of [cash(), MARCH, late])
+    for (const day of ['2027-04-01', '2027-04-04']) {
+      const after = saved(late, { picks: NOW }, day)
+      expect(counted(after, day), day).toEqual({})
+      expect(counted(after, '2027-04-05')).toEqual(NOW)
+      expect(counted(after, '2027-03-31')).toEqual(NOW)
+      const none = { 'five-percent': [], 'two-percent': [] }
+      expect(saved(late, { picks: none }, day)).toEqual(MARCH)
+    }
+    expect(
+      counted(saved(late, { picks: NOW }, '2027-04-05'), '2027-04-05'),
+    ).toEqual(NOW)
+    const five = { 'five-percent': NEXT['five-percent'] ?? [] }
+    const two = { 'two-percent': NOW['two-percent'] ?? [] }
+    const half = saved(MARCH, { nextPicks: five }, '2027-03-31')
+    const mixed = saved(
+      half,
+      { picks: { 'five-percent': ['fast-food'], ...two } },
+      '2027-04-02',
+    )
+    expect(counted(mixed, '2027-04-02')).toEqual(two)
+    expect(counted(mixed, '2027-04-05')).toEqual({
+      'five-percent': ['fast-food'],
+      ...two,
+    })
+  })
+
+  test('picks saved once the quarter has begun count at once', () => {
+    for (const wallet of [cash(), MARCH])
       for (const day of ['2027-04-01', '2027-04-04', '2027-06-30']) {
         const after = saved(wallet, { picks: NOW }, day)
         expect(counted(after, day), day).toEqual(NOW)

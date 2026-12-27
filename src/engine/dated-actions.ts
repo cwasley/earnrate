@@ -109,6 +109,7 @@ export function picksAhead(catalog: Catalog, cardId: string, today: string) {
   return {
     from: window.from,
     open: today >= window.from,
+    quarterStart: window.quarterStart,
     period: periodKey('quarter', window.quarterStart, null) ?? '',
     starts: late !== null && late > window.quarterStart ? late : null,
   }

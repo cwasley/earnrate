@@ -70,7 +70,7 @@ import {
   NETWORK_SHORT,
 } from './text.ts'
 import { cardValuation, currencyValuation } from './valuation.ts'
-import { picksWaiting, walletOn } from './wallet-on.ts'
+import { lateWaiting, picksWaiting, walletOn } from './wallet-on.ts'
 
 export type CapSummary = {
   key: string // what cap_usage and record_purchase call it
@@ -679,12 +679,14 @@ function nextChosen(
   }
 }
 
-// The same for one card just saved: "Next quarter, from Apr 1: ...".
+// The same for one card just saved: "Next quarter, from Apr 1: ...". With
+// `picks`, only when one of those choices was made late and still waits.
 export function nextPicksText(
   catalog: Catalog,
   wallet: Wallet,
   cardId: string,
   today: string,
+  picks?: Record<string, string[]>,
 ): string | undefined {
   const card = catalog.cards.find((c) => c.id === cardId)
   const has = effectiveMemberships(
@@ -693,7 +695,10 @@ export function nextPicksText(
     wallet.cards.map((c) => c.id),
   )
   const held = wallet.cards.find((c) => c.id === cardId)
-  return card && nextChosen(catalog, card, held, has, today).nextChosen?.text
+  if (!card || !held) return undefined
+  const late = picks && lateWaiting(card, held, today)?.picks
+  if (picks && !Object.keys(picks).some((id) => late?.[id])) return undefined
+  return nextChosen(catalog, card, held, has, today).nextChosen?.text
 }
 
 // What a cap covers, in words: "supermarkets", "the rotating bonus

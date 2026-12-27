@@ -45,6 +45,7 @@ import {
   nextPicksText,
   walletSummary,
 } from '../../engine/wallet-summary.ts'
+import { lateWaiting } from '../../engine/wallet-on.ts'
 import { checklist } from '../../engine/checklist.ts'
 import { cardText, issuerName } from '../../format/card-text.ts'
 import {
@@ -56,7 +57,7 @@ import {
   subscriptionCredit,
   subscriptionText,
 } from '../../format/wallet.ts'
-import type { WalletCard } from '../../schema/wallet.ts'
+import type { Wallet, WalletCard } from '../../schema/wallet.ts'
 import { countedAs } from '../../merchants/resolve.ts'
 import { fail, type Context } from '../context.ts'
 import {
@@ -116,7 +117,7 @@ function changes(
   enrolledBefore: readonly string[],
   has: readonly string[],
   today: string,
-  next: string | undefined, // the card's picks ahead now, in words
+  held: Wallet | null, // as saved, for picks that don't count yet
 ): string[] {
   const card = catalog.cards.find((c) => c.id === args.cardId)
   const out: string[] = []
@@ -137,7 +138,14 @@ function changes(
       : `the ${listed(ids.map((id) => credit(id).replace(/^the | credit$/g, '')))} ${ids.length === 1 ? 'credit' : 'credits'}`
   const night = (id: string) =>
     card?.free_nights.length === 1 ? `its ${FREE_NIGHT_NAME}` : words(id)
+  const saved = held?.cards.find((c) => c.id === args.cardId)
+  const late = card && saved ? lateWaiting(card, saved, today) : null
+  const waiting =
+    late && Object.keys(args.picks ?? {}).some((id) => late.picks[id])
+      ? late
+      : null
   for (const [choice, options] of Object.entries(args.picks ?? {})) {
+    if (waiting?.picks[choice]) continue
     const { rate, withYour } = card
       ? pickRate(catalog, card, choice, has, today)
       : { rate: choiceName(choice), withYour: null }
@@ -145,10 +153,12 @@ function changes(
       `${pickCalled(rate, 2)}${withYour === null ? '' : ` ${withYour}`}: ${options.map((o) => (card ? optionName(catalog, card, choice, o) : words(o))).join('; ')}`,
     )
   }
-  if (args.nextPicks !== undefined)
-    out.push(
-      next === undefined ? 'no picks for next quarter' : lowerFirst(next),
-    )
+  const next =
+    held && (waiting !== null || args.nextPicks !== undefined)
+      ? nextPicksText(catalog, held, args.cardId, today)
+      : undefined
+  if (next !== undefined) out.push(lowerFirst(next))
+  else if (args.nextPicks !== undefined) out.push('no picks for next quarter')
   if (args.checkoutLabel === null) out.push('checkout name cleared')
   else if (args.checkoutLabel !== undefined)
     out.push(`checkout name "${args.checkoutLabel}"`)
@@ -501,9 +511,7 @@ export function walletHandlers(
               before.cards.map((c) => c.id),
             ),
         deps.today(),
-        result.ok
-          ? nextPicksText(catalog, result.wallet, args.cardId, deps.today())
-          : undefined,
+        result.ok ? result.wallet : null,
       )
       const card = catalog.cards.find((c) => c.id === args.cardId)
       const unused =
