@@ -1,6 +1,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet } from '../schema/wallet.ts'
+import { bonusPosted } from './bonus.ts'
 import { listed, monthYear, possessive, shortCardName } from './text.ts'
 
 // Whether the person can get a card's welcome bonus again, from the
@@ -64,7 +65,11 @@ function records(wallet: Wallet, ids: Set<string>): Record[] {
           pastIndex: null,
           opened: opened?.slice(0, 7) ?? null,
           closed: null,
-          received: c.bonus_received ?? null,
+          // A month from before the tracked bonus is an older bonus's.
+          received:
+            c.bonus?.met && c.bonus_received && !bonusPosted(c)
+              ? null
+              : (c.bonus_received ?? null),
           met: c.bonus?.met ?? null,
         }
       }),
@@ -77,7 +82,13 @@ function records(wallet: Wallet, ids: Set<string>): Record[] {
               pastIndex: i,
               opened: c.opened ?? null,
               closed: c.closed ?? null,
-              received: c.bonus_received ?? null,
+              received:
+                c.bonus_met &&
+                c.bonus_received &&
+                c.opened &&
+                c.bonus_received < c.opened
+                  ? null
+                  : (c.bonus_received ?? null),
               met: c.bonus_met ?? null,
             },
           ]

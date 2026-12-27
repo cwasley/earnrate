@@ -125,6 +125,33 @@ describe('repeat sign-up bonus rules', () => {
     )
   })
 
+  test("an older bonus's month never hides the bonus met since", () => {
+    const again = {
+      id: 'sw-plus',
+      bonus: { opened: '2025-01-10', spent: 500, met: '2025-03' },
+    }
+    const expected = check('sw-premier', { cards: [again] })
+    expect(expected).toMatchObject({ state: 'not-yet', from: '2027-03' })
+    expect(
+      check('sw-premier', { cards: [{ ...again, bonus_received: '2020-06' }] }),
+    ).toEqual(expected)
+    expect(
+      check('sw-premier', { cards: [{ ...again, bonus_received: '2025-04' }] }),
+    ).toMatchObject({ state: 'not-yet', from: '2027-04', ask: null })
+    expect(
+      check('sw-premier', {
+        past_cards: [
+          {
+            id: 'sw-plus',
+            opened: '2025-01',
+            bonus_received: '2020-06',
+            bonus_met: '2025-03',
+          },
+        ],
+      }),
+    ).toMatchObject({ state: 'not-yet', from: '2027-03' })
+  })
+
   test('the wait passed means eligible again', () => {
     const r = check('sw-plus', {
       past_cards: [{ id: 'sw-plus', bonus_received: '2024-10' }],
