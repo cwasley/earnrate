@@ -502,6 +502,13 @@ const ONLINE_FIRST = new RegExp(
 const MAYBE_NOT_ONLINE =
   /n['’]t\b|\b(?:not|never|offline|instead|than|app|in[- ]person|in[- ]stores?|(?:at|in|from) (?:the|a|my) (?:local )?(?:store|counter|register)|pick(?:ed|ing)?[- ]?up|curbside|(?:by|over the) phone)\b/i
 
+// Kinds that are something else when bought online: movies are rented or
+// streamed, coffee is beans, and "everything" is no kind at all.
+const OTHERWISE_ONLINE = ['movie_theaters', 'dining.fast_food', 'other']
+// From the supermarket's own site or a delivery service: some cards pay the
+// two differently, so it's likely the first and never sure.
+const SOLD_TWO_WAYS_ONLINE = 'grocery.supermarket'
+
 // "Best buy online", "online target": the store, bought from on its website,
 // and "groceries online" the kind of purchase.
 // `asGiven` is what the words are without this, and `resolve` answers the
@@ -514,12 +521,7 @@ export function withSaidOnline(
 ): MerchantResolution {
   const typed = text.trim().replace(/\s+/g, ' ')
   const said = ONLINE.exec(typed)?.[2]
-  if (
-    said === undefined ||
-    asGiven.source === 'category' ||
-    MAYBE_NOT_ONLINE.test(typed)
-  )
-    return asGiven
+  if (said === undefined || MAYBE_NOT_ONLINE.test(typed)) return asGiven
   // A store with such a word in its own name.
   const own = knownStore(catalog, normalizeMerchantName(typed))?.key
   if (own !== undefined && ONLINE.test(own)) return asGiven
@@ -535,12 +537,20 @@ export function withSaidOnline(
     .flatMap((t) => [t, t.replace(/['’]s(?=\s|$)/i, '')])
     .map(resolve)
   const found = read.find((r) => r.merchantId !== null)
-  const kind = read.find((r) => r.source === 'category')
+  const kind = read.find(
+    (r) => r.source === 'category' && !within(r.category, OTHERWISE_ONLINE),
+  )
   // Titled by its own words, as "groceries in store" is.
-  if (!found && kind && asGiven.source === 'none')
-    return { ...kind, channelWords: said }
+  if (!found && kind && ['none', 'category'].includes(asGiven.source))
+    return {
+      ...kind,
+      channelWords: said,
+      ...(kind.category === SOLD_TWO_WAYS_ONLINE &&
+        kind.channel === 'online' && { confidence: 'medium' }),
+    }
   if (
     !found ||
+    asGiven.source === 'category' ||
     (asGiven.merchantId !== null &&
       asGiven.merchantId !== found.merchantId &&
       !knownStore(catalog, normalizeMerchantName(found.input), true))

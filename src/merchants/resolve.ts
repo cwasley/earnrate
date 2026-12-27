@@ -1164,10 +1164,16 @@ export const knownStore = (
 // what's bought there, whatever else makes the answer unsure.
 export function likelyName(
   catalog: Catalog,
-  { input, merchantId, confidence, ambiguity }: MerchantResolution,
+  merchant: MerchantResolution,
 ): boolean {
-  // Only the words make a store that codes one way less than sure.
-  if (merchantId !== null && confidence === 'medium' && ambiguity === null)
+  const { input, merchantId, source, confidence, ambiguity, like } = merchant
+  // Only the words make a store that codes one way, or a kind of purchase no
+  // store stands for, less than sure.
+  if (
+    (merchantId !== null || (source === 'category' && !like)) &&
+    confidence === 'medium' &&
+    ambiguity === null
+  )
     return true
   const query = normalizeMerchantName(input)
   const found = knownStore(catalog, query)

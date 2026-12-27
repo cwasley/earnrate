@@ -72,7 +72,6 @@ describe('a pickup order the online rate would change is likely', () => {
     ['pick up groceries at walmart.com', 'walmart'],
     ['curbside groceries from walmart.com', 'walmart'],
     ['electronics pickup at bestbuy.com', 'best buy'],
-    ['pick up makeup at ulta.com', 'ulta'],
   ])('%s keeps the in-store card', (typed, store) => {
     const [said, inStore] = [answer(typed), answer(store)]
     expect(said.decision).toEqual({ ...inStore.decision, confidence: 'medium' })
@@ -88,6 +87,17 @@ describe('a pickup order the online rate would change is likely', () => {
       confidence: 'medium',
     })
     expect(inStoreLines(said)).toEqual([PICKUP_ASSUMPTION])
+  })
+
+  test('an address of a store that codes another way online', () => {
+    const [said, named] = ['pick up makeup at ulta.com', 'pickup at ulta'].map(
+      (typed) => answer(typed),
+    )
+    expect(said?.decision).toEqual({
+      ...answer('ulta').decision,
+      confidence: 'medium',
+    })
+    expect(said?.assumptions).toEqual(named?.assumptions)
   })
 
   test.each([
