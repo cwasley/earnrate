@@ -74,4 +74,17 @@ describe('#75 a cafe is ranked at coffee shops, not on fast food', () => {
       ),
     ).toBe('Ranks purchases at restaurants.')
   })
+
+  goldenTest.each([
+    'fast-food restaurants',
+    'takeout',
+    'restaurant',
+    'dining',
+    'lunch',
+    'groceries',
+  ])('#75c "%s" taken as fast food says fast food', (typed) => {
+    const m = withCallerCategory(place(typed), 'dining.fast_food', catalog)
+    expect(m.category).toBe('dining.fast_food')
+    expect(purchaseScope(catalog, m)).toBe(FAST)
+  })
 })

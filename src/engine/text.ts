@@ -16,6 +16,7 @@ import {
   findCategory,
   findMerchant,
   namesUsState,
+  normalizeMerchantName,
   onlineCategory,
   stateOfficeTitle,
 } from '../merchants/resolve.ts'
@@ -599,19 +600,20 @@ export function askedWords(
   return cased === undefined ? asked : `${cased}${asked.slice(cased.length)}`
 }
 
-// What an answer ranks, by the kind of place asked about where its category
-// goes by another name: a cafe's "Ranks purchases at coffee shops."
+const COFFEE_WORDS = /\b(?:coffee|cafes?)\b/
+
+// What an answer ranks. A cafe's is coffee shops, which its category (fast
+// food) goes by another name for.
 export function purchaseScope(
   catalog: Catalog,
   merchant: MerchantResolution,
 ): string {
   const category = catalog.categories.find((c) => c.id === merchant.category)
-  const asked = askedWords(catalog, merchant)?.toLowerCase()
-  const [place] = category?.places ?? []
-  return category === undefined ||
-    asked === undefined ||
-    place === undefined ||
-    asked.includes(category.name.toLowerCase())
+  const place = category?.places?.find((p) => COFFEE_WORDS.test(midSentence(p)))
+  const asked = askedWords(catalog, merchant)
+  return place === undefined ||
+    asked === null ||
+    !COFFEE_WORDS.test(normalizeMerchantName(asked))
     ? categoryScope(catalog, merchant.category)
     : `Ranks purchases at ${midSentence(place)}s.`
 }
