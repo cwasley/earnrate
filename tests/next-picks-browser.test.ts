@@ -472,6 +472,55 @@ test('what a free night is worth, typed before midnight, is saved after it', asy
     .toMatch(/^\{"[a-z-]+":150\}$/)
 })
 
+test('late picks swapped while a synced save fails keep their day', async () => {
+  const starts = { 'five-percent': '2027-04-05', 'two-percent': '2027-04-05' }
+  const start = saved({ ...AHEAD, starts })
+  const vault = new WalletVault(memoryStorage(), catalog)
+  await vault.create('wallet', 'wrapped')
+  const done = () => Promise.resolve()
+  const store = new VaultWalletStore(vault, newWalletKey(), done, done, done)
+  await store.replace(WalletSchema.parse(JSON.parse(start)))
+  const api = walletApi({ catalog, store, today: () => '2027-04-02' })
+  await open('2027-04-02T12:00:00-07:00', start)
+  let failing = false
+  let failed = 0
+  await page.route('**/api/wallet', async (route) => {
+    const request = route.request()
+    const post = request.method() === 'POST'
+    if (post && failing) {
+      failed++
+      await route.abort()
+      return
+    }
+    const { status, body } = post
+      ? await api.change(request.postDataJSON())
+      : await api.read()
+    await route.fulfill({ status, json: body })
+  })
+  await page.evaluate(`localStorage.setItem('earnrate:sync', '{"on":true}')`)
+  await page.reload()
+  await settings()
+  const ahead = async () =>
+    ((await card()) as { next_chosen?: { picks: Record<string, string[]> } })
+      .next_chosen?.picks['five-percent']
+  await chip('Home utilities').click()
+  await expect.poll(ahead).toEqual(['tv-internet-streaming'])
+  await chip('TV, internet & streaming').click()
+  await expect.poll(ahead).toBeUndefined()
+  failing = true
+  await chip('Fast food').click()
+  await expect.poll(() => failed).toBe(1)
+  failing = false
+  await page.evaluate("dispatchEvent(new Event('online'))")
+  await expect.poll(() => chip('Fast food').isEnabled()).toBe(true)
+  await chip('Fast food').click()
+  await expect.poll(ahead).toEqual(['fast-food'])
+  expect(await card()).toMatchObject({
+    chosen: Q1,
+    next_chosen: { period: '2027-Q2', starts },
+  })
+})
+
 test('a synced change refused for a later month leaves what’s saved showing', async () => {
   const vault = new WalletVault(memoryStorage(), catalog)
   await vault.create('wallet', 'wrapped')

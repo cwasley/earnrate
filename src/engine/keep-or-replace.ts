@@ -59,7 +59,7 @@ import {
 } from './text.ts'
 import { siteBookings } from './travel-sites.ts'
 import { cardValuation } from './valuation.ts'
-import { heldOn } from './wallet-on.ts'
+import { heldOn, walletOn } from './wallet-on.ts'
 import { yearlyPointsCounted } from './yearly-points.ts'
 
 // How many cheaper cards the answer names.
@@ -176,11 +176,14 @@ export function keepOrReplace(
 
 function weigh(
   catalog: Catalog,
-  wallet: Wallet,
+  saved: Wallet,
   cardId: string,
   today: string,
   spending: Spending,
 ): KeepOrReplace | null {
+  // The picks in force today, even when the year counts from a renewal just
+  // past.
+  const wallet = walletOn(catalog, saved, today)
   const card = catalog.cards.find((c) => c.id === cardId)
   const held = wallet.cards.find((c) => c.id === cardId)
   const fee = card?.annual_fee ?? 0

@@ -24,6 +24,7 @@ import { loadWallet } from '../src/data/load.ts'
 import { billsAudit } from '../src/engine/bills.ts'
 import { cheatSheet } from '../src/engine/cheat-sheet.ts'
 import { checklistCalendar, checklistRows } from '../src/engine/checklist.ts'
+import { keepOrReplace } from '../src/engine/keep-or-replace.ts'
 import { decodeMove, encodeMove } from '../src/engine/move-link.ts'
 import { picksNext, picksNow } from '../src/engine/next-picks.ts'
 import { setupNotes } from '../src/engine/setup.ts'
@@ -1022,4 +1023,23 @@ describe('setting them', () => {
       expect(refused.isError).toBe(true)
     }
   })
+})
+
+test('just after a renewal, keep or replace counts the picks in force today', () => {
+  const on = (cash: object) =>
+    keepOrReplace(
+      catalog,
+      WalletSchema.parse({
+        cards: [
+          { id: 'chase-sapphire-preferred', opened: '2024-03-28' },
+          { id: ID, ...cash },
+        ],
+      }),
+      'chase-sapphire-preferred',
+      '2027-04-08',
+    )
+  const ahead = on({ chosen: Q1, next_chosen: Q2 })
+  expect(ahead?.due).toBe('2027-03-28')
+  expect(ahead).toEqual(on({ chosen: Q2 }))
+  expect(ahead?.added).not.toBe(on({ chosen: Q1 })?.added)
 })

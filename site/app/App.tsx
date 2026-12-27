@@ -461,11 +461,13 @@ export function App() {
 
   const showWallet = (next: Wallet | null) => {
     walletRef.current = next
-    clearedIn(next)
     setWallet(next)
   }
+  // clearedIn isn't in showWallet: a synced change shows before it's saved,
+  // and one that fails must still find the day a cleared pick counted from.
   const replaceWallet = (next: Wallet | null) => {
     showWallet(next)
+    clearedIn(next)
     stores.current = saveWallet(next)
   }
   // Other tabs save to the same storage, so a change starts from what's
@@ -772,7 +774,10 @@ export function App() {
   // view; synced, the fetch above covers that.
   useEffect(() => {
     const reread = () => {
-      if (stores.current) showWallet(loadWallet())
+      if (!stores.current) return
+      const next = loadWallet()
+      showWallet(next)
+      clearedIn(next)
     }
     const onStorage = (e: StorageEvent) => {
       if (e.key !== null && !WATCHED.includes(e.key)) return
