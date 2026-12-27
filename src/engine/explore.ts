@@ -8,7 +8,7 @@ import {
 import type { Cap, Card, Credit, PaymentMethod } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { checkoutChannel } from './checkout-channel.ts'
+import { checkoutChannel, pickupUnsure } from './checkout-channel.ts'
 import { creditCovers, creditPerYear, liveCredits } from './credits.ts'
 import { notBackdatedNote } from './dated-actions.ts'
 import { creditKind, perkOpen, perksAt } from './checkout.ts'
@@ -62,6 +62,7 @@ import {
   categoryUnranked,
   codesAs,
   LIKELY_ANSWER,
+  PICKUP_ASSUMPTION,
   likeAssumption,
   merchantCodeText,
   creditBack,
@@ -576,6 +577,11 @@ export function exploreCards(
     merchantIds: [merchant.merchantId],
   })
 
+  // Whether a pickup order changes anything is asked of the whole ranking,
+  // not of each card.
+  const ordinary = { ...merchant }
+  delete ordinary.pickup
+
   for (const card of catalog.cards) {
     if (!matchesFilters(card, options.filters)) continue
     const picks = bestPicksForPurchase(
@@ -587,7 +593,7 @@ export function exploreCards(
     )
     const held = idealHolding(card, query.date, picks)
     const wallet = walletOf(held, options)
-    const rec = recommend(catalog, wallet, purchase, merchant, {
+    const rec = recommend(catalog, wallet, purchase, ordinary, {
       today: options.today ?? query.date,
       credits: false,
       ...(options.heldCards ? { poolWith: options.heldCards } : {}),
@@ -769,6 +775,19 @@ export function exploreCards(
         purchase,
         ifPaid,
         ifLarger,
+        pickupUnsure(
+          catalog,
+          query,
+          merchant,
+          open[0],
+          (online) =>
+            exploreCards(
+              catalog,
+              { ...query, channel: 'online' },
+              asOptions,
+              online,
+            ).ranked[0],
+        ),
       ),
       ...(checkout.assumption ? [checkout.assumption] : []),
       ...siteCreditAssumptions(catalog, open, query.date, purchase.country),
@@ -1154,10 +1173,12 @@ function exploreAssumptions(
   purchase: Purchase,
   ifPaid: Map<string, PaidUpgrade>,
   ifLarger: Map<string, LargerUpgrade>,
+  pickup: boolean,
 ): string[] {
   const assumptions: string[] = []
   const shown = topRanked(ranked, SHOWN)
   if (
+    pickup ||
     likelyName(catalog, merchant) ||
     placeUnread(merchant, isForeign(purchase))
   )
@@ -1192,6 +1213,7 @@ function exploreAssumptions(
   }
   const online = onlineAssumption(catalog, merchant, purchase.channel)
   if (online !== null) assumptions.push(online)
+  if (pickup) assumptions.push(PICKUP_ASSUMPTION)
   assumptions.push(
     'Each card is counted at its best: bonus picked, activated, limit not used up. Yours may be set up differently.',
   )
