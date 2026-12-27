@@ -3270,6 +3270,11 @@ purchase_words:
         evidence:
           - url: https://www.chase.com/personal/credit-cards/rewards-category-faq
             quote: 'Purchases of gift cards, gift baskets and boxes that include grocery items will not be included.'
+      - card: chase-sapphire-preferred
+        rule: online-supermarkets
+        evidence:
+          - url: https://www.chase.com/personal/credit-cards/rewards-category-faq
+            quote: 'Purchases of gift cards, gift baskets and boxes that include grocery items will not be included.'
       - card: sams-club-mastercard
         stores: [sams-club]
         evidence:

@@ -27,7 +27,7 @@ import {
   membershipText,
   membershipUpgradeText,
 } from '../src/engine/memberships.ts'
-import { findMerchant } from '../src/merchants/resolve.ts'
+import { findMerchant, onlineCategory } from '../src/merchants/resolve.ts'
 import {
   addDays,
   currentPeriodEnd,
@@ -1864,7 +1864,10 @@ function headlineFor(card: Card): Clause[] {
       (r) =>
         r.requires?.membership === undefined &&
         (r.match.categories?.length || r.match.choice !== undefined) &&
-        !r.match.merchants?.length,
+        !r.match.merchants?.length &&
+        // A kind of store that pays only when bought online isn't everyday.
+        (r.channel !== 'online' ||
+          r.match.categories?.some((c) => onlineCategory(catalog, c))),
     )
     .sort((a, b) => b.rate - a.rate)
     .slice(0, 4)

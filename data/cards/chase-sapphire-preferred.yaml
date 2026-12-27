@@ -83,6 +83,15 @@ rules:
     note: Online pickup and delivery orders from grocery stores, specialty food stores and grocery delivery services, including meal kits. Not Target, Walmart, wholesale clubs, liquor stores, supermarket pharmacies, memberships or gift cards.
     named:
       not_earning: [walmart, target, costco, bjs-wholesale-club]
+  # Its own rule: a supermarket counts only when bought online, while a
+  # delivery service counts without the person saying so.
+  - id: online-supermarkets
+    match: { categories: [grocery.supermarket] }
+    exclude: { merchants: [kroger-pharmacy, publix-pharmacy, h-e-b-pharmacy] }
+    rate: 3
+    channel: online
+    what: supermarket websites
+    note: Online pickup and delivery orders from grocery stores. Not Target, Walmart, wholesale clubs, liquor stores, supermarket pharmacies, memberships or gift cards.
   - id: travel
     match: { categories: [travel] }
     rate: 2
@@ -142,6 +151,9 @@ evidence:
   - rule: online-grocery
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Meal kit delivery services are included.'
+  - rule: online-supermarkets
+    url: https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred
+    quote: 'online grocery (excluding Target ® , Walmart ® and wholesale clubs)'
   - rule: online-grocery.not_earning
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Online grocery (excluding Target®, Walmart® and wholesale clubs)'
