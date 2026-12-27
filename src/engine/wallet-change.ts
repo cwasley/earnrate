@@ -29,7 +29,9 @@ import {
   periodKey,
   type Period,
 } from './periods.ts'
+import { creditKind } from './checkout.ts'
 import { periodAmount, tracksUse } from './credits.ts'
+import { creditName } from './rule-text.ts'
 import {
   knownMemberships,
   searchCards,
@@ -37,13 +39,17 @@ import {
   type SetupNote,
 } from './setup.ts'
 import {
+  alreadyCounting,
   ANNIVERSARY,
+  type Counted,
+  countedName,
   CREDIT_PERIODS,
   CREDIT_THIS_PERIOD,
   idList,
   listed,
   money,
   periodKeyWords,
+  shortCardName,
   shortDate,
 } from './text.ts'
 import { heldBefore, heldOn, listedPicks, nextChosen } from './wallet-on.ts'
@@ -316,7 +322,7 @@ export function cardFields(
       picksAhead(catalog, card.id, today) === null
     ) {
       problems.push(
-        `${card.id} already has its picks for ${periodKeyWords(held.chosen.period)}, so none were saved for ${periodKeyWords(period)}.`,
+        `${shortCardName(card.name)} already has its picks for ${periodKeyWords(held.chosen.period)}, so none were saved for ${periodKeyWords(period)}.`,
       )
     } else {
       const kept = on?.chosen?.period === period ? on.chosen.picks : {}
@@ -447,7 +453,7 @@ export function cardFields(
   }
   // Another device, its day already turned, may be counting the next period.
   const counting = (
-    what: string,
+    what: Counted,
     kind: Period,
     saved: { period: string } | undefined,
     period: string,
@@ -460,11 +466,12 @@ export function cardFields(
       saved.period !== periodKey(kind, addDays(today, 1), anniversary)
     )
       return false
-    problems.push(
+    const [later, now] =
       kind === 'cardmember_year'
-        ? `${what} is already counting the next year, so nothing was saved for this one.`
-        : `${what} is already counting ${periodKeyWords(saved.period)}, so nothing was saved for ${periodKeyWords(period)}.`,
-    )
+        ? ['the next year', 'this one']
+        : [periodKeyWords(saved.period), periodKeyWords(period)]
+    const problem = `${alreadyCounting('Its', [countedName(what)], later)}, so nothing was saved for ${now}.`
+    if (!problems.includes(problem)) problems.push(problem)
     return true
   }
   if (input.capSpent !== undefined) {
@@ -495,13 +502,7 @@ export function cardFields(
         continue
       }
       if (
-        counting(
-          `The '${key}' cap`,
-          cap.period,
-          usage[key],
-          period,
-          anniversary,
-        )
+        counting({ kind: 'cap' }, cap.period, usage[key], period, anniversary)
       )
         continue
       usage[key] = { period, spent }
@@ -532,7 +533,7 @@ export function cardFields(
       }
       if (
         counting(
-          `The '${id}' spend bonus`,
+          { kind: 'milestone' },
           milestone.period,
           usage[id],
           period,
@@ -639,7 +640,11 @@ export function cardFields(
       }
       if (
         counting(
-          `The '${id}' credit`,
+          {
+            kind: 'credit',
+            name: creditName(catalog, credit),
+            called: creditKind(catalog, card, credit).called,
+          },
           credit.period,
           usage[id],
           period,

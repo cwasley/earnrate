@@ -1912,6 +1912,24 @@ export const siteFirst = (name: string) => {
   return `${m[2]} ${m[1] === 'activities' ? 'activity' : m[1].replace(/s$/, '')}`
 }
 
+// What a wallet keeps a total of, one period at a time.
+export type Counted =
+  { kind: 'cap' } | { kind: 'milestone' } | ({ kind: 'credit' } & CreditCalled)
+export const countedName = (c: Counted): string =>
+  c.kind === 'cap'
+    ? 'cap'
+    : c.kind === 'milestone'
+      ? 'spend bonus'
+      : creditCalled(c)
+
+// "its cap is already counting Q2 2027"
+export const alreadyCounting = (
+  whose: string,
+  names: string[],
+  words: string,
+): string =>
+  `${whose} ${listed(names)} ${names.length === 1 ? 'is' : 'are'} already counting ${words}`
+
 // "its Lululemon credit", or "your Uber Cash" for a balance every card on a
 // network spends.
 export const creditOwned = (c: CreditCalled & { from?: unknown[] | null }) =>

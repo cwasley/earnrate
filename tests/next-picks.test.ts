@@ -797,7 +797,7 @@ describe('the hosted server on U.S. Eastern time, a browser on Pacific', () => {
     })
     expect(change.status).toBe(422)
     expect(change.body.error).toBe(
-      'citi-custom-cash already has its picks for April 2027, so none were saved for March 2027.',
+      'Citi Custom Cash already has its picks for April 2027, so none were saved for March 2027.',
     )
     expect(await store.load()).toEqual(start)
     const [cash] = start.cards
@@ -828,10 +828,14 @@ describe('the hosted server on U.S. Eastern time, a browser on Pacific', () => {
     expect((await set(ID, cap(700), APR_1)).status).toBe(200)
     const refused = await set(ID, cap(1900), MAR_31)
     expect(refused.body.error).toBe(
-      "The 'five-percent-combined' cap is already counting Q2 2027, so nothing was saved for Q1 2027.",
+      'Its cap is already counting Q2 2027, so nothing was saved for Q1 2027.',
     )
     expect((await set('amex-gold', credit(4), APR_1)).status).toBe(200)
-    expect((await set('amex-gold', credit(9), MAR_31)).status).toBe(422)
+    const spent = await set('amex-gold', credit(9), MAR_31)
+    expect(spent.status).toBe(422)
+    expect(spent.body.error).toBe(
+      'Its Uber Cash is already counting April 2027, so nothing was saved for March 2027.',
+    )
     const after = await store.load()
     expect(held(after).cap_usage).toEqual({
       'five-percent-combined': { period: '2027-Q2', spent: 700 },
@@ -841,6 +845,44 @@ describe('the hosted server on U.S. Eastern time, a browser on Pacific', () => {
     })
     expect((await set(ID, cap(800), APR_1)).status).toBe(200)
   })
+
+  test.each([
+    [
+      'chase-united-explorer',
+      '2027-12-31',
+      '2028',
+      'Its spend bonus is already counting 2028, so nothing was saved for 2027.',
+    ],
+    [
+      'capital-one-spark-cash-plus',
+      '2027-05-09',
+      '2027',
+      'Its spend bonus is already counting the next year, so nothing was saved for this one.',
+    ],
+  ])(
+    'a spend bonus’s year on %s is said once, in words',
+    (id, day, period, says) => {
+      const ids = (
+        catalog.cards.find((c) => c.id === id)?.milestones ?? []
+      ).map((m) => m.id)
+      const each = <T>(value: T) =>
+        Object.fromEntries(ids.map((m) => [m, value]))
+      const start = WalletSchema.parse({
+        cards: [
+          {
+            id,
+            anniversary: '05-10',
+            milestone_usage: each({ period, spent: 50 }),
+          },
+        ],
+      })
+      const change = updateOp({ id, milestoneSpent: each(900) })
+      expect(applyLocally(catalog, start, change, day)).toEqual({
+        ok: false,
+        error: says,
+      })
+    },
+  )
 
   test('two tabs, one past midnight: picks saved for April win, and March’s are kept for March', async () => {
     const { make } = await hosted(BOTH, APR_1)

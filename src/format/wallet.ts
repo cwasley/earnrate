@@ -22,6 +22,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { cardText } from './card-text.ts'
 import {
+  alreadyCounting,
   ANNIVERSARY,
   CAP_PERIODS,
   capitalize,
@@ -32,6 +33,7 @@ import {
   monthDay,
   NETWORK_NAMES,
   capNamed,
+  countedName,
   idsLine,
   periodKeyWords,
   pastCardMonths,
@@ -326,18 +328,11 @@ function staleText(stale: BookedPurchase['stale'], whose: string): string {
       s.periodKind === 'cardmember_year'
         ? 'this cardmember year'
         : periodPhrase(s.periodKind, s.counting).replace(/^for /, '')
-    const name =
-      s.kind === 'cap'
-        ? 'cap'
-        : s.kind === 'milestone'
-          ? 'spend bonus'
-          : creditCalled(s)
-    counting.set(words, [...(counting.get(words) ?? []), name])
+    counting.set(words, [...(counting.get(words) ?? []), countedName(s)])
   }
   return listed(
-    [...counting].map(
-      ([words, names], i) =>
-        `${i === 0 ? whose : 'its'} ${listed(names)} ${names.length === 1 ? 'is' : 'are'} already counting ${words}`,
+    [...counting].map(([words, names], i) =>
+      alreadyCounting(i === 0 ? whose : 'its', names, words),
     ),
   )
 }
