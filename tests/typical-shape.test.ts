@@ -50,13 +50,22 @@ const UNREACHED: Record<string, string> = {
   'transit.rideshare': 'transit is transit in general',
 }
 
+// Kinds the typical month buys in store, so a rule paying on them only online
+// is out of it on purpose.
+const IN_STORE: Record<string, string> = {
+  'grocery.supermarket': 'groceries are bought at the store',
+}
+
 // A gap is fine when the rule needs something a household isn't assumed to
-// do (a store, a membership, Apple Pay) or pays only on parts listed above.
+// do (a store, a membership, Apple Pay) or pays only on parts, or only online
+// on kinds, listed above.
 function unexpected(g: LineGap): boolean {
   if (g.miss === 'unexplained') return true
   if (!SHAPE_MISSES.has(g.miss) && !COVERAGE_MISSES.has(g.miss)) return false
   const own = g.kinds.filter((k) => family(k) === family(g.lineCategory))
-  return own.length === 0 || !own.every((k) => k in UNREACHED)
+  const listed =
+    g.miss === 'channel' ? { ...UNREACHED, ...IN_STORE } : UNREACHED
+  return own.length === 0 || !own.every((k) => k in listed)
 }
 
 describe('the typical month reaches the rules for its kinds of spending', () => {
