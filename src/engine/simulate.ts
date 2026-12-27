@@ -1371,7 +1371,7 @@ function bestYear(
     kept.set(held, byKey)
     // The card tried can change what a held card's points are worth.
     const { centsPerUnit, currency } = cardValuation(catalog, wallet, card)
-    const own = `${key} ${currency} ${centsPerUnit}`
+    const own = `${key} ${currency} ${String(centsPerUnit)}`
     const hit = byKey.get(own)
     if (hit) return hit
     const rates = ways.map((w) =>
