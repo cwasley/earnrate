@@ -1239,7 +1239,7 @@ describe('the built static pages', () => {
     const description = (html: string) =>
       /name="description" content="([^"]*)"/.exec(html)?.[1] ?? ''
     expect(description(page('cards', 'chase-sapphire-preferred'))).toMatch(
-      /at restaurants.*Chase Travel/,
+      /at restaurants.*2x on travel.*Chase Travel/,
     )
     expect(page('cards', 'chase-united-quest')).toMatch(
       /<p class="answer">[^<]*<strong>[^<]*at United Airlines[^<]*Renowned Hotels/,

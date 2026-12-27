@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.27.1
+
+Chase Sapphire Preferred earns 3x at supermarkets when the order is placed online, as Chase says ("online grocery (excluding Target ® , Walmart ® and wholesale clubs)", [card page](https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred), read on 2026-11-01). Only delivery services like Instacart, and meal kits, had counted, so kroger.com showed 1x. In store it stays 1x, and Target, Walmart, warehouse clubs, supermarket pharmacies and gift cards still don't count.
+
 ## 2026.12.27
 
 No rates changed. "Internal Revenue Service" and "Pay1040", one of the processors the IRS lists for card payments ([its page](https://www.irs.gov/payments/pay-your-taxes-by-debit-or-credit-card)), now find taxes, as "IRS" did. Both had been taken for unknown stores, so answers showed each card's everyday rate and left out the card fee.
