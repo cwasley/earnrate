@@ -28,7 +28,7 @@ import {
   pickCalled,
   creditGroupTitle,
   LIKELY_ANSWER,
-  categoryScope,
+  purchaseScope,
   afterFeesText,
   costsFigure,
   categoryTitleMid,
@@ -88,9 +88,7 @@ export function formatExploration(
   // The title and what it ranks lead, then a category's note, as a single
   // answer's do.
   const scope =
-    m.source === 'category' && !noteOnly(r)
-      ? categoryScope(catalog, m.category)
-      : null
+    m.source === 'category' && !noteOnly(r) ? purchaseScope(catalog, m) : null
   const likely = r.assumptions.includes(LIKELY_ANSWER) ? LIKELY_ANSWER : null
   const leftOut = leftOutLines(r.excluded)
   const shown = all ? r.ranked : topRanked(r.ranked, TOP_BEST)

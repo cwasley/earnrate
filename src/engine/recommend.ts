@@ -110,7 +110,7 @@ import {
   codesAs,
   creditAnswerText,
   categoryAs,
-  categoryScope,
+  purchaseScope,
   creditFirstText,
   creditLeadDetail,
   creditLeadText,
@@ -1856,7 +1856,7 @@ function assumptionsFor(
   if (merchant.source === 'none') {
     // The unknown-store warning already says it.
   } else if (merchant.source === 'category') {
-    assumptions.push(categoryScope(catalog, merchant.category))
+    assumptions.push(purchaseScope(catalog, merchant))
     const like = likeAssumption(merchant)
     if (like !== null) assumptions.push(like)
   } else if (

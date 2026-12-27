@@ -593,6 +593,23 @@ export function askedWords(
   return cased === undefined ? asked : `${cased}${asked.slice(cased.length)}`
 }
 
+// What an answer ranks, by the kind of place asked about where its category
+// goes by another name: a cafe's "Ranks purchases at coffee shops."
+export function purchaseScope(
+  catalog: Catalog,
+  merchant: MerchantResolution,
+): string {
+  const category = catalog.categories.find((c) => c.id === merchant.category)
+  const asked = askedWords(catalog, merchant)?.toLowerCase()
+  const [place] = category?.places ?? []
+  return category === undefined ||
+    asked === undefined ||
+    place === undefined ||
+    asked.includes(category.name.toLowerCase())
+    ? categoryScope(catalog, merchant.category)
+    : `Ranks purchases at ${midSentence(place)}s.`
+}
+
 // Asked words as a title: "Groceries", "EV" for "ev". A web address keeps
 // its small letters.
 export const askedTitle = (asked: string) =>
@@ -634,7 +651,7 @@ export const categoryTitleMid = (
 export const askedScope = (catalog: Catalog, merchant: MerchantResolution) =>
   askedWords(catalog, merchant) === null
     ? null
-    : categoryScope(catalog, merchant.category)
+    : purchaseScope(catalog, merchant)
 
 // The same for several stores: "stores that count as supermarkets".
 export const categoryAsMany = (catalog: Catalog, id: string) =>

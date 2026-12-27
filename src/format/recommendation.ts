@@ -3,7 +3,7 @@ import {
   creditCoversAll,
   capitalize,
   lowerFirst,
-  categoryScope,
+  purchaseScope,
   categoryTitle,
   categoryUnranked,
   creditLeadText,
@@ -125,7 +125,7 @@ export function formatRecommendation(
   const scope =
     rec.merchant.source === 'category' &&
     !categoryUnranked(catalog, rec.merchant.category)
-      ? categoryScope(catalog, rec.merchant.category)
+      ? purchaseScope(catalog, rec.merchant)
       : null
   const lines = [header(catalog, rec, purchase), ...(scope ? [scope] : []), '']
   const assumptions = rec.assumptions.filter((a) => a !== scope)

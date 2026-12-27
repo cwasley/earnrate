@@ -58,7 +58,7 @@ import {
   capSentence,
   categoryNote,
   categoryAs,
-  categoryScope,
+  purchaseScope,
   categoryUnranked,
   codesAs,
   LIKELY_ANSWER,
@@ -1163,7 +1163,7 @@ function exploreAssumptions(
   )
     assumptions.push(LIKELY_ANSWER)
   if (merchant.source === 'category') {
-    assumptions.push(categoryScope(catalog, merchant.category))
+    assumptions.push(purchaseScope(catalog, merchant))
     const like = likeAssumption(merchant)
     if (like !== null) assumptions.push(like)
   } else if (merchant.source !== 'none') {
