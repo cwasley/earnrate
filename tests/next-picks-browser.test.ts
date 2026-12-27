@@ -6,7 +6,14 @@ import path from 'node:path'
 import { type Browser, chromium, type Page } from 'playwright'
 import { build } from 'vite'
 import { afterEach, beforeAll, expect, test } from 'vitest'
+import { VaultWalletStore } from '../remote/src/account-store.ts'
+import { newWalletKey } from '../remote/src/vault-crypto.ts'
+import { WalletVault } from '../remote/src/vault.ts'
+import { walletApi } from '../src/mcp/wallet-api.ts'
+import { WalletSchema } from '../src/schema/wallet.ts'
 import { ROOT } from './helpers.ts'
+import { catalog } from './mcp-helpers.ts'
+import { memoryStorage } from './remote-helpers.ts'
 
 // Next quarter's picks in a real browser on Los Angeles time, on the built
 // site, with the clock set.
@@ -113,7 +120,11 @@ const on = () =>
 const card = async () => {
   const text = await page.evaluate(`localStorage.getItem('${KEY}')`)
   const wallet = JSON.parse(String(text)) as {
-    cards: { chosen?: object; next_chosen?: object }[]
+    cards: {
+      chosen?: object
+      next_chosen?: object
+      night_values?: object
+    }[]
   }
   return wallet.cards[0]
 }
@@ -333,4 +344,169 @@ test('a second tab’s picks show in the first', async () => {
     `localStorage.setItem('${KEY}', ${JSON.stringify(saved(AHEAD))})`,
   )
   await expect.poll(() => picksTodo().count()).toBe(0)
+})
+
+test('late picks turned off, Settings closed, then picked again keep their day', async () => {
+  const starts = { 'five-percent': '2027-04-05', 'two-percent': '2027-04-05' }
+  await open('2027-03-30T12:00:00-07:00', saved({ ...AHEAD, starts }))
+  await settings()
+  await chip('Next quarter').click()
+  for (const name of ['Home utilities', 'TV, internet & streaming'])
+    await chip(name).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.clock.setSystemTime(new Date('2027-04-02T12:00:00-07:00'))
+  await page.evaluate("dispatchEvent(new Event('focus'))")
+  await settings()
+  for (const name of ['Fast food', 'Movie theaters']) await chip(name).click()
+  expect(await page.locator('.picks-start').innerText()).toBe('Starts Apr 5')
+  expect(await card()).toMatchObject({
+    chosen: Q1,
+    next_chosen: {
+      period: '2027-Q2',
+      picks: { ...NEW, 'five-percent': ['fast-food', 'movie-theaters'] },
+      starts,
+    },
+  })
+})
+
+test('a card removed and added again starts its picks as a new one does', async () => {
+  const starts = { 'five-percent': '2027-04-05', 'two-percent': '2027-04-05' }
+  await open('2027-04-02T12:00:00-07:00', saved({ ...AHEAD, starts }))
+  await settings()
+  for (const name of ['Home utilities', 'TV, internet & streaming'])
+    await chip(name).click()
+  await page.getByRole('button', { name: 'Remove card' }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await settings()
+  await chip('Fast food').click()
+  await expect
+    .poll(async () => (await card())?.chosen)
+    .toEqual({
+      period: '2027-Q2',
+      picks: { 'five-percent': ['fast-food'] },
+    })
+})
+
+const one = (id: string, more: object) =>
+  JSON.stringify({
+    valuations: {},
+    memberships: [],
+    cards: [{ id, cap_usage: {}, activated: [], ...more }],
+  })
+const GOLD = { enrolled: ['uber-cash'] }
+const uberCash = () =>
+  page.locator('.credit-detail[data-credit="uber-cash"] input')
+const openCredits = async () => {
+  await settings()
+  await page.locator('.credit-details summary').first().click()
+}
+const wake = async (at: string, seen: boolean) => {
+  await page.clock.setSystemTime(new Date(at))
+  if (seen) await page.evaluate("dispatchEvent(new Event('focus'))")
+}
+
+test.each([true, false])(
+  'a credit typed before midnight isn’t the next month’s (page redrawn first: %s)',
+  async (seen) => {
+    await open('2027-04-30T23:50:00-07:00', one('amex-gold', GOLD))
+    await openCredits()
+    await uberCash().fill('10')
+    await wake('2027-05-01T08:00:00-07:00', seen)
+    await uberCash().press('Tab')
+    await expect.poll(() => uberCash().inputValue()).toBe('')
+    expect(await card()).not.toHaveProperty('credit_usage')
+    await uberCash().fill('4')
+    await uberCash().press('Tab')
+    await expect.poll(card).toMatchObject({
+      credit_usage: { 'uber-cash': { period: '2027-05', used: 4 } },
+    })
+  },
+)
+
+test('a credit typed on another day of the same month is saved', async () => {
+  await open('2027-04-29T23:50:00-07:00', one('amex-gold', GOLD))
+  await openCredits()
+  await uberCash().fill('10')
+  await wake('2027-04-30T08:00:00-07:00', true)
+  await uberCash().press('Tab')
+  await expect.poll(card).toMatchObject({
+    credit_usage: { 'uber-cash': { period: '2027-04', used: 10 } },
+  })
+})
+
+test('a credit first typed after midnight, on a page not redrawn yet, is saved', async () => {
+  await open('2027-04-30T23:50:00-07:00', one('amex-gold', GOLD))
+  await openCredits()
+  await wake('2027-05-01T08:00:00-07:00', false)
+  await uberCash().fill('10')
+  await uberCash().press('Tab')
+  await expect.poll(card).toMatchObject({
+    credit_usage: { 'uber-cash': { period: '2027-05', used: 10 } },
+  })
+})
+
+test.each([true, false])(
+  'the year’s spending typed on December 31 isn’t the next year’s (page redrawn first: %s)',
+  async (seen) => {
+    await open('2027-12-31T23:50:00-08:00', one('chase-united-explorer', {}))
+    await settings()
+    await page.locator('.more-settings summary').first().click()
+    const box = page.getByLabel('Spent on this card so far this year')
+    await box.fill('9000')
+    await wake('2028-01-01T08:00:00-08:00', seen)
+    await box.press('Tab')
+    await expect.poll(() => box.inputValue()).toBe('')
+    expect(await card()).not.toHaveProperty('milestone_usage')
+  },
+)
+
+test('what a free night is worth, typed before midnight, is saved after it', async () => {
+  await open('2027-12-31T23:50:00-08:00', one('chase-world-of-hyatt', {}))
+  await openCredits()
+  const box = page.getByLabel(/^Worth to you/)
+  await box.fill('150')
+  await wake('2028-01-01T08:00:00-08:00', true)
+  await box.press('Tab')
+  await expect
+    .poll(async () => JSON.stringify((await card())?.night_values))
+    .toMatch(/^\{"[a-z-]+":150\}$/)
+})
+
+test('a synced change refused for a later month leaves what’s saved showing', async () => {
+  const vault = new WalletVault(memoryStorage(), catalog)
+  await vault.create('wallet', 'wrapped')
+  const done = () => Promise.resolve()
+  const store = new VaultWalletStore(vault, newWalletKey(), done, done, done)
+  const start = one('amex-gold', GOLD)
+  await store.replace(WalletSchema.parse(JSON.parse(start)))
+  const api = walletApi({ catalog, store, today: () => '2027-05-01' })
+  await open('2027-04-30T22:00:00-07:00', start)
+  await page.route('**/api/wallet', async (route) => {
+    const request = route.request()
+    const { status, body } =
+      request.method() === 'POST'
+        ? await api.change(request.postDataJSON())
+        : await api.read()
+    await route.fulfill({ status, json: body })
+  })
+  await page.evaluate(`localStorage.setItem('earnrate:sync', '{"on":true}')`)
+  await page.reload()
+  await openCredits()
+  const newYork = await api.change({
+    tool: 'update_card',
+    input: { cardId: 'amex-gold', creditUsed: { 'uber-cash': 4 } },
+    day: '2027-05-01',
+  })
+  expect(newYork.status).toBe(200)
+  await uberCash().fill('9')
+  await uberCash().press('Tab')
+  await expect
+    .poll(() => page.locator('.editor .callout').innerText())
+    .toBe(
+      'Its Uber Cash is already counting May 2027, so nothing was saved for April 2027.',
+    )
+  expect(await uberCash().inputValue()).toBe('')
+  expect(await card()).toMatchObject({
+    credit_usage: { 'uber-cash': { period: '2027-05', used: 4 } },
+  })
 })

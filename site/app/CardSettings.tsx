@@ -28,7 +28,7 @@ import {
   THIS_QUARTER,
   type PicksStart,
 } from '../../src/engine/next-picks.ts'
-import { localToday } from '../../src/engine/periods.ts'
+import { localToday, periodKey } from '../../src/engine/periods.ts'
 import { anniversaryOf, type Spending } from '../../src/engine/renewal.ts'
 import { optionName, pickName } from '../../src/engine/rule-text.ts'
 import { cardInfo, type CardChoiceInfo } from '../../src/engine/setup.ts'
@@ -53,6 +53,7 @@ import {
 } from '../../src/engine/credit-marks.ts'
 import { CreditPicks } from './CreditPicks.tsx'
 import { enrollAsk, usedSoFarShown } from './credit-enroll.ts'
+import { clearedStarts, noteCleared } from './cleared-picks.ts'
 import { openedChange, spentChange, trackingChange } from './bonus-change.ts'
 import { draftShown, type Draft } from './draft.ts'
 import { MONTH_NAMES } from './month-pick.ts'
@@ -143,13 +144,16 @@ function Anniversary({
   )
 }
 
-// A number field that saves when the visitor leaves it or presses Enter.
+// A number field that saves when the visitor leaves it or presses Enter. One
+// for a period (`period`, by day) goes empty when the next begins: its total
+// was for the last one.
 function SavedNumber({
   label,
   value,
   placeholder,
   min,
   max,
+  period,
   onSave,
 }: {
   label: string
@@ -157,11 +161,20 @@ function SavedNumber({
   placeholder?: string
   min?: string
   max?: string
-  onSave: (text: string) => void
+  period?: (day: string) => string | null
+  onSave: (text: string) => Promise<string | null> | null
 }) {
-  const [text, setText] = useDraft(value)
+  const [draft, setDraft] = useState<Draft<string>>(null)
+  const key = () => `${period?.(localToday()) ?? ''} ${value}`
+  const shown = () => draftShown(draft, value, key())
   const commit = () => {
-    if (text !== value) onSave(text)
+    const text = shown()
+    dayTurned()
+    if (text === value) return
+    // Refused: back to what's saved, unless something newer is typed.
+    void onSave(text)?.then((refused) => {
+      if (refused !== null) setDraft((d) => (d?.value === text ? null : d))
+    })
   }
   return (
     <label class="field">
@@ -172,8 +185,8 @@ function SavedNumber({
         min={min}
         max={max}
         placeholder={placeholder}
-        value={text}
-        onInput={(e) => setText(e.currentTarget.value)}
+        value={shown()}
+        onInput={(e) => setDraft({ value: e.currentTarget.value, over: key() })}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === 'Enter') commit()
@@ -305,8 +318,6 @@ export function CardSettings({
   // Spending typed before there's a date to save the bonus with.
   const [unsaved, setUnsaved] = useState('')
   const [ahead, setAhead] = useState(focusOn === 'next')
-  // The day a choice's picks counted from when its last chip was turned off.
-  const [cleared, setCleared] = useState<Record<string, string>>({})
   const editor = useRef<HTMLDivElement>(null)
   const sameTapped = useRef(false)
   // "Same as this quarter" goes once it's tapped: on to the chips it set.
@@ -321,6 +332,7 @@ export function CardSettings({
       ?.focus()
   })
   if (!info || !card) return null
+  const anniversary = held.anniversary ?? null
   const milestones = milestoneSummaries(card, held, today)
   const trackedSpend = milestones.find((m) => m.tracked)
   const credits = creditStates(catalog, card, held, today)
@@ -329,30 +341,31 @@ export function CardSettings({
   const next = picksNext(catalog, card, held, today, issuerName(info.issuer))
   const shown = ahead && next !== null ? next : picksNow(card, held, today)
 
-  const change = (input: Omit<CardInput, 'id'>) => {
+  const change = async (
+    input: Omit<CardInput, 'id'>,
+  ): Promise<string | null> => {
     dayTurned()
     // Drawn on another day: "this quarter" may be another one now.
     if (
       (input.picks ?? input.nextPicks) &&
       pickPeriod(card, today) !== pickPeriod(card, localToday())
     )
-      return
-    void save(input).then((refused) => {
-      if (refused !== null) sameTapped.current = false
-      setError(refused)
-    })
+      return null
+    const refused = await save(input)
+    if (refused !== null) sameTapped.current = false
+    setError(refused)
+    return refused
   }
   const spent = held.bonus ? String(held.bonus.spent) : unsaved
-  const changeIf = (input: Omit<CardInput, 'id'> | null) => {
-    if (input) change(input)
-  }
+  const changeIf = (input: Omit<CardInput, 'id'> | null) =>
+    input ? change(input) : null
   const saveTracking = (on: boolean) => {
     setTracking(on)
-    changeIf(trackingChange(held, on, opened, unsaved))
+    void changeIf(trackingChange(held, on, opened, unsaved))
   }
   const saveOpened = (date: string) => {
     setOpened(date)
-    changeIf(
+    void changeIf(
       openedChange(held, date, {
         tracking,
         introRates: info.introRates.length > 0,
@@ -362,7 +375,7 @@ export function CardSettings({
   }
   const saveSpent = (text: string) => {
     setUnsaved(text)
-    changeIf(spentChange(held, opened, text))
+    return changeIf(spentChange(held, opened, text))
   }
 
   const offer = offerLine(catalog, card, today, opened, held.bonus)
@@ -401,7 +414,10 @@ export function CardSettings({
             type="button"
             onClick={() => {
               sameTapped.current = true
-              change({ nextPicks: next.same ?? {}, pickStarts: cleared })
+              void change({
+                nextPicks: next.same ?? {},
+                ...clearedStarts(held.id, localToday()),
+              })
             }}
           >
             {SAME_PICKS}
@@ -429,16 +445,15 @@ export function CardSettings({
             onPick={(ids) => {
               const picks = { [choice.id]: ids }
               const from = shown.from[choice.id]
-              if (ids.length === 0 && from !== undefined)
-                setCleared({ ...cleared, [choice.id]: from })
-              const pickStarts = cleared[choice.id]
-                ? { pickStarts: cleared }
-                : {}
-              change(
+              const starts = clearedStarts(held.id, localToday())
+              void change(
                 shown === next
-                  ? { nextPicks: picks, ...pickStarts }
-                  : { picks, ...pickStarts },
-              )
+                  ? { nextPicks: picks, ...starts }
+                  : { picks, ...starts },
+              ).then((refused) => {
+                if (refused === null && ids.length === 0 && from !== undefined)
+                  noteCleared(held.id, choice.id, from)
+              })
             }}
           />
         ))}
@@ -470,7 +485,7 @@ export function CardSettings({
                     checked={on}
                     disabled={opens !== undefined}
                     onChange={(e) => {
-                      change({
+                      void change({
                         activated: e.currentTarget.checked
                           ? [...held.activated, rule]
                           : held.activated.filter((r) => !group.includes(r)),
@@ -503,7 +518,10 @@ export function CardSettings({
                 held,
                 changedMarks(heldMarks(card, held), tap),
               )
-              change({ enrolled: marks.used, skippedCredits: marks.skipped })
+              void change({
+                enrolled: marks.used,
+                skippedCredits: marks.skipped,
+              })
             }}
           />
           <details class="how credit-details" open={focus?.used === true}>
@@ -525,6 +543,7 @@ export function CardSettings({
                     placeholder="0"
                     min="0"
                     max={String(c.periodAmount)}
+                    period={(day) => periodKey(c.period, day, anniversary)}
                     onSave={(text) =>
                       change({
                         creditUsed: {
@@ -564,7 +583,7 @@ export function CardSettings({
                   max={String(MAX_NIGHT_VALUE)}
                   onSave={(text) => {
                     const t = text.trim()
-                    change({
+                    return change({
                       nightValues: {
                         [n.night.id]:
                           t === '' ? null : Number(t.replace(/[$,]/g, '')),
@@ -581,7 +600,7 @@ export function CardSettings({
         <Anniversary
           hint={anniversaryText}
           value={anniversaryOf(held)}
-          onSave={(anniversary) => change({ anniversary })}
+          onSave={(anniversary) => void change({ anniversary })}
         />
       ) : null}
       {info.introRates.length > 0 ? (
@@ -676,12 +695,17 @@ export function CardSettings({
                 value={trackedSpend ? String(trackedSpend.spent) : ''}
                 placeholder="Not tracked"
                 min="0"
+                period={(day) =>
+                  milestones
+                    .map((m) => periodKey(m.period, day, anniversary))
+                    .join(' ')
+                }
                 onSave={(text) => {
-                  if (text === '') return
+                  if (text === '') return null
                   // Every purchase counts toward every milestone, so one
                   // total sets them all.
                   const dollars = Math.max(0, Number(text) || 0)
-                  change({
+                  return change({
                     milestoneSpent: Object.fromEntries(
                       milestones.map((m) => [m.id, dollars]),
                     ),

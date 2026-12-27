@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
+import { clearedIn, forgetCleared } from './cleared-picks.ts'
 import { BestFor, type Scope } from './BestFor.tsx'
 import { MyWallet } from './MyWallet.tsx'
 import { answerFor, jobFor } from './find/run.ts'
@@ -460,6 +461,7 @@ export function App() {
 
   const showWallet = (next: Wallet | null) => {
     walletRef.current = next
+    clearedIn(next)
     setWallet(next)
   }
   const replaceWallet = (next: Wallet | null) => {
@@ -476,6 +478,7 @@ export function App() {
 
   // Synced: the server's copy wins, cached here for answers offline.
   const finish = (next: Wallet, note: string | null) => {
+    forgetCleared()
     replaceWallet(next)
     save('sync', { ...savedSync(), on: true })
     setOnline(true)
@@ -654,6 +657,7 @@ export function App() {
           ? { state: 'off', note: null }
           : null
     if (!next) return current.state
+    if (next.state === 'on') forgetCleared()
     syncRef.current = next
     setSync(next)
     return next.state
@@ -682,12 +686,15 @@ export function App() {
       try {
         const result = await syncRequest(op)
         if (result.kind === 'ok') {
+          if (op.tool === 'import_wallet') forgetCleared()
           replaceWallet(result.wallet)
           return { ok: true, notes: local?.ok ? local.notes : [] }
         }
         showWallet(before)
         switch (result.kind) {
           case 'refused':
+            // Often a newer wallet than this page has.
+            await refresh()
             return { ok: false, error: result.error }
           case 'ended':
             ended()
@@ -716,6 +723,7 @@ export function App() {
         await import('../../src/format/wallet-yaml.ts')
       const parsed = parseWalletYaml(op.input.yaml, catalog)
       if (typeof parsed === 'string') return { ok: false, error: parsed }
+      forgetCleared()
       replaceWallet(parsed)
       return { ok: true, notes: [] }
     }
