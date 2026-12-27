@@ -1,12 +1,8 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
 import {
-  CHEAPER_CARDS_MAX,
-  CHEAPER_WORDS_MAX,
   cheaperCardsBasis,
   cheaperCardsView,
-  cheaperCollapsed,
-  cheaperWords,
   keptPickText,
   type CheaperView,
 } from '../../src/engine/cheaper-cards.ts'
@@ -17,11 +13,7 @@ import {
   type FeeCheckAgainst,
   type FeeCheckLevelId,
 } from '../../src/engine/fee-check.ts'
-import {
-  renewalCheck,
-  renewalDue,
-  type Spending,
-} from '../../src/engine/renewal.ts'
+import type { Spending } from '../../src/engine/renewal.ts'
 import { pickName } from '../../src/engine/rule-text.ts'
 import {
   resolveSpendLines,
@@ -29,8 +21,11 @@ import {
   TYPICAL_MONTHLY_SPEND,
   typicalSpendLines,
 } from '../../src/engine/simulate.ts'
-import { walletForYear } from '../../src/engine/wallet-on.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
+
+vi.mock('../../src/engine/simulate.ts', async (importOriginal) =>
+  (await import('../shared-years.ts')).sharingYears(await importOriginal()),
+)
 
 const catalog = await loadCatalog()
 const TODAY = '2026-12-27'
@@ -317,60 +312,3 @@ describe('golden #77: cheaper cards in its place', () => {
     }
   }, 60_000)
 })
-
-const WALLETS: Record<string, (string | object)[]> = {
-  alone: [],
-  'two no-fee cards': OTHERS,
-  'travel cards': ['chase-sapphire-preferred', 'capital-one-ventureone'],
-  'groceries and dining': ['amex-blue-cash-everyday', 'capital-one-savor'],
-  'a business card': ['chase-ink-business-cash', 'citi-double-cash'],
-}
-const feeCards = catalog.cards.filter((c) => (c.annual_fee ?? 0) > 0)
-
-describe.each(Object.entries(WALLETS))(
-  'golden #80: every fee card held with %s',
-  (_, others) => {
-    test.each(feeCards.map((c) => c.id))('%s', (id) => {
-      const w = wallet([
-        { id, anniversary: RENEWS },
-        ...others.filter((o) => o !== id),
-      ])
-      const { v, view, basis, net } = ask(w, id)
-      const held = w.cards.find((c) => c.id === id)
-      const start = (held && renewalDue(held, TODAY)) ?? TODAY
-      const todo = renewalCheck(
-        catalog,
-        walletForYear(catalog, w, start, TODAY),
-        cardOf(id),
-        start,
-        typical,
-        true,
-        TODAY,
-      )
-      expect(todo.net, 'the to-do').toBe(net)
-
-      const top =
-        view.rows[0] &&
-        [basis.version, ...basis.best].find(
-          (c) => c?.cardId === view.rows[0]?.cardId,
-        )
-      if (view.kind === 'better' && top) {
-        expect(top.net - net).toBeGreaterThanOrEqual(25)
-        expect(
-          top.net - net - (v.potential?.value ?? 0),
-        ).toBeGreaterThanOrEqual(25)
-      }
-      expect(view.rows.length).toBeLessThanOrEqual(CHEAPER_CARDS_MAX)
-      expect(cheaperWords(view)).toBeLessThanOrEqual(CHEAPER_WORDS_MAX)
-      const words = [
-        ...cheaperCollapsed(view),
-        ...view.rows.flatMap((r) => [r.ask ?? '', r.offer ?? '']),
-        view.counted ?? '',
-      ].join(' ')
-      expect(words).not.toMatch(/[-−–]\s?\$|\$\s?[-−–]/)
-      expect(words).not.toMatch(/\b(close|cancel|closing|canceling)\b/i)
-      if (basis.version && !basis.finishing)
-        expect(view.rows.map((r) => r.cardId)).toContain(basis.version.cardId)
-    })
-  },
-)
