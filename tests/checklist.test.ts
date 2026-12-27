@@ -57,7 +57,7 @@ describe('checklist', () => {
       (i) => i.kind === 'pick',
     )
     expect(pick?.text).toMatch(
-      /^Set Citi Custom Cash Card's top category for this month: Citi gives the bonus where you spend the most, and earnrate counts it only where you say\.$/,
+      /^Set Citi Custom Cash Card's top category for this month: Citi gives the bonus where you spend the most\. Until you say where, answers for one purchase count the everyday rate\.$/,
     )
   })
 

@@ -328,7 +328,7 @@ const WALLETS: Record<string, (string | object)[]> = {
 const feeCards = catalog.cards.filter((c) => (c.annual_fee ?? 0) > 0)
 
 describe.each(Object.entries(WALLETS))(
-  'golden #78: every fee card held with %s',
+  'golden #80: every fee card held with %s',
   (_, others) => {
     test.each(feeCards.map((c) => c.id))('%s', (id) => {
       const w = wallet([
