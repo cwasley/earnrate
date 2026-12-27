@@ -6135,6 +6135,23 @@ describe('#50 the card to fall back on when the pick may be declined', () => {
     },
   )
 
+  goldenTest(
+    '#50b a fallback whose foreign fee only may apply, or is not on file, is never said to cost it for certain',
+    () => {
+      expect(declined(['amex-gold', 'citi-double-cash'], 'PR')).toEqual([
+        "Not every business takes American Express. If it's declined, Citi Double Cash may cost 1%.",
+      ])
+      expect(declined(['amex-gold', 'chase-freedom-unlimited'], 'PR')).toEqual([
+        "Not every business takes American Express. If it's declined, Chase Freedom Unlimited may earn nothing.",
+      ])
+      expect(
+        declined(['amex-gold', 'capital-one-kohls-rewards-visa'], 'FR'),
+      ).toEqual([
+        "Not every business takes American Express. If it's declined, Kohl's Rewards Visa may cost 3%.",
+      ])
+    },
+  )
+
   goldenTest('#50c with no card on another network, nothing is said', () => {
     expect(declined(['amex-gold', 'amex-platinum'], 'FR')).toEqual([])
   })
@@ -6435,7 +6452,7 @@ describe('#52 a tax payment says what it nets after the processor fee', () => {
         catalog,
       )
       expect(text).toMatch(
-        /^Taxes · \$5,000\n\nUse Citi Double Cash Card: nets about \$12\.50 after the IRS fee\. This is a sure answer\.\nAfter the lowest IRS card fee, 1\.75% \(\$87\.50\), Citi Double Cash comes out ahead\.\n\n {2}1\. /,
+        /^Taxes · \$5,000\nRanks purchases on taxes\.\n\nUse Citi Double Cash Card: nets about \$12\.50 after the IRS fee\. This is a sure answer\.\nAfter the lowest IRS card fee, 1\.75% \(\$87\.50\), Citi Double Cash comes out ahead\.\n\n {2}1\. /,
       )
       expect(text).not.toContain('Check the fee first')
     },

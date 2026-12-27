@@ -52,6 +52,20 @@ describe('an answer from every card says so', () => {
   })
 })
 
+describe('what a kind of purchase ranks goes under its title', () => {
+  test.each([
+    ['zoo', 'Zoos\nRanks purchases at zoos.\n\n'],
+    ['bowling', 'Bowling\nRanks purchases at bowling alleys.\n\n'],
+  ])('best_card_for_purchase with "%s"', async (merchant, lead) => {
+    const out = await call(
+      'cards:\n  - id: citi-double-cash\n',
+      'best_card_for_purchase',
+      { merchant },
+    )
+    expect(out).toContain(lead)
+  })
+})
+
 describe('a list a filter narrowed never says it is from every card', () => {
   test.each([
     { issuer: 'chase' },
