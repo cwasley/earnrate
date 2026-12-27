@@ -1,20 +1,21 @@
-// yarn deploy [remote] [site] [pass] [--skip-ci]
+// yarn deploy [remote] [site] [pass] [--wait] [--skip-ci]
 // Deploys the chosen Workers (all three by default) from main, and only
-// after a preflight: a clean tree, HEAD at origin/main, that commit's CI
-// green, and the check-date guard. Then the live check, and one summary.
+// after a preflight: a clean tree, HEAD at origin/main, that code's CI
+// green (deploy-ci.ts), and the check-date guard. Then the live check, and
+// one summary.
 import { spawn } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { runningText } from '../src/mcp/running.ts'
 import { packageVersion } from '../src/version.ts'
 import { dataVersion } from './build-stamp.ts'
+import { ciAnswer, waitForCi, type CiAnswer, type Clock } from './deploy-ci.ts'
 import {
   branchCheck,
   checksOverride,
-  CI_COMMAND,
-  ciCheck,
   ciSkipped,
   datesCheck,
   deployEach,
@@ -46,6 +47,7 @@ export type DeployDeps = {
   ) => Promise<Ran>
   env: Record<string, string | undefined>
   say: (line: string) => void
+  clock: Clock
   versions: () => Promise<{ version: string; dataVersion: string }>
   // Where a deploy command, whose output isn't captured, leaves warnings for
   // the summary, one a line (scripts/keep-old-assets.ts).
@@ -58,6 +60,7 @@ const MARK: Record<Check['outcome'], string> = {
   ok: 'ok   ',
   warn: 'WARN ',
   stop: 'STOP ',
+  wait: 'STOP ',
 }
 
 export async function deploy(argv: string[], deps: DeployDeps) {
@@ -79,7 +82,7 @@ export async function deploy(argv: string[], deps: DeployDeps) {
   const passes = (check: Check) => {
     say(`  ${MARK[check.outcome]} ${check.text}`)
     if (check.outcome === 'warn') warnings.push(check.text)
-    return check.outcome !== 'stop'
+    return check.outcome === 'ok' || check.outcome === 'warn'
   }
   const refuse = (unchecked: string[]) => {
     for (const name of unchecked) say(`  -     ${name}: not checked.`)
@@ -87,38 +90,68 @@ export async function deploy(argv: string[], deps: DeployDeps) {
     return 1
   }
 
-  say(`Preflight for ${args.workers.join(', ')}`)
-  let head: string
-  let commit: string
-  try {
-    const tree = passes(treeCheck(await run('git', ['status', '--porcelain'])))
-    const branch = passes(branchCheck(await git('branch', '--show-current')))
-    const fetched = await run('git', FETCH_MAIN)
-    head = (await git('rev-parse', 'HEAD')).trim()
-    commit = (await git('rev-parse', '--short', 'HEAD')).trim()
-    const origin = passes(
-      originCheck({
-        fetch: fetched,
-        head,
-        origin: await git('rev-parse', 'origin/main'),
-        counts: await git(
-          'rev-list',
-          '--left-right',
-          '--count',
-          'HEAD...origin/main',
-        ),
-      }),
-    )
-    if (!tree || !branch || !origin) return refuse(['CI', 'Checked dates'])
-  } catch (e) {
-    if (!(e instanceof GitFailed)) throw e
-    passes({ outcome: 'stop', text: e.message })
-    return refuse(['CI', 'Checked dates'])
+  // The checkout's commit when a deploy may go from it, null when it may not.
+  const checkout = async (): Promise<{
+    head: string
+    commit: string
+  } | null> => {
+    try {
+      const tree = passes(
+        treeCheck(await run('git', ['status', '--porcelain'])),
+      )
+      const branch = passes(branchCheck(await git('branch', '--show-current')))
+      const fetched = await run('git', FETCH_MAIN)
+      const head = (await git('rev-parse', 'HEAD')).trim()
+      const commit = (await git('rev-parse', '--short', 'HEAD')).trim()
+      const origin = passes(
+        originCheck({
+          fetch: fetched,
+          head,
+          origin: await git('rev-parse', 'origin/main'),
+          counts: await git(
+            'rev-list',
+            '--left-right',
+            '--count',
+            'HEAD...origin/main',
+          ),
+        }),
+      )
+      return tree && branch && origin ? { head, commit } : null
+    } catch (e) {
+      if (!(e instanceof GitFailed)) throw e
+      passes({ outcome: 'stop', text: e.message })
+      return null
+    }
   }
 
-  const ci = args.skipCi
-    ? ciSkipped(head)
-    : ciCheck(await run('gh', CI_COMMAND(head)), head)
+  say(`Preflight for ${args.workers.join(', ')}`)
+  const from = await checkout()
+  if (!from) return refuse(['CI', 'Checked dates'])
+  const { head, commit } = from
+
+  let ci: CiAnswer
+  if (args.skipCi) ci = ciSkipped(head)
+  else if (args.wait) {
+    const { answer, waited } = await waitForCi(
+      () => ciAnswer(run, head),
+      deps.clock,
+      (text) => {
+        say(`  wait  ${text}`)
+      },
+    )
+    ci = answer
+    if (waited && ci.outcome === 'ok') {
+      say('  -     The wait is over. The checkout again:')
+      const now = await checkout()
+      if (now && now.head !== head)
+        passes({ outcome: 'stop', text: 'HEAD moved during the wait.' })
+      if (now?.head !== head) return refuse(['Checked dates'])
+    }
+  } else {
+    ci = await ciAnswer(run, head)
+    if (ci.outcome === 'wait')
+      ci.text += '\n        Or let it wait for you: yarn deploy --wait'
+  }
   if (!passes(ci)) return refuse(['Checked dates'])
 
   const dates =
@@ -157,6 +190,7 @@ export async function deploy(argv: string[], deps: DeployDeps) {
 
   const summary = {
     commit: `${commit} (${head})`,
+    ci: ci.reliedOn ?? 'not checked (--skip-ci)',
     version,
     dataVersion,
     deployed,
@@ -177,6 +211,8 @@ export const realRun: DeployDeps['run'] = (
     const child = spawn(command, args, {
       cwd: ROOT,
       env: { ...process.env, ...env },
+      // gh has no limit of its own on a connection that never answers.
+      timeout: command === 'gh' ? 60_000 : undefined,
       stdio: how === 'show' ? 'inherit' : ['ignore', 'pipe', 'pipe'],
     })
     let stdout = ''
@@ -211,6 +247,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       say: (line) => {
         console.log(line)
       },
+      clock: { now: Date.now, sleep: (ms) => sleep(ms) },
       versions: async () => ({
         version: await packageVersion(),
         dataVersion: await dataVersion(ROOT),
