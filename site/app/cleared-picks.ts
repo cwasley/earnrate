@@ -39,8 +39,7 @@ export function clearedIn(wallet: Wallet | null) {
     for (const [choiceId, day] of days)
       if (
         [held.chosen, held.next_chosen].some(
-          (set) =>
-            set?.period === pickPeriod(card, day) && set.picks[choiceId],
+          (set) => set?.period === pickPeriod(card, day) && set.picks[choiceId],
         )
       )
         days.delete(choiceId)
