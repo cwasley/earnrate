@@ -1057,4 +1057,15 @@ test('just after a renewal, the page, the to-do and the fee check count the pick
   expect(ahead.page?.added).not.toBe(before.page?.added)
   expect(ahead.toDo).not.toBe(before.toDo)
   expect(ahead.levels).not.toEqual(before.levels)
+  // A category changed once the quarter began keeps the older set beside it.
+  const changed = applyLocally(
+    catalog,
+    WalletSchema.parse({ cards: [{ id: ID, chosen: Q1, next_chosen: Q2 }] }),
+    updateOp({ id: ID, picks: Q2.picks }),
+    '2027-04-02',
+  )
+  if (!changed.ok) throw new Error('not changed')
+  const [cash] = changed.wallet.cards
+  expect(cash?.next_chosen?.period).toBe('2027-Q1')
+  expect(on({ ...cash })).toEqual(on({ chosen: Q2 }))
 })

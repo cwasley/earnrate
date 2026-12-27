@@ -63,7 +63,7 @@ import {
   walletSummary,
   type WalletSummary,
 } from './wallet-summary.ts'
-import { picksWaiting, walletOn } from './wallet-on.ts'
+import { picksWaiting, walletForYear } from './wallet-on.ts'
 
 // Node-free: earnrate.dev builds the same list from its browser wallet.
 
@@ -600,7 +600,7 @@ export function checklistRows(
 
     const due = (card.annual_fee ?? 0) > 0 ? renewalDue(held, today) : null
     if (due !== null) {
-      const now = walletOn(catalog, wallet, today)
+      const now = walletForYear(catalog, wallet, due, today)
       const r = renewalCheck(catalog, now, card, due, spending)
       items.push({
         kind: 'renewal',

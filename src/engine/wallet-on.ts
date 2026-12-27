@@ -194,3 +194,21 @@ export function walletOn(
     ? wallet
     : { ...wallet, cards }
 }
+
+// The wallet for figures over the year from `start`, worked out on `today`:
+// the picks in force on the later of the two. Without next_chosen, which can
+// also hold the set before those: answers that count from an earlier start
+// would go back to it.
+export function walletForYear(
+  catalog: Catalog,
+  wallet: Wallet,
+  start: string,
+  today: string,
+): Wallet {
+  const on = walletOn(catalog, wallet, start > today ? start : today)
+  if (!on.cards.some((held) => held.next_chosen)) return on
+  return {
+    ...on,
+    cards: on.cards.map(({ next_chosen: _, ...held }) => held),
+  }
+}

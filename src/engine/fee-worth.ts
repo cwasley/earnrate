@@ -46,7 +46,7 @@ import {
   wholeDollars,
 } from './text.ts'
 import { currencyValuation } from './valuation.ts'
-import { walletOn } from './wallet-on.ts'
+import { walletForYear } from './wallet-on.ts'
 import { yearlyPointsCounted, yearlyPointsText } from './yearly-points.ts'
 
 export const STEP = 50 // dollars a month between the amounts tried
@@ -560,7 +560,9 @@ export function feeLevels(
   saved: Wallet | null = null,
   base: Spending | null = null,
 ): FeeLevel[] {
-  const wallet = saved && walletOn(catalog, saved, today)
+  const held = saved?.cards.find((h) => h.id === w.card.id)
+  const start = held === undefined ? today : (renewalDue(held, today) ?? today)
+  const wallet = saved && walletForYear(catalog, saved, start, today)
   const typical =
     wallet === null
       ? []
@@ -568,8 +570,6 @@ export function feeLevels(
         ? base.lines
         : typicalSpendLines(catalog)
   const bonus = new Set(w.lines.map((l) => l.label))
-  const held = wallet?.cards.find((h) => h.id === w.card.id)
-  const start = held === undefined ? today : (renewalDue(held, today) ?? today)
   return LEVELS.map((level) => {
     const factor = SPENDING_LEVELS[level]
     const monthly = w.typical * factor
