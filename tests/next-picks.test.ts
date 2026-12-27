@@ -24,6 +24,7 @@ import { loadWallet } from '../src/data/load.ts'
 import { billsAudit } from '../src/engine/bills.ts'
 import { cheatSheet } from '../src/engine/cheat-sheet.ts'
 import { checklistCalendar, checklistRows } from '../src/engine/checklist.ts'
+import { feeLevels, feeWorthKit } from '../src/engine/fee-worth.ts'
 import { keepOrReplace } from '../src/engine/keep-or-replace.ts'
 import { decodeMove, encodeMove } from '../src/engine/move-link.ts'
 import { picksNext, picksNow } from '../src/engine/next-picks.ts'
@@ -1025,21 +1026,35 @@ describe('setting them', () => {
   })
 })
 
-test('just after a renewal, keep or replace counts the picks in force today', () => {
-  const on = (cash: object) =>
-    keepOrReplace(
-      catalog,
-      WalletSchema.parse({
-        cards: [
-          { id: 'chase-sapphire-preferred', opened: '2024-03-28' },
-          { id: ID, ...cash },
-        ],
-      }),
-      'chase-sapphire-preferred',
-      '2027-04-08',
-    )
+test('just after a renewal, the page, the to-do and the fee check count the picks in force today', () => {
+  const SAPPHIRE = 'chase-sapphire-preferred'
+  const sapphire = catalog.cards.find((c) => c.id === SAPPHIRE)
+  if (!sapphire) throw new Error(SAPPHIRE)
+  const levels = (wallet: Wallet) => {
+    const year = feeWorthKit(catalog, '2027-04-08').feeYear(sapphire)
+    if (!year) throw new Error('no fee year')
+    return feeLevels(catalog, year, '2027-04-08', wallet).map((l) => l.extra)
+  }
+  const on = (cash: object) => {
+    const wallet = WalletSchema.parse({
+      cards: [
+        { id: SAPPHIRE, opened: '2024-03-28' },
+        { id: ID, ...cash },
+      ],
+    })
+    return {
+      page: keepOrReplace(catalog, wallet, SAPPHIRE, '2027-04-08'),
+      toDo: checklistRows(catalog, wallet, '2027-04-08').find(
+        (r) => r.kind === 'renewal',
+      )?.text,
+      levels: levels(wallet),
+    }
+  }
   const ahead = on({ chosen: Q1, next_chosen: Q2 })
-  expect(ahead?.due).toBe('2027-03-28')
+  const before = on({ chosen: Q1 })
+  expect(ahead.page?.due).toBe('2027-03-28')
   expect(ahead).toEqual(on({ chosen: Q2 }))
-  expect(ahead?.added).not.toBe(on({ chosen: Q1 })?.added)
+  expect(ahead.page?.added).not.toBe(before.page?.added)
+  expect(ahead.toDo).not.toBe(before.toDo)
+  expect(ahead.levels).not.toEqual(before.levels)
 })
