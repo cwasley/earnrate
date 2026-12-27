@@ -18,11 +18,12 @@ export type PicksView = {
   // differ. Neither for picks in use.
   starts: PicksStart | null
   startsBy: Record<string, PicksStart>
+  from: Record<string, string> // choice id → the first day, while it's ahead
 }
 
 export type NextPicksView = PicksView & {
   quarterStart: string
-  ask: string | null // where and by when to choose, until any are set
+  ask: string | null // where and by when to choose, until that day passes
   same: Picks | null // this quarter's, to take again in one tap
 }
 
@@ -43,8 +44,9 @@ function startsOf(
   const [first] = Object.values(from)
   return first !== undefined &&
     Object.keys(picks).every((id) => from[id] === first)
-    ? { starts: says(first), startsBy: {} }
+    ? { from, starts: says(first), startsBy: {} }
     : {
+        from,
         starts: null,
         startsBy: Object.fromEntries(
           Object.entries(from).map(([id, day]) => [id, says(day)]),
@@ -85,11 +87,12 @@ export function picksNext(
   return {
     quarterStart: window.quarterStart,
     picks,
-    ask: !none
-      ? null
-      : today <= window.by
-        ? `Choose at ${issuer} by ${nearDate(window.by, today)}, then here`
-        : `Choose at ${issuer}, then here · ${lateStartRow(window.lateBusinessDays)}`,
+    ask:
+      today <= window.by
+        ? `Choose at ${issuer} by ${nearDate(window.by, today)}${none ? ', then here' : ' too'}`
+        : none
+          ? `Choose at ${issuer}, then here · ${lateStartRow(window.lateBusinessDays)}`
+          : null,
     same: none && Object.keys(now).length > 0 ? now : null,
     ...startsOf(picks, set?.from ?? {}, today, window.quarterStart),
   }

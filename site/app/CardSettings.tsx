@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import {
   creditChoices,
@@ -18,6 +18,7 @@ import {
   pickedCount,
   pickLegend,
 } from '../../src/engine/held-text.ts'
+import { pickPeriod } from '../../src/engine/link-codes.ts'
 import { milestoneSummaries } from '../../src/engine/milestones.ts'
 import {
   NEXT_QUARTER,
@@ -27,6 +28,7 @@ import {
   THIS_QUARTER,
   type PicksStart,
 } from '../../src/engine/next-picks.ts'
+import { localToday } from '../../src/engine/periods.ts'
 import { anniversaryOf, type Spending } from '../../src/engine/renewal.ts'
 import { optionName, pickName } from '../../src/engine/rule-text.ts'
 import { cardInfo, type CardChoiceInfo } from '../../src/engine/setup.ts'
@@ -303,6 +305,21 @@ export function CardSettings({
   // Spending typed before there's a date to save the bonus with.
   const [unsaved, setUnsaved] = useState('')
   const [ahead, setAhead] = useState(focusOn === 'next')
+  // The day a choice's picks counted from when its last chip was turned off.
+  const [cleared, setCleared] = useState<Record<string, string>>({})
+  const editor = useRef<HTMLDivElement>(null)
+  const sameTapped = useRef(false)
+  // "Same as this quarter" goes once it's tapped: on to the chips it set.
+  useEffect(() => {
+    if (!sameTapped.current || editor.current?.querySelector('.picks-same'))
+      return
+    sameTapped.current = false
+    editor.current
+      ?.querySelector<HTMLElement>(
+        '.chip[aria-pressed="true"], .chip[aria-checked="true"]',
+      )
+      ?.focus()
+  })
   if (!info || !card) return null
   const milestones = milestoneSummaries(card, held, today)
   const trackedSpend = milestones.find((m) => m.tracked)
@@ -313,9 +330,17 @@ export function CardSettings({
   const shown = ahead && next !== null ? next : picksNow(card, held, today)
 
   const change = (input: Omit<CardInput, 'id'>) => {
-    // Drawn yesterday: "this quarter" may be another one now.
-    if (dayTurned()) return
-    void save(input).then(setError)
+    dayTurned()
+    // Drawn on another day: "this quarter" may be another one now.
+    if (
+      (input.picks ?? input.nextPicks) &&
+      pickPeriod(card, today) !== pickPeriod(card, localToday())
+    )
+      return
+    void save(input).then((refused) => {
+      if (refused !== null) sameTapped.current = false
+      setError(refused)
+    })
   }
   const spent = held.bonus ? String(held.bonus.spent) : unsaved
   const changeIf = (input: Omit<CardInput, 'id'> | null) => {
@@ -346,7 +371,7 @@ export function CardSettings({
   const anniversaryText = anniversaryLabel(info.needsAnniversary, fee)
 
   return (
-    <div class="editor">
+    <div class="editor" ref={editor}>
       {error ? <p class="callout">{error}</p> : null}
       {next === null ? null : (
         <div
@@ -374,8 +399,10 @@ export function CardSettings({
         <div class="row-buttons picks-same">
           <button
             type="button"
-            class="primary"
-            onClick={() => change({ nextPicks: next.same ?? {} })}
+            onClick={() => {
+              sameTapped.current = true
+              change({ nextPicks: next.same ?? {}, pickStarts: cleared })
+            }}
           >
             {SAME_PICKS}
           </button>
@@ -401,7 +428,17 @@ export function CardSettings({
             start={shown.startsBy[choice.id]}
             onPick={(ids) => {
               const picks = { [choice.id]: ids }
-              change(shown === next ? { nextPicks: picks } : { picks })
+              const from = shown.from[choice.id]
+              if (ids.length === 0 && from !== undefined)
+                setCleared({ ...cleared, [choice.id]: from })
+              const pickStarts = cleared[choice.id]
+                ? { pickStarts: cleared }
+                : {}
+              change(
+                shown === next
+                  ? { nextPicks: picks, ...pickStarts }
+                  : { picks, ...pickStarts },
+              )
             }}
           />
         ))}

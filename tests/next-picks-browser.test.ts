@@ -117,6 +117,10 @@ const card = async () => {
   }
   return wallet.cards[0]
 }
+const focused = () =>
+  page.evaluate<string>(
+    `(document.activeElement.closest('label') ?? document.activeElement).textContent.trim()`,
+  )
 const picksTodo = () =>
   page.locator('.todo-row', { hasText: "Choose next quarter's categories" })
 
@@ -133,6 +137,7 @@ test('before the window, only this quarter’s chips', async () => {
 test('the to-do’s Pick opens next quarter’s, set once, and is gone', async () => {
   await open('2027-03-14T12:00:00-07:00', saved())
   await picksTodo().getByRole('button', { name: 'Pick' }).click()
+  await expect.poll(focused).toBe('Next quarter')
   expect(await page.locator('.picks-ask').innerText()).toBe(
     'Choose at U.S. Bank by Mar 26, then here',
   )
@@ -140,6 +145,9 @@ test('the to-do’s Pick opens next quarter’s, set once, and is gone', async (
   for (const name of ['Home utilities', 'TV, internet & streaming'])
     await chip(name).click()
   expect(await page.locator('.picks-start').innerText()).toBe('Starts Apr 1')
+  expect(await page.locator('.picks-ask').innerText()).toBe(
+    'Choose at U.S. Bank by Mar 26 too',
+  )
   expect(await picksTodo().count()).toBe(1)
   await chip('Restaurants').click()
   await expect.poll(() => picksTodo().count()).toBe(0)
@@ -156,10 +164,14 @@ test('one tap keeps the same picks; made late, they say when they start', async 
   await open('2027-03-30T12:00:00-07:00', saved())
   await settings()
   await chip('Next quarter').click()
-  await page.getByRole('button', { name: 'Same as this quarter' }).click()
+  const same = page.getByRole('button', { name: 'Same as this quarter' })
+  await same.focus()
+  await page.keyboard.press('Enter')
   await expect
     .poll(() => page.locator('.picks-start').innerText())
     .toBe('Starts Apr 2')
+  await expect.poll(focused).toBe('Cell phone service')
+  expect(await page.locator('.picks-ask').count()).toBe(0)
   expect((await card())?.next_chosen).toEqual({
     period: '2027-Q2',
     picks: Q1.picks,
@@ -200,6 +212,91 @@ test('a tap on a page drawn yesterday, its timers stopped, files nothing', async
   await expect
     .poll(on)
     .toEqual(['Home utilities', 'TV, internet & streaming', 'Restaurants'])
+})
+
+test('a total typed after the day turned in the computer’s sleep is saved', async () => {
+  const gold = {
+    valuations: {},
+    memberships: [],
+    cards: [
+      {
+        id: 'amex-gold',
+        cap_usage: {},
+        activated: [],
+        bonus: { opened: '2027-04-01', spent: 100, spend: 6000 },
+      },
+    ],
+  }
+  await open('2027-05-11T23:50:00-07:00', JSON.stringify(gold))
+  await settings()
+  const boxes = page.locator('.editor input[type="number"]')
+  const values = await boxes.evaluateAll((all) =>
+    all.map((e) => (e as unknown as { value: string }).value),
+  )
+  const spent = boxes.nth(values.indexOf('100'))
+  await page.clock.setSystemTime(new Date('2027-05-12T08:00:00-07:00'))
+  await spent.fill('250')
+  await spent.press('Tab')
+  await expect
+    .poll(async () => (await card()) as object)
+    .toMatchObject({ bonus: { spent: 250 } })
+})
+
+test('a pick on a new day of the same quarter is saved', async () => {
+  await open('2027-02-10T23:50:00-08:00', saved())
+  await settings()
+  await page.clock.setSystemTime(new Date('2027-02-11T08:00:00-08:00'))
+  await chip('Restaurants').click()
+  await expect
+    .poll(async () => (await card())?.chosen)
+    .toEqual({
+      ...Q1,
+      picks: { ...Q1.picks, 'two-percent': ['restaurants'] },
+    })
+})
+
+test('both 5% picks swapped after the last day still start April 1', async () => {
+  await open('2027-03-30T12:00:00-07:00', saved(AHEAD))
+  await settings()
+  await chip('Next quarter').click()
+  for (const name of [
+    'Home utilities',
+    'TV, internet & streaming',
+    'Fast food',
+    'Movie theaters',
+  ])
+    await chip(name).click()
+  expect(await page.locator('.picks-start').innerText()).toBe('Starts Apr 1')
+  expect((await card())?.next_chosen).toEqual({
+    period: '2027-Q2',
+    picks: { ...NEW, 'five-percent': ['fast-food', 'movie-theaters'] },
+  })
+})
+
+test('late picks swapped once the quarter has begun keep their day', async () => {
+  const starts = { 'five-percent': '2027-04-05', 'two-percent': '2027-04-05' }
+  await open('2027-04-02T12:00:00-07:00', saved({ ...AHEAD, starts }))
+  await settings()
+  for (const name of [
+    'Home utilities',
+    'TV, internet & streaming',
+    'Fast food',
+    'Movie theaters',
+    'Grocery stores',
+  ])
+    await chip(name).click()
+  expect(await page.locator('.picks-start').innerText()).toBe('Starts Apr 5')
+  expect(await card()).toMatchObject({
+    chosen: Q1,
+    next_chosen: {
+      period: '2027-Q2',
+      picks: {
+        'five-percent': ['fast-food', 'movie-theaters'],
+        'two-percent': ['grocery-stores'],
+      },
+      starts,
+    },
+  })
 })
 
 test('Remove, then Undo, past midnight, puts both sets back', async () => {

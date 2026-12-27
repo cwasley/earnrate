@@ -28,7 +28,8 @@ import { decodeMove, encodeMove } from '../src/engine/move-link.ts'
 import { picksNext, picksNow } from '../src/engine/next-picks.ts'
 import { setupNotes } from '../src/engine/setup.ts'
 import { walletSummary } from '../src/engine/wallet-summary.ts'
-import { picksWaiting } from '../src/engine/wallet-on.ts'
+import { recommend } from '../src/engine/recommend.ts'
+import { picksWaiting, walletOn } from '../src/engine/wallet-on.ts'
 import { formatWalletSummary, stalePicksText } from '../src/format/wallet.ts'
 import { walletYaml } from '../src/format/wallet-yaml.ts'
 import { walletApi } from '../src/mcp/wallet-api.ts'
@@ -421,6 +422,9 @@ describe('a card’s Settings', () => {
   })
 
   test('says when they start, once or by choice', () => {
+    expect(next({ next_chosen: Q2 }, '2027-03-26')?.ask).toBe(
+      'Choose at U.S. Bank by Mar 26 too',
+    )
     expect(next({ next_chosen: Q2 }, MAR_31)).toMatchObject({
       ask: null,
       same: null,
@@ -445,8 +449,119 @@ describe('a card’s Settings', () => {
       picks: NEW,
       starts: null,
       startsBy: { 'two-percent': { text: 'Starts Apr 2', late: true } },
+      from: { 'two-percent': '2027-04-02' },
     })
     expect(picksNow(CASH, now, '2027-04-02').startsBy).toEqual({})
+  })
+})
+
+describe('late picks waiting for their day', () => {
+  const starts = { 'five-percent': '2027-04-05', 'two-percent': '2027-04-05' }
+  const APR_2 = '2027-04-02'
+  const late = wallet({ chosen: Q1, next_chosen: { ...Q2, starts } })
+  const at = (w: Wallet, merchant: string, date = APR_2) =>
+    recommend(catalog, w, {
+      merchant,
+      amount: 50,
+      country: 'US',
+      channel: null,
+      payment: null,
+      date,
+    })
+
+  test('an answer says when they start, only where they’d earn more', () => {
+    const gym = at(late, 'planet fitness')
+    expect(gym.ranked[0]?.warnings).toEqual(['Your picks start Apr 5.'])
+    expect(gym.pickFirst).toBeUndefined()
+    expect(gym.notes).toEqual([])
+    for (const store of ['amc', 'safeway', 'mcdonalds']) {
+      const rec = at(late, store)
+      const said = JSON.stringify([rec.ranked, rec.notes, rec.pickFirst])
+      expect(said, store).not.toMatch(/chosen categories|if .* picks/)
+    }
+    expect(at(late, 'planet fitness', '2027-04-05').ranked[0]).toMatchObject({
+      rate: 5,
+      warnings: [],
+    })
+  })
+
+  test('beside picks that count already, it names the ones that wait', () => {
+    const some = (id: string) =>
+      wallet({
+        chosen: Q1,
+        next_chosen: { ...Q2, starts: { [id]: '2027-04-05' } },
+      })
+    expect(
+      at(some('five-percent'), 'planet fitness').ranked[0]?.warnings,
+    ).toEqual(['Your 5% picks start Apr 5.'])
+    expect(at(some('two-percent'), 'olive garden').ranked[0]?.warnings).toEqual(
+      ['Your 2% pick starts Apr 5.'],
+    )
+  })
+
+  test('cheat sheet, wallet and a recorded purchase', async () => {
+    const said = JSON.stringify(cheatSheet(catalog, late, APR_2))
+    expect(said).toContain('Your picks start Apr 5.')
+    expect(said).not.toContain('chosen categories')
+    const summary = formatWalletSummary(walletSummary(catalog, late, APR_2))
+    expect(summary).toContain('From Apr 5: 5% on gyms and fitness')
+    expect(summary).not.toContain('Q1 2027')
+    expect(stalePicksText(catalog, late, ID, APR_2)).toBeNull()
+    const out = await cli(await file(late), APR_2, 'planet fitness', '50')
+    expect(out.out).toContain('! Your picks start Apr 5.\n')
+    expect(out.out).not.toContain('5% picks')
+  })
+
+  test('changed by --pick or the connector, they keep that day and say it', async () => {
+    const to = await file(late)
+    const done = await cli(
+      to,
+      APR_2,
+      'update',
+      ID,
+      '--pick',
+      'five-percent=fast-food',
+    )
+    expect(done.out).toContain(
+      '\nFrom Apr 5: 5% on fast food; 2% on restaurants.\n',
+    )
+    const after = { chosen: Q1, next_chosen: { period: '2027-Q2', starts } }
+    expect(held(await loadWallet(to))).toMatchObject(after)
+    const store = await vaultStore(late)
+    const client = await serve(
+      { savedWallets: 'account', store },
+      null,
+      null,
+      APR_2,
+    )
+    const reply = text(
+      await client.callTool({
+        name: 'update_card',
+        arguments: { cardId: ID, picks: { 'five-percent': ['fast-food'] } },
+      }),
+    )
+    expect(reply).toContain('from Apr 5: 5% on fast food; 2% on restaurants')
+    expect(reply).not.toContain('5% picks')
+    expect(held(await store.load())).toMatchObject(after)
+  })
+
+  test('swapped chip by chip on a synced wallet, too', async () => {
+    const { make } = await hosted(late, APR_2)
+    await make(updateOp({ id: ID, picks: { 'five-percent': [] } }), APR_2)
+    const after = await make(
+      updateOp({
+        id: ID,
+        picks: { 'five-percent': ['fast-food'] },
+        pickStarts: { 'five-percent': '2027-04-05' },
+      }),
+      APR_2,
+    )
+    expect(held(after).chosen).toEqual(Q1)
+    expect(held(after).next_chosen).toEqual({
+      ...Q2,
+      picks: { ...NEW, 'five-percent': ['fast-food'] },
+      starts,
+    })
   })
 })
 
@@ -520,6 +635,25 @@ describe('Undo', () => {
     })
   })
 
+  test('on a server from before it, this quarter’s picks aren’t lost', async () => {
+    const { api, store } = await hosted(wallet({}, 'amex-gold'), MAR_31)
+    await store.removeCard(ID)
+    const dropped = { ...OLD, 'five-percent': ['fast-food', 'gone'] }
+    const undo = restoreOp(
+      catalog,
+      held(wallet({ chosen: { ...Q1, picks: dropped }, next_chosen: Q2 })),
+      MAR_31,
+    )
+    const { chosen: _, ...input } = undo.input as { chosen?: object }
+    expect((await api.change({ tool: undo.tool, input })).status).toBe(200)
+    expect(held(await store.load())).toMatchObject({
+      chosen: { ...Q1, picks: { ...OLD, 'five-percent': ['fast-food'] } },
+      next_chosen: Q2,
+    })
+    const april = restoreOp(catalog, held(BOTH), APR_1)
+    expect(april.input).not.toHaveProperty('picks')
+  })
+
   test('from a tab opened before this, which sends its picks alone', async () => {
     const { api, store } = await hosted(wallet({}, 'amex-gold'), MAR_31)
     await store.removeCard(ID)
@@ -576,6 +710,138 @@ describe('the hosted server on U.S. Eastern time, a browser on Pacific', () => {
     }
   })
 
+  test.each([
+    ['2027-03-01', '2027-02-29'],
+    ['2027-03-02', '2027-02-30'],
+    ['2027-05-01', '2027-04-31'],
+    ['2027-03-01', '2027-03-00'],
+  ])('on %s, %s isn’t a date, and the wallet still opens', async (own, day) => {
+    const { api, store } = await hosted(wallet(), own)
+    const change = await api.change({
+      tool: 'add_card',
+      input: { cardId: 'amex-gold' },
+      day,
+    })
+    expect(change.status).toBe(200)
+    expect((await store.load())?.cards[1]?.added).toBe(own)
+    expect((await api.read()).status).toBe(200)
+  })
+
+  const FIVE = { 'five-percent': ['home-utilities'] }
+  test('picks saved in New York on April 1 outlive a tap in Los Angeles on March 31', async () => {
+    for (const card of [{ chosen: Q1 }, { chosen: Q1, next_chosen: Q2 }, {}]) {
+      const { make } = await hosted(wallet(card), APR_1)
+      await make(updateOp({ id: ID, picks: NEW }), APR_1)
+      const after = await make(updateOp({ id: ID, picks: FIVE }), MAR_31)
+      expect(held(after).chosen).toMatchObject({
+        period: '2027-Q1',
+        picks: FIVE,
+      })
+      expect(held(after).next_chosen).toEqual(Q2)
+      expect(held(walletOn(catalog, after, APR_1)).chosen).toEqual(Q2)
+      const again = await make(updateOp({ id: ID, picks: FIVE }), APR_1)
+      expect(held(again).chosen).toEqual({
+        period: '2027-Q2',
+        picks: { ...NEW, ...FIVE },
+      })
+    }
+  })
+
+  test('next quarter’s, changed in Los Angeles that evening, only change what was tapped', async () => {
+    const { make } = await hosted(wallet({ chosen: Q1 }), APR_1)
+    await make(updateOp({ id: ID, picks: NEW }), APR_1)
+    const after = await make(updateOp({ id: ID, nextPicks: FIVE }), MAR_31)
+    expect(held(after).next_chosen).toEqual({
+      period: '2027-Q2',
+      picks: { ...NEW, ...FIVE },
+    })
+  })
+
+  test('with one choice still waiting, its day is kept too', async () => {
+    const two = { 'two-percent': NEW['two-percent'] ?? [] }
+    const start = {
+      chosen: { period: '2027-Q2', picks: FIVE },
+      next_chosen: {
+        period: '2027-Q2',
+        picks: two,
+        starts: { 'two-percent': '2027-04-05' },
+      },
+    }
+    const { make } = await hosted(wallet(start), APR_1)
+    const after = await make(updateOp({ id: ID, picks: OLD }), MAR_31)
+    expect(held(after).chosen).toEqual(Q1)
+    expect(held(after).next_chosen).toEqual({
+      period: '2027-Q2',
+      picks: { ...FIVE, ...two },
+      starts: { 'two-percent': '2027-04-05' },
+    })
+  })
+
+  test('a card with no picks ahead keeps the newer month’s, and says so', async () => {
+    const start = WalletSchema.parse({
+      cards: [
+        {
+          id: 'citi-custom-cash',
+          chosen: { period: '2027-04', picks: { 'top-category': ['gas'] } },
+        },
+      ],
+    })
+    const { api, store } = await hosted(start, APR_1)
+    const change = await api.change({
+      tool: 'update_card',
+      input: {
+        cardId: 'citi-custom-cash',
+        picks: { 'top-category': ['restaurants'] },
+      },
+      day: MAR_31,
+    })
+    expect(change.status).toBe(422)
+    expect(change.body.error).toBe(
+      'citi-custom-cash already has its picks for April 2027, so none were saved for March 2027.',
+    )
+    expect(await store.load()).toEqual(start)
+    const [cash] = start.cards
+    const typed = WalletSchema.parse({
+      cards: [{ ...cash, chosen: { ...cash?.chosen, period: '2026-Q3' } }],
+    })
+    const fixed = local(
+      typed,
+      updateOp({
+        id: 'citi-custom-cash',
+        picks: { 'top-category': ['restaurants'] },
+      }),
+      MAR_31,
+    )
+    expect(fixed.cards[0]?.chosen?.period).toBe('2027-03')
+  })
+
+  test('a total never replaces a later period’s', async () => {
+    const { api, store } = await hosted(wallet({}, 'amex-gold'), APR_1)
+    const set = (cardId: string, input: object, day: string) =>
+      api.change({ tool: 'update_card', input: { cardId, ...input }, day })
+    const cap = (dollars: number) => ({
+      capSpent: { 'five-percent-combined': dollars },
+    })
+    const credit = (dollars: number) => ({
+      creditUsed: { 'uber-cash': dollars },
+    })
+    expect((await set(ID, cap(700), APR_1)).status).toBe(200)
+    const refused = await set(ID, cap(1900), MAR_31)
+    expect(refused.body.error).toBe(
+      "The 'five-percent-combined' cap is already counting Q2 2027, so nothing was saved for Q1 2027.",
+    )
+    expect((await set('amex-gold', credit(4), APR_1)).status).toBe(200)
+    expect((await set('amex-gold', credit(9), MAR_31)).status).toBe(422)
+    const after = await store.load()
+    expect(held(after).cap_usage).toEqual({
+      'five-percent-combined': { period: '2027-Q2', spent: 700 },
+    })
+    expect(after?.cards[1]?.credit_usage).toEqual({
+      'uber-cash': { period: '2027-04', used: 4 },
+    })
+    expect((await set(ID, cap(800), APR_1)).status).toBe(200)
+  })
+
   test('two tabs, one past midnight: picks saved for April win, and March’s are kept for March', async () => {
     const { make } = await hosted(BOTH, APR_1)
     const five = { 'five-percent': ['home-utilities'] }
@@ -604,6 +870,26 @@ describe('combining two wallets', () => {
     const after = await combined({ chosen: Q1 }, { next_chosen: LATE }, MAR_31)
     expect(after.chosen).toEqual(Q1)
     expect(after.next_chosen).toEqual(LATE)
+  })
+
+  test('with none in the Claude wallet, this quarter’s carry over as well', async () => {
+    for (const claude of [{}, { chosen: { period: '2026-Q4', picks: OLD } }]) {
+      const both = await combined(
+        claude,
+        { chosen: Q1, next_chosen: Q2 },
+        MAR_31,
+      )
+      expect(both).toMatchObject({ chosen: Q1, next_chosen: Q2 })
+      expect((await combined(claude, { chosen: Q1 }, MAR_31)).chosen).toEqual(
+        Q1,
+      )
+    }
+    const own = { period: '2027-Q1', picks: { 'two-percent': ['restaurants'] } }
+    expect(
+      (await combined({ chosen: own }, { chosen: Q1 }, MAR_31)).chosen,
+    ).toEqual(own)
+    const ahead = await combined({ next_chosen: LATE }, { chosen: Q1 }, MAR_31)
+    expect(ahead).toMatchObject({ chosen: Q1, next_chosen: LATE })
   })
 
   test('the Claude wallet’s own stay, and ended ones don’t come back', async () => {

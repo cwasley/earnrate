@@ -1016,6 +1016,7 @@ test('the privacy page names everything a synced change can send', async () => {
     checkoutLabel: 'names you gave them for checkout',
     picks: 'picks',
     nextPicks: 'picks',
+    pickStarts: 'picks',
     chosen: 'picks',
     nextChosen: 'picks',
     anniversary: 'anniversary',

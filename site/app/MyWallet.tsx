@@ -1378,7 +1378,7 @@ export function MyWallet({
   // Opens a card's Settings in Your cards and scrolls to it: from the to-do
   // list, and from a card page's "Add it to your wallet". `keep` opens its
   // "Keep or replace?" answer; `on` scrolls to those credits and puts the
-  // focus on the first, or shows next quarter's picks.
+  // focus on the first, or shows next quarter's picks, with the focus there.
   const openCardSettings: OpenCard = (cardId, keep = false, on) => {
     setOpenCard(cardId)
     setFocus((f) => (on ? { on, cardId, n: (f?.n ?? 0) + 1 } : null))
@@ -1402,6 +1402,10 @@ export function MyWallet({
       document
         .querySelector(keep ? `[data-keep="${CSS.escape(cardId)}"]` : card)
         ?.scrollIntoView({ block: 'start' })
+      if (on === 'next')
+        document
+          .querySelector<HTMLElement>(`${card} .picks-when input:checked`)
+          ?.focus({ preventScroll: true })
     })
   }
 
