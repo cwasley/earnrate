@@ -181,10 +181,10 @@ describe("golden #72: a card's own brand and free bags count the same on every s
       PRIORITY,
       own({ ...rows, Southwest: 150 }),
     )
-    expect(r.brand?.use).toMatchObject({ yearly: 1800, trips: 3, typed: true })
+    expect(r.brand?.use).toMatchObject({ yearly: 1800, trips: 4, typed: true })
     // 7,500 points and 4% against 2% on $1,800.
-    expect(r).toMatchObject({ rewardsAdded: 111, bags: 270, net: 152 })
-    expect(section).toBe(152)
+    expect(r).toMatchObject({ rewardsAdded: 111, bags: 360, net: 242 })
+    expect(section).toBe(242)
     expect(v.tap?.kind).toBe('spending')
     expect(v.said).toContain('The Southwest spending is yours: $1,800 a year.')
     const little = figures(w, PRIORITY, own({ ...rows, Southwest: 10 }))
@@ -365,7 +365,7 @@ describe("golden #72: a card's own brand and free bags count the same on every s
     for (const l of Object.values(BRAND_LEVELS))
       expect(tripsFor(l.yearly)).toBe(l.trips)
     expect(
-      [0, 299, 300, 649, 650, 700, 996, 1000, 1008, 2000, 2700, 9000].map(
+      [0, 299, 300, 470, 480, 700, 996, 1000, 1008, 2000, 2700, 9000].map(
         tripsFor,
       ),
     ).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 3, 5, 6, 6])
