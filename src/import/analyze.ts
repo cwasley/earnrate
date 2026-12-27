@@ -1,5 +1,6 @@
 import {
   bonusMerchantQualifies,
+  bonusPosted,
   bonusStatus,
   countsTowardBonus,
   firstPurchaseBonus,
@@ -254,6 +255,7 @@ export function analyzeStatement(
 
   const bonuses = new Map<string, BonusProgress>()
   for (const held of wallet.cards) {
+    if (bonusPosted(held)) continue
     const status = bonusStatus(catalog, wallet, held, today)
     if (status && status.spend !== null)
       bonuses.set(held.id, {

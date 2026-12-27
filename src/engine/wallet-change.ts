@@ -11,7 +11,7 @@ import {
   type Wallet,
   type WalletCard,
 } from '../schema/wallet.ts'
-import { addMonths, bonusTerms } from './bonus.ts'
+import { addMonths, bonusTerms, postedBeforeMet } from './bonus.ts'
 import { picksAhead } from './dated-actions.ts'
 import { capByKey } from './evaluate.ts'
 import {
@@ -972,7 +972,7 @@ export function pastFromHeld(held: WalletCard, today: string): PastCard {
     id: held.id,
     ...(opened === undefined ? {} : { opened }),
     closed: today.slice(0, 7),
-    ...(held.bonus_received === undefined
+    ...(held.bonus_received === undefined || postedBeforeMet(held)
       ? {}
       : { bonus_received: held.bonus_received }),
     ...(held.bonus?.met === undefined ? {} : { bonus_met: held.bonus.met }),
