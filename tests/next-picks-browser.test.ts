@@ -207,7 +207,11 @@ test('a tap on a page drawn yesterday, its timers stopped, files nothing', async
   await open('2027-03-31T23:58:00-07:00', saved(AHEAD))
   await settings()
   await page.clock.setSystemTime(new Date('2027-04-01T00:05:00-07:00'))
-  await chip('Gyms and fitness').click()
+  // Not Playwright's click: a late focus event turns the day first, and it
+  // would wait forever for the chip April disables.
+  await chip('Gyms and fitness').evaluate((e) => {
+    ;(e as unknown as { click: () => void }).click()
+  })
   expect(await card()).toMatchObject({ chosen: Q1, next_chosen: AHEAD })
   await expect
     .poll(on)
