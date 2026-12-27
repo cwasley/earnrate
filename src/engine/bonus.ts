@@ -19,6 +19,7 @@ export type BonusStatus = {
   remaining: number | null
   daysLeft: number | null
   value: number | null // dollars, at the wallet's point values
+  // 'met' too once it has posted, however little spending was tracked
   state: 'open' | 'met' | 'expired' | 'incomplete'
 }
 
@@ -156,6 +157,36 @@ export function bonusTerms(
   }
 }
 
+// Whether the tracked bonus has posted, which ends it whatever spending was
+// tracked. `false` can mean "not yet", and a month before the account opened,
+// or over a year before the deadline, is an earlier bonus's: a new one on an
+// old card is saved with the card's own opening date.
+export function bonusPosted(
+  held: Pick<WalletCard, 'bonus' | 'bonus_received'>,
+): boolean {
+  const { bonus, bonus_received: month } = held
+  return (
+    bonus !== undefined &&
+    typeof month === 'string' &&
+    month >= bonus.opened.slice(0, 7) &&
+    (bonus.by === undefined || month >= addMonths(bonus.by, -12).slice(0, 7))
+  )
+}
+
+// Whether the posted month belongs to a bonus before the one met since. It
+// would hide the newer month, which the wait for the next one counts from.
+export function postedBeforeMet(
+  held: Pick<WalletCard, 'bonus' | 'bonus_received'>,
+): boolean {
+  const { bonus, bonus_received: month } = held
+  return (
+    bonus?.met !== undefined &&
+    typeof month === 'string' &&
+    month < bonus.met &&
+    !bonusPosted(held)
+  )
+}
+
 export function bonusStatus(
   catalog: Catalog,
   wallet: Wallet,
@@ -188,7 +219,17 @@ export function bonusStatus(
     deadline,
     value: value === null ? null : roundCents(value),
   }
-  if (spend === null || deadline === null) {
+  const daysLeft = deadline === null ? null : daysBetween(today, deadline)
+  const firstPurchase =
+    spend === 0 && offer && offerOutside(catalog, card.id, offer)
+  if (bonusPosted(held))
+    return {
+      ...base,
+      remaining: firstPurchase ? null : 0,
+      daysLeft,
+      state: 'met',
+    }
+  if (spend === null || daysLeft === null) {
     return {
       ...base,
       remaining: null,
@@ -196,13 +237,10 @@ export function bonusStatus(
       state: 'incomplete',
     }
   }
-  const firstPurchase =
-    spend === 0 && offer && offerOutside(catalog, card.id, offer)
   const remaining = firstPurchase
     ? null
     : roundCents(Math.max(0, spend - bonus.spent))
   const met = firstPurchase ? bonus.spent > 0 : remaining === 0
-  const daysLeft = daysBetween(today, deadline)
   return {
     ...base,
     remaining,
