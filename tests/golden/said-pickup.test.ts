@@ -65,11 +65,40 @@ describe('a pickup order the online rate would change is likely', () => {
     ['pickup at m.target.com in texas', 'target'],
     ['pick up groceries at target', 'target'],
     ['grocery pickup at walmart', 'walmart'],
+    ['grocery pickup at target.com', 'target'],
+    ['grocery pickup at m.target.com', 'target'],
+    ['clothes pickup at target.com', 'target'],
+    ['groceries at target.com pickup', 'target'],
+    ['pick up groceries at walmart.com', 'walmart'],
+    ['curbside groceries from walmart.com', 'walmart'],
+    ['electronics pickup at bestbuy.com', 'best buy'],
+    ['pick up makeup at ulta.com', 'ulta'],
   ])('%s keeps the in-store card', (typed, store) => {
     const [said, inStore] = [answer(typed), answer(store)]
     expect(said.decision).toEqual({ ...inStore.decision, confidence: 'medium' })
     expect(said.ranked).toEqual(inStore.ranked)
     expect(inStoreLines(said)).toEqual([PICKUP_ASSUMPTION])
+  })
+
+  test('a supermarket’s address, on a card that pays more online', () => {
+    const wallet = walletOf('chase-sapphire-preferred')
+    const said = answer('grocery pickup from kroger.com', wallet)
+    expect(said.decision).toEqual({
+      ...answer('kroger', wallet).decision,
+      confidence: 'medium',
+    })
+    expect(inStoreLines(said)).toEqual([PICKUP_ASSUMPTION])
+  })
+
+  test.each([
+    ['pick up target.com gift card', 'pick up target gift card'],
+    ['target.com gift card pickup', 'target gift card pickup'],
+  ])('%s is %s', (typed, named) => {
+    expect(answer(typed).merchant).toEqual({
+      ...answer(named).merchant,
+      input: typed,
+    })
+    expect(answer(typed).decision).toEqual(answer(named).decision)
   })
 
   test('the answer says so once, with the reason', () => {
@@ -103,6 +132,7 @@ describe('a kind of purchase picked up is that kind', () => {
     ['groceries pickup', 'groceries'],
     ['curbside grocery pickup', 'grocery'],
     ['online grocery pickup', 'grocery'],
+    ['grocery online pickup', 'grocery'],
     ['pick up groceries', 'groceries'],
     ['groceries for pickup', 'groceries'],
     ['grocery pickup order', 'grocery'],
@@ -146,6 +176,12 @@ test.each([
   'pickup basketball',
   'curbside',
   'no pickup at target',
+  'hotel pickup',
+  'pickup at the hotel',
+  'flight pickup',
+  'car rental pickup',
+  'taxi pickup',
+  'shore excursion pickup',
 ])('%s is still unknown', (typed) => {
   expect(answer(typed).merchant).toMatchObject({
     source: 'none',
@@ -174,8 +210,17 @@ describe('a pickup order that’s the same either way stays sure', () => {
     expect(inStoreLines(said)).toEqual([])
   })
 
-  test('a store that only sells online', () => {
-    expect(answer('amazon pickup').decision).toEqual(answer('amazon').decision)
+  test.each(['amazon pickup', 'pickup amazon.com'])(
+    '%s, from a store that only sells online',
+    (typed) => {
+      expect(answer(typed).decision).toEqual(answer('amazon').decision)
+    },
+  )
+
+  test('a page of a store’s site with the word in its address', () => {
+    expect(answer('target.com/c/order-pickup').decision).toEqual(
+      answer('target.com').decision,
+    )
   })
 })
 

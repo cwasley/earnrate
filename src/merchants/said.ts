@@ -5,6 +5,7 @@ import {
   knownStore,
   NEARBY,
   normalizeMerchantName,
+  resolveMerchantById,
   withoutLike,
 } from './resolve.ts'
 
@@ -577,6 +578,39 @@ const PICKUP_PHRASES = [
   pickupPhrase(`${HOW_ORDERED}|in[- ]store|store`),
 ]
 
+// "Hotel pickup" is as often a ride from the hotel as an order.
+const RIDES_AND_STAYS = ['travel', 'transit', 'cruise_excursion']
+
+// The page in a web address isn't something said with it.
+const PAGE_OF_ADDRESS = /(\S\.[a-z]{2,})\/\S*/gi
+
+// An address names the store a pickup order is from, and doesn't say it's
+// paid online.
+function asOrdinary(
+  catalog: Catalog,
+  text: string,
+  found: MerchantResolution,
+): MerchantResolution {
+  const { merchantId, channelWords, giftCard, cashLike } = found
+  if (
+    merchantId === null ||
+    channelWords !== undefined ||
+    found.channel !== 'online'
+  )
+    return found
+  const store = resolveMerchantById(catalog, merchantId, null)
+  if (!store || store.channel === 'online') return found
+  const { channel, category, likelyMcc, accepts } = store
+  const ordinary = {
+    ...found,
+    channel,
+    ...(!cashLike && { category, likelyMcc, accepts }),
+  }
+  if (!giftCard || ON_THE_WEB.test(text.toLowerCase())) return ordinary
+  const { words, of, own } = giftCard
+  return { ...ordinary, giftCard: { words, of, own } }
+}
+
 // "Best buy online pickup", "pickup at target", "grocery pickup": whether the
 // answer turns on how it's paid is for the ranking to say. `resolve` answers
 // the text left when the words for it are taken out.
@@ -587,32 +621,29 @@ export function withSaidPickup(
   given: Channel | null,
   resolve: Resolve,
 ): MerchantResolution {
-  const words = PICKUP.exec(text)?.[0]
+  const words = PICKUP.exec(text.replace(PAGE_OF_ADDRESS, '$1'))?.[0]
   if (words === undefined) return asGiven
   const own = knownStore(catalog, normalizeMerchantName(text))?.key
   if (own !== undefined && PICKUP.test(own)) return asGiven
   const isPlace = (r: MerchantResolution) =>
-    r.merchantId !== null || r.source === 'category'
-  // "Target.com pickup" isn't taken as online, so nor is "pickup at target.com".
-  const afterAddress = (t: string) =>
-    given === null ? t.replace(/\S\.[a-z]{2,}\S*/i, '$& pickup') : t
+    r.merchantId !== null ||
+    (r.source === 'category' && !within(r.category, RIDES_AND_STAYS))
   const read =
     asGiven.source === 'none'
       ? PICKUP_PHRASES.map((phrase) =>
           resolve(
-            afterAddress(
-              text
-                .replace(phrase, ' ')
-                .trim()
-                .replace(/^(?:at|from|in|for|online)\s+/i, '')
-                .replace(/\s+(?:for|to|by|via|with)$/i, '')
-                .replace(/\s+/g, ' '),
-            ),
+            text
+              .replace(phrase, ' ')
+              .trim()
+              .replace(/^(?:at|from|in|for|online)\s+/i, '')
+              .replace(/\s+(?:for|to|by|via|with|online)$/i, '')
+              .replace(/\s+/g, ' '),
           ),
         ).find(isPlace)
       : undefined
-  const found = read ?? asGiven
-  if (!isPlace(found)) return asGiven
+  const typed = read ?? asGiven
+  if (!isPlace(typed)) return asGiven
+  const found = given === null ? asOrdinary(catalog, text, typed) : typed
   const { place, ...rest } = found
   return {
     ...rest,
