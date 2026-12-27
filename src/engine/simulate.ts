@@ -5,11 +5,18 @@ import {
   resolveMerchantById,
   resolvePlace,
 } from '../merchants/resolve.ts'
-import type { Card } from '../schema/card.ts'
+import type { Cap, Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { allCreditsYear, usedCreditsYear, type CreditsYear } from './credits.ts'
 import {
+  bestPicks,
+  lineRates,
+  type LineRates,
+  type MonthRate,
+} from './best-picks.ts'
+import {
+  categoryMatches,
   earnAlike,
   evaluateCard,
   purchaseContext,
@@ -64,7 +71,6 @@ import {
   roundCents,
   periodKeysText,
   assumedCategoriesText,
-  listed,
   shortCardName,
   wholeDollars,
   possessive,
@@ -556,6 +562,18 @@ function lineFrame(
   return frame
 }
 
+function framesFor(
+  catalog: Catalog,
+  wallet: Wallet,
+  lines: ResolvedLine[],
+  start: string,
+): LineFrame[] {
+  const key = `${start}|${JSON.stringify(wallet.memberships)}|${JSON.stringify(wallet.cards.map((c) => c.id))}`
+  return lines.map((line) =>
+    lineFrame(catalog, wallet, line.merchant, start, key),
+  )
+}
+
 // Spends `lines` every month for a year. Each dollar goes to the card that
 // earns the most on it right then, so spend moves to another card once a
 // cap runs out.
@@ -595,10 +613,7 @@ export function simulateWallet(
     parts: new Map<string, PartSum>(),
   }))
 
-  const frameKey = `${start}|${JSON.stringify(wallet.memberships)}|${JSON.stringify(wallet.cards.map((c) => c.id))}`
-  const frames = lines.map((line) =>
-    lineFrame(catalog, wallet, line.merchant, start, frameKey),
-  )
+  const frames = framesFor(catalog, wallet, lines, start)
   const contexts = frames.map((f) => f.context)
   const sites = frames.map((f) => f.sites)
   // Each card's cents on each line: brand-only rewards count only on a
@@ -1029,9 +1044,8 @@ export function simulateWallet(
 
 function combinations<T>(items: T[], size: number): T[][] {
   if (size === 0) return [[]]
-  if (items.length < size) return [items]
   const [first, ...rest] = items
-  if (first === undefined) return [[]]
+  if (first === undefined || items.length < size) return []
   return [
     ...combinations(rest, size - 1).map((c) => [first, ...c]),
     ...combinations(rest, size),
@@ -1067,7 +1081,22 @@ export function candidatePicks(
       })
     })
     if (useful.length === 0) continue
-    const combos = combinations(useful, Math.min(choice.pick, useful.length))
+    const full = Math.min(choice.pick, useful.length)
+    const combos = combinations(useful, full)
+    // An issuer's own pick can land on nothing the person buys, which can
+    // leave more of a shared cap for the rest.
+    if (choice.automatic) {
+      const useless = Object.keys(choice.options).filter(
+        (o) => !useful.includes(o),
+      )
+      for (let n = full - 1; n >= choice.pick - useless.length && n >= 0; n--)
+        combos.push(
+          ...combinations(useful, n).map((c) => [
+            ...c,
+            ...useless.slice(0, choice.pick - n),
+          ]),
+        )
+    }
     sets = sets.flatMap((s) => combos.map((c) => ({ ...s, [choice.id]: c })))
   }
   return sets
@@ -1177,6 +1206,234 @@ const withPicks = (held: WalletCard, card: Card, picks: Picks, date: string) =>
     ? held
     : { ...held, chosen: idealHolding(card, date, picks).chosen }
 
+// A percentage given back every year, in dollars per dollar at `rate`.
+const yearlyPerDollar = (card: Card, cents: number, rate: number) =>
+  card.yearly_points.reduce(
+    (sum, y) =>
+      sum +
+      ((y.percent ?? 0) / 100) * (y.of === 'points' ? rate : 1) * (cents / 100),
+    0,
+  )
+
+// The most a card can add that isn't by the dollar: its points every year,
+// and the milestones `spend` a year on it could reach.
+function mostFlat(
+  catalog: Catalog,
+  wallet: Wallet,
+  card: Card,
+  spend: number,
+  start: string,
+): number {
+  const cents = cardValuation(catalog, wallet, card).centsPerUnit
+  const worth = (points: number) => roundCents((points * cents) / 100)
+  const milestones = liveMilestones(card, monthDates(start).at(-1) ?? start)
+    .filter((m) => spend + EPSILON >= m.spend)
+    .map((m) => worth(m.points ?? 0))
+  // A percentage is counted by the dollar, but rounds to a whole point.
+  const yearly = card.yearly_points.map((y) =>
+    y.points === undefined ? cents / 200 + HALF_CENT : worth(y.points),
+  )
+  return [...milestones, ...yearly].reduce((sum, n) => sum + n, 0)
+}
+
+// What a card earns on each line in each month (`bestPicks`).
+function ratesByLine(
+  catalog: Catalog,
+  wallet: Wallet,
+  card: Card,
+  raw: WalletCard,
+  lines: ResolvedLine[],
+  frames: LineFrame[],
+  start: string,
+): LineRates[] {
+  const { centsPerUnit, currency } = cardValuation(catalog, wallet, card)
+  const byAmount = card.rules.some((r) => r.min_amount !== undefined)
+  const dates = monthDates(start)
+  const inPeriod = (key: string, cap: Cap, date: string) => {
+    const periodOf = (d: string) =>
+      periodKey(cap.period, d, raw.anniversary ?? null)
+    const period = periodOf(date)
+    const months = dates.filter((d) => periodOf(d) === period).length
+    return {
+      id: `${key} ${period ?? ''}`,
+      room: cap.amount * Math.min(1, months / PERIOD_MONTHS[cap.period]),
+    }
+  }
+  return lines.map((line, i) => {
+    const frame = frames[i]
+    if (!frame || !usableAt(card, line.merchant, 'US')) return lineRates([])
+    const cents = countsAt(catalog, currency, frame.context.merchantIds)
+      ? centsPerUnit
+      : 0
+    const irsFee =
+      line.beforeIrsFee === true
+        ? 0
+        : irsFeePct(catalog, line.merchant, card, line.monthly)
+    const worth = (rate: number) =>
+      (rate * cents - irsFee) / 100 + yearlyPerDollar(card, centsPerUnit, rate)
+    const months = dates.map((date): MonthRate => {
+      const held = withCurrentPicks(card, raw, date)
+      const bestOf = (h: WalletCard) =>
+        bestThrough(
+          card,
+          h,
+          evaluateCard(card, h, { ...frame.context, date }),
+          line.direct === true ? [] : frame.sites,
+          date,
+        ).evaluation.best
+      const { rate, cap } = bestOf(held)
+      const top = worth(rate)
+      // With a rate for large purchases, spending can count against a cap
+      // its own rate doesn't have.
+      if (byAmount || !cap || cap.period === null)
+        return {
+          top,
+          rest: top,
+          cap: null,
+          booked: byAmount ? card.caps.map((c) => inPeriod(c.id, c, date)) : [],
+        }
+      const then = bestOf({
+        ...held,
+        cap_usage: {
+          ...held.cap_usage,
+          [cap.key]: { period: cap.period, spent: cap.cap.amount },
+        },
+      })
+      const own = inPeriod(cap.key, cap.cap, date)
+      return {
+        top,
+        rest: worth(then.rate),
+        cap: own,
+        booked: then.cap
+          ? [own, inPeriod(then.cap.key, then.cap.cap, date)]
+          : [own],
+      }
+    })
+    return lineRates(months)
+  })
+}
+
+// Kept per held card, so every card tried beside the same ones reuses them.
+const ratesHeld = new WeakMap<
+  Catalog,
+  WeakMap<WalletCard, Map<string, LineRates[][]>>
+>()
+
+// A card in the wallet and each way to hold it: one, or a set of picks each.
+type HeldWays = { card: Card; held: WalletCard; ways: WalletCard[] }
+
+// The year with each card held the way that earns the most together.
+function bestYear(
+  catalog: Catalog,
+  wallet: Wallet,
+  all: HeldWays[],
+  given: ResolvedLine[],
+  start: string,
+  held: string[],
+  parts: boolean,
+): Simulation {
+  // By id, so the wallet's order never settles a tie between categories.
+  const open = all
+    .filter((c) => c.ways.length > 1)
+    .sort((a, b) => (a.card.id < b.card.id ? -1 : 1))
+  const settled = all.filter((c) => c.ways.length === 1)
+  const inWays = (sets: number[]): Wallet => ({
+    ...wallet,
+    cards: all.map((c) => c.ways[sets[open.indexOf(c)] ?? 0] ?? c.held),
+  })
+  const run = (sets: number[]) =>
+    simulateWallet(catalog, inWays(sets), given, start, held, 'you', parts)
+  if (open.length === 0) return run([])
+
+  const lines = countedLines(catalog, given)
+  const frames = framesFor(catalog, wallet, lines, start)
+  const key = JSON.stringify([
+    start,
+    [...(frames[0]?.context.memberships ?? [])],
+    wallet.valuations,
+    lines.map((l) => [
+      merchantNumber(l.merchant),
+      l.monthly,
+      l.direct,
+      l.beforeIrsFee,
+    ]),
+  ])
+  const kept: NonNullable<ReturnType<typeof ratesHeld.get>> =
+    ratesHeld.get(catalog) ?? new WeakMap()
+  ratesHeld.set(catalog, kept)
+  const ratesOf = ({ card, held, ways }: HeldWays): LineRates[][] => {
+    const byKey = kept.get(held) ?? new Map<string, LineRates[][]>()
+    kept.set(held, byKey)
+    const rates =
+      byKey.get(key) ??
+      ways.map((w) =>
+        ratesByLine(catalog, wallet, card, w, lines, frames, start),
+      )
+    byKey.set(key, rates)
+    return rates
+  }
+  const fixed = settled.flatMap(ratesOf)
+  // Spending never goes to a card that earns less than a settled one does
+  // with its caps used up, which bounds the milestones a card can reach.
+  const floors = settled
+    .filter((c) => c.card.yearly_points.length === 0)
+    .flatMap(ratesOf)
+  const mostSpend = (rates: LineRates[][]) =>
+    lines.reduce((sum, { monthly }, i) => {
+      const at = (r: LineRates[], m: number) => r[i]?.months[m]
+      const months = monthDates(start).filter((_, m) => {
+        const floor = Math.max(0, ...floors.map((f) => at(f, m)?.rest ?? 0))
+        return rates.some((r) => (at(r, m)?.top ?? -1) + EPSILON >= floor)
+      })
+      return sum + monthly * months.length
+    }, 0)
+  const flat = all.reduce(
+    (sum, c) =>
+      sum + mostFlat(catalog, wallet, c.card, mostSpend(ratesOf(c)), start),
+    0,
+  )
+  const uneven = all.some(
+    ({ card }) =>
+      card.yearly_points.some((y) => y.percent !== undefined) ||
+      card.milestones.some((m) => m.points !== undefined),
+  )
+  const cents = new Map(
+    all.map(({ card }) => [
+      card.id,
+      { card, cents: cardValuation(catalog, wallet, card).centsPerUnit },
+    ]),
+  )
+  const best = bestPicks(
+    lines.map((l) => l.monthly),
+    fixed,
+    open.map(ratesOf),
+    flat,
+    uneven,
+    (which, sets) => {
+      let sum = 0
+      simulateWallet(
+        catalog,
+        inWays(sets),
+        which.flatMap((i) => lines[i] ?? []),
+        start,
+        held,
+        'you',
+        false,
+        (e) => {
+          if (e.kind !== 'allocated') return
+          const on = cents.get(e.cardId)
+          sum += e.earned
+          if (on)
+            sum += e.amount * yearlyPerDollar(on.card, on.cents, e.best.rate)
+        },
+      )
+      return sum
+    },
+    run,
+  )
+  return best ?? run([])
+}
+
 // `simulateWallet` for cards a person holds, with every automatic choice
 // they saved nothing for on its best options for these lines beside the
 // other cards (`simulation.cards` has them). A saved choice stands.
@@ -1190,75 +1447,103 @@ export function simulateHeld(
   // A card tried beside them, whose every choice is open too.
   added: string | null = null,
 ): Simulation {
-  const setsFor = (card: Card) =>
-    picksToTry(catalog, card, lines, wallet.memberships, start)
-  const run = (cards: WalletCard[]) =>
-    simulateWallet(
-      catalog,
-      { ...wallet, cards },
-      lines,
-      start,
-      held,
-      'you',
-      parts,
-    )
-  const open = wallet.cards.flatMap((h, at) => {
+  const all = wallet.cards.map((h) => {
     const card = catalog.cards.find((c) => c.id === h.id)
+    if (!card) throw new Error(`${h.id} isn't in the card catalog`)
     const choices =
-      card === undefined
-        ? []
-        : h.id === added
-          ? card.choices.map((c) => c.id)
-          : unsavedAutomatic(card, h)
-    return card && choices.length > 0 ? [{ at, card, choices }] : []
+      h.id === added ? card.choices.map((c) => c.id) : unsavedAutomatic(card, h)
+    if (choices.length === 0) return { card, held: h, choices, ways: [h] }
+    const tried = picksToTry(catalog, card, lines, wallet.memberships, start)
+    const ways = tried.map((picks) => {
+      const own = Object.entries(picks).filter(([id]) => choices.includes(id))
+      const all = { ...h.chosen?.picks, ...Object.fromEntries(own) }
+      return withPicks(h, card, all, start)
+    })
+    return { card, held: h, choices, ways }
   })
-  let cards = wallet.cards.map((h, i) => {
-    const mine = open.find((o) => o.at === i && h.id === added)
-    const [first] = mine ? setsFor(mine.card) : []
-    return mine && first ? withPicks(h, mine.card, first, start) : h
-  })
-  let best = run(cards)
-  // One card's best options depend on the others': go round until none moves.
-  for (let round = 0, moved = open.length > 0; moved && round < 4; round++) {
-    moved = false
-    for (const { at, card, choices } of open) {
-      const now = cards[at]
-      if (!now) continue
-      const saved = Object.entries(now.chosen?.picks ?? {}).filter(
-        ([id]) => !choices.includes(id),
-      )
-      for (const tried of setsFor(card)) {
-        const picks = Object.fromEntries([
-          ...saved,
-          ...Object.entries(tried).filter(([id]) => choices.includes(id)),
-        ])
-        const next = cards.map((h, i) =>
-          i === at ? withPicks(now, card, picks, start) : h,
-        )
-        const sim = run(next)
-        if (sim.net <= best.net + EPSILON) continue
-        best = sim
-        cards = next
-        moved = open.length > 1
-      }
-    }
-  }
-  const assumed = open.flatMap(({ at, card, choices }) => {
-    const names =
-      card.id === added
-        ? []
-        : choices.flatMap((id) =>
-            (cards[at]?.chosen?.picks[id] ?? []).map((o) =>
-              pickName(catalog, card, id, o),
-            ),
-          )
-    return names.length === 0
-      ? []
-      : [`${shortCardName(card.name)}, ${listed(names)}`]
+  const year = bestYear(catalog, wallet, all, lines, start, held, parts)
+  const assumed = all.flatMap(({ card, held: h, choices }) => {
+    if (choices.length === 0 || card.id === added) return []
+    const all = year.cards.find((c) => c.cardId === card.id)?.picks ?? {}
+    const picks = Object.fromEntries(
+      Object.entries(all).filter(([id]) => choices.includes(id)),
+    )
+    const now = withPicks(h, card, picks, start)
+    const names = optionsUsed(catalog, wallet, card, now, lines, start, year)
+    const name = card.short_name ?? shortCardName(card.name)
+    return names.length === 0 ? [] : [{ card: name, names }]
   })
   return assumed.length === 0
-    ? best
-    : { ...best, assumed: assumedCategoriesText(assumed) }
+    ? year
+    : { ...year, assumed: assumedCategoriesText(assumed) }
+}
+
+// The picked options the card took spending on in `year`, in words, each by
+// only the kinds of spending it was.
+function optionsUsed(
+  catalog: Catalog,
+  wallet: Wallet,
+  card: Card,
+  held: WalletCard,
+  given: ResolvedLine[],
+  start: string,
+  year: Simulation,
+): string[] {
+  const lines = countedLines(catalog, given)
+  const used = new Map<string, string[]>() // option → categories
+  framesFor(catalog, wallet, lines, start).forEach(({ context, sites }, i) => {
+    if (!year.lines[i]?.cards.includes(card.id)) return
+    const { best } = bestThrough(
+      card,
+      held,
+      evaluateCard(card, held, context),
+      lines[i]?.direct === true ? [] : sites,
+      start,
+    ).evaluation
+    for (const option of best.picks ?? [])
+      used.set(option, [...(used.get(option) ?? []), context.category])
+  })
+  return Object.entries(held.chosen?.picks ?? {}).flatMap(([id, options]) =>
+    options.flatMap((option) => {
+      const kinds = used.get(option)
+      if (kinds === undefined) return []
+      const choice = card.choices.find((c) => c.id === id)
+      const covered = (choice?.options[option]?.categories ?? []).filter((c) =>
+        kinds.some((k) => categoryMatches(c, k)),
+      )
+      return choice?.names?.[option] === undefined && covered.length > 0
+        ? covered.map((c) => categoryPhrase(catalog, c))
+        : [pickName(catalog, card, id, option)]
+    }),
+  )
+}
+
+// The best picks for `card` beside the cards a person holds, whose issuers
+// may move their own.
+export function simulateBeside(
+  catalog: Catalog,
+  base: WalletCard[],
+  card: Card,
+  lines: ResolvedLine[],
+  options: Omit<SimulateOptions, 'filters'>,
+): Simulation {
+  const moves =
+    card.choices.some((c) => c.automatic) ||
+    base.some((h) => {
+      const held = catalog.cards.find((c) => c.id === h.id)
+      return held !== undefined && unsavedAutomatic(held, h).length > 0
+    })
+  return moves
+    ? simulateHeld(
+        catalog,
+        walletWith(base, card, {}, options),
+        lines,
+        options.start,
+        options.held,
+        options.parts,
+        card.id,
+      )
+    : bestSimulation(catalog, base, card, lines, options)
 }
 
 const costs = (s: Simulation) => s.annualFees + s.membershipFees
@@ -1694,10 +1979,6 @@ export function additionsRun(
     options.start,
     heldIds,
   )
-  const open = projected.cards.some((h) => {
-    const card = catalog.cards.find((c) => c.id === h.id)
-    return card !== undefined && unsavedAutomatic(card, h).length > 0
-  })
   const has = membersOf(catalog, wallet.memberships, heldIds, lines)
   // The held cards' year and the words for each other way, the same for
   // every card tried.
@@ -1757,20 +2038,10 @@ export function additionsRun(
       valuations: wallet.valuations,
     }
     const simulateOn = (way: ResolvedLine[]) =>
-      open
-        ? simulateHeld(
-            catalog,
-            walletWith(projected.cards, card, {}, settings),
-            way,
-            options.start,
-            heldIds,
-            options.parts,
-            card.id,
-          )
-        : bestSimulation(catalog, projected.cards, card, way, {
-            ...settings,
-            held: heldIds,
-          })
+      simulateBeside(catalog, projected.cards, card, way, {
+        ...settings,
+        held: heldIds,
+      })
     const simulation = simulateOn(lines)
     const added = addedLikeWithLike(
       catalog,

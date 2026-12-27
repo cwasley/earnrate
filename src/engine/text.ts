@@ -1786,9 +1786,11 @@ export const PICK_PERIODS: Record<Choice['period'], string> = {
 }
 
 // Beside a year that counts categories the issuer picks, where the person
-// saved none. `cards`: "Amex Business Gold, restaurants and gas".
-export const assumedCategoriesText = (cards: string[]) =>
-  `Assumes the best categories for this spending: ${cards.join('; ')}.`
+// saved none: "Amex Business Gold (restaurants, gas)".
+export const assumedCategoriesText = (
+  cards: { card: string; names: string[] }[],
+) =>
+  `Assumes the best categories for this spending: ${cards.map((c) => `${c.card} (${optionList(c.names)})`).join(', ')}.`
 
 // "a quarterly category"; a pick kept until changed has no period word.
 export const PICK_ADJECTIVES: Record<Choice['period'], string> = {

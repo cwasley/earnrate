@@ -185,6 +185,31 @@ function covers(
   )
 }
 
+// Worked out once for each set of picks. Shared, so nothing may change it.
+const coverages = new WeakMap<Choice, Map<string, PickedCoverage>>()
+
+function coverageOf(choice: Choice, picks: string[]): PickedCoverage {
+  const kept = coverages.get(choice) ?? new Map<string, PickedCoverage>()
+  coverages.set(choice, kept)
+  const key = picks.join()
+  const found = kept.get(key)
+  if (found) return found
+  const coverage = (ids: string[]) => {
+    const options = ids.flatMap((p) => choice.options[p] ?? [])
+    return {
+      categories: options.flatMap((o) => o.categories),
+      merchants: options.flatMap((o) => o.merchants),
+      online: options.flatMap((o) => (o.online ? [o.online] : [])),
+    }
+  }
+  const made = {
+    ...coverage(picks),
+    options: picks.map((id) => ({ id, coverage: coverage([id]) })),
+  }
+  kept.set(key, made)
+  return made
+}
+
 export function pickedCategories(
   card: Card,
   held: WalletCard,
@@ -206,18 +231,7 @@ export function pickedCategories(
     }
     picks ??= choice.default
     if (!picks) continue
-    const coverage = (ids: string[]) => {
-      const options = ids.flatMap((p) => choice.options[p] ?? [])
-      return {
-        categories: options.flatMap((o) => o.categories),
-        merchants: options.flatMap((o) => o.merchants),
-        online: options.flatMap((o) => (o.online ? [o.online] : [])),
-      }
-    }
-    picked.set(choice.id, {
-      ...coverage(picks),
-      options: picks.map((id) => ({ id, coverage: coverage([id]) })),
-    })
+    picked.set(choice.id, coverageOf(choice, picks))
   }
   return { picked, staleChoice }
 }

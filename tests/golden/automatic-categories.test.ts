@@ -9,9 +9,15 @@ import {
 import { compareOffers } from '../../src/engine/offers.ts'
 import { renewalCheck } from '../../src/engine/renewal.ts'
 import {
+  resolveSpendLines,
   simulateAdditions,
+  simulateHeld,
+  simulateWallet,
+  spendLineFor,
   typicalSpendLines,
+  type ResolvedLine,
 } from '../../src/engine/simulate.ts'
+import { idealHolding } from '../../src/engine/explore.ts'
 import { formatAdditions } from '../../src/format/explore.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 
@@ -41,6 +47,14 @@ const renewing = (id: string, choice?: string, picks: string[] = []) => ({
     ? {}
     : { chosen: { period: '2027-01', picks: { [choice]: picks } } }),
 })
+
+const spent = (amounts: Record<string, number>) =>
+  resolveSpendLines(
+    catalog,
+    Object.entries(amounts).map(([what, monthly]) =>
+      spendLineFor(catalog, what, monthly),
+    ),
+  )
 
 function figures(w: Wallet, id: string) {
   const card = cardOf(id)
@@ -114,7 +128,7 @@ describe('#78 a card whose issuer picks the categories counts its bonus with non
   test('#78c each answer says which categories it assumed, and never calls them picks', () => {
     const others = ['citi-double-cash', 'chase-freedom-flex']
     const said =
-      'Assumes the best categories for this spending: Amex Business Gold, restaurants and cell phone service.'
+      'Assumes the best categories for this spending: Amex Business Gold (restaurants, cell phone service).'
     const w = wallet([...others, renewing(GOLD)])
     const f = figures(w, GOLD)
     expect(f.section.counted).toContain(said)
@@ -203,7 +217,7 @@ describe('#78 a card whose issuer picks the categories counts its bonus with non
         2,
       )
       expect(added(unsaved, id).extraRewards).toBeCloseTo(r.rewardsAdded, 2)
-      expect(r.assumed).toContain('Citi Custom Cash, ')
+      expect(r.assumed).toContain('Custom Cash (')
     }
   })
 
@@ -225,5 +239,89 @@ describe('#78 a card whose issuer picks the categories counts its bonus with non
     expect(rewards(['cell-phone']).walletRewards).toBeGreaterThan(
       none.walletRewards,
     )
+  })
+
+  test.each([
+    [['amex-gold', CUSTOM, GOLD]],
+    [['amex-gold', GOLD, CUSTOM]],
+    [[CUSTOM, 'amex-gold', GOLD]],
+    [[CUSTOM, GOLD, 'amex-gold']],
+    [[GOLD, 'amex-gold', CUSTOM]],
+    [[GOLD, CUSTOM, 'amex-gold']],
+  ])('#78g %j earns the best combination in any order', (ids) => {
+    const w = wallet(ids.map((id) => renewing(id)))
+    expect(figures(w, GOLD).section.result).toBe('$292 short')
+    expect(figures(w, 'amex-gold').section.result).toBe('$269 short')
+    expect(Math.round(added(w, 'amex-blue-cash-everyday').gain)).toBe(24)
+  })
+
+  test('#78h only categories the card gets spending in are named', () => {
+    const { assumed } = renewalCheck(
+      catalog,
+      wallet([CUSTOM, renewing(GOLD), HYATT]),
+      cardOf(GOLD),
+      RENEWS,
+    )
+    expect(assumed).toBe(
+      'Assumes the best categories for this spending: Custom Cash (supermarkets), Amex Business Gold (restaurants, gas stations), World of Hyatt Business (local transit and commuting; internet, cable and phone services).',
+    )
+  })
+
+  const heavy = spent({
+    Groceries: 1200,
+    Dining: 900,
+    Gas: 400,
+    Flights: 650,
+    Transit: 60,
+    'Online advertising': 15000,
+    'Everything else': 500,
+  })
+  test.each<[string, string[], ResolvedLine[]]>([
+    ['typical', [CUSTOM, GOLD, 'chase-freedom-flex'], lines],
+    ['typical', [HYATT, GOLD, 'amex-blue-cash-everyday'], lines],
+    ['caps used up', [CUSTOM, GOLD, 'citi-strata-premier'], heavy],
+    ['caps used up', [HYATT, CUSTOM, 'chase-freedom-flex'], heavy],
+    [
+      'a milestone',
+      [GOLD, CUSTOM, 'chase-ihg-one-rewards-premier'],
+      spent({ Dining: 900, Gas: 400, Groceries: 650, Hyatt: 60 }),
+    ],
+  ])('#78i %s: %j earn what trying every combination finds', (_, ids, year) => {
+    const sets = <T>(items: T[], size: number): T[][] =>
+      size === 0
+        ? [[]]
+        : items.flatMap((item, i) =>
+            sets(items.slice(i + 1), size - 1).map((rest) => [item, ...rest]),
+          )
+    const every = ids.reduce<Wallet['cards'][]>(
+      (all, id) => {
+        const card = cardOf(id)
+        const [choice] = card.choices
+        const ways = choice?.automatic
+          ? sets(Object.keys(choice.options), choice.pick).map((picks) =>
+              idealHolding(card, TODAY, { [choice.id]: picks }),
+            )
+          : [idealHolding(card, TODAY)]
+        return all.flatMap((cards) => ways.map((way) => [...cards, way]))
+      },
+      [[]],
+    )
+    const base = wallet([])
+    const held = ids.map((id) => idealHolding(cardOf(id), TODAY))
+    const inOrder = (cards: Wallet['cards'], flip: boolean) => ({
+      ...base,
+      cards: flip ? [...cards].reverse() : cards,
+    })
+    for (const flip of [false, true]) {
+      const best = Math.max(
+        ...every.map(
+          (cards) =>
+            simulateWallet(catalog, inOrder(cards, flip), year, TODAY, ids).net,
+        ),
+      )
+      expect(
+        simulateHeld(catalog, inOrder(held, flip), year, TODAY, ids).net,
+      ).toBe(best)
+    }
   })
 })
