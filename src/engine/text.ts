@@ -3049,7 +3049,7 @@ export function withWelcomeBonusText(
     yearOne: number
     yearTwo: number
     twoYears: number
-    minimumSpend: { reachable: boolean; weeks: number } | null
+    minimumSpend: { reachable: boolean; weeks: number; irsFee?: number } | null
   },
   offer: { spend: number; months: number },
   typical: boolean,
@@ -3077,22 +3077,35 @@ export function withWelcomeBonusText(
 export const atBrandOnly = (text: string, brandOnly: string | undefined) =>
   brandOnly === undefined ? text : `${text} · ${brandOnly} only`
 
+// What the federal taxes a bonus takes cost to pay by card: "about $70 in IRS
+// card fees". Null for none, or one that rounds to nothing.
+export const irsCardFees = (dollars: number | undefined) =>
+  Math.round(dollars ?? 0) < 1
+    ? null
+    : `about ${wholeDollars(dollars ?? 0)} in IRS card fees`
+
 // The welcome bonus less the first year's fee: "The bonus alone is worth
 // about $355 after the first year's fee.", or "The bonus alone falls $150
-// short of the first year's fee."
+// short of the first year's fee." `irsFee`: the fees `value` leaves out
+// besides, on taxes the minimum takes.
 export function bonusAloneText(
   value: number,
   firstYearFee: number | null,
   brandOnly?: string,
+  irsFee?: number,
 ) {
   const r = Math.round(value)
+  const irs = irsCardFees(irsFee)
+  const after = irs === null ? '' : ` after ${irs}`
   if (brandOnly !== undefined && firstYearFee === 0)
-    return `${atBrandOnly(`Bonus worth about ${money(r)}`, brandOnly)}.`
-  if (firstYearFee === 0) return `The bonus alone is worth about ${money(r)}.`
+    return `${atBrandOnly(`Bonus worth about ${money(r)}${after}`, brandOnly)}.`
+  if (firstYearFee === 0)
+    return `The bonus alone is worth about ${money(r)}${after}.`
+  const fees = `the first year's fee${irs === null ? '' : ` and ${irs}`}`
   const text =
     r < 0
-      ? `The bonus alone falls ${money(-r)} short of the first year's fee`
-      : `The bonus alone is worth about ${money(r)} after the first year's fee`
+      ? `The bonus alone falls ${money(-r)} short of ${fees}`
+      : `The bonus alone is worth about ${money(r)} after ${fees}`
   return `${atBrandOnly(text, brandOnly)}.`
 }
 
@@ -3100,12 +3113,15 @@ export function bonusAloneText(
 export function minimumSpendText(
   spend: number,
   months: number,
-  m: { reachable: boolean; weeks: number },
+  m: { reachable: boolean; weeks: number; irsFee?: number },
   typical: boolean,
 ): string {
   const whose = typical ? 'typical spending' : 'your spending'
+  const irs = irsCardFees(m.irsFee)
+  if (!m.reachable && irs !== null)
+    return `The ${money(spend)} minimum would take ${irs}, more than the bonus is worth, so the bonus isn't counted.`
   return m.reachable
-    ? `The ${money(spend)} minimum takes about ${String(m.weeks)} weeks of all ${whose}.`
+    ? `The ${money(spend)} minimum takes about ${String(m.weeks)} weeks of all ${whose}${irs === null ? '' : `, and ${irs}`}.`
     : `The ${money(spend)} minimum in ${String(months)} months is more than ${whose}, so the bonus isn't counted.`
 }
 

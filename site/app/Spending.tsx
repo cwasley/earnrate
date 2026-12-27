@@ -45,6 +45,7 @@ import {
   groupedNotes,
 } from '../../src/engine/text.ts'
 import {
+  BONUS_BELOW_IRS_FEE,
   BONUS_OUT_OF_REACH,
   BONUS_UNLIKELY,
   backBeforeFeesText,
@@ -568,7 +569,11 @@ export function Spending({
             ) : offer?.ineligible ? (
               <small class="first-year">{BONUS_UNLIKELY}</small>
             ) : minimum && !minimum.reachable ? (
-              <small class="first-year">{BONUS_OUT_OF_REACH}</small>
+              <small class="first-year">
+                {minimum.irsFee === undefined
+                  ? BONUS_OUT_OF_REACH
+                  : BONUS_BELOW_IRS_FEE}
+              </small>
             ) : null}
           </span>
         </button>

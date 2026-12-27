@@ -2416,12 +2416,20 @@ export function recommend(
       ? null
       : roundCents(bestDollars - earned)
   }
+  // As a year of spending and new cards' bonuses count it (bonusSpending): a
+  // federal tax some card earns the fee back on would go on a card anyway.
+  const paidAnyway = entries.some((e) => kept(e) > EPSILON)
+  const feeForBonus = (e: Entry, remaining: number) =>
+    paidAnyway || e.irsFee === 0
+      ? -Infinity
+      : (Math.min(e.charged ?? remaining, remaining) * e.irsFee) / 100
   const open = bonusPick(
     catalog,
     wallet,
     counted.filter((e) => !feeHeld(e)),
     purchase.date,
     bonusCost,
+    feeForBonus,
   )
   const passedAbroad = bonusPick(
     catalog,
@@ -2429,6 +2437,7 @@ export function recommend(
     counted.filter(feeHeld),
     purchase.date,
     (e) => bonusCost(e, e.rateReturnPct + e.fee),
+    feeForBonus,
   )
   const gap = open && winner ? kept(winner) - kept(open.entry) : Infinity
   // Already the best card, it's the pick anyway: a tie needs no note.
@@ -3080,6 +3089,8 @@ function bonusPick(
   entries: Entry[],
   date: string,
   costOf: (entry: Entry) => number | null,
+  // Dollars in IRS card fees this purchase would cost just for the bonus.
+  feeOn: (entry: Entry, remaining: number) => number,
 ) {
   let pick: {
     entry: Entry
@@ -3098,6 +3109,8 @@ function bonusPick(
       continue
     const cost = costOf(entry)
     if (status.value !== null && cost !== null && status.value <= cost) continue
+    if (status.value !== null && status.value <= feeOn(entry, status.remaining))
+      continue
     const behind = behindPace(status, date)
     const pace = status.remaining / Math.max(1, status.daysLeft ?? 1)
     if (
