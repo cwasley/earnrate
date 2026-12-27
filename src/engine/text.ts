@@ -1785,6 +1785,11 @@ export const PICK_PERIODS: Record<Choice['period'], string> = {
   until_changed: 'until you change it',
 }
 
+// Beside a year that counts categories the issuer picks, where the person
+// saved none. `cards`: "Amex Business Gold, restaurants and gas".
+export const assumedCategoriesText = (cards: string[]) =>
+  `Assumes the best categories for this spending: ${cards.join('; ')}.`
+
 // "a quarterly category"; a pick kept until changed has no period word.
 export const PICK_ADJECTIVES: Record<Choice['period'], string> = {
   month: 'monthly',
@@ -2946,12 +2951,13 @@ export function renewalText(
     against: string | null
     typical: boolean
     direct?: string | null
+    assumed?: string | null
     brand?: { name: string; use: { yearly: number; typed: boolean } } | null
     bags?: number
   },
 ): string {
   const when = `${name} renews around ${shortDate(r.due)} (${renewalFeeWords(r)})`
-  const direct = r.direct ? ` ${r.direct}` : ''
+  const direct = [r.assumed, r.direct].map((s) => (s ? ` ${s}` : '')).join('')
   // The free night is what puts it ahead: give the math and name it.
   const tipped = r.freeNights > 0 && r.net >= 0 && r.net < r.freeNights
   const there = atBrandText(r.brand ?? null)

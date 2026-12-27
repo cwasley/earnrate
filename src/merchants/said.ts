@@ -5,6 +5,7 @@ import {
   knownStore,
   NEARBY,
   normalizeMerchantName,
+  resolveMerchantById,
   withoutLike,
 } from './resolve.ts'
 
@@ -501,7 +502,15 @@ const ONLINE_FIRST = new RegExp(
 const MAYBE_NOT_ONLINE =
   /n['’]t\b|\b(?:not|never|offline|instead|than|app|in[- ]person|in[- ]stores?|(?:at|in|from) (?:the|a|my) (?:local )?(?:store|counter|register)|pick(?:ed|ing)?[- ]?up|curbside|(?:by|over the) phone)\b/i
 
-// "Best buy online", "online target": the store, bought from on its website.
+// Kinds that are something else when bought online: movies are rented or
+// streamed, coffee is beans, and "everything" is no kind at all.
+const OTHERWISE_ONLINE = ['movie_theaters', 'dining.fast_food', 'other']
+// From the supermarket's own site or a delivery service: some cards pay the
+// two differently, so it's likely the first and never sure.
+const SOLD_TWO_WAYS_ONLINE = 'grocery.supermarket'
+
+// "Best buy online", "online target": the store, bought from on its website,
+// and "groceries online" the kind of purchase.
 // `asGiven` is what the words are without this, and `resolve` answers the
 // text left when the words for the website are taken out.
 export function withSaidOnline(
@@ -512,17 +521,12 @@ export function withSaidOnline(
 ): MerchantResolution {
   const typed = text.trim().replace(/\s+/g, ' ')
   const said = ONLINE.exec(typed)?.[2]
-  if (
-    said === undefined ||
-    asGiven.source === 'category' ||
-    MAYBE_NOT_ONLINE.test(typed)
-  )
-    return asGiven
+  if (said === undefined || MAYBE_NOT_ONLINE.test(typed)) return asGiven
   // A store with such a word in its own name.
   const own = knownStore(catalog, normalizeMerchantName(typed))?.key
   if (own !== undefined && ONLINE.test(own)) return asGiven
   // "On" can start the store's own name (On The Border), so it's kept first.
-  const found = [typed.replace(ONLINE, '$1'), typed.replace(ONLINE_FIRST, '')]
+  const read = [typed.replace(ONLINE, '$1'), typed.replace(ONLINE_FIRST, '')]
     .filter((t) => t !== typed)
     .map((t) =>
       t
@@ -532,9 +536,26 @@ export function withSaidOnline(
     )
     .flatMap((t) => [t, t.replace(/['’]s(?=\s|$)/i, '')])
     .map(resolve)
-    .find((r) => r.merchantId !== null)
+  const found = read.find((r) => r.merchantId !== null)
+  const kind = read.find(
+    (r) => r.source === 'category' && !within(r.category, OTHERWISE_ONLINE),
+  )
+  const twoWays = kind?.category === SOLD_TWO_WAYS_ONLINE
+  // Titled by its own words, as "groceries in store" is. "Grocery online" is
+  // also the id of the delivery services' category.
+  if (
+    !found &&
+    kind &&
+    (asGiven.source === 'none' || (asGiven.source === 'category' && twoWays))
+  )
+    return {
+      ...kind,
+      channelWords: said,
+      ...(twoWays && kind.channel === 'online' && { confidence: 'medium' }),
+    }
   if (
     !found ||
+    asGiven.source === 'category' ||
     (asGiven.merchantId !== null &&
       asGiven.merchantId !== found.merchantId &&
       !knownStore(catalog, normalizeMerchantName(found.input), true))
@@ -551,23 +572,97 @@ export function withSaidOnline(
 }
 
 // A pickup truck isn't an order picked up.
-const PICKUP = /\b(?:pick(?:ed|ing)?[- ]?up(?! trucks?\b)|curbside)\b/i
+const PICKED_UP = 'pick(?:ed|ing)?[- ]?up(?! trucks?\\b)|curbside'
+const PICKUP = new RegExp(`\\b(?:${PICKED_UP})\\b`, 'i')
 
-// "Best buy online pickup", "target curbside": whether the answer turns on
-// how it's paid is for the ranking to say.
-export function withSaidPickup(
+// The words said with it, before and after: "buy online, pick up in store".
+const HOW_ORDERED =
+  'buy|bought|buying|order|orders|ordered|ordering|online|and|&|then|curbside'
+const pickupPhrase = (before = '(?!)') =>
+  new RegExp(
+    `(?:(?<=^|\\s)(?:${before})[,\\s]+)*\\b(?:${PICKED_UP})\\b` +
+      '(?:\\s+(?:(?:an?|my|the)\\s+)?(?:online\\s+)?orders?\\b)?' +
+      '(?:\\s+online\\b)?(?:,?\\s+(?:in|at)\\s+(?:the\\s+)?stores?\\b(?!\\.\\w))?',
+    'gi',
+  )
+// The words before it can end a name ("best buy pickup", "pet store pickup"),
+// so they're kept first.
+const PICKUP_PHRASES = [
+  pickupPhrase(),
+  pickupPhrase(HOW_ORDERED),
+  pickupPhrase(`${HOW_ORDERED}|in[- ]store|store`),
+]
+
+// "Hotel pickup" is as often a ride from the hotel as an order.
+const RIDES_AND_STAYS = ['travel', 'transit', 'cruise_excursion']
+
+// The page in a web address isn't something said with it.
+const PAGE_OF_ADDRESS = /(\S\.[a-z]{2,})\/\S*/gi
+
+// An address names the store a pickup order is from, and doesn't say it's
+// paid online.
+function asOrdinary(
   catalog: Catalog,
   text: string,
   found: MerchantResolution,
-  given: Channel | null,
 ): MerchantResolution {
-  const words = PICKUP.exec(text)?.[0]
-  if (words === undefined || found.merchantId === null) return found
+  const { merchantId, channelWords, giftCard, cashLike } = found
+  if (
+    merchantId === null ||
+    channelWords !== undefined ||
+    found.channel !== 'online'
+  )
+    return found
+  const store = resolveMerchantById(catalog, merchantId, null)
+  if (!store || store.channel === 'online') return found
+  const { channel, category, likelyMcc, accepts } = store
+  const ordinary = {
+    ...found,
+    channel,
+    ...(!cashLike && { category, likelyMcc, accepts }),
+  }
+  if (!giftCard || ON_THE_WEB.test(text.toLowerCase())) return ordinary
+  const { words, of, own } = giftCard
+  return { ...ordinary, giftCard: { words, of, own } }
+}
+
+// "Best buy online pickup", "pickup at target", "grocery pickup": whether the
+// answer turns on how it's paid is for the ranking to say. `resolve` answers
+// the text left when the words for it are taken out.
+export function withSaidPickup(
+  catalog: Catalog,
+  text: string,
+  asGiven: MerchantResolution,
+  given: Channel | null,
+  resolve: Resolve,
+): MerchantResolution {
+  const words = PICKUP.exec(text.replace(PAGE_OF_ADDRESS, '$1'))?.[0]
+  if (words === undefined) return asGiven
   const own = knownStore(catalog, normalizeMerchantName(text))?.key
-  if (own !== undefined && PICKUP.test(own)) return found
+  if (own !== undefined && PICKUP.test(own)) return asGiven
+  const isPlace = (r: MerchantResolution) =>
+    r.merchantId !== null ||
+    (r.source === 'category' && !within(r.category, RIDES_AND_STAYS))
+  const read =
+    asGiven.source === 'none'
+      ? PICKUP_PHRASES.map((phrase) =>
+          resolve(
+            text
+              .replace(phrase, ' ')
+              .trim()
+              .replace(/^(?:at|from|in|for|online)\s+/i, '')
+              .replace(/\s+(?:for|to|by|via|with|online)$/i, '')
+              .replace(/\s+/g, ' '),
+          ),
+        ).find(isPlace)
+      : undefined
+  const typed = read ?? asGiven
+  if (!isPlace(typed)) return asGiven
+  const found = given === null ? asOrdinary(catalog, text, typed) : typed
   const { place, ...rest } = found
   return {
     ...rest,
+    ...(found.merchantId !== null && { input: asGiven.input }),
     // "In store pickup" isn't a place.
     ...(place && !/^in[- ]stores?\b/i.test(place.words) && { place }),
     ...(given === null && { pickup: words }),

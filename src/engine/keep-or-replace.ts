@@ -837,6 +837,7 @@ export function keepOrReplaceAssumes(
     k.typical
       ? `Uses rough typical U.S. monthly spending; your own amounts${where} give a closer answer.`
       : 'Uses the monthly amounts you entered.',
+    ...(k.renewal.assumed === null ? [] : [k.renewal.assumed]),
     ...brandAssumes(k, where),
     ...(k.taxes ?? []),
     ...(k.points === null

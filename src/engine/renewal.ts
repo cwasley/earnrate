@@ -16,7 +16,7 @@ import {
   directBookingFor,
   directBookingText,
   projectedWallet,
-  simulateWallet,
+  simulateHeld,
   typicalSpendLines,
   type DirectBooking,
   type ResolvedLine,
@@ -121,6 +121,9 @@ export type Renewal = {
   // Said with rewardsAdded when it books a travel line direct for every
   // card (`addedLikeWithLike`): "Counts flights booked direct, …".
   direct: string | null
+  // Said with it when an issuer picks a card's categories and none were
+  // saved: "Assumes the best categories for this spending: …".
+  assumed: string | null
   against: string | null // held alone: "a no-fee 2% card"
   typical: boolean
 }
@@ -149,13 +152,12 @@ export function renewalRuns(
 } {
   const projected = projectedWallet(wallet, catalog, due)
   const ids = projected.cards.map((c) => c.id)
-  const withCard = simulateWallet(
+  const withCard = simulateHeld(
     catalog,
     projected,
     spending.lines,
     due,
     ids,
-    'you',
     parts,
   )
   const others = projected.cards.filter((c) => c.id !== card.id)
@@ -168,39 +170,15 @@ export function renewalRuns(
     >()
     const on = (lines: ResolvedLine[]) => {
       const run = {
-        withCard: simulateWallet(
-          catalog,
-          projected,
-          lines,
-          due,
-          ids,
-          'you',
-          parts,
-        ),
-        without: simulateWallet(
-          catalog,
-          rest,
-          lines,
-          due,
-          restIds,
-          'you',
-          parts,
-        ),
+        withCard: simulateHeld(catalog, projected, lines, due, ids, parts),
+        without: simulateHeld(catalog, rest, lines, due, restIds, parts),
       }
       ways.set(wayKey(lines), run)
       return run
     }
     const today = {
       withCard,
-      without: simulateWallet(
-        catalog,
-        rest,
-        spending.lines,
-        due,
-        restIds,
-        'you',
-        parts,
-      ),
+      without: simulateHeld(catalog, rest, spending.lines, due, restIds, parts),
     }
     const added = addedLikeWithLike(
       catalog,
@@ -342,6 +320,7 @@ export function renewalCheck(
       }) - Math.round(fee),
     walletRewards: runs.whole.rewards,
     direct: runs.direct === null ? null : directBookingText(runs.direct),
+    assumed: runs.withCard.assumed ?? null,
     against: alone ? `a no-fee ${pct(rate)} card` : null,
     typical: spending.typical,
   }

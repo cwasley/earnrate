@@ -501,7 +501,7 @@ export function compareOffers(
   )
   const only = filters.only ?? null
   const tried = (business: boolean) => {
-    const { additions, membersOnly, direct } = simulateAdditions(
+    const { current, additions, membersOnly, direct } = simulateAdditions(
       catalog,
       only === null ? wallet : { ...wallet, skipped_issuers: [] },
       spending.lines,
@@ -529,7 +529,11 @@ export function compareOffers(
         : (card) => only.includes(card.id),
       run,
     )
-    return { all: [...additions, ...membersOnly], direct }
+    return {
+      all: [...additions, ...membersOnly],
+      direct,
+      assumed: current.assumed,
+    }
   }
   const runs = [
     tried(filters.business),
@@ -651,6 +655,7 @@ export function compareOffers(
         : [],
     ),
   )
+  const assumed = runs[0]?.assumed
   const counted = catalog.cards.filter(
     (c) => held.has(c.id) || offers.some((o) => o.cardId === c.id),
   )
@@ -669,6 +674,7 @@ export function compareOffers(
     ),
     ...likeNotes(spending.lines),
     ...taxNotes(catalog, spending.lines, counted),
+    ...(assumed === undefined ? [] : [assumed]),
     ...(direct === null ? [] : [direct]),
     CREDITS_APART,
     ...(skipped.size > 0 && only === null
