@@ -37,6 +37,40 @@ const indexes = new WeakMap<
   { size: number; index: Map<string, Merchant> }
 >()
 
+// A store's address on a phone, and the ones a store that sells goods also
+// uses for itself. Elsewhere "shop." is another kind of purchase: Netflix's
+// and Hilton's sell souvenirs, and Xfinity's "mobile." is phone service. A
+// supermarket's can be a delivery service's, which may charge the card.
+const PHONE_ADDRESS = ['m']
+const STORE_ADDRESSES = [...PHONE_ADDRESS, 'mobile', 'shop', 'store', 'smile']
+const SELLS_GOODS = new Set([
+  'clothing',
+  'convenience_store',
+  'cosmetics',
+  'department_store',
+  'drugstore',
+  'electronics',
+  'furniture',
+  'home_improvement',
+  'liquor_store',
+  'office_supply',
+  'online_retail',
+  'pet_store',
+  'sporting_goods',
+  'superstore',
+  'toy_store',
+  'warehouse_club',
+])
+
+const otherAddresses = ({ category, domains }: Merchant): string[] => {
+  const sellsGoods = SELLS_GOODS.has(category.split('.')[0] ?? '')
+  return domains.flatMap((domain) =>
+    (sellsGoods ? STORE_ADDRESSES : PHONE_ADDRESS).map(
+      (first) => `${first}.${normalizeMerchantName(domain)}`,
+    ),
+  )
+}
+
 function buildIndex(merchants: Merchant[]): Map<string, Merchant> {
   const cached = indexes.get(merchants)
   if (cached?.size === merchants.length) return cached.index
@@ -46,6 +80,8 @@ function buildIndex(merchants: Merchant[]): Map<string, Merchant> {
       index.set(normalizeMerchantName(key), m)
     }
   }
+  for (const m of merchants)
+    for (const key of otherAddresses(m)) if (!index.has(key)) index.set(key, m)
   indexes.set(merchants, { size: merchants.length, index })
   return index
 }
@@ -323,6 +359,26 @@ const HOME_RENTALS = new Set([
   'vrbo',
 ])
 const NOT_AT_HOME_RENTALS = ['flight', 'car rental', 'cruise']
+
+// What can follow a trip that was bought. Anything else makes it a place
+// ("cruise port", "airlines arena").
+const TRIP_BOUGHT =
+  /^(?:$|(?:to|from|for|on|in|at|with|and|next|this|online|bookings?|reservations?|tickets?|fares?|deposits?)\b)/
+
+// The same in words right after the site's name: "Vrbo plane tickets".
+function tripAtHomeRental(catalog: Catalog, site: Merchant, rest: string) {
+  if (!HOME_RENTALS.has(site.id)) return false
+  const trips = NOT_AT_HOME_RENTALS.map((trip) => findCategory(catalog, trip))
+  const words = rest.replace(BOOKING_LEAD, '').split(' ')
+  return words.some((_, last) => {
+    const category = findCategory(catalog, words.slice(0, last + 1).join(' '))
+    return (
+      category !== null &&
+      trips.includes(category) &&
+      TRIP_BOUGHT.test(words.slice(last + 1).join(' '))
+    )
+  })
+}
 
 // A booking on a card's travel site, said either way round: "activities
 // booked through Capital One Travel", "hotel via Chase Travel", "Capital
@@ -715,9 +771,9 @@ function resolveQuery(
     }
   }
 
-  const typedDomain = found.domains.some(
-    (d) => normalizeMerchantName(d) === query,
-  )
+  const typedDomain =
+    found.domains.some((d) => normalizeMerchantName(d) === query) ||
+    otherAddresses(found).includes(query)
   const store = fromMerchant(
     catalog,
     found,
@@ -726,7 +782,8 @@ function resolveQuery(
     channel,
     typedDomain,
   )
-  return fitsStore(catalog, match, query)
+  return fitsStore(catalog, match, query) &&
+    !tripAtHomeRental(catalog, found, rest)
     ? store
     : { ...store, confidence: 'medium' }
 }
@@ -1109,12 +1166,21 @@ export const knownStore = (
   return merchant ? { key: words, merchant } : null
 }
 
-// Whether other words after the store's name leave it only likely to be that
-// store, whatever else makes the answer unsure.
+// Whether the other words typed leave it only likely to be that store, or
+// what's bought there, whatever else makes the answer unsure.
 export function likelyName(
   catalog: Catalog,
-  { input, merchantId }: MerchantResolution,
+  merchant: MerchantResolution,
 ): boolean {
+  const { input, merchantId, source, confidence, ambiguity, like } = merchant
+  // Only the words make a store that codes one way, or a kind of purchase no
+  // store stands for, less than sure.
+  if (
+    (merchantId !== null || (source === 'category' && !like)) &&
+    confidence === 'medium' &&
+    ambiguity === null
+  )
+    return true
   const query = normalizeMerchantName(input)
   const found = knownStore(catalog, query)
   return found?.merchant.id === merchantId && !fitsStore(catalog, found, query)
@@ -1133,13 +1199,14 @@ export function resolvePlace(
 ): MerchantResolution {
   const found = placeNamed(catalog, text, channel, placeKind)
   if (placeKind !== null) return found
-  const said = withSaid(catalog, text, found, (t) =>
-    placeNamed(catalog, t, channel, null),
-  )
+  const named = (t: string) => placeNamed(catalog, t, channel, null)
+  const said = withSaid(catalog, text, found, named)
   const placed = withSaidOnline(catalog, text, said, (t) =>
     resolvePlace(catalog, t, channel ?? 'online'),
   )
-  return withSaidPickup(catalog, text, placed, channel)
+  return withSaidPickup(catalog, text, placed, channel, (t) =>
+    withSaid(catalog, t, named(t), named),
+  )
 }
 
 function placeNamed(

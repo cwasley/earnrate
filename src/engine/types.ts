@@ -49,12 +49,12 @@ export type MerchantResolution = {
   // (one of a closed set of words) for a purchase outside the U.S.
   place?: { words: string; abroad: boolean }
   // How it's paid, typed after what's bought ("in store", "in app"), or
-  // anywhere with a store's name ("online", "website"). The answer then takes
-  // `channel` as given.
+  // anywhere with a store or a kind of purchase ("online", "website"). The
+  // answer then takes `channel` as given.
   channelWords?: string
-  // Words typed with a store's name for an order picked up there ("pickup",
-  // "curbside"), with no channel given: counted as in store, though it may be
-  // paid for online.
+  // Words typed with a store or a kind of purchase for an order picked up
+  // there ("pickup", "curbside"), with no channel given: counted as in store,
+  // though it may be paid for online.
   pickup?: string
   // A gift card, sold at this store: the words that say so, those that say
   // whose (`of`), whether it's the store's own, and how it's bought when

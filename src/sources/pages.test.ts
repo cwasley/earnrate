@@ -514,7 +514,8 @@ it('merges a run into pages.json beside the cards, and leaves it out of an offer
   } finally {
     await rm(dir, { recursive: true })
   }
-})
+  // Four runs of the checker, each loading data/ in a process of its own.
+}, 60_000)
 
 function pageOf(url: string) {
   const { way, hash } = page(url)
