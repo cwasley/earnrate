@@ -60,6 +60,8 @@ import {
 import {
   BRAND_LEVELS,
   directBookingText,
+  projectedWallet,
+  simulateBeside,
   simulateSingles,
   taxNotes,
   countedLines,
@@ -151,6 +153,9 @@ type LevelBasis = {
   // every card: what's said ("Counts flights booked direct, …") and the
   // card's own site bookings still counted, in place of the basis's.
   direct: { text: string; sites: string; was: string } | null
+  // Next to the person's cards, categories an issuer picks that they saved
+  // none for: "Assumes the best categories for this spending: …".
+  assumed: string | null
   perks: LevelPerk[] // counted here
   // What's counted as an answer in words says it, where nothing can be
   // tapped: the one brand level used, and a credit left out by what it needs.
@@ -734,6 +739,29 @@ export function feeCheckBasis(
   }
 
   const typicalRun = alone(base)
+  // The best picks beside the person's cards, but for categories the issuer
+  // picks: `feeLevels` finds those.
+  const ownPicks = () => {
+    const beside =
+      wallet === null || card.choices.every((c) => c.automatic)
+        ? typicalRun
+        : simulateBeside(
+            catalog,
+            projectedWallet(wallet, catalog, today).cards,
+            card,
+            base,
+            {
+              ...options,
+              memberships: wallet.memberships,
+              held: wallet.cards.map((c) => c.id),
+            },
+          )
+    return Object.fromEntries(
+      Object.entries(beside.cards.at(-1)?.picks ?? {}).filter(
+        ([id]) => !card.choices.some((c) => c.id === id && c.automatic),
+      ),
+    )
+  }
   // The person's cards with this one among them, as `feeLevels` reads them.
   const withCard =
     wallet === null || !others
@@ -742,10 +770,7 @@ export function feeCheckBasis(
         ? wallet
         : {
             ...wallet,
-            cards: [
-              ...wallet.cards,
-              idealHolding(card, today, typicalRun.cards[0]?.picks),
-            ],
+            cards: [...wallet.cards, idealHolding(card, today, ownPicks())],
           }
   // Lines that always get a row next to the person's cards: where the card
   // earns more than its everyday rate.
@@ -832,6 +857,7 @@ export function feeCheckBasis(
             ? null
             : besideCards(cardsSide(catalog, card, typical, federal), trips),
         direct: directOf(typical),
+        assumed: typical?.assumed ?? null,
         perks: perkRows(trips, false),
       })
     }
@@ -872,6 +898,7 @@ export function feeCheckBasis(
             ? null
             : besideCards(cardsSide(catalog, card, level, federal), trips),
         direct: directOf(level),
+        assumed: level?.assumed ?? null,
         perks: perkRows(trips, false),
       })
     }
@@ -988,8 +1015,10 @@ export function feeCheckBasis(
   ]
   const named = inOrderShown.filter((p) => !counted.some((c) => c.perk === p))
   const [legendKind] = counted.map((x) => x.price.kind)
+  const saidLevel = (said: FeeCheckLevelId | null) =>
+    levels.find((l) => l.id === said)
   const saidDirect = (said: FeeCheckLevelId | null) =>
-    said === null ? null : (levels.find((l) => l.id === said)?.direct ?? null)
+    saidLevel(said)?.direct ?? null
   const countedFor = (said: FeeCheckLevelId | null) => ({
     baseline: [
       `Compared with a no-fee card that earns ${pct(rate)} on everything. Spending counts only where this card earns more.`,
@@ -1006,6 +1035,7 @@ export function feeCheckBasis(
             start === today
               ? ''
               : `The year counted starts at its renewal, ${shortDate(start)}.`,
+            saidLevel(said)?.assumed ?? '',
             saidDirect(said)?.text ?? '',
           ].filter((s) => s !== ''),
   })
@@ -1408,7 +1438,12 @@ export function feeCheckView(
       b,
       tap !== null,
       against === 'cards' && b.counted.cards !== null
-        ? directCounted(b.counted.cards, lv.direct)
+        ? directCounted(
+            lv.assumed === null
+              ? b.counted.cards
+              : [...b.counted.cards, lv.assumed],
+            lv.direct,
+          )
         : b.counted.baseline,
     ),
     said: (against === 'cards' ? lv.said.cards : null) ?? lv.said.baseline,

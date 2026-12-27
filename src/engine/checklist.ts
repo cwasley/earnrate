@@ -301,7 +301,7 @@ export function checklistRows(
         kind: 'pick',
         cardId: card.id,
         text: automatic
-          ? `Set ${possessive(name)} ${what} for this ${first.period.replace('_', ' ')}: ${issuerOf(catalog, card.issuer)} gives the bonus where you spend the most, and earnrate counts it only where you say.`
+          ? `Set ${possessive(name)} ${what} for this ${first.period.replace('_', ' ')}: ${issuerOf(catalog, card.issuer)} gives the bonus where you spend the most. Until you say where, answers for one purchase count the everyday rate.`
           : chooseLate
             ? `Pick ${possessive(name)} ${what} for this quarter; until then they earn the everyday rate. If you haven't chosen them at ${issuerOf(catalog, card.issuer)} yet, choose them there now: ${lateStartText(late)}.`
             : `Pick ${possessive(name)} ${what} for this ${first.period.replace('_', ' ')}; until then they earn the everyday rate.`,

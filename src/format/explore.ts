@@ -301,6 +301,7 @@ export function formatAdditions(
   )
   const notes = new Set([
     ...r.current.notes,
+    ...(r.current.assumed === undefined ? [] : [r.current.assumed]),
     ...(direct === null ? [] : [direct]),
   ])
   if (notes.size > 0) lines.push('', ...notes)

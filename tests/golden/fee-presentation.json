@@ -25672,8 +25672,14 @@
             "calculation": {
               "raw": {
                 "points": 0,
-                "earning": 9,
+                "earning": 22.8,
                 "rows": [
+                  {
+                    "part": "earning",
+                    "label": "Cell phone service",
+                    "detail": "4% vs. 2% on Citi Double Cash",
+                    "added": 13.8
+                  },
                   {
                     "part": "earning",
                     "label": "Gas stations",
@@ -25725,6 +25731,12 @@
                 "title": "Where it adds to your cards",
                 "items": [
                   {
+                    "label": "Cell phone service",
+                    "detail": "4% vs. 2% on Citi Double Cash",
+                    "value": "+$14",
+                    "zero": false
+                  },
+                  {
                     "label": "Gas stations",
                     "detail": "4% vs. 3% on Amex Blue Cash Preferred",
                     "value": "+$9",
@@ -25759,7 +25771,8 @@
                 "Less and More are half and twice that, on everything.",
                 "Counts flights booked through Amex Travel and prepaid hotels booked through Amex Travel, where its rate is higher.",
                 "Credits at face value: ChatGPT $300, Walmart+ membership $155 and Squarespace $150. They're worth that only if you'd spend at those places anyway.",
-                "The regular $375 annual fee; no welcome bonus or first-year rates."
+                "The regular $375 annual fee; no welcome bonus or first-year rates.",
+                "Assumes the best categories for this spending: Amex Business Gold (gas stations, cell phone service)."
               ],
               "said": [
                 "What it adds is what your cards would earn a year with it, less what they earn now on the same spending, each purchase on the card that earns the most.",
@@ -25767,147 +25780,148 @@
                 "The spending is a typical month of about $1,990, the same every month.",
                 "Counts flights booked through Amex Travel and prepaid hotels booked through Amex Travel, where its rate is higher.",
                 "Credits at face value: ChatGPT $300, Walmart+ membership $155 and Squarespace $150. They're worth that only if you'd spend at those places anyway.",
-                "The regular $375 annual fee; no welcome bonus or first-year rates."
+                "The regular $375 annual fee; no welcome bonus or first-year rates.",
+                "Assumes the best categories for this spending: Amex Business Gold (gas stations, cell phone service)."
               ],
               "notCounted": null
             },
             "credits": "no wallet/baseline/less/default",
             "chart": {
-              "covered": 614,
+              "covered": 628,
               "fee": 375,
               "parts": [
                 ["credits", "Credits", 605],
-                ["earning", "Adds to your cards", 9]
+                ["earning", "Adds to your cards", 23]
               ],
               "potential": null,
-              "earns": ["Earns", "$614"],
+              "earns": ["Earns", "$628"],
               "segments": [
-                ["credits", 98.5],
-                ["earning", 1.5]
+                ["credits", 96.3],
+                ["earning", 3.7]
               ],
-              "cost": ["Fee", "$375", 61.1],
-              "spoken": "Earns $614, Credits $605, Adds to your cards $9, Fee $375"
+              "cost": ["Fee", "$375", 59.7],
+              "spoken": "Earns $628, Credits $605, Adds to your cards $23, Fee $375"
             },
             "scenario": "no wallet/baseline/less/default",
             "result": {
               "headline": "Covers its $375 fee",
-              "result": "$239 ahead",
+              "result": "$253 ahead",
               "resultNote": "next to your cards",
               "kind": "worth",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending the Amex Business Gold covers its $375 fee next to your cards, $239 ahead, using all 3 credits ($605 a year)."
+              "sentence": "At half typical spending the Amex Business Gold covers its $375 fee next to your cards, $253 ahead, using all 3 credits ($605 a year)."
             }
           },
           "cards/less/chatgpt-business": {
             "credits": "no wallet/baseline/less/chatgpt-business",
             "chart": {
-              "covered": 314,
+              "covered": 328,
               "fee": 375,
               "parts": [
                 ["credits", "Credits", 305],
-                ["earning", "Adds to your cards", 9]
+                ["earning", "Adds to your cards", 23]
               ],
               "potential": null,
-              "earns": ["Earns", "$314"],
+              "earns": ["Earns", "$328"],
               "segments": [
                 ["credits", 81.3],
-                ["earning", 2.4]
+                ["earning", 6.1]
               ],
               "cost": ["Fee", "$375", 100],
-              "spoken": "Earns $314, Credits $305, Adds to your cards $9, Fee $375"
+              "spoken": "Earns $328, Credits $305, Adds to your cards $23, Fee $375"
             },
             "result": {
-              "headline": "Covers $314 of its $375 fee",
-              "result": "$61 short",
+              "headline": "Covers $328 of its $375 fee",
+              "result": "$47 short",
               "resultNote": "next to your cards",
               "kind": "not",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending the Amex Business Gold covers $314 of its $375 fee next to your cards, $61 short, using 2 of its 3 credits ($305 a year)."
+              "sentence": "At half typical spending the Amex Business Gold covers $328 of its $375 fee next to your cards, $47 short, using 2 of its 3 credits ($305 a year)."
             }
           },
           "cards/less/walmart-plus": {
             "credits": "no wallet/baseline/less/walmart-plus",
             "chart": {
-              "covered": 459,
+              "covered": 473,
               "fee": 375,
               "parts": [
                 ["credits", "Credits", 450],
-                ["earning", "Adds to your cards", 9]
+                ["earning", "Adds to your cards", 23]
               ],
               "potential": null,
-              "earns": ["Earns", "$459"],
+              "earns": ["Earns", "$473"],
               "segments": [
-                ["credits", 98],
-                ["earning", 2]
+                ["credits", 95.1],
+                ["earning", 4.9]
               ],
-              "cost": ["Fee", "$375", 81.7],
-              "spoken": "Earns $459, Credits $450, Adds to your cards $9, Fee $375"
+              "cost": ["Fee", "$375", 79.3],
+              "spoken": "Earns $473, Credits $450, Adds to your cards $23, Fee $375"
             },
             "result": {
               "headline": "Covers its $375 fee",
-              "result": "$84 ahead",
+              "result": "$98 ahead",
               "resultNote": "next to your cards",
               "kind": "worth",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending the Amex Business Gold covers its $375 fee next to your cards, $84 ahead, using 2 of its 3 credits ($450 a year)."
+              "sentence": "At half typical spending the Amex Business Gold covers its $375 fee next to your cards, $98 ahead, using 2 of its 3 credits ($450 a year)."
             }
           },
           "cards/less/squarespace": {
             "credits": "no wallet/baseline/less/squarespace",
             "chart": {
-              "covered": 464,
+              "covered": 478,
               "fee": 375,
               "parts": [
                 ["credits", "Credits", 455],
-                ["earning", "Adds to your cards", 9]
+                ["earning", "Adds to your cards", 23]
               ],
               "potential": null,
-              "earns": ["Earns", "$464"],
+              "earns": ["Earns", "$478"],
               "segments": [
-                ["credits", 98.1],
-                ["earning", 1.9]
+                ["credits", 95.2],
+                ["earning", 4.8]
               ],
-              "cost": ["Fee", "$375", 80.8],
-              "spoken": "Earns $464, Credits $455, Adds to your cards $9, Fee $375"
+              "cost": ["Fee", "$375", 78.5],
+              "spoken": "Earns $478, Credits $455, Adds to your cards $23, Fee $375"
             },
             "result": {
               "headline": "Covers its $375 fee",
-              "result": "$89 ahead",
+              "result": "$103 ahead",
               "resultNote": "next to your cards",
               "kind": "worth",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending the Amex Business Gold covers its $375 fee next to your cards, $89 ahead, using 2 of its 3 credits ($455 a year)."
+              "sentence": "At half typical spending the Amex Business Gold covers its $375 fee next to your cards, $103 ahead, using 2 of its 3 credits ($455 a year)."
             }
           },
           "cards/less/none": {
             "credits": "no wallet/baseline/less/none",
             "chart": {
-              "covered": 9,
+              "covered": 23,
               "fee": 375,
-              "parts": [["earning", "Adds to your cards", 9]],
+              "parts": [["earning", "Adds to your cards", 23]],
               "potential": null,
-              "earns": ["Earns", "$9"],
-              "segments": [["earning", 2.4]],
+              "earns": ["Earns", "$23"],
+              "segments": [["earning", 6.1]],
               "cost": ["Fee", "$375", 100],
-              "spoken": "Earns $9, Adds to your cards $9, Fee $375"
+              "spoken": "Earns $23, Adds to your cards $23, Fee $375"
             },
             "result": {
-              "headline": "Covers $9 of its $375 fee",
-              "result": "$366 short",
+              "headline": "Covers $23 of its $375 fee",
+              "result": "$352 short",
               "resultNote": "next to your cards",
               "kind": "not",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending the Amex Business Gold covers $9 of its $375 fee next to your cards, $366 short, using none of its credits."
+              "sentence": "At half typical spending the Amex Business Gold covers $23 of its $375 fee next to your cards, $352 short, using none of its credits."
             }
           },
           "cards/less/all": {},
@@ -26057,8 +26071,14 @@
             "calculation": {
               "raw": {
                 "points": 0,
-                "earning": 18,
+                "earning": 45.6,
                 "rows": [
+                  {
+                    "part": "earning",
+                    "label": "Cell phone service",
+                    "detail": "4% vs. 2% on Citi Double Cash",
+                    "added": 27.6
+                  },
                   {
                     "part": "earning",
                     "label": "Gas stations",
@@ -26110,6 +26130,12 @@
                 "title": "Where it adds to your cards",
                 "items": [
                   {
+                    "label": "Cell phone service",
+                    "detail": "4% vs. 2% on Citi Double Cash",
+                    "value": "+$28",
+                    "zero": false
+                  },
+                  {
                     "label": "Gas stations",
                     "detail": "4% vs. 3% on Amex Blue Cash Preferred",
                     "value": "+$18",
@@ -26139,141 +26165,141 @@
             "notes": "unheld/cards/less/default",
             "credits": "no wallet/baseline/less/default",
             "chart": {
-              "covered": 623,
+              "covered": 651,
               "fee": 375,
               "parts": [
                 ["credits", "Credits", 605],
-                ["earning", "Adds to your cards", 18]
+                ["earning", "Adds to your cards", 46]
               ],
               "potential": null,
-              "earns": ["Earns", "$623"],
+              "earns": ["Earns", "$651"],
               "segments": [
-                ["credits", 97.1],
-                ["earning", 2.9]
+                ["credits", 92.9],
+                ["earning", 7.1]
               ],
-              "cost": ["Fee", "$375", 60.2],
-              "spoken": "Earns $623, Credits $605, Adds to your cards $18, Fee $375"
+              "cost": ["Fee", "$375", 57.6],
+              "spoken": "Earns $651, Credits $605, Adds to your cards $46, Fee $375"
             },
             "scenario": "no wallet/baseline/less/default",
             "result": {
               "headline": "Covers its $375 fee",
-              "result": "$248 ahead",
+              "result": "$276 ahead",
               "resultNote": "next to your cards",
               "kind": "worth",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending the Amex Business Gold covers its $375 fee next to your cards, $248 ahead, using all 3 credits ($605 a year)."
+              "sentence": "At typical spending the Amex Business Gold covers its $375 fee next to your cards, $276 ahead, using all 3 credits ($605 a year)."
             }
           },
           "cards/typical/chatgpt-business": {
             "credits": "no wallet/baseline/less/chatgpt-business",
             "chart": {
-              "covered": 323,
+              "covered": 351,
               "fee": 375,
               "parts": [
                 ["credits", "Credits", 305],
-                ["earning", "Adds to your cards", 18]
+                ["earning", "Adds to your cards", 46]
               ],
               "potential": null,
-              "earns": ["Earns", "$323"],
+              "earns": ["Earns", "$351"],
               "segments": [
                 ["credits", 81.3],
-                ["earning", 4.8]
+                ["earning", 12.3]
               ],
               "cost": ["Fee", "$375", 100],
-              "spoken": "Earns $323, Credits $305, Adds to your cards $18, Fee $375"
+              "spoken": "Earns $351, Credits $305, Adds to your cards $46, Fee $375"
             },
             "result": {
-              "headline": "Covers $323 of its $375 fee",
-              "result": "$52 short",
+              "headline": "Covers $351 of its $375 fee",
+              "result": "About even",
               "resultNote": "next to your cards",
-              "kind": "not",
+              "kind": "even",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending the Amex Business Gold covers $323 of its $375 fee next to your cards, $52 short, using 2 of its 3 credits ($305 a year)."
+              "sentence": "At typical spending the Amex Business Gold covers $351 of its $375 fee next to your cards, about even, using 2 of its 3 credits ($305 a year)."
             }
           },
           "cards/typical/walmart-plus": {
             "credits": "no wallet/baseline/less/walmart-plus",
             "chart": {
-              "covered": 468,
+              "covered": 496,
               "fee": 375,
               "parts": [
                 ["credits", "Credits", 450],
-                ["earning", "Adds to your cards", 18]
+                ["earning", "Adds to your cards", 46]
               ],
               "potential": null,
-              "earns": ["Earns", "$468"],
+              "earns": ["Earns", "$496"],
               "segments": [
-                ["credits", 96.2],
-                ["earning", 3.8]
+                ["credits", 90.7],
+                ["earning", 9.3]
               ],
-              "cost": ["Fee", "$375", 80.1],
-              "spoken": "Earns $468, Credits $450, Adds to your cards $18, Fee $375"
+              "cost": ["Fee", "$375", 75.6],
+              "spoken": "Earns $496, Credits $450, Adds to your cards $46, Fee $375"
             },
             "result": {
               "headline": "Covers its $375 fee",
-              "result": "$93 ahead",
+              "result": "$121 ahead",
               "resultNote": "next to your cards",
               "kind": "worth",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending the Amex Business Gold covers its $375 fee next to your cards, $93 ahead, using 2 of its 3 credits ($450 a year)."
+              "sentence": "At typical spending the Amex Business Gold covers its $375 fee next to your cards, $121 ahead, using 2 of its 3 credits ($450 a year)."
             }
           },
           "cards/typical/squarespace": {
             "credits": "no wallet/baseline/less/squarespace",
             "chart": {
-              "covered": 473,
+              "covered": 501,
               "fee": 375,
               "parts": [
                 ["credits", "Credits", 455],
-                ["earning", "Adds to your cards", 18]
+                ["earning", "Adds to your cards", 46]
               ],
               "potential": null,
-              "earns": ["Earns", "$473"],
+              "earns": ["Earns", "$501"],
               "segments": [
-                ["credits", 96.2],
-                ["earning", 3.8]
+                ["credits", 90.8],
+                ["earning", 9.2]
               ],
-              "cost": ["Fee", "$375", 79.3],
-              "spoken": "Earns $473, Credits $455, Adds to your cards $18, Fee $375"
+              "cost": ["Fee", "$375", 74.9],
+              "spoken": "Earns $501, Credits $455, Adds to your cards $46, Fee $375"
             },
             "result": {
               "headline": "Covers its $375 fee",
-              "result": "$98 ahead",
+              "result": "$126 ahead",
               "resultNote": "next to your cards",
               "kind": "worth",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending the Amex Business Gold covers its $375 fee next to your cards, $98 ahead, using 2 of its 3 credits ($455 a year)."
+              "sentence": "At typical spending the Amex Business Gold covers its $375 fee next to your cards, $126 ahead, using 2 of its 3 credits ($455 a year)."
             }
           },
           "cards/typical/none": {
             "credits": "no wallet/baseline/less/none",
             "chart": {
-              "covered": 18,
+              "covered": 46,
               "fee": 375,
-              "parts": [["earning", "Adds to your cards", 18]],
+              "parts": [["earning", "Adds to your cards", 46]],
               "potential": null,
-              "earns": ["Earns", "$18"],
-              "segments": [["earning", 4.8]],
+              "earns": ["Earns", "$46"],
+              "segments": [["earning", 12.3]],
               "cost": ["Fee", "$375", 100],
-              "spoken": "Earns $18, Adds to your cards $18, Fee $375"
+              "spoken": "Earns $46, Adds to your cards $46, Fee $375"
             },
             "result": {
-              "headline": "Covers $18 of its $375 fee",
-              "result": "$357 short",
+              "headline": "Covers $46 of its $375 fee",
+              "result": "$329 short",
               "resultNote": "next to your cards",
               "kind": "not",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending the Amex Business Gold covers $18 of its $375 fee next to your cards, $357 short, using none of its credits."
+              "sentence": "At typical spending the Amex Business Gold covers $46 of its $375 fee next to your cards, $329 short, using none of its credits."
             }
           },
           "cards/typical/all": {},
@@ -26423,8 +26449,14 @@
             "calculation": {
               "raw": {
                 "points": 0,
-                "earning": 36,
+                "earning": 91.2,
                 "rows": [
+                  {
+                    "part": "earning",
+                    "label": "Cell phone service",
+                    "detail": "4% vs. 2% on Citi Double Cash",
+                    "added": 55.2
+                  },
                   {
                     "part": "earning",
                     "label": "Gas stations",
@@ -26476,6 +26508,12 @@
                 "title": "Where it adds to your cards",
                 "items": [
                   {
+                    "label": "Cell phone service",
+                    "detail": "4% vs. 2% on Citi Double Cash",
+                    "value": "+$55",
+                    "zero": false
+                  },
+                  {
                     "label": "Gas stations",
                     "detail": "4% vs. 3% on Amex Blue Cash Preferred",
                     "value": "+$36",
@@ -26505,141 +26543,141 @@
             "notes": "unheld/cards/less/default",
             "credits": "no wallet/baseline/less/default",
             "chart": {
-              "covered": 641,
+              "covered": 696,
               "fee": 375,
               "parts": [
                 ["credits", "Credits", 605],
-                ["earning", "Adds to your cards", 36]
+                ["earning", "Adds to your cards", 91]
               ],
               "potential": null,
-              "earns": ["Earns", "$641"],
+              "earns": ["Earns", "$696"],
               "segments": [
-                ["credits", 94.4],
-                ["earning", 5.6]
+                ["credits", 86.9],
+                ["earning", 13.1]
               ],
-              "cost": ["Fee", "$375", 58.5],
-              "spoken": "Earns $641, Credits $605, Adds to your cards $36, Fee $375"
+              "cost": ["Fee", "$375", 53.9],
+              "spoken": "Earns $696, Credits $605, Adds to your cards $91, Fee $375"
             },
             "scenario": "no wallet/baseline/less/default",
             "result": {
               "headline": "Covers its $375 fee",
-              "result": "$266 ahead",
+              "result": "$321 ahead",
               "resultNote": "next to your cards",
               "kind": "worth",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending the Amex Business Gold covers its $375 fee next to your cards, $266 ahead, using all 3 credits ($605 a year)."
+              "sentence": "At twice typical spending the Amex Business Gold covers its $375 fee next to your cards, $321 ahead, using all 3 credits ($605 a year)."
             }
           },
           "cards/more/chatgpt-business": {
             "credits": "no wallet/baseline/less/chatgpt-business",
             "chart": {
-              "covered": 341,
+              "covered": 396,
               "fee": 375,
               "parts": [
                 ["credits", "Credits", 305],
-                ["earning", "Adds to your cards", 36]
+                ["earning", "Adds to your cards", 91]
               ],
               "potential": null,
-              "earns": ["Earns", "$341"],
+              "earns": ["Earns", "$396"],
               "segments": [
-                ["credits", 81.3],
-                ["earning", 9.6]
+                ["credits", 77],
+                ["earning", 23]
               ],
-              "cost": ["Fee", "$375", 100],
-              "spoken": "Earns $341, Credits $305, Adds to your cards $36, Fee $375"
+              "cost": ["Fee", "$375", 94.7],
+              "spoken": "Earns $396, Credits $305, Adds to your cards $91, Fee $375"
             },
             "result": {
-              "headline": "Covers $341 of its $375 fee",
-              "result": "$34 short",
+              "headline": "Just covers its $375 fee",
+              "result": "About even",
               "resultNote": "next to your cards",
-              "kind": "not",
+              "kind": "even",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending the Amex Business Gold covers $341 of its $375 fee next to your cards, $34 short, using 2 of its 3 credits ($305 a year)."
+              "sentence": "At twice typical spending the Amex Business Gold covers its $375 fee next to your cards, about even, using 2 of its 3 credits ($305 a year)."
             }
           },
           "cards/more/walmart-plus": {
             "credits": "no wallet/baseline/less/walmart-plus",
             "chart": {
-              "covered": 486,
+              "covered": 541,
               "fee": 375,
               "parts": [
                 ["credits", "Credits", 450],
-                ["earning", "Adds to your cards", 36]
+                ["earning", "Adds to your cards", 91]
               ],
               "potential": null,
-              "earns": ["Earns", "$486"],
+              "earns": ["Earns", "$541"],
               "segments": [
-                ["credits", 92.6],
-                ["earning", 7.4]
+                ["credits", 83.2],
+                ["earning", 16.8]
               ],
-              "cost": ["Fee", "$375", 77.2],
-              "spoken": "Earns $486, Credits $450, Adds to your cards $36, Fee $375"
+              "cost": ["Fee", "$375", 69.3],
+              "spoken": "Earns $541, Credits $450, Adds to your cards $91, Fee $375"
             },
             "result": {
               "headline": "Covers its $375 fee",
-              "result": "$111 ahead",
+              "result": "$166 ahead",
               "resultNote": "next to your cards",
               "kind": "worth",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending the Amex Business Gold covers its $375 fee next to your cards, $111 ahead, using 2 of its 3 credits ($450 a year)."
+              "sentence": "At twice typical spending the Amex Business Gold covers its $375 fee next to your cards, $166 ahead, using 2 of its 3 credits ($450 a year)."
             }
           },
           "cards/more/squarespace": {
             "credits": "no wallet/baseline/less/squarespace",
             "chart": {
-              "covered": 491,
+              "covered": 546,
               "fee": 375,
               "parts": [
                 ["credits", "Credits", 455],
-                ["earning", "Adds to your cards", 36]
+                ["earning", "Adds to your cards", 91]
               ],
               "potential": null,
-              "earns": ["Earns", "$491"],
+              "earns": ["Earns", "$546"],
               "segments": [
-                ["credits", 92.7],
-                ["earning", 7.3]
+                ["credits", 83.3],
+                ["earning", 16.7]
               ],
-              "cost": ["Fee", "$375", 76.4],
-              "spoken": "Earns $491, Credits $455, Adds to your cards $36, Fee $375"
+              "cost": ["Fee", "$375", 68.7],
+              "spoken": "Earns $546, Credits $455, Adds to your cards $91, Fee $375"
             },
             "result": {
               "headline": "Covers its $375 fee",
-              "result": "$116 ahead",
+              "result": "$171 ahead",
               "resultNote": "next to your cards",
               "kind": "worth",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending the Amex Business Gold covers its $375 fee next to your cards, $116 ahead, using 2 of its 3 credits ($455 a year)."
+              "sentence": "At twice typical spending the Amex Business Gold covers its $375 fee next to your cards, $171 ahead, using 2 of its 3 credits ($455 a year)."
             }
           },
           "cards/more/none": {
             "credits": "no wallet/baseline/less/none",
             "chart": {
-              "covered": 36,
+              "covered": 91,
               "fee": 375,
-              "parts": [["earning", "Adds to your cards", 36]],
+              "parts": [["earning", "Adds to your cards", 91]],
               "potential": null,
-              "earns": ["Earns", "$36"],
-              "segments": [["earning", 9.6]],
+              "earns": ["Earns", "$91"],
+              "segments": [["earning", 24.3]],
               "cost": ["Fee", "$375", 100],
-              "spoken": "Earns $36, Adds to your cards $36, Fee $375"
+              "spoken": "Earns $91, Adds to your cards $91, Fee $375"
             },
             "result": {
-              "headline": "Covers $36 of its $375 fee",
-              "result": "$339 short",
+              "headline": "Covers $91 of its $375 fee",
+              "result": "$284 short",
               "resultNote": "next to your cards",
               "kind": "not",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending the Amex Business Gold covers $36 of its $375 fee next to your cards, $339 short, using none of its credits."
+              "sentence": "At twice typical spending the Amex Business Gold covers $91 of its $375 fee next to your cards, $284 short, using none of its credits."
             }
           },
           "cards/more/all": {}
@@ -26846,18 +26884,24 @@
             "calculation": {
               "raw": {
                 "points": 0,
-                "earning": 0,
+                "earning": 22.8,
                 "rows": [
                   {
                     "part": "earning",
-                    "label": "Restaurants",
-                    "detail": "Amex Gold and Chase Freedom Flex already earn about 4.3%",
-                    "added": 0
+                    "label": "Cell phone service",
+                    "detail": "4% vs. 2% on Citi Double Cash",
+                    "added": 13.8
                   },
                   {
                     "part": "earning",
                     "label": "Gas stations",
-                    "detail": "Amex Blue Cash Preferred already earns 3%",
+                    "detail": "4% vs. 3% on Amex Blue Cash Preferred",
+                    "added": 9
+                  },
+                  {
+                    "part": "earning",
+                    "label": "Restaurants",
+                    "detail": "Amex Gold and Chase Freedom Flex already earn about 4.3%",
                     "added": 0
                   },
                   {
@@ -26883,19 +26927,36 @@
                 ],
                 "selected": "cards"
               },
-              "tap": null,
+              "tap": {
+                "kind": "spending",
+                "ask": "How much do you spend?",
+                "options": [
+                  { "id": "less", "name": "Less" },
+                  { "id": "typical", "name": "Typical" },
+                  { "id": "more", "name": "More" }
+                ],
+                "selected": "less",
+                "hint": "About $995 a month on everything",
+                "short": "$995 a month"
+              },
               "rows": {
-                "title": "Where your cards earn as much",
+                "title": "Where it adds to your cards",
                 "items": [
                   {
-                    "label": "Restaurants",
-                    "detail": "Amex Gold and Chase Freedom Flex already earn about 4.3%",
-                    "value": "$0",
-                    "zero": true
+                    "label": "Cell phone service",
+                    "detail": "4% vs. 2% on Citi Double Cash",
+                    "value": "+$14",
+                    "zero": false
                   },
                   {
                     "label": "Gas stations",
-                    "detail": "Amex Blue Cash Preferred already earns 3%",
+                    "detail": "4% vs. 3% on Amex Blue Cash Preferred",
+                    "value": "+$9",
+                    "zero": false
+                  },
+                  {
+                    "label": "Restaurants",
+                    "detail": "Amex Gold and Chase Freedom Flex already earn about 4.3%",
                     "value": "$0",
                     "zero": true
                   },
@@ -26919,9 +26980,11 @@
                 "What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.",
                 "Amex Membership Rewards at 1¢ each, earnrate's default.",
                 "The spending is a typical month of about $1,990, the same every month.",
+                "Less and More are half and twice that, on everything.",
                 "Counts flights booked through Amex Travel and prepaid hotels booked through Amex Travel, where its rate is higher.",
                 "Credits at face value, only the ones you've marked used.",
-                "The regular $375 annual fee; no welcome bonus or first-year rates."
+                "The regular $375 annual fee; no welcome bonus or first-year rates.",
+                "Assumes the best categories for this spending: Amex Business Gold (gas stations, cell phone service)."
               ],
               "said": [
                 "What it adds is what your cards earn a year with it, less what your other cards would earn on the same spending without it, each purchase on the card that earns the most.",
@@ -26929,226 +26992,156 @@
                 "The spending is a typical month of about $1,990, the same every month.",
                 "Counts flights booked through Amex Travel and prepaid hotels booked through Amex Travel, where its rate is higher.",
                 "Credits at face value, only the ones you've marked used.",
-                "The regular $375 annual fee; no welcome bonus or first-year rates."
+                "The regular $375 annual fee; no welcome bonus or first-year rates.",
+                "Assumes the best categories for this spending: Amex Business Gold (gas stations, cell phone service)."
               ],
               "notCounted": null
             },
             "credits": "alone/baseline/less/default",
             "chart": {
-              "covered": 0,
+              "covered": 23,
               "fee": 375,
-              "parts": [["earning", "Adds to your cards", 0]],
+              "parts": [["earning", "Adds to your cards", 23]],
               "potential": { "label": "Credits not yet marked", "value": 605 },
-              "earns": ["Earns", "$0"],
-              "segments": [["potential", 100]],
-              "cost": ["Fee", "$375", 62],
-              "spoken": "Earns $0, Credits not yet marked $605, Fee $375"
+              "earns": ["Earns", "$23"],
+              "segments": [
+                ["earning", 3.7],
+                ["potential", 96.3]
+              ],
+              "cost": ["Fee", "$375", 59.7],
+              "spoken": "Earns $23, Adds to your cards $23, Credits not yet marked $605, Fee $375"
             },
             "scenario": {
-              "ifMarked": "Counting its $605 in credits, it would be $230 ahead. Say which ones you use and they'll be counted.",
-              "ifMarkedLine": "Counting its $605 in credits, it would be $230 ahead."
+              "ifMarked": "Counting its $605 in credits, it would be $253 ahead. Say which ones you use and they'll be counted.",
+              "ifMarkedLine": "Counting its $605 in credits, it would be $253 ahead."
             },
             "result": {
-              "headline": "Your cards already cover it",
-              "result": "$375 short",
+              "headline": "Covers $23 of its $375 fee",
+              "result": "$352 short",
               "resultNote": "next to your other cards",
               "kind": "not",
-              "zero": {
-                "line": "Your cards already cover it",
-                "note": "Only its credits cover its $375 fee"
-              },
+              "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending your cards already cover what the Amex Business Gold would add, so only its credits cover its $375 fee."
+              "sentence": "At half typical spending the Amex Business Gold covers $23 of its $375 fee next to your other cards, $352 short, not counting its credits yet."
             }
           },
           "cards/less/chatgpt-business": {
-            "calculation": {
-              "raw": {
-                "points": 0,
-                "earning": 0,
-                "rows": [
-                  {
-                    "part": "earning",
-                    "label": "Restaurants",
-                    "detail": "Amex Gold and Chase Freedom Flex already earn about 4.3%",
-                    "added": 0
-                  },
-                  {
-                    "part": "earning",
-                    "label": "Gas stations",
-                    "detail": "Amex Blue Cash Preferred already earns 3%",
-                    "added": 0
-                  },
-                  {
-                    "part": "earning",
-                    "label": "Flights",
-                    "detail": "Chase Sapphire Preferred already earns 5%",
-                    "added": 0
-                  },
-                  {
-                    "part": "earning",
-                    "label": "Hotels",
-                    "detail": "Amex Gold already earns 5%",
-                    "added": 0
-                  }
-                ],
-                "perks": []
-              },
-              "against": {
-                "label": "Compared with",
-                "options": [
-                  { "id": "cards", "name": "Your other cards" },
-                  { "id": "baseline", "name": "A no-fee 2% card" }
-                ],
-                "selected": "cards"
-              },
-              "tap": null,
-              "rows": {
-                "title": "What it adds to your cards",
-                "items": [
-                  {
-                    "label": "Restaurants",
-                    "detail": "Amex Gold and Chase Freedom Flex already earn about 4.3%",
-                    "value": "$0",
-                    "zero": true
-                  },
-                  {
-                    "label": "Gas stations",
-                    "detail": "Amex Blue Cash Preferred already earns 3%",
-                    "value": "$0",
-                    "zero": true
-                  },
-                  {
-                    "label": "Flights",
-                    "detail": "Chase Sapphire Preferred already earns 5%",
-                    "value": "$0",
-                    "zero": true
-                  },
-                  {
-                    "label": "Hotels",
-                    "detail": "Amex Gold already earns 5%",
-                    "value": "$0",
-                    "zero": true
-                  }
-                ]
-              }
-            },
             "credits": "alone/baseline/less/chatgpt-business",
             "chart": {
-              "covered": 300,
+              "covered": 323,
               "fee": 375,
-              "parts": [["credits", "Credits", 300]],
-              "potential": { "label": "Credits not yet marked", "value": 305 },
-              "earns": ["Earns", "$300"],
-              "segments": [
-                ["credits", 49.6],
-                ["potential", 50.4]
+              "parts": [
+                ["credits", "Credits", 300],
+                ["earning", "Adds to your cards", 23]
               ],
-              "cost": ["Fee", "$375", 62],
-              "spoken": "Earns $300, Credits $300, Credits not yet marked $305, Fee $375"
+              "potential": { "label": "Credits not yet marked", "value": 305 },
+              "earns": ["Earns", "$323"],
+              "segments": [
+                ["credits", 47.8],
+                ["earning", 3.7],
+                ["potential", 48.6]
+              ],
+              "cost": ["Fee", "$375", 59.7],
+              "spoken": "Earns $323, Credits $300, Adds to your cards $23, Credits not yet marked $305, Fee $375"
             },
             "scenario": {
-              "ifMarked": "Counting its other $305 in credits, it would be $230 ahead. Say which ones you use and they'll be counted.",
-              "ifMarkedLine": "Counting its other $305 in credits, it would be $230 ahead."
+              "ifMarked": "Counting its other $305 in credits, it would be $253 ahead. Say which ones you use and they'll be counted.",
+              "ifMarkedLine": "Counting its other $305 in credits, it would be $253 ahead."
             },
             "result": {
-              "headline": "Covers $300 of its $375 fee",
-              "result": "$75 short",
+              "headline": "Covers $323 of its $375 fee",
+              "result": "$52 short",
               "resultNote": "next to your other cards",
               "kind": "not",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending the Amex Business Gold covers $300 of its $375 fee next to your other cards, $75 short, with the credits you've marked used ($300 a year)."
+              "sentence": "At half typical spending the Amex Business Gold covers $323 of its $375 fee next to your other cards, $52 short, with the credits you've marked used ($300 a year)."
             }
           },
           "cards/less/walmart-plus": {
-            "calculation": "held/cards/less/chatgpt-business",
             "credits": "alone/baseline/less/walmart-plus",
             "chart": {
-              "covered": 155,
+              "covered": 178,
               "fee": 375,
-              "parts": [["credits", "Credits", 155]],
-              "potential": { "label": "Credits not yet marked", "value": 450 },
-              "earns": ["Earns", "$155"],
-              "segments": [
-                ["credits", 25.6],
-                ["potential", 74.4]
+              "parts": [
+                ["credits", "Credits", 155],
+                ["earning", "Adds to your cards", 23]
               ],
-              "cost": ["Fee", "$375", 62],
-              "spoken": "Earns $155, Credits $155, Credits not yet marked $450, Fee $375"
+              "potential": { "label": "Credits not yet marked", "value": 450 },
+              "earns": ["Earns", "$178"],
+              "segments": [
+                ["credits", 24.7],
+                ["earning", 3.7],
+                ["potential", 71.7]
+              ],
+              "cost": ["Fee", "$375", 59.7],
+              "spoken": "Earns $178, Credits $155, Adds to your cards $23, Credits not yet marked $450, Fee $375"
             },
             "scenario": {
-              "ifMarked": "Counting its other $450 in credits, it would be $230 ahead. Say which ones you use and they'll be counted.",
-              "ifMarkedLine": "Counting its other $450 in credits, it would be $230 ahead."
+              "ifMarked": "Counting its other $450 in credits, it would be $253 ahead. Say which ones you use and they'll be counted.",
+              "ifMarkedLine": "Counting its other $450 in credits, it would be $253 ahead."
             },
             "result": {
-              "headline": "Covers $155 of its $375 fee",
-              "result": "$220 short",
+              "headline": "Covers $178 of its $375 fee",
+              "result": "$197 short",
               "resultNote": "next to your other cards",
               "kind": "not",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending the Amex Business Gold covers $155 of its $375 fee next to your other cards, $220 short, with the credits you've marked used ($155 a year)."
+              "sentence": "At half typical spending the Amex Business Gold covers $178 of its $375 fee next to your other cards, $197 short, with the credits you've marked used ($155 a year)."
             }
           },
           "cards/less/squarespace": {
-            "calculation": "held/cards/less/chatgpt-business",
             "credits": "alone/baseline/less/squarespace",
             "chart": {
-              "covered": 150,
+              "covered": 173,
               "fee": 375,
-              "parts": [["credits", "Credits", 150]],
-              "potential": { "label": "Credits not yet marked", "value": 455 },
-              "earns": ["Earns", "$150"],
-              "segments": [
-                ["credits", 24.8],
-                ["potential", 75.2]
+              "parts": [
+                ["credits", "Credits", 150],
+                ["earning", "Adds to your cards", 23]
               ],
-              "cost": ["Fee", "$375", 62],
-              "spoken": "Earns $150, Credits $150, Credits not yet marked $455, Fee $375"
+              "potential": { "label": "Credits not yet marked", "value": 455 },
+              "earns": ["Earns", "$173"],
+              "segments": [
+                ["credits", 23.9],
+                ["earning", 3.7],
+                ["potential", 72.5]
+              ],
+              "cost": ["Fee", "$375", 59.7],
+              "spoken": "Earns $173, Credits $150, Adds to your cards $23, Credits not yet marked $455, Fee $375"
             },
             "scenario": {
-              "ifMarked": "Counting its other $455 in credits, it would be $230 ahead. Say which ones you use and they'll be counted.",
-              "ifMarkedLine": "Counting its other $455 in credits, it would be $230 ahead."
+              "ifMarked": "Counting its other $455 in credits, it would be $253 ahead. Say which ones you use and they'll be counted.",
+              "ifMarkedLine": "Counting its other $455 in credits, it would be $253 ahead."
             },
             "result": {
-              "headline": "Covers $150 of its $375 fee",
-              "result": "$225 short",
+              "headline": "Covers $173 of its $375 fee",
+              "result": "$202 short",
               "resultNote": "next to your other cards",
               "kind": "not",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending the Amex Business Gold covers $150 of its $375 fee next to your other cards, $225 short, with the credits you've marked used ($150 a year)."
+              "sentence": "At half typical spending the Amex Business Gold covers $173 of its $375 fee next to your other cards, $202 short, with the credits you've marked used ($150 a year)."
             }
           },
           "cards/less/none": {},
           "cards/less/all": {
-            "calculation": "held/cards/less/chatgpt-business",
             "credits": "alone/baseline/less/all",
-            "chart": {
-              "covered": 605,
-              "fee": 375,
-              "parts": [["credits", "Credits", 605]],
-              "potential": null,
-              "earns": ["Earns", "$605"],
-              "segments": [["credits", 100]],
-              "cost": ["Fee", "$375", 62],
-              "spoken": "Earns $605, Credits $605, Fee $375"
-            },
+            "chart": "unheld/cards/less/default",
             "scenario": "no wallet/baseline/less/default",
             "result": {
               "headline": "Covers its $375 fee",
-              "result": "$230 ahead",
+              "result": "$253 ahead",
               "resultNote": "next to your other cards",
               "kind": "worth",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At half typical spending the Amex Business Gold covers its $375 fee next to your other cards, $230 ahead, with the credits you've marked used ($605 a year)."
+              "sentence": "At half typical spending the Amex Business Gold covers its $375 fee next to your other cards, $253 ahead, with the credits you've marked used ($605 a year)."
             }
           },
           "baseline/typical/default": {
@@ -27298,88 +27291,246 @@
             "result": "alone/baseline/typical/all"
           },
           "cards/typical/default": {
-            "calculation": "held/cards/less/default",
+            "calculation": {
+              "raw": {
+                "points": 0,
+                "earning": 45.6,
+                "rows": [
+                  {
+                    "part": "earning",
+                    "label": "Cell phone service",
+                    "detail": "4% vs. 2% on Citi Double Cash",
+                    "added": 27.6
+                  },
+                  {
+                    "part": "earning",
+                    "label": "Gas stations",
+                    "detail": "4% vs. 3% on Amex Blue Cash Preferred",
+                    "added": 18
+                  },
+                  {
+                    "part": "earning",
+                    "label": "Restaurants",
+                    "detail": "Amex Gold and Chase Freedom Flex already earn about 4.3%",
+                    "added": 0
+                  },
+                  {
+                    "part": "earning",
+                    "label": "Flights",
+                    "detail": "Chase Sapphire Preferred already earns 5%",
+                    "added": 0
+                  },
+                  {
+                    "part": "earning",
+                    "label": "Hotels",
+                    "detail": "Amex Gold already earns 5%",
+                    "added": 0
+                  }
+                ],
+                "perks": []
+              },
+              "against": {
+                "label": "Compared with",
+                "options": [
+                  { "id": "cards", "name": "Your other cards" },
+                  { "id": "baseline", "name": "A no-fee 2% card" }
+                ],
+                "selected": "cards"
+              },
+              "tap": {
+                "kind": "spending",
+                "ask": "How much do you spend?",
+                "options": [
+                  { "id": "less", "name": "Less" },
+                  { "id": "typical", "name": "Typical" },
+                  { "id": "more", "name": "More" }
+                ],
+                "selected": "typical",
+                "hint": "About $1,990 a month on everything",
+                "short": "$1,990 a month"
+              },
+              "rows": {
+                "title": "Where it adds to your cards",
+                "items": [
+                  {
+                    "label": "Cell phone service",
+                    "detail": "4% vs. 2% on Citi Double Cash",
+                    "value": "+$28",
+                    "zero": false
+                  },
+                  {
+                    "label": "Gas stations",
+                    "detail": "4% vs. 3% on Amex Blue Cash Preferred",
+                    "value": "+$18",
+                    "zero": false
+                  },
+                  {
+                    "label": "Restaurants",
+                    "detail": "Amex Gold and Chase Freedom Flex already earn about 4.3%",
+                    "value": "$0",
+                    "zero": true
+                  },
+                  {
+                    "label": "Flights",
+                    "detail": "Chase Sapphire Preferred already earns 5%",
+                    "value": "$0",
+                    "zero": true
+                  },
+                  {
+                    "label": "Hotels",
+                    "detail": "Amex Gold already earns 5%",
+                    "value": "$0",
+                    "zero": true
+                  }
+                ]
+              }
+            },
             "notes": "held/cards/less/default",
             "credits": "alone/baseline/less/default",
-            "chart": "held/cards/less/default",
-            "scenario": "held/cards/less/default",
+            "chart": {
+              "covered": 46,
+              "fee": 375,
+              "parts": [["earning", "Adds to your cards", 46]],
+              "potential": { "label": "Credits not yet marked", "value": 605 },
+              "earns": ["Earns", "$46"],
+              "segments": [
+                ["earning", 7.1],
+                ["potential", 92.9]
+              ],
+              "cost": ["Fee", "$375", 57.6],
+              "spoken": "Earns $46, Adds to your cards $46, Credits not yet marked $605, Fee $375"
+            },
+            "scenario": {
+              "ifMarked": "Counting its $605 in credits, it would be $276 ahead. Say which ones you use and they'll be counted.",
+              "ifMarkedLine": "Counting its $605 in credits, it would be $276 ahead."
+            },
             "result": {
-              "headline": "Your cards already cover it",
-              "result": "$375 short",
+              "headline": "Covers $46 of its $375 fee",
+              "result": "$329 short",
               "resultNote": "next to your other cards",
               "kind": "not",
-              "zero": {
-                "line": "Your cards already cover it",
-                "note": "Only its credits cover its $375 fee"
-              },
+              "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending your cards already cover what the Amex Business Gold would add, so only its credits cover its $375 fee."
+              "sentence": "At typical spending the Amex Business Gold covers $46 of its $375 fee next to your other cards, $329 short, not counting its credits yet."
             }
           },
           "cards/typical/chatgpt-business": {
-            "calculation": "held/cards/less/chatgpt-business",
             "credits": "alone/baseline/less/chatgpt-business",
-            "chart": "held/cards/less/chatgpt-business",
-            "scenario": "held/cards/less/chatgpt-business",
+            "chart": {
+              "covered": 346,
+              "fee": 375,
+              "parts": [
+                ["credits", "Credits", 300],
+                ["earning", "Adds to your cards", 46]
+              ],
+              "potential": { "label": "Credits not yet marked", "value": 305 },
+              "earns": ["Earns", "$346"],
+              "segments": [
+                ["credits", 46.1],
+                ["earning", 7.1],
+                ["potential", 46.9]
+              ],
+              "cost": ["Fee", "$375", 57.6],
+              "spoken": "Earns $346, Credits $300, Adds to your cards $46, Credits not yet marked $305, Fee $375"
+            },
+            "scenario": {
+              "ifMarked": "Counting its other $305 in credits, it would be $276 ahead. Say which ones you use and they'll be counted.",
+              "ifMarkedLine": "Counting its other $305 in credits, it would be $276 ahead."
+            },
             "result": {
-              "headline": "Covers $300 of its $375 fee",
-              "result": "$75 short",
+              "headline": "Covers $346 of its $375 fee",
+              "result": "$29 short",
               "resultNote": "next to your other cards",
               "kind": "not",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending the Amex Business Gold covers $300 of its $375 fee next to your other cards, $75 short, with the credits you've marked used ($300 a year)."
+              "sentence": "At typical spending the Amex Business Gold covers $346 of its $375 fee next to your other cards, $29 short, with the credits you've marked used ($300 a year)."
             }
           },
           "cards/typical/walmart-plus": {
-            "calculation": "held/cards/less/chatgpt-business",
             "credits": "alone/baseline/less/walmart-plus",
-            "chart": "held/cards/less/walmart-plus",
-            "scenario": "held/cards/less/walmart-plus",
+            "chart": {
+              "covered": 201,
+              "fee": 375,
+              "parts": [
+                ["credits", "Credits", 155],
+                ["earning", "Adds to your cards", 46]
+              ],
+              "potential": { "label": "Credits not yet marked", "value": 450 },
+              "earns": ["Earns", "$201"],
+              "segments": [
+                ["credits", 23.8],
+                ["earning", 7.1],
+                ["potential", 69.1]
+              ],
+              "cost": ["Fee", "$375", 57.6],
+              "spoken": "Earns $201, Credits $155, Adds to your cards $46, Credits not yet marked $450, Fee $375"
+            },
+            "scenario": {
+              "ifMarked": "Counting its other $450 in credits, it would be $276 ahead. Say which ones you use and they'll be counted.",
+              "ifMarkedLine": "Counting its other $450 in credits, it would be $276 ahead."
+            },
             "result": {
-              "headline": "Covers $155 of its $375 fee",
-              "result": "$220 short",
+              "headline": "Covers $201 of its $375 fee",
+              "result": "$174 short",
               "resultNote": "next to your other cards",
               "kind": "not",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending the Amex Business Gold covers $155 of its $375 fee next to your other cards, $220 short, with the credits you've marked used ($155 a year)."
+              "sentence": "At typical spending the Amex Business Gold covers $201 of its $375 fee next to your other cards, $174 short, with the credits you've marked used ($155 a year)."
             }
           },
           "cards/typical/squarespace": {
-            "calculation": "held/cards/less/chatgpt-business",
             "credits": "alone/baseline/less/squarespace",
-            "chart": "held/cards/less/squarespace",
-            "scenario": "held/cards/less/squarespace",
+            "chart": {
+              "covered": 196,
+              "fee": 375,
+              "parts": [
+                ["credits", "Credits", 150],
+                ["earning", "Adds to your cards", 46]
+              ],
+              "potential": { "label": "Credits not yet marked", "value": 455 },
+              "earns": ["Earns", "$196"],
+              "segments": [
+                ["credits", 23],
+                ["earning", 7.1],
+                ["potential", 69.9]
+              ],
+              "cost": ["Fee", "$375", 57.6],
+              "spoken": "Earns $196, Credits $150, Adds to your cards $46, Credits not yet marked $455, Fee $375"
+            },
+            "scenario": {
+              "ifMarked": "Counting its other $455 in credits, it would be $276 ahead. Say which ones you use and they'll be counted.",
+              "ifMarkedLine": "Counting its other $455 in credits, it would be $276 ahead."
+            },
             "result": {
-              "headline": "Covers $150 of its $375 fee",
-              "result": "$225 short",
+              "headline": "Covers $196 of its $375 fee",
+              "result": "$179 short",
               "resultNote": "next to your other cards",
               "kind": "not",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending the Amex Business Gold covers $150 of its $375 fee next to your other cards, $225 short, with the credits you've marked used ($150 a year)."
+              "sentence": "At typical spending the Amex Business Gold covers $196 of its $375 fee next to your other cards, $179 short, with the credits you've marked used ($150 a year)."
             }
           },
           "cards/typical/none": {},
           "cards/typical/all": {
-            "calculation": "held/cards/less/chatgpt-business",
             "credits": "alone/baseline/less/all",
-            "chart": "held/cards/less/all",
+            "chart": "unheld/cards/typical/default",
             "scenario": "no wallet/baseline/less/default",
             "result": {
               "headline": "Covers its $375 fee",
-              "result": "$230 ahead",
+              "result": "$276 ahead",
               "resultNote": "next to your other cards",
               "kind": "worth",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At typical spending the Amex Business Gold covers its $375 fee next to your other cards, $230 ahead, with the credits you've marked used ($605 a year)."
+              "sentence": "At typical spending the Amex Business Gold covers its $375 fee next to your other cards, $276 ahead, with the credits you've marked used ($605 a year)."
             }
           },
           "baseline/more/default": {
@@ -27532,18 +27683,24 @@
             "calculation": {
               "raw": {
                 "points": 0,
-                "earning": 0,
+                "earning": 91.2,
                 "rows": [
                   {
                     "part": "earning",
-                    "label": "Restaurants",
-                    "detail": "Amex Gold already earns 4%",
-                    "added": 0
+                    "label": "Cell phone service",
+                    "detail": "4% vs. 2% on Citi Double Cash",
+                    "added": 55.2
                   },
                   {
                     "part": "earning",
                     "label": "Gas stations",
-                    "detail": "Amex Blue Cash Preferred already earns 3%",
+                    "detail": "4% vs. 3% on Amex Blue Cash Preferred",
+                    "added": 36
+                  },
+                  {
+                    "part": "earning",
+                    "label": "Restaurants",
+                    "detail": "Amex Gold already earns 4%",
                     "added": 0
                   },
                   {
@@ -27569,19 +27726,36 @@
                 ],
                 "selected": "cards"
               },
-              "tap": null,
+              "tap": {
+                "kind": "spending",
+                "ask": "How much do you spend?",
+                "options": [
+                  { "id": "less", "name": "Less" },
+                  { "id": "typical", "name": "Typical" },
+                  { "id": "more", "name": "More" }
+                ],
+                "selected": "more",
+                "hint": "About $3,980 a month on everything",
+                "short": "$3,980 a month"
+              },
               "rows": {
-                "title": "Where your cards earn as much",
+                "title": "Where it adds to your cards",
                 "items": [
                   {
-                    "label": "Restaurants",
-                    "detail": "Amex Gold already earns 4%",
-                    "value": "$0",
-                    "zero": true
+                    "label": "Cell phone service",
+                    "detail": "4% vs. 2% on Citi Double Cash",
+                    "value": "+$55",
+                    "zero": false
                   },
                   {
                     "label": "Gas stations",
-                    "detail": "Amex Blue Cash Preferred already earns 3%",
+                    "detail": "4% vs. 3% on Amex Blue Cash Preferred",
+                    "value": "+$36",
+                    "zero": false
+                  },
+                  {
+                    "label": "Restaurants",
+                    "detail": "Amex Gold already earns 4%",
                     "value": "$0",
                     "zero": true
                   },
@@ -27602,155 +27776,150 @@
             },
             "notes": "held/cards/less/default",
             "credits": "alone/baseline/less/default",
-            "chart": "held/cards/less/default",
-            "scenario": "held/cards/less/default",
+            "chart": {
+              "covered": 91,
+              "fee": 375,
+              "parts": [["earning", "Adds to your cards", 91]],
+              "potential": { "label": "Credits not yet marked", "value": 605 },
+              "earns": ["Earns", "$91"],
+              "segments": [
+                ["earning", 13.1],
+                ["potential", 86.9]
+              ],
+              "cost": ["Fee", "$375", 53.9],
+              "spoken": "Earns $91, Adds to your cards $91, Credits not yet marked $605, Fee $375"
+            },
+            "scenario": {
+              "ifMarked": "Counting its $605 in credits, it would be $321 ahead. Say which ones you use and they'll be counted.",
+              "ifMarkedLine": "Counting its $605 in credits, it would be $321 ahead."
+            },
             "result": {
-              "headline": "Your cards already cover it",
-              "result": "$375 short",
+              "headline": "Covers $91 of its $375 fee",
+              "result": "$284 short",
               "resultNote": "next to your other cards",
               "kind": "not",
-              "zero": {
-                "line": "Your cards already cover it",
-                "note": "Only its credits cover its $375 fee"
-              },
+              "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending your cards already cover what the Amex Business Gold would add, so only its credits cover its $375 fee."
+              "sentence": "At twice typical spending the Amex Business Gold covers $91 of its $375 fee next to your other cards, $284 short, not counting its credits yet."
             }
           },
           "cards/more/chatgpt-business": {
-            "calculation": {
-              "raw": {
-                "points": 0,
-                "earning": 0,
-                "rows": [
-                  {
-                    "part": "earning",
-                    "label": "Restaurants",
-                    "detail": "Amex Gold already earns 4%",
-                    "added": 0
-                  },
-                  {
-                    "part": "earning",
-                    "label": "Gas stations",
-                    "detail": "Amex Blue Cash Preferred already earns 3%",
-                    "added": 0
-                  },
-                  {
-                    "part": "earning",
-                    "label": "Flights",
-                    "detail": "Chase Sapphire Preferred already earns 5%",
-                    "added": 0
-                  },
-                  {
-                    "part": "earning",
-                    "label": "Hotels",
-                    "detail": "Amex Gold already earns 5%",
-                    "added": 0
-                  }
-                ],
-                "perks": []
-              },
-              "against": {
-                "label": "Compared with",
-                "options": [
-                  { "id": "cards", "name": "Your other cards" },
-                  { "id": "baseline", "name": "A no-fee 2% card" }
-                ],
-                "selected": "cards"
-              },
-              "tap": null,
-              "rows": {
-                "title": "What it adds to your cards",
-                "items": [
-                  {
-                    "label": "Restaurants",
-                    "detail": "Amex Gold already earns 4%",
-                    "value": "$0",
-                    "zero": true
-                  },
-                  {
-                    "label": "Gas stations",
-                    "detail": "Amex Blue Cash Preferred already earns 3%",
-                    "value": "$0",
-                    "zero": true
-                  },
-                  {
-                    "label": "Flights",
-                    "detail": "Chase Sapphire Preferred already earns 5%",
-                    "value": "$0",
-                    "zero": true
-                  },
-                  {
-                    "label": "Hotels",
-                    "detail": "Amex Gold already earns 5%",
-                    "value": "$0",
-                    "zero": true
-                  }
-                ]
-              }
-            },
             "credits": "alone/baseline/less/chatgpt-business",
-            "chart": "held/cards/less/chatgpt-business",
-            "scenario": "held/cards/less/chatgpt-business",
+            "chart": {
+              "covered": 391,
+              "fee": 375,
+              "parts": [
+                ["credits", "Credits", 300],
+                ["earning", "Adds to your cards", 91]
+              ],
+              "potential": { "label": "Credits not yet marked", "value": 305 },
+              "earns": ["Earns", "$391"],
+              "segments": [
+                ["credits", 43.1],
+                ["earning", 13.1],
+                ["potential", 43.8]
+              ],
+              "cost": ["Fee", "$375", 53.9],
+              "spoken": "Earns $391, Credits $300, Adds to your cards $91, Credits not yet marked $305, Fee $375"
+            },
+            "scenario": {
+              "ifMarked": "Counting its other $305 in credits, it would be $321 ahead. Say which ones you use and they'll be counted.",
+              "ifMarkedLine": "Counting its other $305 in credits, it would be $321 ahead."
+            },
             "result": {
-              "headline": "Covers $300 of its $375 fee",
-              "result": "$75 short",
+              "headline": "Just covers its $375 fee",
+              "result": "About even",
               "resultNote": "next to your other cards",
-              "kind": "not",
+              "kind": "even",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending the Amex Business Gold covers $300 of its $375 fee next to your other cards, $75 short, with the credits you've marked used ($300 a year)."
+              "sentence": "At twice typical spending the Amex Business Gold covers its $375 fee next to your other cards, about even, with the credits you've marked used ($300 a year)."
             }
           },
           "cards/more/walmart-plus": {
-            "calculation": "held/cards/more/chatgpt-business",
             "credits": "alone/baseline/less/walmart-plus",
-            "chart": "held/cards/less/walmart-plus",
-            "scenario": "held/cards/less/walmart-plus",
+            "chart": {
+              "covered": 246,
+              "fee": 375,
+              "parts": [
+                ["credits", "Credits", 155],
+                ["earning", "Adds to your cards", 91]
+              ],
+              "potential": { "label": "Credits not yet marked", "value": 450 },
+              "earns": ["Earns", "$246"],
+              "segments": [
+                ["credits", 22.3],
+                ["earning", 13.1],
+                ["potential", 64.7]
+              ],
+              "cost": ["Fee", "$375", 53.9],
+              "spoken": "Earns $246, Credits $155, Adds to your cards $91, Credits not yet marked $450, Fee $375"
+            },
+            "scenario": {
+              "ifMarked": "Counting its other $450 in credits, it would be $321 ahead. Say which ones you use and they'll be counted.",
+              "ifMarkedLine": "Counting its other $450 in credits, it would be $321 ahead."
+            },
             "result": {
-              "headline": "Covers $155 of its $375 fee",
-              "result": "$220 short",
+              "headline": "Covers $246 of its $375 fee",
+              "result": "$129 short",
               "resultNote": "next to your other cards",
               "kind": "not",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending the Amex Business Gold covers $155 of its $375 fee next to your other cards, $220 short, with the credits you've marked used ($155 a year)."
+              "sentence": "At twice typical spending the Amex Business Gold covers $246 of its $375 fee next to your other cards, $129 short, with the credits you've marked used ($155 a year)."
             }
           },
           "cards/more/squarespace": {
-            "calculation": "held/cards/more/chatgpt-business",
             "credits": "alone/baseline/less/squarespace",
-            "chart": "held/cards/less/squarespace",
-            "scenario": "held/cards/less/squarespace",
+            "chart": {
+              "covered": 241,
+              "fee": 375,
+              "parts": [
+                ["credits", "Credits", 150],
+                ["earning", "Adds to your cards", 91]
+              ],
+              "potential": { "label": "Credits not yet marked", "value": 455 },
+              "earns": ["Earns", "$241"],
+              "segments": [
+                ["credits", 21.6],
+                ["earning", 13.1],
+                ["potential", 65.4]
+              ],
+              "cost": ["Fee", "$375", 53.9],
+              "spoken": "Earns $241, Credits $150, Adds to your cards $91, Credits not yet marked $455, Fee $375"
+            },
+            "scenario": {
+              "ifMarked": "Counting its other $455 in credits, it would be $321 ahead. Say which ones you use and they'll be counted.",
+              "ifMarkedLine": "Counting its other $455 in credits, it would be $321 ahead."
+            },
             "result": {
-              "headline": "Covers $150 of its $375 fee",
-              "result": "$225 short",
+              "headline": "Covers $241 of its $375 fee",
+              "result": "$134 short",
               "resultNote": "next to your other cards",
               "kind": "not",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending the Amex Business Gold covers $150 of its $375 fee next to your other cards, $225 short, with the credits you've marked used ($150 a year)."
+              "sentence": "At twice typical spending the Amex Business Gold covers $241 of its $375 fee next to your other cards, $134 short, with the credits you've marked used ($150 a year)."
             }
           },
           "cards/more/none": {},
           "cards/more/all": {
-            "calculation": "held/cards/more/chatgpt-business",
             "credits": "alone/baseline/less/all",
-            "chart": "held/cards/less/all",
+            "chart": "unheld/cards/more/default",
             "scenario": "no wallet/baseline/less/default",
             "result": {
               "headline": "Covers its $375 fee",
-              "result": "$230 ahead",
+              "result": "$321 ahead",
               "resultNote": "next to your other cards",
               "kind": "worth",
               "zero": null,
               "breakEven": null,
               "pointValue": null,
-              "sentence": "At twice typical spending the Amex Business Gold covers its $375 fee next to your other cards, $230 ahead, with the credits you've marked used ($605 a year)."
+              "sentence": "At twice typical spending the Amex Business Gold covers its $375 fee next to your other cards, $321 ahead, with the credits you've marked used ($605 a year)."
             }
           }
         }
