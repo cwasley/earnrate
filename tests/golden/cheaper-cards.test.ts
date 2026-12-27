@@ -7,6 +7,7 @@ import {
   cheaperCardsView,
   cheaperCollapsed,
   cheaperWords,
+  keptPickText,
   type CheaperView,
 } from '../../src/engine/cheaper-cards.ts'
 import { checklist } from '../../src/engine/checklist.ts'
@@ -21,6 +22,7 @@ import {
   renewalDue,
   type Spending,
 } from '../../src/engine/renewal.ts'
+import { pickName } from '../../src/engine/rule-text.ts'
 import {
   resolveSpendLines,
   spendLineFor,
@@ -70,7 +72,12 @@ function ask(
     against: v.against?.selected ?? 'baseline',
   })
   if (!basis) throw new Error(`${id} has no answer`)
-  return { v, basis, view: cheaperCardsView(basis, v), net: v.covered - v.fee }
+  return {
+    v,
+    basis,
+    view: cheaperCardsView(basis, v),
+    net: v.covered - v.fee,
+  }
 }
 
 const beside = (id: string, held: object = {}, rest: object = {}) =>
@@ -103,8 +110,8 @@ describe('golden #77: cheaper cards in its place', () => {
     )
     expect(v.result).toBe('$191 ahead')
     expect(said(view)).toEqual([
-      'A cheaper card would do about as well',
-      'Southwest Plus, $99 fee · same bank, $201 ahead',
+      'A cheaper card does about as well',
+      'Southwest Rapid Rewards Plus, $99 fee · same bank, $201 ahead',
       'Amex Blue Cash Preferred, $95 fee, $136 ahead',
     ])
   })
@@ -238,6 +245,49 @@ describe('golden #77: cheaper cards in its place', () => {
     )
     expect(new Set(levels).size).toBe(3)
     expect(amounts({ against: 'baseline' })).not.toEqual(amounts({}))
+  })
+
+  test("#77m a row names the picks its figure needs: a kept one that isn't the default, never the issuer's own", () => {
+    const travel = ['chase-sapphire-preferred', 'capital-one-ventureone']
+    const row = (id: string, others: string[], cardId: string) =>
+      ask(wallet([{ id, anniversary: RENEWS }, ...others]), id).view.rows.find(
+        (x) => x.cardId === cardId,
+      )?.detail
+    expect(row('bilt-palladium', travel, 'bilt-obsidian')).toBe(
+      '$95 fee · same bank · supermarket pick',
+    )
+    expect(row('amex-business-platinum', OTHERS, 'amex-business-gold')).toBe(
+      '$375 fee · same bank',
+    )
+    const names = catalog.cards.flatMap((card) =>
+      card.choices
+        .filter((c) => c.period === 'until_changed')
+        .flatMap((c) =>
+          Object.keys(c.options)
+            .filter((o) => !(c.default ?? []).includes(o))
+            .map((o) => keptPickText(pickName(catalog, card, c.id, o))),
+        ),
+    )
+    expect([...new Set(names)].sort()).toEqual([
+      'cosmetics store pick',
+      'drugstore pick',
+      'gym pick',
+      'home improvement pick',
+      'live entertainment pick',
+      'online shopping pick',
+      'pet store pick',
+      'restaurant pick',
+      'supermarket pick',
+      'travel pick',
+    ])
+  })
+
+  test('#77n a card paid in full each month has no credit card named as its cheaper version', () => {
+    for (const id of [
+      'chase-ink-business-premier',
+      'capital-one-spark-cash-plus',
+    ])
+      expect(ask(beside(id), id).basis.version, id).toBeNull()
   })
 
   test('#77l left out: banks the person skips, memberships they lack, and personal cards for a business card', () => {

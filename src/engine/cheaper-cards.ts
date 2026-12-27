@@ -23,6 +23,7 @@ import { besideWallet, openBonuses, openRun } from './offer-worth.ts'
 import { offerEligibility, offerShortTerms, withOfferDays } from './offers.ts'
 import { inEffect } from './periods.ts'
 import { renewalDue, type Spending } from './renewal.ts'
+import { pickName } from './rule-text.ts'
 import {
   BRAND_LEVELS,
   simulateAdditions,
@@ -44,14 +45,18 @@ export const CHEAPER_WORDS_MAX = 30
 export type CheaperCard = {
   cardId: string
   name: string
-  shortest: string // where the names as given pass the word limit
+  // Where the names as given pass the word limit: without the bank's own name
+  // where the row says "same bank".
+  shortest: string
   fee: number // whole dollars
   // What it adds a year after its fee in the held card's place, in whole
   // dollars: none of its credits, and no welcome offer.
   net: number
   bags: number // the part of `net` from checked bags it makes free
   sameBank: boolean
-  picks: 'monthly' | 'quarterly' | null // counted with its best picks
+  // The picks its figure needs: "quarterly picks", or "supermarket pick" for
+  // one kept until changed that isn't the bank's default.
+  picks: string | null
   offer: string | null // "20,000 points after $1,000 in 3 months"
 }
 
@@ -96,15 +101,39 @@ export type CheaperView = {
   counted: string | null
 }
 
-const picksOf = (card: Card, a: Addition): CheaperCard['picks'] => {
-  const periods = card.choices
-    .filter((c) => (a.picks[c.id] ?? []).length > 0)
-    .map((c) => c.period)
-  return periods.includes('quarter')
-    ? 'quarterly'
-    : periods.includes('month')
-      ? 'monthly'
-      : null
+// "supermarket pick", from "supermarkets", or "drugstore pick", from
+// "drugstores and pharmacies".
+export function keptPickText(name: string): string {
+  const [first = name] = name.split(/, | and /)
+  return `${first.replace(/s$/, '')} pick`
+}
+
+function picksOf(
+  catalog: Catalog,
+  card: Card,
+  a: Addition,
+): CheaperCard['picks'] {
+  const made = card.choices.filter(
+    (c) => !c.automatic && (a.picks[c.id] ?? []).length > 0,
+  )
+  const every = (period: string) => made.some((c) => c.period === period)
+  if (every('quarter')) return 'quarterly picks'
+  if (every('month')) return 'monthly picks'
+  for (const c of made) {
+    const other = a.picks[c.id]?.find((o) => !(c.default ?? []).includes(o))
+    if (c.period === 'until_changed' && other !== undefined)
+      return keptPickText(pickName(catalog, card, c.id, other))
+  }
+  return null
+}
+
+// "Blue Cash Preferred", from "Amex Blue Cash Preferred".
+function withoutBank(name: string, bank: string | null): string {
+  if (bank === null) return name
+  const called = shortCardName(`${bank} `)
+    .trim()
+    .replace(/ Bank$/, '')
+  return name.startsWith(`${called} `) ? name.slice(called.length + 1) : name
 }
 
 type InPlaceOf = {
@@ -202,6 +231,8 @@ export function cheaperCardsBasis(
         cardRefusal(catalog, given.wallet, c.id, today) === null),
     openRun(beside.catalog, beside.wallet, lines, start, open),
   )
+  const bank =
+    catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer
   const cheaper = tried.additions.flatMap((a): CheaperCard[] => {
     const c = catalog.cards.find((x) => x.id === a.cardId)
     if (c === undefined) return []
@@ -211,12 +242,15 @@ export function cheaperCardsBasis(
       {
         cardId: c.id,
         name: shortCardName(c.name),
-        shortest: c.short_name ?? shortCardName(c.name),
+        shortest: withoutBank(
+          c.short_name ?? shortCardName(c.name),
+          c.issuer === card.issuer ? bank : null,
+        ),
         fee: Math.round(a.annualFee),
         net: added - Math.round(a.annualFee),
         bags,
         sameBank: c.issuer === card.issuer,
-        picks: picksOf(c, a),
+        picks: picksOf(catalog, c, a),
         offer: offerOf(catalog, given.wallet, c, today),
       },
     ]
@@ -225,8 +259,7 @@ export function cheaperCardsBasis(
   cheaper.sort((a, b) => b.net - a.net || a.fee - b.fee)
   return {
     cardId: card.id,
-    bank:
-      catalog.issuers.find((i) => i.id === card.issuer)?.name ?? card.issuer,
+    bank,
     level,
     against,
     start,
@@ -298,7 +331,7 @@ export function cheaperCardsView(
       detail: [
         c.fee === 0 ? 'No fee' : `${wholeDollars(c.fee)} fee`,
         ...(c.sameBank ? ['same bank'] : []),
-        ...(c.picks === null ? [] : [`${c.picks} picks`]),
+        ...(c.picks === null ? [] : [c.picks]),
       ].join(' · '),
       result: covered
         ? null
@@ -340,7 +373,7 @@ export function cheaperCardsView(
         ? 'It depends on its credits'
         : 'It depends on its free night',
     better: `${cheaper} would do better`,
-    close: 'A cheaper card would do about as well',
+    close: 'A cheaper card does about as well',
     keep: NO_BETTER,
   }
   const view: CheaperView = {
