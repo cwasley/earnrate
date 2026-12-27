@@ -2,6 +2,7 @@ import {
   categoryResolution,
   otherInCategory,
   findCategory,
+  resolveMerchantById,
   resolvePlace,
 } from '../merchants/resolve.ts'
 import type { Card } from '../schema/card.ts'
@@ -256,7 +257,7 @@ export function resolveSpendLines(
           l.typed === undefined ? merchant : { ...merchant, input: l.typed },
       }
     })
-  return foldTaxes(catalog, resolved)
+  return foldLines(catalog, resolved)
 }
 
 export const otherLabel = (name: string) =>
@@ -265,10 +266,7 @@ export const otherLabel = (name: string) =>
 // Federal taxes count less the IRS fee and any other tax doesn't, so a year
 // has at most one line of each: "Taxes" and "Other taxes". Lines are found by
 // label, and a shared link carries only these two names.
-export function foldTaxes(
-  catalog: Catalog,
-  lines: ResolvedLine[],
-): ResolvedLine[] {
+function foldTaxes(catalog: Catalog, lines: ResolvedLine[]): ResolvedLine[] {
   const folded: ResolvedLine[] = []
   for (const line of lines) {
     const { category } = line.merchant
@@ -289,6 +287,62 @@ export function foldTaxes(
       folded.push({ ...line, label, merchant: { ...merchant, input: label } })
   }
   return folded
+}
+
+// What a line's rates come from. A kind answered as at one store (streaming)
+// is a purchase there.
+const boughtAs = (catalog: Catalog, merchant: MerchantResolution): string => {
+  const at =
+    (merchant.like &&
+      resolveMerchantById(
+        catalog,
+        merchant.like.merchantId,
+        merchant.channel,
+      )) ??
+    merchant
+  return JSON.stringify([
+    at.source === 'category',
+    at.merchantId,
+    at.category,
+    at.channel,
+    at.likelyMcc,
+    at.accepts,
+    at.giftCard,
+    at.inside,
+    at.cashLike,
+    at.bookedThrough,
+  ])
+}
+
+// Lines are found by label, so no two may share one. The same purchase in
+// other words ("dining" and "restaurants") is one line. Two that only share a
+// name ("Target" and "target.com") both stay, and one goes by what was typed.
+export function foldLines(
+  catalog: Catalog,
+  lines: ResolvedLine[],
+): ResolvedLine[] {
+  const folded: ResolvedLine[] = []
+  for (const line of foldTaxes(catalog, lines)) {
+    const as = boughtAs(catalog, line.merchant)
+    const at = folded.findIndex(
+      (l) => l.label === line.label && boughtAs(catalog, l.merchant) === as,
+    )
+    const same = folded[at]
+    if (same) folded[at] = { ...same, monthly: same.monthly + line.monthly }
+    else folded.push(line)
+  }
+  const typed = (l: ResolvedLine) => l.merchant.input.trim()
+  const named = (l: ResolvedLine) =>
+    typed(l).toLowerCase() === l.label.toLowerCase()
+  return folded.map((line) => {
+    const alike = folded.filter((l) => l.label === line.label)
+    const keeps = alike.find(named) ?? alike[0]
+    return line === keeps ||
+      named(line) ||
+      folded.some((l) => l.label === typed(line))
+      ? line
+      : { ...line, label: typed(line) }
+  })
 }
 
 // Spending a card can be assumed to pay: an unranked category's (rent) is
