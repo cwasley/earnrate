@@ -1317,6 +1317,7 @@ function ratesByLine(
   })
 }
 
+const RATES_PER_CARD = 64
 // Kept per held card, so every card tried beside the same ones reuses them.
 const ratesHeld = new WeakMap<
   Catalog,
@@ -1368,12 +1369,16 @@ function bestYear(
   const ratesOf = ({ card, held, ways }: HeldWays): LineRates[][] => {
     const byKey = kept.get(held) ?? new Map<string, LineRates[][]>()
     kept.set(held, byKey)
-    const rates =
-      byKey.get(key) ??
-      ways.map((w) =>
-        ratesByLine(catalog, wallet, card, w, lines, frames, start),
-      )
-    byKey.set(key, rates)
+    // The card tried can change what a held card's points are worth.
+    const { centsPerUnit, currency } = cardValuation(catalog, wallet, card)
+    const own = `${key} ${currency} ${centsPerUnit}`
+    const hit = byKey.get(own)
+    if (hit) return hit
+    const rates = ways.map((w) =>
+      ratesByLine(catalog, wallet, card, w, lines, frames, start),
+    )
+    if (byKey.size >= RATES_PER_CARD) byKey.clear()
+    byKey.set(own, rates)
     return rates
   }
   const fixed = settled.flatMap(ratesOf)

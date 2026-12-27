@@ -324,6 +324,33 @@ describe('#78 a card whose issuer picks the categories counts its bonus with non
       ).toBe(best)
     }
   })
+
+  test.each(['citi-strata-premier', 'citi-strata-elite'])(
+    '#78j %s is weighed the same after other cards were tried, with own point values',
+    (id) => {
+      const mine = () => ({
+        ...wallet([CUSTOM, 'citi-double-cash']),
+        valuations: { TYP: 1.7 },
+      })
+      const alone = simulateHeld(
+        catalog,
+        {
+          ...mine(),
+          cards: [...mine().cards, idealHolding(cardOf(id), RENEWS)],
+        },
+        lines,
+        RENEWS,
+        [CUSTOM, 'citi-double-cash'],
+        false,
+        id,
+      )
+      const before = simulateHeld(catalog, mine(), lines, RENEWS, [
+        CUSTOM,
+        'citi-double-cash',
+      ])
+      expect(added(mine(), id).gain).toBeCloseTo(alone.net - before.net, 6)
+    },
+  )
 })
 
 describe('#79 a card with a default category is weighed on it too', () => {
