@@ -1969,7 +1969,6 @@ cheaper_versions:
   - { card: capital-one-venture, versions: [capital-one-ventureone] }
   - { card: capital-one-quicksilverone, versions: [capital-one-quicksilver] }
   - { card: capital-one-savorone, versions: [capital-one-savor] }
-  - { card: capital-one-spark-cash-plus, versions: [capital-one-spark-cash] }
   - card: chase-sapphire-reserve
     versions:
       - chase-sapphire-preferred
@@ -1979,10 +1978,6 @@ cheaper_versions:
     versions:
       - chase-freedom-unlimited
       - chase-freedom-flex
-  - card: chase-ink-business-premier
-    versions:
-      - chase-ink-business-cash
-      - chase-ink-business-unlimited
   - card: chase-ink-business-preferred
     versions:
       - chase-ink-business-cash
