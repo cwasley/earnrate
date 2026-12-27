@@ -988,13 +988,24 @@ describe('no wallet needed', () => {
     expect(stdout).not.toMatch(/store list/)
   })
 
-  test("a category's own name titles its answer, with its scope at the end", async () => {
-    const { stdout } = await cli(['supermarkets'])
-    expect(stdout).toMatch(/^Supermarkets\n\n/)
-    expect(stdout).toMatch(
-      /\nRanks purchases at supermarkets; superstores and warehouse clubs don't count\.\n/,
-    )
-  })
+  test.each([
+    [
+      'supermarkets',
+      'Supermarkets',
+      "at supermarkets; superstores and warehouse clubs don't count.",
+    ],
+    ['zoo', 'Zoos', 'at zoos.'],
+    ['record store', 'Record stores', 'at record stores.'],
+    ['bowling', 'Bowling', 'at bowling alleys.'],
+  ])(
+    '"%s" says what it ranks once, under its title',
+    async (typed, title, scope) => {
+      const { stdout } = await cli([typed])
+      const line = `Ranks purchases ${scope}\n`
+      expect(stdout.startsWith(`${title}\n${line}\n`)).toBe(true)
+      expect(stdout.split(line)).toHaveLength(2)
+    },
+  )
 
   test('a store keeps its name and what it counts as', async () => {
     const { stdout } = await cli(['whole foods'])

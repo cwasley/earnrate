@@ -964,6 +964,23 @@ function excludedBy(
   )
 }
 
+// Outside the U.S., the bonus rule that would pay on this purchase at home.
+function usOnlyRule(
+  catalog: Catalog,
+  wallet: Wallet,
+  entry: Entry,
+  merchant: MerchantResolution,
+  purchase: Purchase,
+): Rule | null {
+  if (!isForeign(purchase)) return null
+  const home = purchaseContext(catalog, wallet, merchant, merchant.category, {
+    ...purchase,
+    country: 'US',
+  })
+  const { rule } = evaluateCard(entry.card, entry.held, home).best
+  return rule?.geography === 'us_only' ? rule : null
+}
+
 // Whether a card's own reason says its rate for this kind of store leaves this
 // one out.
 const leavesStoreOut = (
@@ -1183,15 +1200,27 @@ function reasoningFor(
     }
     if (entry.reminder !== null) lines.push(entry.reminder)
   } else {
-    const out = leftOutBy(
-      catalog,
-      card,
-      merchant,
-      purchase.date,
-      purchase.channel ?? merchant.channel,
-      entry.held,
-    )
-    const skips = out === null ? excludedBy(catalog, card, merchant) : null
+    const atHome = usOnlyRule(catalog, wallet, entry, merchant, purchase)
+    const out =
+      atHome === null
+        ? leftOutBy(
+            catalog,
+            card,
+            merchant,
+            purchase.date,
+            purchase.channel ?? merchant.channel,
+            entry.held,
+          )
+        : null
+    const skips =
+      atHome === null && out === null
+        ? excludedBy(catalog, card, merchant)
+        : null
+    // Whether a bank counts a U.S. territory as the U.S. can be unsettled.
+    const noBonus =
+      atHome === null || isUsTerritory(purchase.country)
+        ? 'no bonus here'
+        : `${bareRate(atHome.rate, card.currency)} U.S. only`
     const namedStore =
       merchant.merchantId !== null &&
       out?.named?.not_earning?.includes(merchant.merchantId) === true
@@ -1206,7 +1235,7 @@ function reasoningFor(
         ? `${standard}${compact ? '' : ', its everyday rate'}${valued}. ${leftOutText(catalog, card, out, merchant, alternative, compact)}`
         : skips
           ? `${standard}, its everyday rate${valued}: earnrate leaves ${merchant.resolvedName} out of ${possessive(issuerName(catalog, card))} ${bareRate(skips.rate, card.currency)} ${rulePreposition(catalog, [skips])} ${ruleWhat(catalog, skips, card)}.${skips.note ? ` ${skips.note}` : ''}`
-          : `${standard}, its everyday rate (no bonus here)${valued}.`,
+          : `${standard}, its everyday rate (${noBonus})${valued}.`,
     )
   }
   if (intro)
@@ -1806,6 +1835,12 @@ function assumptionsFor(
     assumptions.push(categoryScope(catalog, merchant.category))
     const like = likeAssumption(merchant)
     if (like !== null) assumptions.push(like)
+  } else if (
+    merchant.category === 'other' &&
+    merchant.cashLike &&
+    entries.every((e) => e.evaluation.best.rate <= EPSILON)
+  ) {
+    // Nothing earns on this, and the answer already says so.
   } else if (merchant.category === 'other') {
     // A card whose rule names this store by name (Audible on Amex's
     // streaming list) earns its bonus there anyway.
@@ -2541,6 +2576,10 @@ export function recommend(
             card: displayName(backup),
             returnPct: backup.effectiveReturnPct,
             brandOnly: backup.valuation.onlyAt !== null,
+            feeUnsure:
+              backup.fee > 0 &&
+              (isUsTerritory(purchase.country) ||
+                backup.card.foreign_transaction_fee === null),
           },
         ),
       )

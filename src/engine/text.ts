@@ -310,14 +310,24 @@ export const travelSiteOnly = (
 // (a foreign fee). With no card on another network there's nothing to say.
 export const notEverywhereText = (
   network: string,
-  // `brandOnly`: it earns here, but for its own stores.
-  backup: { card: string; returnPct: number; brandOnly: boolean },
+  // `brandOnly`: it earns here, but for its own stores. `feeUnsure`: its
+  // foreign fee is counted but may not be charged.
+  backup: {
+    card: string
+    returnPct: number
+    brandOnly: boolean
+    feeUnsure: boolean
+  },
 ): string =>
   `Not every business takes ${network}. If it's declined, ${backup.card} ${
     costsBelowZero(backup.returnPct)
-      ? `${returnWords(backup.returnPct)} here`
+      ? backup.feeUnsure
+        ? `may cost ${pct(-backup.returnPct)}`
+        : `${returnWords(backup.returnPct)} here`
       : pct(backup.returnPct) === '0%' && !backup.brandOnly
-        ? 'earns nothing here'
+        ? backup.feeUnsure
+          ? 'may earn nothing'
+          : 'earns nothing here'
         : 'is your best card on another network'
   }.`
 
@@ -619,8 +629,8 @@ export const categoryTitleMid = (
     : midSentence(askedTitle(asked))
 }
 
-// The line under an answer titled by asked words, which its list of
-// assumptions then leaves out. Null for any other answer.
+// On the site, the line under an answer titled by asked words, which its list
+// of assumptions then leaves out. Null for any other answer.
 export const askedScope = (catalog: Catalog, merchant: MerchantResolution) =>
   askedWords(catalog, merchant) === null
     ? null
