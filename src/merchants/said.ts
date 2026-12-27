@@ -486,3 +486,66 @@ export function withSaid(
     ? thingAt(catalog, words, found, typed, resolve)
     : insideAnother(catalog, words, found, typed)
 }
+
+const THE_SITE =
+  'online|on the web|(?:on (?:the|its|their) )?web ?site|on (?:its|their) site'
+const ONLINE = new RegExp(`(^|[\\s(])(${THE_SITE})(?=[,.!?)]*(?:\\s|$))`, 'i')
+// "Online order at", "shop online at": the store comes next.
+const ONLINE_FIRST = new RegExp(
+  `^(?:(?:an?|my|the) )?(?:(?:buy|buying|bought|order|ordering|ordered|purchase|purchasing|shop|shopping|pay|paying) )?(${THE_SITE})(?: (?:orders?|purchases?|shopping|store|shop))?(?: (?:at|from|on|with|through|via|for))? `,
+  'i',
+)
+// An order paid at the counter isn't an online purchase to the cards that pay
+// more for one, and no card's terms say which a pickup order is. A store's
+// app can be used at its counter.
+const MAYBE_NOT_ONLINE =
+  /n['’]t\b|\b(?:not|never|offline|instead|than|app|in[- ]person|in[- ]stores?|(?:at|in|from) (?:the|a|my) (?:local )?(?:store|counter|register)|pick(?:ed|ing)?[- ]?up|curbside|(?:by|over the) phone)\b/i
+
+// "Best buy online", "online target": the store, bought from on its website.
+// `asGiven` is what the words are without this, and `resolve` answers the
+// text left when the words for the website are taken out.
+export function withSaidOnline(
+  catalog: Catalog,
+  text: string,
+  asGiven: MerchantResolution,
+  resolve: Resolve,
+): MerchantResolution {
+  const typed = text.trim().replace(/\s+/g, ' ')
+  const said = ONLINE.exec(typed)?.[2]
+  if (
+    said === undefined ||
+    asGiven.source === 'category' ||
+    MAYBE_NOT_ONLINE.test(typed)
+  )
+    return asGiven
+  // A store with such a word in its own name.
+  const own = knownStore(catalog, normalizeMerchantName(typed))?.key
+  if (own !== undefined && ONLINE.test(own)) return asGiven
+  // "On" can start the store's own name (On The Border), so it's kept first.
+  const found = [typed.replace(ONLINE, '$1'), typed.replace(ONLINE_FIRST, '')]
+    .filter((t) => t !== typed)
+    .map((t) =>
+      t
+        .replace(/\(\s*\)/, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    )
+    .flatMap((t) => [t, t.replace(/['’]s(?=\s|$)/i, '')])
+    .map(resolve)
+    .find((r) => r.merchantId !== null)
+  if (
+    !found ||
+    (asGiven.merchantId !== null &&
+      asGiven.merchantId !== found.merchantId &&
+      !knownStore(catalog, normalizeMerchantName(found.input), true))
+  )
+    return asGiven
+  return {
+    ...found,
+    input: asGiven.input,
+    channelWords: said,
+    ...(found.giftCard && {
+      giftCard: { ...found.giftCard, how: found.giftCard.how ?? 'web' },
+    }),
+  }
+}
