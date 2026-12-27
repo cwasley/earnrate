@@ -2,6 +2,7 @@ import type { Card } from '../schema/card.ts'
 import {
   checkedEvidence,
   checkedQuotes,
+  passSets,
   validPass,
   type CheckPass,
   type CheckedBy,
@@ -12,8 +13,8 @@ import { possessive, shortDate } from './text.ts'
 
 // The day a card (or its offer) was last checked against its issuer, as every
 // surface shows it: the last source-check pass on the quotes the card has now
-// (checks/sources.json, Catalog.checks), when it's later than the last full
-// review; otherwise that review. The npm package and the .mcpb carry the
+// (checks/sources.json and passes.json, Catalog.checks), when it's later than
+// the last full review; otherwise that review. The npm package and the .mcpb carry the
 // file as of their build; the hosted server and site as of their deploy.
 export type Checked = {
   day: string
@@ -60,13 +61,15 @@ const fullPasses = new WeakMap<object, WeakMap<object, KeptPass>>()
 function fullPass(card: Checkable, catalog: CheckCatalog): CheckPass | null {
   const { checks, cards, perks, protections, travelSites } = catalog
   const full = checks?.cards[card.id]?.full
-  if (!checks || !full) return null
+  const earlier = checks?.earlier?.[card.id]?.full
+  if (!checks || (!full && !earlier)) return null
   const listed = cards.some((c) => c.id === card.id)
   const from = [
     card.id,
     listed,
     full,
-    full.hash,
+    full?.hash,
+    earlier,
     perks,
     protections,
     travelSites,
@@ -172,10 +175,11 @@ export function offerSeenText(
 // The newest day a scheduled full run passed any card: the last weekly
 // check. A hand check is a person's re-read of a few cards, not a run.
 export function newestFullRun(checks: CheckCatalog['checks']): string | null {
-  const days = Object.values(checks?.cards ?? {})
-    .map((c) => c.full)
-    .filter((p) => p !== undefined && p.by !== 'hand')
-    .map((p) => p?.passed ?? '')
+  const ids = { ...checks?.cards, ...checks?.earlier }
+  const days = Object.keys(ids)
+    .flatMap((id) => passSets(checks, id, 'full'))
+    .filter((p) => p.by !== 'hand')
+    .map((p) => p.passed)
     .sort()
   return days.at(-1) ?? null
 }

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { loadCatalog } from '../data/load.ts'
 import { shortDate } from '../engine/text.ts'
 import type { Catalog } from '../schema/catalog.ts'
-import { fnv1a64, OFFER_CHECK_RULES } from '../schema/checks.ts'
+import { fnv1a64, keepPass, OFFER_CHECK_RULES } from '../schema/checks.ts'
 import { sourceUrls, type OtherSource, type SourcesReport } from './check.ts'
 import { citedPages, readSourceFiles, weeklySources } from './coverage.ts'
 import { pageKey } from './text.ts'
@@ -24,12 +24,19 @@ const Hash = z.string().regex(/^[0-9a-f]{16}$/)
 // checks/pages.json on the source-checks branch: when each cited page last
 // passed, never page text. Kept apart from sources.json, whose strict schema
 // older checkouts parse. Not strict, so a later field can't break a reader.
+const PagePassSchema = z.object({
+  passed: Day,
+  way: z.enum(WAYS),
+  hash: Hash,
+})
+type PagePass = z.infer<typeof PagePassSchema>
 export const PageStatusSchema = z.object({
   version: z.literal(1),
-  pages: z.record(
-    z.string(),
-    z.object({ passed: Day, way: z.enum(WAYS), hash: Hash }),
-  ),
+  pages: z.record(z.string(), PagePassSchema),
+  // Each page's passes on what was compared before, newest first, for a
+  // commit whose quotes aren't main's. A page main no longer cites has all of
+  // its passes here.
+  earlier: z.record(z.string(), z.array(PagePassSchema)).optional(),
   // Pages with no pass on what's compared now, and the day a recorded check
   // first saw each that way. Without it one could wait forever.
   waiting: z.record(z.string(), Day).optional(),
@@ -243,9 +250,21 @@ export function handPageResults(
     .map(({ url, hash }) => ({ url, way: handWay(url), hash, passed: true }))
 }
 
-// Each page that passed gets the run's day; the rest keep theirs, and a date
-// never moves back. With `cited`, pages no longer cited drop out, and those
-// without a pass on what's compared now start waiting, or go on.
+// The page's last pass on exactly what's compared on it.
+export const pagePass = (
+  { url, hash }: Pick<CitedPage, 'url' | 'hash'>,
+  status: PageStatus | undefined,
+): PagePass | undefined => pageSets(status, url).find((p) => p.hash === hash)
+
+const pageSets = (status: PageStatus | undefined, url: string): PagePass[] => {
+  const newest = status?.pages[url]
+  return [...(newest ? [newest] : []), ...(status?.earlier?.[url] ?? [])]
+}
+
+// Each page that passed gets the run's day on what the run compared; its
+// other sets, and the rest, keep theirs. With `cited`, pages no longer cited
+// leave `pages`, and those without a pass on what's compared now start
+// waiting, or go on.
 export function applyPages(
   previous: PageStatus,
   results: readonly PageResult[],
@@ -253,14 +272,24 @@ export function applyPages(
   cited?: readonly CitedPage[],
 ): PageStatus {
   const known = cited && new Set(cited.map((p) => p.url))
+  const ran = new Map(results.map((r) => [r.url, r]))
   const pages: PageStatus['pages'] = {}
-  for (const [url, entry] of Object.entries(previous.pages))
-    if (!known || known.has(url)) pages[url] = entry
-  for (const { url, way, hash, passed } of results) {
-    if (!passed || (known && !known.has(url))) continue
-    const before = pages[url]
-    if (before && before.passed > day) continue
-    pages[url] = { passed: day, way, hash }
+  const earlier: NonNullable<PageStatus['earlier']> = {}
+  const urls = new Set([
+    ...Object.keys(previous.pages),
+    ...Object.keys(previous.earlier ?? {}),
+    ...ran.keys(),
+  ])
+  for (const url of [...urls].sort((a, b) => a.localeCompare(b))) {
+    const run = ran.get(url)
+    const before = pageSets(previous, url)
+    const sets = run?.passed
+      ? keepPass(before, { passed: day, way: run.way, hash: run.hash })
+      : before
+    const listed = known?.has(url) ?? (run || previous.pages[url]) !== undefined
+    if (listed && sets[0]) pages[url] = sets[0]
+    const rest = listed ? sets.slice(1) : sets
+    if (rest.length > 0) earlier[url] = rest
   }
   const waiting = cited
     ? Object.fromEntries(
@@ -271,9 +300,8 @@ export function applyPages(
     : previous.waiting
   return {
     version: 1,
-    pages: Object.fromEntries(
-      Object.entries(pages).sort(([a], [b]) => a.localeCompare(b)),
-    ),
+    pages,
+    ...(Object.keys(earlier).length > 0 ? { earlier } : {}),
     ...(waiting && Object.keys(waiting).length > 0 ? { waiting } : {}),
   }
 }
@@ -299,8 +327,7 @@ export function pageCheckedOn(
   page: CitedPage | undefined,
   status: PageStatus | undefined,
 ): string | null {
-  const entry = page && status?.pages[page.url]
-  return entry && entry.hash === page.hash ? entry.passed : null
+  return (page && pagePass(page, status)?.passed) ?? null
 }
 
 // Hand checks alone don't count: until a weekly run has written its pages,
@@ -316,7 +343,9 @@ export type StalePage = { page: CitedPage; why: string; overdue: boolean }
 
 // Overdue: more than 7 days since it last passed or, when it has no pass on
 // what's quoted now, since a recorded check first saw it that way. Until
-// then such a page is only named, so a fix to a wrong rate isn't held up.
+// then such a page is only named, so a fix to a wrong rate isn't held up. A
+// pass on quotes main has moved on from, or gone back to, counts for its 7
+// days, and after them the page is one with no pass.
 export function stalePages(
   pages: readonly CitedPage[],
   status: PageStatus,
@@ -324,7 +353,11 @@ export function stalePages(
 ): StalePage[] {
   return pages.flatMap((page) => {
     const entry = status.pages[page.url]
-    const passed = entry?.hash === page.hash ? entry.passed : undefined
+    const own = pagePass(page, status)
+    const passed =
+      own && (own === entry || age(own.passed, today) <= MAX_PAGE_AGE_DAYS)
+        ? own.passed
+        : undefined
     const since = passed ?? status.waiting?.[page.url]
     const overdue = since !== undefined && age(since, today) > MAX_PAGE_AGE_DAYS
     if (passed !== undefined)

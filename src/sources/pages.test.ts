@@ -250,6 +250,52 @@ describe('the record of each page', () => {
   })
 })
 
+describe('a page keeps its passes on what was compared before', () => {
+  const was = { ...page(CHASE_FAQ), hash: 'a'.repeat(16) }
+  const now = page(CHASE_FAQ)
+  const pass = ({ url, way, hash }: typeof now) => [
+    { url, way, hash, passed: true },
+  ]
+  const others = pages.filter((p) => p.url !== CHASE_FAQ)
+  const moved = applyPages(
+    applyPages(recorded('2026-12-20'), pass(was), '2026-12-24', [
+      ...others,
+      was,
+    ]),
+    pass(now),
+    '2026-12-27',
+    pages,
+  )
+
+  it('so a commit from before main moved finds its own day', () => {
+    expect(pageCheckedOn(now, moved)).toBe('2026-12-27')
+    expect(pageCheckedOn(was, moved)).toBe('2026-12-24')
+    expect(pageCheckedOn({ ...now, hash: 'b'.repeat(16) }, moved)).toBe(null)
+    expect(pagesWarning([was], moved, '2026-12-28')).toBe(null)
+    expect(PageStatusSchema.parse(moved)).toEqual(moved)
+  })
+
+  it('and after its 7 days it counts as one with no pass, as before', () => {
+    expect(pagesProblem([was], moved, '2027-01-02')).toBe(null)
+    expect(pagesWarning([was], moved, '2027-01-02')).toContain(CHASE_FAQ)
+  })
+
+  it('whichever run is merged first, and with the page gone from main', () => {
+    const late = applyPages(
+      applyPages(recorded('2026-12-20'), pass(now), '2026-12-27', pages),
+      pass(was),
+      '2026-12-24',
+      pages,
+    )
+    expect(pageCheckedOn(now, late)).toBe('2026-12-27')
+    expect(pageCheckedOn(was, late)).toBe('2026-12-24')
+    const gone = applyPages(moved, [], '2026-12-28', others)
+    expect(gone.pages[CHASE_FAQ]).toBeUndefined()
+    expect(pageCheckedOn(now, gone)).toBe('2026-12-27')
+    expect(pageCheckedOn(was, gone)).toBe('2026-12-24')
+  })
+})
+
 describe('the release guard', () => {
   it('holds nothing to a weekly check before one has recorded pages', () => {
     expect(pagesProblem(pages, undefined, MONDAY)).toBe(null)

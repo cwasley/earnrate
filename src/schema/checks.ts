@@ -47,7 +47,108 @@ export const SourceStatusSchema = z.strictObject({
     }),
   ),
 })
-export type SourceStatus = z.infer<typeof SourceStatusSchema>
+
+type Passes = {
+  offers?: CheckPass[] | undefined
+  full?: CheckPass[] | undefined
+}
+
+// `cards` holds each card's newest pass. `earlier` holds, newest first, the
+// ones on other sets of quotes: a commit whose quotes aren't main's finds its
+// own there. A card main dropped has all of its passes in `earlier`.
+export type SourceStatus = z.infer<typeof SourceStatusSchema> & {
+  earlier?: Record<string, Passes>
+}
+
+// checks/passes.json, beside sources.json: each card's last PASSES_KEPT sets
+// of quotes that passed, newest first. A file of its own because released
+// commits parse sources.json with the strict schema above; not strict itself,
+// so a later field can't break a reader.
+const PassListSchema = z.array(z.object(PassSchema.shape))
+export const PassesSchema = z.object({
+  version: z.literal(1),
+  cards: z.record(
+    z.string(),
+    z.object({
+      offers: PassListSchema.optional(),
+      full: PassListSchema.optional(),
+    }),
+  ),
+})
+export type PassesFile = z.infer<typeof PassesSchema>
+
+export const PASSES_KEPT = 4
+
+// `sets` (one pass per hash, newest first) with `next` added. A set's date
+// never moves back, and never passes to another set.
+export function keepPass<P extends { passed: string; hash: string }>(
+  sets: readonly P[],
+  next: P,
+): P[] {
+  const same = sets.find((p) => p.hash === next.hash)
+  if (same && same.passed > next.passed) return [...sets]
+  return [next, ...sets.filter((p) => p !== same)]
+    .sort((a, b) => b.passed.localeCompare(a.passed))
+    .slice(0, PASSES_KEPT)
+}
+
+export const passSets = (
+  status: SourceStatus | undefined,
+  id: string,
+  mode: CheckMode,
+): CheckPass[] => {
+  const newest = status?.cards[id]?.[mode]
+  return [...(newest ? [newest] : []), ...(status?.earlier?.[id]?.[mode] ?? [])]
+}
+
+// The last pass on exactly the quotes `hash` was made from.
+export const passOf = (
+  status: SourceStatus | undefined,
+  id: string,
+  mode: CheckMode,
+  hash: string,
+): CheckPass | null =>
+  passSets(status, id, mode).find((p) => p.hash === hash) ?? null
+
+// A status from each card's sets, newest first. `listed`: whether main still
+// has the card.
+export function statusFrom(
+  ids: Iterable<string>,
+  sets: (id: string, mode: CheckMode) => CheckPass[],
+  listed: (id: string) => boolean,
+): SourceStatus {
+  const cards: SourceStatus['cards'] = {}
+  const earlier: Record<string, Passes> = {}
+  for (const id of new Set(ids))
+    for (const mode of ['offers', 'full'] as const) {
+      const all = sets(id, mode)
+      const [newest] = all
+      if (newest && listed(id)) cards[id] = { ...cards[id], [mode]: newest }
+      const rest = listed(id) ? all.slice(1) : all
+      if (rest.length > 0) earlier[id] = { ...earlier[id], [mode]: rest }
+    }
+  return {
+    version: 1,
+    cards,
+    ...(Object.keys(earlier).length > 0 ? { earlier } : {}),
+  }
+}
+
+// sources.json's status with passes.json's sets. Either may hold a pass the
+// other lacks (a run on an older commit writes sources.json alone).
+export const withPasses = (
+  status: SourceStatus,
+  { cards }: PassesFile,
+): SourceStatus =>
+  statusFrom(
+    [...Object.keys(status.cards), ...Object.keys(cards)],
+    (id, mode) =>
+      [
+        ...(cards[id]?.[mode] ?? []).toReversed(),
+        ...passSets(status, id, mode),
+      ].reduce<CheckPass[]>((sets, p) => keepPass(sets, p), []),
+    (id) => status.cards[id] !== undefined,
+  )
 
 type Quoted = Pick<Card, 'evidence'>
 
@@ -104,16 +205,16 @@ export function quotesHash(card: Quoted, mode: CheckMode): string {
   )
 }
 
-// The card's last pass, or null when it never passed or its quotes changed
-// after that check.
+// The last pass on the quotes the card has now, or null when they never
+// passed, whatever its other quotes did.
 export function validPass(
   status: SourceStatus | undefined,
   card: Quoted & Pick<Card, 'id'>,
   mode: CheckMode,
 ): CheckPass | null {
-  const pass = status?.cards[card.id]?.[mode]
-  if (!pass || checkedQuotes(card, mode).length === 0) return null
-  return pass.hash === quotesHash(card, mode) ? pass : null
+  if (passSets(status, card.id, mode).length === 0) return null
+  if (checkedQuotes(card, mode).length === 0) return null
+  return passOf(status, card.id, mode, quotesHash(card, mode))
 }
 
 export const passedOn = (
@@ -208,4 +309,27 @@ export function checkedEvidence(
   return extra && own
     ? [...card.evidence, ...extra.slice(own.evidence.length)]
     : card.evidence
+}
+
+// The status a build carries: of the earlier passes, only those on the quotes
+// its own cards have.
+export function ownPasses(
+  status: SourceStatus,
+  catalog: Pick<Catalog, 'cards' | 'perks' | 'protections' | 'travelSites'>,
+): SourceStatus {
+  const { earlier: all, ...newest } = status
+  if (!all) return status
+  const earlier: Record<string, Passes> = {}
+  for (const card of catalog.cards)
+    for (const mode of ['offers', 'full'] as const) {
+      const sets = all[card.id]?.[mode]
+      if (!sets) continue
+      const evidence =
+        mode === 'full' ? checkedEvidence(catalog, card) : card.evidence
+      const hash = quotesHash({ evidence }, mode)
+      const own = sets.filter((p) => p.hash === hash)
+      if (own.length > 0)
+        earlier[card.id] = { ...earlier[card.id], [mode]: own }
+    }
+  return Object.keys(earlier).length > 0 ? { ...newest, earlier } : newest
 }

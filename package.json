@@ -33,6 +33,7 @@
     "!data/sources.lock.json",
     "!data/page-quotes.yaml",
     "!data/CLAUDE.md",
+    "checks/passes.json",
     "checks/sources.json",
     "wallet.example.yaml"
   ],

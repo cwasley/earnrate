@@ -2,7 +2,13 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import { DATA_DIR, loadCatalog, checksFile, loadChecks } from '../data/load.ts'
+import {
+  DATA_DIR,
+  loadCatalog,
+  checksFile,
+  loadChecks,
+  passesFileBeside,
+} from '../data/load.ts'
 import { localToday } from '../engine/periods.ts'
 import {
   compareOfferSources,
@@ -48,6 +54,7 @@ import {
 import {
   applyResults,
   cardResults,
+  formatPasses,
   formatResults,
   formatStatus,
   handResults,
@@ -177,6 +184,7 @@ const record = async (results: RunResults) => {
   )
   await mkdir(path.dirname(file), { recursive: true })
   await writeFile(file, formatStatus(status))
+  await writeFile(passesFileBeside(file), formatPasses(status))
   process.stderr.write(`Recorded ${path.relative(process.cwd(), file)}\n`)
   if (results.pages === undefined) return
   const pagesFile = pagesFileBeside(file)

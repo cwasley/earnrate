@@ -39,10 +39,10 @@ execFileSync(
 run('yarn', ['build'])
 await rm(STAGE, { recursive: true, force: true })
 await mkdir(STAGE)
-const checks = path.join(ROOT, 'checks', 'sources.json')
-if (existsSync(checks)) {
-  await mkdir(path.join(STAGE, 'checks'))
-  await cp(checks, path.join(STAGE, 'checks', 'sources.json'))
+await mkdir(path.join(STAGE, 'checks'))
+for (const name of ['sources.json', 'passes.json']) {
+  const file = path.join(ROOT, 'checks', name)
+  if (existsSync(file)) await cp(file, path.join(STAGE, 'checks', name))
 }
 for (const item of [
   'dist',
