@@ -16,7 +16,7 @@ describe('a known store’s other web address is that store’s site', () => {
     ['store.nike.com', 'nike.com'],
     ['m.uber.com', 'uber.com'],
     ['m.hilton.com', 'hilton.com'],
-    ['shop.kroger.com', 'kroger.com'],
+    ['m.kroger.com', 'kroger.com'],
   ])('%s is %s', (typed, address) => {
     expect(find(address).merchantId).not.toBeNull()
     expect(find(typed)).toEqual({ ...find(address), input: typed })
@@ -42,6 +42,10 @@ describe('an address that isn’t the store’s own stays unknown', () => {
     'store.delta.com',
     'mobile.xfinity.com',
     'shop.starbucks.com',
+    'shop.kroger.com',
+    'shop.aldi.us',
+    'shop.sprouts.com',
+    'store.publix.com',
     'shop.app',
     'shop.joesbikes.com',
     'shop.target.myshopify.com',

@@ -36,6 +36,9 @@ describe('a trip a home rental site isn’t known to sell is likely', () => {
     ['vrbo plane tickets', 'vrbo'],
     ['airbnb airfare', 'airbnb'],
     ['vrbo flight to paris', 'vrbo'],
+    ['vrbo flights for the family', 'vrbo'],
+    ['airbnb cruise booking', 'airbnb'],
+    ['airbnb car rental in miami', 'airbnb'],
     ['flight through vrbo online', 'vrbo'],
   ])('%s, with one card and with every card', (typed, site) => {
     const [said, own] = [answer(typed), answer(site)]
@@ -53,6 +56,9 @@ test.each([
   'hotel through vrbo',
   'vrbo cabin',
   'airbnb stay',
+  'airbnb near cruise port',
+  'vrbo cruise port rental',
+  'airbnb near airlines arena',
   'flight through expedia',
 ])('%s stays sure', (typed) => {
   expect(answer(typed).decision?.confidence).toBe('high')

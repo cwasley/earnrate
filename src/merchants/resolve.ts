@@ -39,7 +39,8 @@ const indexes = new WeakMap<
 
 // A store's address on a phone, and the ones a store that sells goods also
 // uses for itself. Elsewhere "shop." is another kind of purchase: Netflix's
-// and Hilton's sell souvenirs, and Xfinity's "mobile." is phone service.
+// and Hilton's sell souvenirs, and Xfinity's "mobile." is phone service. A
+// supermarket's can be a delivery service's, which may charge the card.
 const PHONE_ADDRESS = ['m']
 const STORE_ADDRESSES = [...PHONE_ADDRESS, 'mobile', 'shop', 'store', 'smile']
 const SELLS_GOODS = new Set([
@@ -50,7 +51,6 @@ const SELLS_GOODS = new Set([
   'drugstore',
   'electronics',
   'furniture',
-  'grocery',
   'home_improvement',
   'liquor_store',
   'office_supply',
@@ -360,18 +360,24 @@ const HOME_RENTALS = new Set([
 ])
 const NOT_AT_HOME_RENTALS = ['flight', 'car rental', 'cruise']
 
-// The same in words after the site's name: "Vrbo plane tickets".
+// What can follow a trip that was bought. Anything else makes it a place
+// ("cruise port", "airlines arena").
+const TRIP_BOUGHT =
+  /^(?:$|(?:to|from|for|on|in|at|with|and|next|this|online|bookings?|reservations?|tickets?|fares?|deposits?)\b)/
+
+// The same in words right after the site's name: "Vrbo plane tickets".
 function tripAtHomeRental(catalog: Catalog, site: Merchant, rest: string) {
   if (!HOME_RENTALS.has(site.id)) return false
   const trips = NOT_AT_HOME_RENTALS.map((trip) => findCategory(catalog, trip))
-  const words = rest.split(' ')
-  return words.some((_, from) =>
-    words.slice(from).some((_, more) => {
-      const said = words.slice(from, from + more + 1).join(' ')
-      const category = findCategory(catalog, said)
-      return category !== null && trips.includes(category)
-    }),
-  )
+  const words = rest.replace(BOOKING_LEAD, '').split(' ')
+  return words.some((_, last) => {
+    const category = findCategory(catalog, words.slice(0, last + 1).join(' '))
+    return (
+      category !== null &&
+      trips.includes(category) &&
+      TRIP_BOUGHT.test(words.slice(last + 1).join(' '))
+    )
+  })
 }
 
 // A booking on a card's travel site, said either way round: "activities
