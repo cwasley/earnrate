@@ -1030,12 +1030,12 @@ test('just after a renewal, the page, the to-do and the fee check count the pick
   const SAPPHIRE = 'chase-sapphire-preferred'
   const sapphire = catalog.cards.find((c) => c.id === SAPPHIRE)
   if (!sapphire) throw new Error(SAPPHIRE)
-  const levels = (wallet: Wallet) => {
-    const year = feeWorthKit(catalog, '2027-04-08').feeYear(sapphire)
+  const levels = (wallet: Wallet, today: string) => {
+    const year = feeWorthKit(catalog, today).feeYear(sapphire)
     if (!year) throw new Error('no fee year')
-    return feeLevels(catalog, year, '2027-04-08', wallet).map((l) => l.extra)
+    return feeLevels(catalog, year, today, wallet).map((l) => l.extra)
   }
-  const on = (cash: object) => {
+  const on = (cash: object, today = '2027-04-08') => {
     const wallet = WalletSchema.parse({
       cards: [
         { id: SAPPHIRE, opened: '2024-03-28' },
@@ -1043,11 +1043,11 @@ test('just after a renewal, the page, the to-do and the fee check count the pick
       ],
     })
     return {
-      page: keepOrReplace(catalog, wallet, SAPPHIRE, '2027-04-08'),
-      toDo: checklistRows(catalog, wallet, '2027-04-08').find(
+      page: keepOrReplace(catalog, wallet, SAPPHIRE, today),
+      toDo: checklistRows(catalog, wallet, today).find(
         (r) => r.kind === 'renewal',
       )?.text,
-      levels: levels(wallet),
+      levels: levels(wallet, today),
     }
   }
   const ahead = on({ chosen: Q1, next_chosen: Q2 })
@@ -1068,4 +1068,14 @@ test('just after a renewal, the page, the to-do and the fee check count the pick
   const [cash] = changed.wallet.cards
   expect(cash?.next_chosen?.period).toBe('2027-Q1')
   expect(on({ ...cash })).toEqual(on({ chosen: Q2 }))
+  // Late picks still waiting are the year's all the same.
+  for (const starts of [
+    { 'two-percent': '2027-04-05' },
+    { 'five-percent': '2027-04-05' },
+    { 'two-percent': '2027-04-05', 'five-percent': '2027-04-05' },
+  ])
+    for (const day of ['2027-03-31', '2027-04-02'])
+      expect(on({ chosen: Q1, next_chosen: { ...Q2, starts } }, day)).toEqual(
+        on(day < '2027-04-01' ? { chosen: Q1 } : { chosen: Q2 }, day),
+      )
 })

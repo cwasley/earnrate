@@ -196,19 +196,27 @@ export function walletOn(
 }
 
 // The wallet for figures over the year from `start`, worked out on `today`:
-// the picks in force on the later of the two. Without next_chosen, which can
-// also hold the set before those: answers that count from an earlier start
-// would go back to it.
+// the picks in force on the later of the two, with ones made late for that
+// period counted as begun, since a few days' wait isn't a year's. Without
+// next_chosen, which can also hold the set before those: answers that count
+// from an earlier start would go back to it.
 export function walletForYear(
   catalog: Catalog,
   wallet: Wallet,
   start: string,
   today: string,
 ): Wallet {
-  const on = walletOn(catalog, wallet, start > today ? start : today)
-  if (!on.cards.some((held) => held.next_chosen)) return on
+  if (!wallet.cards.some((held) => held.next_chosen)) return wallet
+  const from = start > today ? start : today
   return {
-    ...on,
-    cards: on.cards.map(({ next_chosen: _, ...held }) => held),
+    ...wallet,
+    cards: wallet.cards.map((held) => {
+      const card = catalog.cards.find((c) => c.id === held.id)
+      if (!card || !held.next_chosen) return held
+      const late = Object.values(lateWaiting(card, held, from)?.from ?? {})
+      const day = [from, ...late].reduce((a, b) => (b > a ? b : a))
+      const { next_chosen: _, ...settled } = heldOn(card, held, day)
+      return settled
+    }),
   }
 }

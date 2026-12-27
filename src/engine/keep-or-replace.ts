@@ -59,7 +59,7 @@ import {
 } from './text.ts'
 import { siteBookings } from './travel-sites.ts'
 import { cardValuation } from './valuation.ts'
-import { heldOn, walletForYear } from './wallet-on.ts'
+import { walletForYear } from './wallet-on.ts'
 import { yearlyPointsCounted } from './yearly-points.ts'
 
 // How many cheaper cards the answer names.
@@ -310,7 +310,7 @@ function weigh(
     samePoints,
     ...(taxes.length > 0 ? { taxes } : {}),
     transfer: null,
-    hidden: hiddenRates(catalog, wallet, card, held, spending.lines, start),
+    hidden: hiddenRates(catalog, wallet, card, spending.lines, start),
   }
 }
 
@@ -336,12 +336,11 @@ function hiddenRates(
   catalog: Catalog,
   wallet: Wallet,
   card: Card,
-  held: WalletCard,
   lines: ResolvedLine[],
   date: string,
 ): KeepOrReplace['hidden'] {
-  const { chosen } = heldOn(card, held, date)
-  const holding = idealHolding(card, date, chosen?.picks ?? {})
+  const held = wallet.cards.find((c) => c.id === card.id)
+  const holding = idealHolding(card, date, held?.chosen?.picks ?? {})
   const own: Wallet = { ...wallet, cards: [holding] }
   // A line that counts travel sites counts its site bookings too.
   const named = (category: string | null, merchant: string | null) =>
