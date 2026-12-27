@@ -107,37 +107,32 @@ const picksOf = (card: Card, a: Addition): CheaperCard['picks'] => {
       : null
 }
 
-// Null for a card the person doesn't hold or with no annual fee. `level` and
-// `against` are the fee section's as it shows them.
-export function cheaperCardsBasis(
+type InPlaceOf = {
+  wallet: Wallet
+  spending?: Spending | null
+  level: FeeCheckLevelId
+  against: FeeCheckAgainst
+}
+
+// The year a cheaper card is weighed on in the held card's place: the
+// section's dates, the cards left beside it, and its spending at that level
+// with the held card's brand on top. Null for a card the person doesn't hold
+// or with no annual fee.
+export function yearInPlace(
   catalog: Catalog,
   card: Card,
   today: string,
-  given: {
-    wallet: Wallet
-    spending?: Spending | null
-    level: FeeCheckLevelId
-    against: FeeCheckAgainst
-  },
-): CheaperBasis | null {
-  const { level, against } = given
-  const held = given.wallet.cards.find((h) => h.id === card.id)
-  const fee = card.annual_fee ?? 0
-  if (held === undefined || fee <= 0) return null
+  { wallet, spending: entered, level, against }: InPlaceOf,
+) {
+  const held = wallet.cards.find((h) => h.id === card.id)
+  if (held === undefined || (card.annual_fee ?? 0) <= 0) return null
   // As the section counts the year: next to the person's cards from the
   // renewal, next to the no-fee card from today.
   const start = against === 'cards' ? (renewalDue(held, today) ?? today) : today
-  const saved = walletForYear(catalog, given.wallet, start, today)
+  const saved = walletForYear(catalog, wallet, start, today)
   const others =
     against === 'cards' ? saved.cards.filter((h) => h.id !== card.id) : []
-  const beside = besideWallet(
-    catalog,
-    { ...saved, cards: others },
-    start,
-    false,
-  )
-
-  const base: Spending = given.spending ?? {
+  const base: Spending = entered ?? {
     lines: typicalSpendLines(catalog),
     typical: true,
   }
@@ -153,7 +148,36 @@ export function cheaperCardsBasis(
     spending,
     level in BRAND_LEVELS ? (level as BrandLevel) : undefined,
   )
-  const lines = use?.lines ?? spending.lines
+  return {
+    held,
+    start,
+    saved,
+    others,
+    lines: use?.lines ?? spending.lines,
+    use,
+    bags: (cardId: string) =>
+      bagsInPlace(catalog, cardId, { use, spending, others, date: start }).bags,
+  }
+}
+
+// `level` and `against` are the fee section's as it shows them.
+export function cheaperCardsBasis(
+  catalog: Catalog,
+  card: Card,
+  today: string,
+  given: InPlaceOf,
+): CheaperBasis | null {
+  const { level, against } = given
+  const year = yearInPlace(catalog, card, today, given)
+  if (year === null) return null
+  const { held, start, saved, others, lines } = year
+  const fee = card.annual_fee ?? 0
+  const beside = besideWallet(
+    catalog,
+    { ...saved, cards: others },
+    start,
+    false,
+  )
 
   const versions =
     (catalog.perks?.cheaper_versions ?? []).find((v) => v.card === card.id)
@@ -181,12 +205,7 @@ export function cheaperCardsBasis(
   const cheaper = tried.additions.flatMap((a): CheaperCard[] => {
     const c = catalog.cards.find((x) => x.id === a.cardId)
     if (c === undefined) return []
-    const { bags } = bagsInPlace(catalog, c.id, {
-      use,
-      spending,
-      others,
-      date: start,
-    })
+    const bags = year.bags(c.id)
     const added = Math.round(Math.max(0, a.extraRewards)) + bags
     return [
       {
