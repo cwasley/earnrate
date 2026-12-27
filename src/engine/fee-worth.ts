@@ -551,7 +551,7 @@ function bonusesAdded(
 // The card at each spending level. With `saved` (a wallet that holds the card
 // and others), what it adds to that wallet on `base` (the typical month when
 // not given; the spending `w` was worked out on) with its bonus lines
-// scaled, from the renewal year when that's near, as Keep or replace
+// scaled, from the renewal year when that's near, as Cheaper cards
 // counted it.
 export function feeLevels(
   catalog: Catalog,

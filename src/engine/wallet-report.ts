@@ -130,7 +130,7 @@ export type FeeVerdict = {
   credits: string // what its statement credits would add, or empty
   // The same answer as figures, for the short sentences on /rate.
   alone: boolean
-  against: string | null // held alone: the no-fee card `net` is against
+  against: string | null // held alone: what `net` is against ("a no-fee 2% card")
   used: string[] // the names of its credits counted in `net`
   unsaid: CreditsYear // its credits not marked either way
   unvaluedNight: boolean // a free night with no value to count it at
@@ -1003,7 +1003,7 @@ export function feeCardShort(
   const beyond = v.alone
     ? v.against === null
       ? ''
-      : ` more than the ${v.against}`
+      : ` more than ${v.against}`
     : voice === 'you'
       ? ' beyond your other cards'
       : ' beyond the other cards'
@@ -1017,7 +1017,7 @@ export function feeCardShort(
       ? `${verb} about ${wholeDollars(v.net)} a year${beyond} after ${fee}${counting}.`
       : whole(gross) <= 0
         ? v.alone
-          ? `${verb} no more${v.against === null ? '' : ` than the ${v.against}`}, and has ${v.fee > 0 ? `${aMoney(v.fee)} fee` : 'no fee'}.`
+          ? `${verb} no more${v.against === null ? '' : ` than ${v.against}`}, and has ${v.fee > 0 ? `${aMoney(v.fee)} fee` : 'no fee'}.`
           : `${verb} nothing${beyond}, against ${fee}.`
         : `${verb} about ${wholeDollars(gross)} a year${beyond}${counting}, ${whole(v.net) === 0 ? `about what ${fee} costs` : `less than ${fee}`}.`
   return [lead, insteadShort(catalog, v)].filter((s) => s !== '').join(' ')
@@ -1110,7 +1110,7 @@ export function feeCardCreditsShort(
     const what = fewCredits(u, true)
     const withAll = roundCents(v.net + u.yearly)
     const upTo = u.nights > 0 ? 'up to ' : ''
-    const than = v.against === null ? '' : ` than the ${v.against}`
+    const than = v.against === null ? '' : ` than ${v.against}`
     if (whole(withAll) <= 0)
       return v.alone
         ? `Even with ${what} used, it wouldn't earn more${than} after its fee.`

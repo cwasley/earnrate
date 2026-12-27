@@ -280,7 +280,7 @@ function CardList({
   // What a to-do row opened them for. A new one (`n`) opens them afresh, so a
   // folded list, Credit details or next quarter's picks show.
   focus: Focus | null
-  // Cards whose "Keep or replace?" answer shows when their Settings do.
+  // Cards whose "Cheaper cards in its place" answer shows when their Settings do.
   asked: string[]
   onAsk: (cardId: string) => void
   save: (op: LocalOp) => Promise<string | null>
@@ -744,7 +744,7 @@ function settingsFocus(item: ChecklistRowItem): SettingsFocus | undefined {
 }
 
 // A row's button: a link for a change (the issuer's page or the card's),
-// "Keep or replace?" for a renewal, and the card's Settings for the rest.
+// Cheaper cards for a renewal, and the card's Settings for the rest.
 function TodoButton({
   item,
   onOpenCard,
@@ -1377,7 +1377,7 @@ export function MyWallet({
 
   // Opens a card's Settings in Your cards and scrolls to it: from the to-do
   // list, and from a card page's "Add it to your wallet". `keep` opens its
-  // "Keep or replace?" answer; `on` scrolls to those credits and puts the
+  // cheaper cards answer; `on` scrolls to those credits and puts the
   // focus on the first, or shows next quarter's picks, with the focus there.
   const openCardSettings: OpenCard = (cardId, keep = false, on) => {
     setOpenCard(cardId)

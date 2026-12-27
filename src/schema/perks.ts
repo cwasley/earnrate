@@ -214,6 +214,13 @@ export const BrandSchema = z.strictObject({
   cards: z.array(KebabId).min(1),
 })
 
+// The same bank's cheaper versions of a fee card, dearest first. A bank
+// decides each switch itself, so an answer only says to ask.
+export const CheaperVersionsSchema = z.strictObject({
+  card: KebabId,
+  versions: z.array(KebabId).min(1),
+})
+
 // What a brand charges for what a counted perk replaces, from its own page,
 // shaped like data/bill-prices.yaml: each price has a quote stating it,
 // `rule: <merchant>.<kind>`, from one of `source_urls`.
@@ -502,6 +509,7 @@ export const PerksFileSchema = z.strictObject({
   change_months: z.array(ChangeMonthsSchema).optional(),
   fee_baseline: FeeBaselineSchema.optional(),
   card_perks: z.array(CardPerksSchema).optional(),
+  cheaper_versions: z.array(CheaperVersionsSchema).optional(),
   brands: z.array(BrandSchema).optional(),
   brand_prices: BrandPricesSchema.optional(),
   local_currency: Evidence.optional(),
@@ -527,6 +535,7 @@ export type CardPerk = z.output<typeof CardPerkSchema>
 export type PerkKind = CardPerk['kind']
 export type CardPerks = z.output<typeof CardPerksSchema>
 export type Brand = z.output<typeof BrandSchema>
+export type CheaperVersions = z.output<typeof CheaperVersionsSchema>
 export type BrandPrices = z.output<typeof BrandPricesSchema>
 export type BrandPrice = BrandPrices['prices'][number]
 export type TripCredit = z.output<typeof TripCreditSchema>

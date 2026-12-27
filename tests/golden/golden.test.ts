@@ -2668,7 +2668,7 @@ describe('#36 the renewal check', () => {
   )
 
   goldenTest(
-    '#36f a card held alone is weighed against the best no-fee card, and your own spending says so',
+    '#36f a card held alone is weighed against a no-fee 2% card, as the fee section weighs it, and your own spending says so',
     () => {
       const [item] = renewals(
         wallet([{ id: 'chase-sapphire-preferred', anniversary: '11-10' }]),
@@ -2681,7 +2681,7 @@ describe('#36 the renewal check', () => {
         },
       )
       expect(item?.text).toMatch(
-        /\. On your spending, it earns about \$[\d,]+ a year (more|less) than the best no-fee card \(U\.S\. Bank Altitude Go\) would: about \$[\d,]+ a year short of the fee\. Check with Chase before the fee posts\.$/,
+        /\. On your spending, it earns about \$[\d,]+ a year (more|less) than a no-fee 2% card would: about \$[\d,]+ a year short of the fee\. Check with Chase before the fee posts\.$/,
       )
       expect(item?.text).not.toMatch(/your other cards/)
     },

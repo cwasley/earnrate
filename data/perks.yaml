@@ -1916,6 +1916,136 @@ card_perks:
   - card: credit-one-amex-rebuilding
     perks: []
 
+# The same bank's cheaper versions of a fee card, dearest first: one product
+# line or points program, picked by hand from the cards on file. An entry
+# never means the bank will switch someone to one: no bank's terms on file say
+# so, and answers only say to ask. The integrity check wants each version open,
+# from the same bank, for the same kind of customer (personal or business) and
+# at a lower fee.
+cheaper_versions:
+  - { card: amex-platinum, versions: [amex-gold] }
+  - { card: amex-business-platinum, versions: [amex-business-gold] }
+  - { card: amex-blue-cash-preferred, versions: [amex-blue-cash-everyday] }
+  - card: amex-delta-skymiles-reserve
+    versions:
+      - amex-delta-skymiles-platinum
+      - amex-delta-skymiles-gold
+      - amex-delta-skymiles-blue
+  - card: amex-delta-skymiles-platinum
+    versions:
+      - amex-delta-skymiles-gold
+      - amex-delta-skymiles-blue
+  - { card: amex-delta-skymiles-gold, versions: [amex-delta-skymiles-blue] }
+  - card: amex-delta-skymiles-reserve-business
+    versions:
+      - amex-delta-skymiles-platinum-business
+      - amex-delta-skymiles-gold-business
+  - card: amex-delta-skymiles-platinum-business
+    versions:
+      - amex-delta-skymiles-gold-business
+  - card: amex-hilton-honors-aspire
+    versions:
+      - amex-hilton-honors-surpass
+      - amex-hilton-honors
+  - { card: amex-hilton-honors-surpass, versions: [amex-hilton-honors] }
+  - card: amex-marriott-bonvoy-brilliant
+    versions:
+      - amex-marriott-bonvoy-bevy
+  - card: bank-of-america-atmos-rewards-summit
+    versions:
+      - bank-of-america-atmos-rewards-ascent
+  - card: bank-of-america-premium-rewards
+    versions:
+      - bank-of-america-travel-rewards
+  - card: bank-of-america-royal-one-plus
+    versions:
+      - bank-of-america-royal-one
+  - { card: bilt-palladium, versions: [bilt-obsidian, bilt-blue] }
+  - { card: bilt-obsidian, versions: [bilt-blue] }
+  - card: capital-one-venture-x
+    versions:
+      - capital-one-venture
+      - capital-one-ventureone
+  - { card: capital-one-venture, versions: [capital-one-ventureone] }
+  - { card: capital-one-quicksilverone, versions: [capital-one-quicksilver] }
+  - { card: capital-one-savorone, versions: [capital-one-savor] }
+  - { card: capital-one-spark-cash-plus, versions: [capital-one-spark-cash] }
+  - card: chase-sapphire-reserve
+    versions:
+      - chase-sapphire-preferred
+      - chase-freedom-unlimited
+      - chase-freedom-flex
+  - card: chase-sapphire-preferred
+    versions:
+      - chase-freedom-unlimited
+      - chase-freedom-flex
+  - card: chase-ink-business-premier
+    versions:
+      - chase-ink-business-cash
+      - chase-ink-business-unlimited
+  - card: chase-ink-business-preferred
+    versions:
+      - chase-ink-business-cash
+      - chase-ink-business-unlimited
+  - card: chase-southwest-priority
+    versions:
+      - chase-southwest-premier
+      - chase-southwest-plus
+  - { card: chase-southwest-premier, versions: [chase-southwest-plus] }
+  - card: chase-southwest-performance-business
+    versions:
+      - chase-southwest-premier-business
+  - card: chase-united-club
+    versions:
+      - chase-united-quest
+      - chase-united-explorer
+      - chase-united-gateway
+  - card: chase-united-quest
+    versions:
+      - chase-united-explorer
+      - chase-united-gateway
+  - { card: chase-united-explorer, versions: [chase-united-gateway] }
+  - { card: chase-united-club-business, versions: [chase-united-business] }
+  - card: chase-ihg-one-rewards-premier-select
+    versions:
+      - chase-ihg-one-rewards-premier
+      - chase-ihg-one-rewards
+  - { card: chase-ihg-one-rewards-premier, versions: [chase-ihg-one-rewards] }
+  - card: chase-marriott-bonvoy-bountiful
+    versions:
+      - chase-marriott-bonvoy-boundless
+      - chase-marriott-bonvoy-bold
+  - card: chase-marriott-bonvoy-boundless
+    versions:
+      - chase-marriott-bonvoy-bold
+  - card: chase-disney-inspire-visa
+    versions:
+      - chase-disney-premier-visa
+      - chase-disney-visa
+  - { card: chase-disney-premier-visa, versions: [chase-disney-visa] }
+  - { card: citi-strata-elite, versions: [citi-strata-premier, citi-strata] }
+  - { card: citi-strata-premier, versions: [citi-strata] }
+  - card: citi-aadvantage-executive
+    versions:
+      - citi-aadvantage-globe
+      - citi-aadvantage-platinum-select
+      - citi-aadvantage-mileup
+  - card: citi-aadvantage-globe
+    versions:
+      - citi-aadvantage-platinum-select
+      - citi-aadvantage-mileup
+  - card: citi-aadvantage-platinum-select
+    versions:
+      - citi-aadvantage-mileup
+  - card: credit-one-platinum-x5
+    versions:
+      - credit-one-platinum-rewards-visa
+      - credit-one-platinum-rewards-no-fee
+  - card: credit-one-platinum-rewards-visa
+    versions:
+      - credit-one-platinum-rewards-no-fee
+  - { card: wells-fargo-autograph-journey, versions: [wells-fargo-autograph] }
+
 # Co-brand cards and the airline, hotel or store whose name they carry, one
 # brand a card. Atmos Rewards is Alaska's and Hawaiian's program; its cards
 # are filed under Alaska. `short_name` is what people call a brand whose

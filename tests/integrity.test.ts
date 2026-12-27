@@ -915,6 +915,41 @@ test("paid_after_trial needs the membership, a quote with its yearly price, and 
   ])
 })
 
+test('a cheaper version is open, from the same bank, for the same kind of customer and at a lower fee', async () => {
+  const real = await loadCatalog()
+  const perks = real.perks ?? { checkout: [], perks: [], activate: [] }
+  const problems = (cheaper_versions: Perks['cheaper_versions']) =>
+    catalogProblems({ ...real, perks: { ...perks, cheaper_versions } }).filter(
+      (p) => p.startsWith('perks cheaper_versions'),
+    )
+  expect(problems(perks.cheaper_versions)).toEqual([])
+  expect(
+    problems([
+      {
+        card: 'amex-platinum',
+        versions: [
+          'amex-green',
+          'amex-business-gold',
+          'chase-sapphire-preferred',
+          'amex-gold',
+          'amex-gold',
+          'no-such-card',
+        ],
+      },
+      { card: 'citi-strata', versions: ['citi-double-cash'] },
+      { card: 'capital-one-venture', versions: ['capital-one-venture-x'] },
+    ]),
+  ).toEqual([
+    'perks cheaper_versions amex-platinum: amex-gold listed twice',
+    'perks cheaper_versions amex-platinum: amex-green is closed to applications',
+    'perks cheaper_versions amex-platinum: amex-business-gold is not for the same kind of customer',
+    'perks cheaper_versions amex-platinum: chase-sapphire-preferred is from another bank',
+    'perks cheaper_versions amex-platinum: no-such-card is not in the catalog',
+    'perks cheaper_versions citi-strata: not a card on file with an annual fee',
+    'perks cheaper_versions capital-one-venture: capital-one-venture-x has no lower annual fee',
+  ])
+})
+
 test('brand-only rewards name a real currency and stores, and every card earning them quotes where they can be spent', async () => {
   const real = await loadCatalog()
   const perks = real.perks ?? { checkout: [], perks: [], activate: [] }

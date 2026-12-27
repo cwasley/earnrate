@@ -601,7 +601,7 @@ export function checklistRows(
     const due = (card.annual_fee ?? 0) > 0 ? renewalDue(held, today) : null
     if (due !== null) {
       const now = walletForYear(catalog, wallet, due, today)
-      const r = renewalCheck(catalog, now, card, due, spending)
+      const r = renewalCheck(catalog, now, card, due, spending, true, today)
       items.push({
         kind: 'renewal',
         cardId: card.id,

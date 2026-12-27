@@ -8,22 +8,21 @@ import {
   perksAdded,
   type BrandCounted,
 } from './brand-use.ts'
-import { ALL_PERSONAL_CARDS, matchesFilters } from './explore.ts'
 import { nightStates, usedCreditsYear } from './credits.ts'
+import { nextToBaseline } from './fee-baseline.ts'
 import { daysBetween, isAnniversary } from './periods.ts'
 import {
   addedLikeWithLike,
   directBookingFor,
   directBookingText,
   projectedWallet,
-  simulateSingles,
   simulateWallet,
   typicalSpendLines,
   type DirectBooking,
   type ResolvedLine,
   type Simulation,
 } from './simulate.ts'
-import { roundCents, shortCardName } from './text.ts'
+import { pct, roundCents } from './text.ts'
 
 // Node-free: earnrate.dev runs it in the browser.
 
@@ -100,8 +99,8 @@ export type Renewal = {
   // The first year's lower fee, when this renewal is the first at the full one.
   firstYearFee: number | null
   // What the wallet earns a year with the card, beyond what it would without
-  // it (its other cards picking up the spending). Alone, against the best
-  // no-fee card.
+  // it (its other cards picking up the spending). Alone, against a no-fee
+  // card at `fee_baseline`'s rate, as the fee section counts it.
   rewardsAdded: number
   credits: number // its statement credits and free nights the cardholder uses, a year
   freeNights: number // the part of credits from free nights at their cap, "up to"
@@ -115,22 +114,21 @@ export type Renewal = {
   // rewardsAdded, and the checked bags it makes free. Null for other cards.
   brand: BrandCounted | null
   bags: number // whole dollars a year
-  // rewardsAdded + credits + bags - fee. Beside other cards it's the fee
-  // section's whole-dollar figure next to them (`feeNet`).
+  // rewardsAdded + credits + bags - fee: the fee section's whole-dollar
+  // figure, next to the other cards or, alone, next to that no-fee card.
   net: number
   walletRewards: number // what the wallet earns a year with the card
   // Said with rewardsAdded when it books a travel line direct for every
   // card (`addedLikeWithLike`): "Counts flights booked direct, …".
   direct: string | null
-  against: string | null // the no-fee card compared with, for a card held alone
+  against: string | null // held alone: "a no-fee 2% card"
   typical: boolean
 }
 
 // The year after `due` with the card and without it: the wallet's other
-// cards picking up its spending, or, held alone, the best no-fee card
-// (`against`). What it adds is `withCard.rewards` less `without.rewards`,
-// like with like beside other cards (`direct`, `addedLikeWithLike`); `whole`
-// is the wallet with it, each card at its best, for whole-wallet figures.
+// cards picking up its spending. What it adds is `withCard.rewards` less
+// `without.rewards`, like with like (`direct`, `addedLikeWithLike`); `whole` is
+// the wallet with it, each card at its best, for whole-wallet figures.
 // `parts`: each line's cards and rates (`LineResult.parts`).
 export function renewalRuns(
   catalog: Catalog,
@@ -141,8 +139,7 @@ export function renewalRuns(
   parts = false,
 ): {
   withCard: Simulation
-  without: Simulation | null
-  against: string | null
+  without: Simulation | null // null for a card held alone
   direct: DirectBooking | null
   whole: Simulation
   // Another way of booking the lines, if it was tried; never rerun here.
@@ -162,8 +159,6 @@ export function renewalRuns(
     parts,
   )
   const others = projected.cards.filter((c) => c.id !== card.id)
-  let without = null
-  let against: string | null = null
   if (others.length > 0) {
     const rest = { ...projected, cards: others }
     const restIds = ids.filter((id) => id !== card.id)
@@ -226,40 +221,14 @@ export function renewalRuns(
     return {
       withCard: added.withCard,
       without: added.without,
-      against: null,
       direct: added.direct,
       whole: today.withCard,
       tried: (lines) => ways.get(wayKey(lines)) ?? null,
     }
-  } else {
-    const noFee = catalog.cards.filter(
-      (c) =>
-        matchesFilters(c, {
-          ...ALL_PERSONAL_CARDS,
-          business: card.business,
-          noAnnualFee: true,
-        }) &&
-        c.requires_membership === undefined &&
-        c.network !== 'store',
-    )
-    const [best] = simulateSingles(catalog, noFee, spending.lines, {
-      filters: { ...ALL_PERSONAL_CARDS, noAnnualFee: true },
-      memberships: wallet.memberships,
-      valuations: wallet.valuations,
-      start: due,
-      parts,
-    })
-    if (best) {
-      without = best
-      const bestId = best.cards[0]?.cardId
-      const bestCard = catalog.cards.find((c) => c.id === bestId)
-      against = bestCard ? shortCardName(bestCard.name) : null
-    }
   }
   return {
     withCard,
-    without,
-    against,
+    without: null,
     direct: null,
     whole: withCard,
     tried: () => null,
@@ -310,22 +279,18 @@ export function renewalCheck(
   },
   // False counts the spending as given and no checked bags.
   countBrand = true,
+  // A card held alone is counted from today, as the fee section does.
+  today = due,
 ): Renewal {
   const held = wallet.cards.find((c) => c.id === card.id)
   const use = countBrand ? brandUse(catalog, card, spending) : null
-  const runs = renewalRuns(
-    catalog,
-    wallet,
-    card,
-    due,
-    use === null ? spending : { ...spending, lines: use.lines },
-  )
+  const lines = use?.lines ?? spending.lines
+  const runs = renewalRuns(catalog, wallet, card, due, { ...spending, lines })
   const perks =
     use === null
       ? []
       : perksAdded(catalog, card.id, use.brand, use.trips, wallet.cards, due)
   const bags = perkDollars(perks)
-  const { against } = runs
   // From the saved card: projectedWallet drops credit usage, which is how
   // a credit that needs no enrolling is confirmed in use.
   const used = held
@@ -336,18 +301,27 @@ export function renewalCheck(
   const notCounted = nights.filter(
     (n) => !n.confirmed && !n.skipped && n.worth !== null,
   )
-  const extra = rewardsAddedBy(runs)
-  const rewardsAdded = against === null ? Math.max(0, extra) : extra
-  const everyYear = runs.withCard.yearlyPoints
-    .filter((y) => y.cardId === card.id)
-    .reduce((sum, y) => sum + y.value, 0)
+  const rate = catalog.perks?.fee_baseline?.rate
+  const alone = runs.without === null && rate !== undefined
+  const added = alone
+    ? nextToBaseline(catalog, card, lines, {
+        rate,
+        valuations: wallet.valuations,
+        today,
+      })
+    : addedParts(
+        rewardsAddedBy(runs),
+        runs.withCard.yearlyPoints
+          .filter((y) => y.cardId === card.id)
+          .reduce((sum, y) => sum + y.value, 0),
+      )
   const { fee, firstYearFee } = renewalFee(card, held ?? null, due)
   return {
     cardId: card.id,
     due,
     fee,
     firstYearFee,
-    rewardsAdded,
+    rewardsAdded: roundCents(added.points + added.earning),
     credits,
     freeNights: used?.nights ?? 0,
     ownNights: used?.ownNights ?? 0,
@@ -360,16 +334,15 @@ export function renewalCheck(
     brand: use === null ? null : brandCounted(use, perks),
     bags,
     net:
-      against === null
-        ? coveredDollars({
-            credits,
-            ...addedParts(extra, everyYear),
-            perks: bags,
-          }) - Math.round(fee)
-        : roundCents(rewardsAdded + credits + bags - fee),
+      coveredDollars({
+        credits,
+        points: added.points,
+        earning: added.earning,
+        perks: bags,
+      }) - Math.round(fee),
     walletRewards: runs.whole.rewards,
     direct: runs.direct === null ? null : directBookingText(runs.direct),
-    against,
+    against: alone ? `a no-fee ${pct(rate)} card` : null,
     typical: spending.typical,
   }
 }

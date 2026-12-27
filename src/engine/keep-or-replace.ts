@@ -1,17 +1,14 @@
-// "Keep or replace?" for a fee card the person holds: what it adds to their
-// wallet after its fee, and which cards with a lower fee would keep the most
-// of that in its place. Node-free: earnrate.dev runs it in the browser.
+// What a fee card the person holds adds to their wallet after its fee, and
+// which cards with a lower fee would keep the most of that in its place, for
+// /rate's report. My wallet's answer is `cheaper-cards.ts`. Node-free.
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { bonusDollars } from './bonus.ts'
 import {
-  brandCounted,
+  bagsInPlace,
   brandSpendingText,
-  brandUse,
   CREDIT_EACH_TEXT,
-  perkDollars,
-  perksAdded,
   TRIPS_TEXT,
   type BrandCounted,
 } from './brand-use.ts'
@@ -98,12 +95,6 @@ export const perksNotCounted = (k: KeepOrReplace): string =>
   k.renewal.bags > 0 || namedInPlace(k).some((r) => r.bags > 0)
     ? PERKS_BUT_BAGS
     : PERKS_NOT_COUNTED
-
-// Asked before it's worked out, since the answer weighs many cards.
-export const KEEP_OR_REPLACE = 'Keep or replace?'
-export const KEEP_OR_REPLACE_ASK =
-  'What it adds to your wallet after its fee, and which cards with a lower fee would keep the most of that.'
-export const COMPARE_CHEAPER = 'Compare with cheaper cards'
 
 export type ReplacementOffer = {
   terms: string // "60,000 Chase Ultimate Rewards after $4,000 in purchases within 3 months"
@@ -229,6 +220,7 @@ function weigh(
     start,
     spending,
     countBrand,
+    today,
   )
   // The same year for every card: what's spent at the held card's brand goes
   // to whichever card would earn the most there.
@@ -258,30 +250,15 @@ function weigh(
     },
     cheaper,
   )
-  // Bags count at the held card's brand, and at another airline only on an
-  // amount the person entered there.
-  const bagsAt = (id: string) => {
-    const c = catalog.cards.find((x) => x.id === id)
-    const own = c && countBrand ? brandUse(catalog, c, spending) : null
-    const same = own?.brand.merchant === use?.brand.merchant
-    const at = same ? use : own?.typed === true ? own : null
-    if (at === null) return { bags: 0, elsewhere: null }
-    const perks = perksAdded(
-      catalog,
-      id,
-      at.brand,
-      at.trips,
-      without.cards,
-      start,
-    )
-    return {
-      bags: perkDollars(perks),
-      elsewhere:
-        same || perks.every((p) => p.full === 0)
-          ? null
-          : brandCounted(at, perks),
-    }
-  }
+  const bagsAt = (id: string) =>
+    countBrand
+      ? bagsInPlace(catalog, id, {
+          use,
+          spending,
+          others: without.cards,
+          date: start,
+        })
+      : { bags: 0, elsewhere: null }
   const bagsOf = (id: string) => bagsAt(id).bags
   const networkOf = (id: string) =>
     catalog.cards.find((c) => c.id === id)?.network ?? 'visa'
@@ -645,24 +622,6 @@ export function keepOrReplaceLead(
       : `${inPlace} would add more to ${wallet} than the ${k.name}: about ${net} a year after its fee, against ${wholeDollars(k.added)}.`
 }
 
-// The verdict in a line, for a screen with the details a tap away. Never a
-// minus: a card short of its fee says by how much.
-export function keepOrReplaceHeadline(
-  catalog: Catalog,
-  k: KeepOrReplace,
-): string {
-  const [best] = k.replacements
-  if (k.outcome === 'not-needed' && whole(k.added + k.fee) <= 0)
-    return `Your other cards earn what it does, so it falls ${wholeDollars(k.fee)} short of its fee.`
-  if (k.outcome === 'ahead' && best !== undefined)
-    return `The ${nameOf(catalog, best.cardId)} adds ${whole(best.net) === whole(k.added) ? 'as much' : 'more'}, for ${money(best.feeSaved)} less.`
-  if (whole(k.added) > 0)
-    return `Keep it. It adds about ${wholeDollars(k.added)} a year after its fee.`
-  return whole(k.added) === 0
-    ? 'It earns about what its fee costs.'
-    : `It falls ${wholeDollars(-k.added)} short of its fee.`
-}
-
 // How the held card's figure is made up.
 export function keepOrReplaceMath(k: KeepOrReplace): string {
   const when =
@@ -736,10 +695,6 @@ const pointsName = (catalog: Catalog, k: KeepOrReplace) =>
     catalog.cards.find((c) => c.id === k.cardId)?.currency ?? '',
   )
 
-// "Earns Chase Ultimate Rewards too", beside a listed card on the same points.
-export const samePointsTag = (catalog: Catalog, k: KeepOrReplace) =>
-  `Earns ${pointsName(catalog, k)} too`
-
 // The cheaper card on the same points, when it isn't among the best few:
 // "The Chase Sapphire Preferred earns Chase Ultimate Rewards too: in its
 // place, it would keep about $25 of the $35 …". Empty otherwise.
@@ -796,20 +751,6 @@ export function hiddenRatesText(k: KeepOrReplace, where = ''): string {
       `The same goes for ${rest === 1 ? 'one other spending line' : `${String(rest)} other spending lines`}.`,
     )
   return sentences.join(' ')
-}
-
-// For a short row under the card's name: "Keeps 20%, $795 less in fees",
-// "Adds more, $700 less in fees".
-export function replacementShort(k: KeepOrReplace, r: Replacement): string {
-  const kept =
-    r.share === null
-      ? ''
-      : whole(r.net) > whole(k.added)
-        ? 'Adds more, '
-        : whole(r.net) === whole(k.added)
-          ? 'Adds about as much, '
-          : `Keeps ${String(r.share)}%, `
-  return `${kept}${money(r.feeSaved)} less in fees`
 }
 
 // "20% of what the Sapphire Reserve adds, with $795 less in fees"

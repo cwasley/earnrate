@@ -383,7 +383,7 @@ function capture(id: string, cases: Map<string, FeeCheckBasis | null>) {
           if (
             choice === 'default' &&
             lv.id === basis.tap.level &&
-            against === (basis.cards?.opens ? 'cards' : 'baseline')
+            against === (basis.cards === null ? 'baseline' : 'cards')
           )
             expect(v, where).toEqual(opened)
           checkRender(basis, selection, v, where)

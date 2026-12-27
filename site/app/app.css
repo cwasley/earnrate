@@ -2770,7 +2770,7 @@ p.callout .link,
   }
 }
 
-/* Keep or replace? in a fee card's Settings. */
+/* Cheaper cards in its place, in a fee card's Settings. */
 .editor fieldset.keep {
   scroll-margin-top: 12px;
 }
@@ -2783,14 +2783,32 @@ p.callout .link,
   font-weight: 600;
 }
 
-.keep-answer .keep-unsaid {
+.keep-answer .keep-own {
   font-size: 15px;
 }
 
-.keep-answer h4 {
-  margin: 14px 0 0;
-  font-size: 15px;
-  color: var(--muted);
+/* The card pages' colors for ahead and short (pages.css). */
+.keep-result {
+  --good: #2f7d32;
+  --weak: #a14a00;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (prefers-color-scheme: dark) {
+  .keep-result {
+    --good: #5fc46a;
+    --weak: #f0a050;
+  }
+}
+
+.keep-result[data-kind='worth'] {
+  color: var(--good);
+}
+
+.keep-result[data-kind='not'] {
+  color: var(--weak);
 }
 
 .keep-list {

@@ -20082,8 +20082,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -20933,8 +20932,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -21763,8 +21761,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -25484,8 +25481,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -26654,8 +26650,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -31195,8 +31190,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -32352,8 +32346,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -34947,8 +34940,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Delta?", "level": "few" },
           "credits": [
@@ -35765,8 +35757,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Delta?", "level": "few" },
           "credits": [
@@ -37925,8 +37916,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Delta?", "level": "few" },
           "credits": [
@@ -38779,8 +38769,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Delta?", "level": "few" },
           "credits": [
@@ -41294,8 +41283,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Delta?", "level": "few" },
           "credits": [
@@ -42477,8 +42465,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Delta?", "level": "few" },
           "credits": [
@@ -45328,8 +45315,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Delta?", "level": "few" },
           "credits": [
@@ -46555,8 +46541,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Delta?", "level": "few" },
           "credits": [
@@ -49546,8 +49531,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Delta?", "level": "few" },
           "credits": [
@@ -50677,8 +50661,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Delta?", "level": "few" },
           "credits": [
@@ -53632,8 +53615,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Delta?", "level": "few" },
           "credits": [
@@ -54745,8 +54727,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Delta?", "level": "few" },
           "credits": [
@@ -57706,8 +57687,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -58927,8 +58907,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -60530,8 +60509,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -62393,8 +62371,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -63683,8 +63660,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -66721,8 +66697,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at Hilton?", "level": "few" },
           "credits": [
@@ -67881,8 +67856,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at Hilton?", "level": "few" },
           "credits": [
@@ -69854,8 +69828,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at Hilton?", "level": "few" },
           "credits": [
@@ -70992,8 +70965,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at Hilton?", "level": "few" },
           "credits": [
@@ -72988,8 +72960,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at Hilton?", "level": "few" },
           "credits": [
@@ -73910,8 +73881,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at Hilton?", "level": "few" },
           "credits": [
@@ -75252,8 +75222,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "brand",
@@ -75877,8 +75846,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "brand",
@@ -77797,8 +77765,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "brand",
@@ -78776,8 +78743,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "brand",
@@ -80549,8 +80515,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "brand",
@@ -81340,8 +81305,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "brand",
@@ -86593,8 +86557,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -88241,8 +88204,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -90018,8 +89980,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -92875,8 +92836,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -95570,8 +95530,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Alaska?", "level": "few" },
           "credits": [],
@@ -96074,8 +96033,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Alaska?", "level": "few" },
           "credits": [],
@@ -97008,8 +96966,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Alaska?", "level": "few" },
           "credits": [],
@@ -97462,8 +97419,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Alaska?", "level": "few" },
           "credits": [],
@@ -98419,8 +98375,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Alaska?", "level": "few" },
           "credits": [],
@@ -98941,8 +98896,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Alaska?", "level": "few" },
           "credits": [],
@@ -99983,8 +99937,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -100677,8 +100630,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -102331,8 +102283,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly JetBlue?", "level": "few" },
           "credits": [
@@ -103277,8 +103228,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly JetBlue?", "level": "few" },
           "credits": [
@@ -104958,8 +104908,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -105717,8 +105666,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -107257,8 +107205,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -107843,8 +107790,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -108822,8 +108768,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -109221,8 +109166,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -110037,8 +109981,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -110436,8 +110379,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -111224,8 +111166,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -111623,8 +111564,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -112842,8 +112782,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -113649,8 +113588,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -115252,8 +115190,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -116059,8 +115996,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -117250,8 +117186,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -117663,8 +117598,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -119275,8 +119209,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Air Canada?", "level": "few" },
           "credits": [
@@ -120121,8 +120054,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Air Canada?", "level": "few" },
           "credits": [
@@ -121645,8 +121577,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -122321,8 +122252,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -123305,8 +123235,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -123715,8 +123644,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -126176,8 +126104,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at IHG?", "level": "few" },
           "credits": [
@@ -127705,8 +127632,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at IHG?", "level": "few" },
           "credits": [
@@ -131261,8 +131187,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at IHG?", "level": "few" },
           "credits": [
@@ -132709,8 +132634,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at IHG?", "level": "few" },
           "credits": [
@@ -136421,8 +136345,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at IHG?", "level": "few" },
           "credits": [
@@ -138094,8 +138017,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at IHG?", "level": "few" },
           "credits": [
@@ -140664,8 +140586,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -141651,8 +141572,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -142617,8 +142537,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -144181,8 +144100,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "brand",
@@ -144969,8 +144887,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "brand",
@@ -147088,8 +147005,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -148259,8 +148175,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -152152,8 +152067,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -153496,8 +153410,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -155830,8 +155743,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Southwest?", "level": "few" },
           "credits": [
@@ -156863,8 +156775,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Southwest?", "level": "few" },
           "credits": [
@@ -158650,8 +158561,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Southwest?", "level": "few" },
           "credits": [
@@ -159463,8 +159373,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Southwest?", "level": "few" },
           "credits": [
@@ -161180,8 +161089,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Southwest?", "level": "few" },
           "credits": [
@@ -162119,8 +162027,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Southwest?", "level": "few" },
           "credits": [
@@ -163872,8 +163779,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Southwest?", "level": "few" },
           "credits": [
@@ -164817,8 +164723,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Southwest?", "level": "few" },
           "credits": [
@@ -166570,8 +166475,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Southwest?", "level": "few" },
           "credits": [
@@ -167521,8 +167425,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Southwest?", "level": "few" },
           "credits": [
@@ -168367,8 +168270,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly Southwest?", "level": "few" },
           "credits": [
@@ -170593,8 +170495,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly United?", "level": "few" },
           "credits": [
@@ -171436,8 +171337,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly United?", "level": "few" },
           "credits": [
@@ -174146,8 +174046,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly United?", "level": "few" },
           "credits": [
@@ -175072,8 +174971,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly United?", "level": "few" },
           "credits": [
@@ -177975,8 +177873,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly United?", "level": "few" },
           "credits": [
@@ -179272,8 +179169,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly United?", "level": "few" },
           "credits": [
@@ -182277,8 +182173,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly United?", "level": "few" },
           "credits": [
@@ -183166,8 +183061,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly United?", "level": "few" },
           "credits": [
@@ -186348,8 +186242,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly United?", "level": "few" },
           "credits": [
@@ -187814,8 +187707,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly United?", "level": "few" },
           "credits": [
@@ -189758,8 +189650,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at Hyatt?", "level": "few" },
           "credits": [],
@@ -190463,8 +190354,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at Hyatt?", "level": "few" },
           "credits": [],
@@ -191660,8 +191550,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at Hyatt?", "level": "few" },
           "credits": [],
@@ -192335,8 +192224,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Stay at Hyatt?", "level": "few" },
           "credits": [],
@@ -193431,8 +193319,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly American?", "level": "few" },
           "credits": [],
@@ -194109,8 +193996,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly American?", "level": "few" },
           "credits": [],
@@ -196945,8 +196831,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly American?", "level": "few" },
           "credits": [
@@ -198277,8 +198162,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly American?", "level": "few" },
           "credits": [
@@ -200956,8 +200840,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly American?", "level": "few" },
           "credits": [
@@ -202048,8 +201931,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly American?", "level": "few" },
           "credits": [
@@ -203579,8 +203461,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": { "kind": "brand", "ask": "Fly American?", "level": "few" },
           "credits": [],
@@ -204221,8 +204102,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": { "kind": "brand", "ask": "Fly American?", "level": "few" },
           "credits": [],
@@ -205334,8 +205214,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "brand",
@@ -206022,8 +205901,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "brand",
@@ -208135,8 +208013,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -209173,8 +209050,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -211109,8 +210985,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -212096,8 +211971,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -213363,8 +213237,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -213797,8 +213670,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -214523,8 +214395,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -214957,8 +214828,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -215683,8 +215553,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -216117,8 +215986,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -216998,8 +216866,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -217700,8 +217567,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -218676,8 +218542,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -218982,8 +218847,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -219814,8 +219678,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -220614,8 +220477,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -221884,8 +221746,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -222610,8 +222471,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
@@ -224110,8 +223970,7 @@
           "rate": 2,
           "cards": {
             "name": "Your cards",
-            "note": "next to your cards",
-            "opens": true
+            "note": "next to your cards"
           },
           "tap": {
             "kind": "spending",
@@ -224953,8 +224812,7 @@
           "rate": 2,
           "cards": {
             "name": "Your other cards",
-            "note": "next to your other cards",
-            "opens": false
+            "note": "next to your other cards"
           },
           "tap": {
             "kind": "spending",
