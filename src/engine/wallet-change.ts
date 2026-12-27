@@ -11,7 +11,7 @@ import {
   type Wallet,
   type WalletCard,
 } from '../schema/wallet.ts'
-import { addMonths, bonusPosted, bonusTerms } from './bonus.ts'
+import { addMonths, bonusTerms, postedBeforeMet } from './bonus.ts'
 import { capByKey } from './evaluate.ts'
 import {
   openingDeadline,
@@ -770,16 +770,11 @@ export function removeFromWallet(
 
 export function pastFromHeld(held: WalletCard, today: string): PastCard {
   const opened = (held.opened ?? held.bonus?.opened)?.slice(0, 7)
-  // An older bonus's month would hide the newer one's in the history.
-  const olderMonth =
-    held.bonus?.met !== undefined &&
-    typeof held.bonus_received === 'string' &&
-    !bonusPosted(held)
   return {
     id: held.id,
     ...(opened === undefined ? {} : { opened }),
     closed: today.slice(0, 7),
-    ...(held.bonus_received === undefined || olderMonth
+    ...(held.bonus_received === undefined || postedBeforeMet(held)
       ? {}
       : { bonus_received: held.bonus_received }),
     ...(held.bonus?.met === undefined ? {} : { bonus_met: held.bonus.met }),

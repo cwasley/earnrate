@@ -173,6 +173,20 @@ export function bonusPosted(
   )
 }
 
+// Whether the posted month belongs to a bonus before the one met since. It
+// would hide the newer month, which the wait for the next one counts from.
+export function postedBeforeMet(
+  held: Pick<WalletCard, 'bonus' | 'bonus_received'>,
+): boolean {
+  const { bonus, bonus_received: month } = held
+  return (
+    bonus?.met !== undefined &&
+    typeof month === 'string' &&
+    month < bonus.met &&
+    !bonusPosted(held)
+  )
+}
+
 export function bonusStatus(
   catalog: Catalog,
   wallet: Wallet,

@@ -153,6 +153,21 @@ describe('repeat sign-up bonus rules', () => {
     ).toMatchObject({ state: 'not-yet', from: '2027-03' })
   })
 
+  test('a month posted after the spend was met always counts', () => {
+    const bonus = { opened: '2024-01-10', spent: 500, met: '2024-03' }
+    expect(
+      check('sw-premier', {
+        cards: [
+          {
+            id: 'sw-plus',
+            bonus: { ...bonus, by: '2027-02-10' },
+            bonus_received: '2025-04',
+          },
+        ],
+      }),
+    ).toMatchObject({ state: 'not-yet', from: '2027-04', ask: null })
+  })
+
   test('a new bonus met on an old card sets the wait, held or in the history', () => {
     const wallet = WalletSchema.parse({
       cards: [
