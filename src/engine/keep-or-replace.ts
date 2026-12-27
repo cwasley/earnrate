@@ -824,7 +824,7 @@ function brandAssumes(k: KeepOrReplace, where: string): string[] {
     ...(use.typed && perks.length > 0 ? [TRIPS_TEXT] : []),
     ...(k.replacements.length > 0
       ? [
-          `Each cheaper card is counted on the same ${name} spending${k.renewal.bags > 0 ? ', and with free checked bags only if it gives them' : ''}.`,
+          `Each cheaper card is counted on the same ${listed(use.at)} spending${k.renewal.bags > 0 ? ', and with free checked bags only if it gives them' : ''}.`,
         ]
       : []),
   ]

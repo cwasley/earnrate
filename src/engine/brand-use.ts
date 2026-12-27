@@ -2,7 +2,11 @@
 // there on top of everything else, and the checked bags the card makes free.
 // The fee section, the renewal to-do and Keep or replace all count it here,
 // so a held card has one figure. Node-free: earnrate.dev runs it.
-import { resolveMerchantById } from '../merchants/resolve.ts'
+import {
+  findMerchant,
+  merchantFamily,
+  resolveMerchantById,
+} from '../merchants/resolve.ts'
 import type { Card, Credit } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import {
@@ -27,6 +31,7 @@ import { listed, possessive, shortCardName, wholeDollars } from './text.ts'
 
 export type CardBrand = Omit<Brand, 'merchant'> & {
   merchant: string
+  also: string[] // other merchants whose name the card carries (Hawaiian)
   name: string
   at: ResolvedLine['merchant']
 }
@@ -67,21 +72,47 @@ export function brandOf(catalog: Catalog, card: Card): CardBrand | null {
   )
   if (listing === undefined) return null
   const at = resolveMerchantById(catalog, listing.merchant, null)
-  return at === null ? null : { ...listing, name: at.resolvedName, at }
+  const named = catalog.perks?.card_names?.cards.find((c) => c.id === card.id)
+  return at === null
+    ? null
+    : { ...listing, also: named?.of ?? [], name: at.resolvedName, at }
 }
 
-// Dollars a year the person's own spending puts at the brand, or null when
-// they haven't said.
+// The person's own dollars a year at the brand, its hotels and the other
+// names its card carries included, and where they entered them ("Hampton
+// Inn").
+export type TypedThere = { yearly: number; at: string[] }
+
+// Null when they haven't said.
 export function typedAtBrand(
+  catalog: Catalog,
   brand: CardBrand,
   spending: { lines: ResolvedLine[]; typical: boolean; none?: string[] },
-): number | null {
+): TypedThere | null {
   if (spending.typical) return null
-  const there = spending.lines.filter(
-    (l) => l.merchant.merchantId === brand.merchant,
-  )
-  if (there.length > 0) return 12 * there.reduce((sum, l) => sum + l.monthly, 0)
-  return (spending.none ?? []).includes(brand.merchant) ? 0 : null
+  const isThere = (id: string | null) =>
+    merchantFamily(catalog, id).some(
+      (m) => m === brand.merchant || brand.also.includes(m),
+    )
+  const names = (ids: (string | null)[]) => [
+    ...new Set(
+      ids.flatMap((id) =>
+        id === null
+          ? []
+          : id === brand.merchant
+            ? [shortBrand(brand)]
+            : [findMerchant(catalog, id)?.name ?? id],
+      ),
+    ),
+  ]
+  const there = spending.lines.filter((l) => isThere(l.merchant.merchantId))
+  if (there.length > 0)
+    return {
+      yearly: 12 * there.reduce((sum, l) => sum + l.monthly, 0),
+      at: names(there.map((l) => l.merchant.merchantId)),
+    }
+  const none = (spending.none ?? []).filter(isThere)
+  return none.length > 0 ? { yearly: 0, at: names(none) } : null
 }
 
 // The merchants the person entered $0 for: `resolveSpendLines` leaves such a
@@ -111,6 +142,7 @@ export type BrandUse = {
   yearly: number // dollars a year there
   trips: number
   typed: boolean // the person's own amount, not a level's
+  at: string[] // the names the spending is at: "Hilton", or "Hampton Inn"
   level: BrandLevel
   lines: ResolvedLine[] // the whole spending, the brand's included
 }
@@ -131,13 +163,14 @@ export function brandUse(
 ): BrandUse | null {
   const brand = brandOf(catalog, card)
   if (brand === null) return null
-  const typed = typedAtBrand(brand, spending)
+  const typed = typedAtBrand(catalog, brand, spending)
   if (typed !== null)
     return {
       brand,
-      yearly: typed,
-      trips: tripsFor(typed),
+      yearly: typed.yearly,
+      trips: tripsFor(typed.yearly),
       typed: true,
+      at: typed.at,
       level,
       lines: spending.lines,
     }
@@ -147,6 +180,7 @@ export function brandUse(
     yearly,
     trips,
     typed: false,
+    at: [shortBrand(brand)],
     level,
     lines: [...spending.lines, brandLine(brand, yearly)],
   }
@@ -243,12 +277,12 @@ export const perkDollars = (perks: CountedPerk[]): number =>
 // trips a year."
 export const brandSpendingText = (
   brand: CardBrand,
-  use: { yearly: number; typed: boolean; level: BrandLevel },
+  use: Pick<BrandUse, 'yearly' | 'typed' | 'at' | 'level'>,
 ): string =>
   use.typed
     ? use.yearly === 0
-      ? `No ${shortBrand(brand)} spending is counted, as you entered.`
-      : `The ${shortBrand(brand)} spending is yours: ${wholeDollars(use.yearly)} a year.`
+      ? `No ${shortBrand(brand)} spending is counted, ${use.at.includes(shortBrand(brand)) ? 'as you entered' : `since you entered $0 at ${listed(use.at)}`}.`
+      : `The ${listed(use.at)} spending is yours: ${wholeDollars(use.yearly)} a year.`
     : `${shortBrand(brand)} spending comes on top: ${wholeDollars(use.yearly)} a year, about right for ${brandLevelSaid(brand.kind, use.level)}.`
 
 // How a counted perk's dollars are worked out, and what they leave out

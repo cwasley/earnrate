@@ -26,6 +26,7 @@ import {
   resolveSpendLines,
   simulateAdditions,
   spendLineFor,
+  TYPICAL_MONTHLY_SPEND,
   typicalSpendLines,
 } from '../../src/engine/simulate.ts'
 import { walletForYear } from '../../src/engine/wallet-on.ts'
@@ -251,4 +252,47 @@ describe("golden #72: a card's own brand and free bags count the same on every s
       if (c.credits.some(paysBagFees))
         expect(pricedPerks(catalog, c.id, brandOf(catalog, c))).toEqual([])
   })
+
+  test.each([
+    ['amex-hilton-honors-surpass', 'Hilton', 'Hampton Inn', -59],
+    ['chase-ihg-one-rewards-premier', 'IHG', 'Holiday Inn', -45],
+    [
+      'chase-marriott-bonvoy-boundless',
+      'Marriott',
+      'Residence Inn by Marriott',
+      -71,
+    ],
+    [
+      'bank-of-america-atmos-rewards-ascent',
+      'Alaska Airlines',
+      'Hawaiian Airlines',
+      -71,
+    ],
+  ])(
+    "#72i an amount at one of the brand's own names counts as the brand's: %s, %s or %s",
+    (id, brand, sub, net) => {
+      const w = wallet([{ id, anniversary: '01-15' }, ...OTHERS])
+      const rows = Object.fromEntries(
+        TYPICAL_MONTHLY_SPEND.map((l) => [l.what, l.monthly]),
+      )
+      const parent = figures(w, id, own({ ...rows, [brand]: 200 }))
+      const { r, k, v, section } = figures(w, id, own({ ...rows, [sub]: 200 }))
+      expect(r.brand?.use).toMatchObject({ yearly: 2400, typed: true })
+      expect([section, k.added, r.net]).toEqual([
+        parent.r.net,
+        parent.r.net,
+        parent.r.net,
+      ])
+      expect(r.net).toBe(net)
+      const said = `The ${sub} spending is yours: $2,400 a year.`
+      expect(v.said).toContain(said)
+      expect(keepOrReplaceText(catalog, k)).toContain(said)
+      const none = enteredNone(catalog, [{ what: sub, monthly: 0 }])
+      const never = figures(w, id, own(rows, none))
+      expect(never.r.brand?.use).toMatchObject({ yearly: 0, typed: true })
+      expect(never.v.said.join(' ')).toContain(`you entered $0 at ${sub}.`)
+      const both = own({ ...rows, [brand]: 100, [sub]: 100 })
+      expect(figures(w, id, both).r.brand?.use.yearly).toBe(2400)
+    },
+  )
 })

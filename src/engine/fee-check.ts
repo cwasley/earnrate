@@ -646,8 +646,11 @@ export function feeCheckBasis(
   const brand = brandOf(catalog, card)
   // The person's own dollars a year there. They're in `base` already, so the
   // tap is on spending, not on how much they use the brand.
-  const typed =
-    brand === null || spending === null ? null : typedAtBrand(brand, spending)
+  const own =
+    brand === null || spending === null
+      ? null
+      : typedAtBrand(catalog, brand, spending)
+  const typed = own?.yearly ?? null
   const entry = (perks.card_perks ?? []).find((p) => p.card === card.id)
   const inOrderShown = [...(entry?.perks ?? [])].sort(
     (a, b) => a.order - b.order,
@@ -921,12 +924,14 @@ export function feeCheckBasis(
         ? brandSpendingText(brand, {
             yearly: typed,
             typed: true,
+            at: own?.at ?? [],
             level: BRAND_LEVEL,
           })
         : said !== null && said in BRAND_LEVELS
           ? brandSpendingText(brand, {
               yearly: BRAND_LEVELS[said as BrandLevel].yearly,
               typed: false,
+              at: [],
               level: said as BrandLevel,
             })
           : `${shortBrand(brand)} spending comes on top: ${inOrder(
