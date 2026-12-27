@@ -12,7 +12,7 @@
       "hash": "6629716990b66eab"
     },
     "https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred": {
-      "passed": "2026-12-25",
+      "passed": "2026-12-27",
       "way": "chrome",
       "hash": "f73d46a67abef001"
     },
@@ -122,7 +122,7 @@
       "hash": "9ae852647f0ac1bf"
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65222.html": {
-      "passed": "2026-12-25",
+      "passed": "2026-12-27",
       "way": "chrome",
       "hash": "89778a4fd2b7d21f"
     },
@@ -132,7 +132,7 @@
       "hash": "4ece4c306d9b0770"
     },
     "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11599.pdf": {
-      "passed": "2026-12-25",
+      "passed": "2026-12-27",
       "way": "chrome",
       "hash": "4ece4c306d9b0770"
     },
@@ -217,7 +217,7 @@
       "hash": "cc3917826bf1b1cc"
     },
     "https://www.chase.com/personal/credit-cards/rewards-category-faq": {
-      "passed": "2026-12-25",
+      "passed": "2026-12-27",
       "way": "chrome",
       "hash": "04ef3f5247d6e084"
     },

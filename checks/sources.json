@@ -907,13 +907,13 @@
     },
     "chase-sapphire-preferred": {
       "offers": {
-        "passed": "2026-12-25",
+        "passed": "2026-12-27",
         "hash": "8adbd78a514a2b85",
         "by": "hand"
       },
       "full": {
-        "passed": "2026-12-25",
-        "hash": "52576878c8d68f72",
+        "passed": "2026-12-27",
+        "hash": "a3754e7099ac3f0d",
         "by": "hand"
       }
     },
