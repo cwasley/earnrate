@@ -501,7 +501,8 @@ const ONLINE_FIRST = new RegExp(
 const MAYBE_NOT_ONLINE =
   /n['’]t\b|\b(?:not|never|offline|instead|than|app|in[- ]person|in[- ]stores?|(?:at|in|from) (?:the|a|my) (?:local )?(?:store|counter|register)|pick(?:ed|ing)?[- ]?up|curbside|(?:by|over the) phone)\b/i
 
-// "Best buy online", "online target": the store, bought from on its website.
+// "Best buy online", "online target": the store, bought from on its website,
+// and "groceries online" the kind of purchase.
 // `asGiven` is what the words are without this, and `resolve` answers the
 // text left when the words for the website are taken out.
 export function withSaidOnline(
@@ -522,7 +523,7 @@ export function withSaidOnline(
   const own = knownStore(catalog, normalizeMerchantName(typed))?.key
   if (own !== undefined && ONLINE.test(own)) return asGiven
   // "On" can start the store's own name (On The Border), so it's kept first.
-  const found = [typed.replace(ONLINE, '$1'), typed.replace(ONLINE_FIRST, '')]
+  const read = [typed.replace(ONLINE, '$1'), typed.replace(ONLINE_FIRST, '')]
     .filter((t) => t !== typed)
     .map((t) =>
       t
@@ -532,7 +533,11 @@ export function withSaidOnline(
     )
     .flatMap((t) => [t, t.replace(/['’]s(?=\s|$)/i, '')])
     .map(resolve)
-    .find((r) => r.merchantId !== null)
+  const found = read.find((r) => r.merchantId !== null)
+  const kind = read.find((r) => r.source === 'category')
+  // Titled by its own words, as "groceries in store" is.
+  if (!found && kind && asGiven.source === 'none')
+    return { ...kind, channelWords: said }
   if (
     !found ||
     (asGiven.merchantId !== null &&

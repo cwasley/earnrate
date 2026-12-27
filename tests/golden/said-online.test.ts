@@ -4,7 +4,7 @@ import { recommend } from '../../src/engine/recommend.ts'
 import type { Channel } from '../../src/engine/types.ts'
 import { formatRecommendation } from '../../src/format/recommendation.ts'
 import { resolveLine } from '../../src/import/analyze.ts'
-import { resolvePlace } from '../../src/merchants/resolve.ts'
+import { byAmount, resolvePlace } from '../../src/merchants/resolve.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
 import { purchase, TODAY } from './fixtures.ts'
 
@@ -93,6 +93,55 @@ describe('a store typed with words for its website is that store online', () => 
   })
 })
 
+describe('a kind of purchase typed with them is that kind online', () => {
+  test.each([
+    ['groceries online', 'groceries'],
+    ['online groceries', 'groceries'],
+    ['online grocery', 'grocery'],
+    ['clothing stores online', 'clothing stores'],
+    ['online clothing store', 'clothing store'],
+    ['Pet store website', 'Pet store'],
+    ['order online from a restaurant', 'restaurant'],
+    ['tickets online', 'tickets'],
+    ['groceries online in texas', 'groceries in texas'],
+  ])('%s is %s', (typed, kind) => {
+    const { source, category } = find(kind)
+    expect(source).toBe('category')
+    expect(find(typed)).toMatchObject({ source, category, channel: 'online' })
+    expect(answer(typed).ranked).toEqual(answer(kind, 'online').ranked)
+    expect(answer(typed).decision).toEqual(answer(kind, 'online').decision)
+  })
+
+  test('the title names the kind, bought online', () => {
+    const text = formatRecommendation(
+      answer('clothing stores online'),
+      purchase('clothing stores online'),
+      catalog,
+    )
+    expect(text).toMatch(/^Clothing stores · online\n/)
+    expect(text).toContain('Blue Cash Everyday Card: 3% back')
+  })
+
+  test('a channel given still wins', () => {
+    expect(find('groceries online', 'in_store').channel).toBe('in_store')
+  })
+
+  test('a phone at a phone’s price is still a phone bought', () => {
+    expect(byAmount(catalog, find('phone online'), 900)).toMatchObject({
+      category: 'electronics',
+      channel: 'online',
+    })
+  })
+
+  test.each([
+    'groceries not online',
+    'groceries in store, not online',
+    'clothing store app online',
+  ])('%s isn’t taken as online', (typed) => {
+    expect(find(typed).channel).not.toBe('online')
+  })
+})
+
 test('a channel given wins over the words', () => {
   expect(find('best buy online', 'in_store').channel).toBe('in_store')
   expect(pick('best buy online', 'in_store')).toEqual(
@@ -117,9 +166,7 @@ describe('words that leave the answer as it was', () => {
   })
 
   test.each([
-    'online grocery',
     'booking online',
-    'tickets online',
     'online course',
     'joes corner shop online',
     'website',
