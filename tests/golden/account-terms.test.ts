@@ -760,6 +760,36 @@ describe('golden #91: Bilt Cash counted as a credit to use, from Jan 1', () => {
       'Its Bilt Travel hotel credit ended with your first statement after Mar 15, 2027, replaced by $600 a year in Bilt Cash, unless you opted out.',
     )
   })
+
+  test('#91k a report opened from a link counts the $200 of the older terms it names, all of 2027', () => {
+    const typical = { lines: typicalSpendLines(counting), typical: true }
+    const read = decodeReport(
+      counting,
+      encodeReport(counting, {
+        input: {
+          cards: [{ id: PALLADIUM, picks: {}, used: [CREDIT, 'bilt-cash'] }],
+          memberships: [],
+          valuations: {},
+        },
+        lines: null,
+      }),
+    )
+    if (!read.ok) throw new Error(read.message)
+    const { input } = read.link
+    const said = (day: string) => {
+      const start = reportStart(counting, input, day, typical, 'neutral')
+      return [
+        start.counted.map((c) => c.yearly),
+        rateNotes(counting, start, 'test', 'neutral', day).filter((n) =>
+          n.includes('older terms'),
+        ),
+      ]
+    }
+    const line = "Counts Bilt Palladium's older terms, from before Jan 1, 2027."
+    expect(said(NYE)).toEqual([[400], []])
+    expect(said('2027-01-02')).toEqual([[600], [line]])
+    expect(said('2027-12-31')).toEqual([[600], [line]])
+  })
 })
 
 describe('account_terms integrity', () => {
