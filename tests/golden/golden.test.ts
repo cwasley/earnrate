@@ -4342,6 +4342,27 @@ describe('#44 a held card leads on its credit when no amount is given', () => {
   )
 
   goldenTest(
+    '#44c2 a balance any Amex spends counts from a card that is not taken here',
+    () => {
+      const elsewhere = {
+        ...catalog,
+        cards: catalog.cards.map((c) =>
+          c.id === 'amex-platinum' ? { ...c, only_at: ['costco'] } : c,
+        ),
+      }
+      const cards = wallet([
+        { id: 'amex-platinum' },
+        { id: 'amex-blue-cash-everyday' },
+        { id: 'chase-sapphire-reserve' },
+      ])
+      const rec = recommend(elsewhere, cards, uber({ amount: 15 }))
+      expect(rec.decision?.cardId).toBe('amex-blue-cash-everyday')
+      expect(entry(rec, 'amex-blue-cash-everyday').credit?.dollars).toBe(15)
+      expect(order(rec)).not.toContain('amex-platinum')
+    },
+  )
+
+  goldenTest(
     "#44d Gold's Uber Cash used up: Platinum's alone leads, and with none left the rates decide",
     () => {
       const used = {
