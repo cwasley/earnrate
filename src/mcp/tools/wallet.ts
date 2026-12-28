@@ -329,7 +329,7 @@ export function walletHandlers(
     amount: z.number().positive().describe('Amount spent in US dollars.'),
     channel: ChannelInput,
     country: CountryInput.describe(
-      "Where the purchase was made, as a two-letter country code (FR, GB, JP), for a purchase abroad or in another currency: abroad, a credit that pays only in the U.S. isn't used up. Default US.",
+      "Where the purchase was made, as a two-letter country code (FR, GB, JP), for a purchase abroad or in another currency: abroad, a credit that pays only in the U.S. isn't used up. Default US, or the country a store’s web address ends in (amazon.co.uk).",
     ),
     date: DateInput,
     category: inputs.RecordCategoryInput,
@@ -366,6 +366,7 @@ export function walletHandlers(
         merchant,
         purchase.channel,
         category ?? null,
+        country,
       )
       if (resolved.merchant.cashLike && category !== undefined)
         resolved.merchant = countedAs(resolved.merchant, category)

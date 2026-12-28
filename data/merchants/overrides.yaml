@@ -1586,7 +1586,7 @@
 - id: pandora-jewelry
   name: Pandora Jewelry
   aliases: [pandora jewelry store, pandora charms]
-  domains: [pandora.net]
+  domains: [pandora.net, us.pandora.net]
   category: other
   online:
     category: online_retail

@@ -17,6 +17,23 @@ describe('a known store’s other web address is that store’s site', () => {
     ['m.uber.com', 'uber.com'],
     ['m.hilton.com', 'hilton.com'],
     ['m.kroger.com', 'kroger.com'],
+    ['www2.hm.com', 'hm.com'],
+    ['https://www2.hm.com/en_us/index.html', 'hm.com'],
+    ['www1.macys.com', 'macys.com'],
+    ['www2.shop.lululemon.com', 'lululemon.com'],
+    ['oldnavy.gap.com', 'oldnavy.com'],
+    ['https://oldnavy.gap.com/browse/home.do', 'oldnavy.com'],
+    ['athleta.gap.com', 'athleta.com'],
+    ['bananarepublic.gap.com', 'bananarepublic.com'],
+    ['factory.jcrew.com', 'jcrew.com'],
+    ['us.pandora.net', 'pandora.net'],
+    ['us.trip.com', 'trip.com'],
+    ['vacation.hotwire.com', 'hotwire.com'],
+    ['us.norton.com', 'norton.com'],
+    ['us.dollarshaveclub.com', 'dollarshaveclub.com'],
+    ['ww2.freshthyme.com', 'freshthyme.com'],
+    ['cafe.hardrock.com', 'hardrockcafe.com'],
+    ['open.spotify.com', 'spotify.com'],
   ])('%s is %s', (typed, address) => {
     expect(find(address).merchantId).not.toBeNull()
     expect(find(typed)).toEqual({ ...find(address), input: typed })
@@ -32,6 +49,16 @@ describe('a known store’s other web address is that store’s site', () => {
 
 describe('an address that isn’t the store’s own stays unknown', () => {
   test.each([
+    'support.gap.com',
+    'careers.gap.com',
+    'pay.gap.com',
+    'other.gap.com',
+    'help.hm.com',
+    'www2.hm.example.com',
+    'www2hm.com',
+    'www2.myshopify.com',
+    'www2.square.site',
+    'oldnavy.myshopify.com',
     'pharmacy.kroger.com',
     'fuel.kroger.com',
     'travel.walmart.com',

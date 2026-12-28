@@ -29,6 +29,7 @@ import {
   formatExploration,
 } from '../format/explore.ts'
 import {
+  atCountryGiven,
   findMerchant,
   namedWithNumber,
   normalizeMerchantName,
@@ -91,7 +92,8 @@ ${FILTER_OPTIONS}
   --online, --in-store    How you're paying. Default: inferred from the store.
   --date <YYYY-MM-DD>     Purchase date. Default: today.
   --country <code>        Where you're paying. Abroad, cards rank after their
-                          foreign transaction fees. Default: US.
+                          foreign transaction fees. Default: US, or
+                          the country a web address ends in (amazon.co.uk).
   --paying <how>          card, apple-pay, google-pay or paypal. Rates that need
                           one (Apple Pay on Apple Card) count only when you say.
   --all                   List every card, not just the top 10.
@@ -307,6 +309,10 @@ export async function runBest(argv: string[], io: Io): Promise<number> {
       payment: paying.payment,
     },
     { ...settings, today: io.today, travelSites: true },
+    atCountryGiven(
+      resolvePlace(catalog, text, channelOf(values)),
+      values.country,
+    ),
   )
   io.stdout(
     values.json

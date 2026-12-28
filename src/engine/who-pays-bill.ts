@@ -1,4 +1,5 @@
 import {
+  atCountryGiven,
   resolvePlace,
   splitPurchaseText,
   withCallerCategory,
@@ -41,7 +42,10 @@ export function whoPaysBill(
       ? Math.round(chosen * 100) / 100
       : typed.amount
   const channel = request.channel ?? null
-  const byName = resolvePlace(catalog, typed.merchant, channel)
+  const byName = atCountryGiven(
+    resolvePlace(catalog, typed.merchant, channel),
+    request.country,
+  )
   const category =
     catalog.categories.find((c) => c.id === request.category)?.id ?? null
   const resolved = withCallerCategory(byName, category, catalog, channel)

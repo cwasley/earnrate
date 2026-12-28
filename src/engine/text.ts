@@ -22,7 +22,7 @@ import {
   stateOfficeTitle,
 } from '../merchants/resolve.ts'
 import { HALF_CENT } from './compare.ts'
-import { isUsTerritory } from './countries.ts'
+import { countryOf, isUsTerritory, placeWords } from './countries.ts'
 import { singleMcc } from './evaluate.ts'
 import { currentPeriodEnd, daysBetween, periodKey } from './periods.ts'
 import type {
@@ -1039,8 +1039,9 @@ export const SAY_ABROAD =
   "If you're paying outside the U.S., say so and foreign fees are counted."
 
 // What an answer took from where it's paid: "abroad" sets it outside the
-// U.S.; other trailing words ("in paris", "in december") aren't read, and
-// it's ranked at home until the person says otherwise.
+// U.S., and a web address in the country it ends in; other trailing words
+// ("in paris", "in december") aren't read, and it's ranked at home until the
+// person says otherwise.
 // Null when a country came with the question.
 export function placeAssumption(
   merchant: MerchantResolution,
@@ -1048,6 +1049,9 @@ export function placeAssumption(
 ): string | null {
   const place = merchant.place
   if (place === undefined) return null
+  const at = place.country === undefined ? null : countryOf(place.country)
+  if (at)
+    return `Assumes ${place.words} charges in ${placeWords(at).replace(/\.$/, '')}.`
   if (place.abroad) return `Took "${place.words}" to mean outside the U.S.`
   if (foreign) return null
   return namesUsState(place.words)
@@ -1056,16 +1060,17 @@ export function placeAssumption(
 }
 
 // Words after "in" that could name a place outside the U.S., where the answer
-// would be another one.
+// would be another one, or a country only assumed.
 export const placeUnread = (
   { place }: MerchantResolution,
   foreign: boolean,
 ): boolean =>
   place !== undefined &&
-  !place.abroad &&
-  !foreign &&
-  !namesUsState(place.words) &&
-  !namesWhen(place.words)
+  (place.country !== undefined ||
+    (!place.abroad &&
+      !foreign &&
+      !namesUsState(place.words) &&
+      !namesWhen(place.words)))
 
 // The reason an online store's purchases count as online ones, for answers
 // and the store's page: "since Chewy sells online".

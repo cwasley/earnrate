@@ -42,6 +42,7 @@ const answers: Record<string, Omit<Classification, 'model'>> = {
     rationale: 'The name suggests an independent hardware store.',
   },
   Bestia: BESTIA,
+  'bestia.co.uk': BESTIA,
   'Blue Door Co': {
     category: 'other',
     likelyMcc: null,
@@ -108,6 +109,21 @@ describe('golden #10 with the classifier', () => {
     )
     expect(rec.warnings.join(' ')).toMatch(/Claude's guess \(fake-model\)/)
     expect(rec.warnings.join(' ')).not.toMatch(/each card's everyday rates/)
+  })
+
+  test('a store at another country’s web address keeps the country', async () => {
+    const { classifier } = fakeClassifier()
+    const { merchant } = await session(classifier).resolve(
+      catalog,
+      'bestia.co.uk',
+      null,
+    )
+    expect(merchant.source).toBe('llm')
+    expect(merchant.place).toEqual({
+      words: 'bestia.co.uk',
+      abroad: true,
+      country: 'GB',
+    })
   })
 
   test('a classified restaurant earns dining rates', async () => {

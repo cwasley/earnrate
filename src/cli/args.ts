@@ -35,6 +35,7 @@ export type CliOptions = {
   valuation: ValuationProfile | null
   date: string | null
   country: string
+  countryGiven: boolean
   port: string | null // checked against the catalog once it's loaded
   payment: PaymentMethod | null
   json: boolean
@@ -299,6 +300,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
       valuation,
       date: values.date ?? null,
       country,
+      countryGiven: values.country !== undefined,
       port: values.port ?? null,
       payment: paying.payment,
       json: values.json ?? false,

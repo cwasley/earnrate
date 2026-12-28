@@ -3,6 +3,7 @@ import type { Channel, MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
 import { stripProcessorPrefixes } from './descriptor.ts'
+import { foreignAddress } from './foreign-address.ts'
 import { fitsStore } from './longer-name.ts'
 import { withSaid, withSaidOnline, withSaidPickup } from './said.ts'
 import { STATE_CODE, STATE_NAME } from './states.ts'
@@ -19,7 +20,7 @@ export function normalizeMerchantName(input: string): string {
     .toLowerCase()
     .trim()
     .replace(/^https?:\/\/(?:[^/\s?#\\]*@)?/, '')
-    .replace(/^www\./, '')
+    .replace(/^www\d*\./, '')
     .replace(/^([^\s/?#:]+\.[a-z]{2,})[?#:]\S*/, '$1')
     .replace(/^apple\.com\/bill\b/, 'apple.com bill')
     .replace(/\/.*$/, '')
@@ -1204,9 +1205,44 @@ export function resolvePlace(
   const placed = withSaidOnline(catalog, text, said, (t) =>
     resolvePlace(catalog, t, channel ?? 'online'),
   )
-  return withSaidPickup(catalog, text, placed, channel, (t) =>
-    withSaid(catalog, t, named(t), named),
+  return withAddressCountry(
+    catalog,
+    text,
+    withSaidPickup(catalog, text, placed, channel, (t) =>
+      withSaid(catalog, t, named(t), named),
+    ),
   )
+}
+
+// "amazon.co.uk" is paid in the U.K., unless the words after it name a place
+// in the U.S. or the address is on file for a store: that store's answer is
+// for people in the U.S.
+export function withAddressCountry(
+  catalog: Catalog,
+  text: string,
+  found: MerchantResolution,
+): MerchantResolution {
+  const at = foreignAddress(text)
+  if (
+    !at ||
+    namesUsState(PLACE_AT_END.exec(text.trim())?.[2] ?? '') ||
+    resolveMerchant(catalog, at.address, null).merchantId !== null
+  )
+    return found
+  return {
+    ...found,
+    place: { words: at.address, abroad: true, country: at.country },
+  }
+}
+
+// A country the person gave wins over the one an address ends in.
+export function atCountryGiven(
+  merchant: MerchantResolution,
+  given: string | null | undefined,
+): MerchantResolution {
+  if (given == null || merchant.place?.country === undefined) return merchant
+  const { place: _, ...rest } = merchant
+  return rest
 }
 
 function placeNamed(

@@ -46,8 +46,9 @@ export type MerchantResolution = {
   // store or service with a name of its own, known or not.
   like?: { merchantId: string; name: string }
   // Where it's paid, typed after what's bought: "in paris", or "abroad"
-  // (one of a closed set of words) for a purchase outside the U.S.
-  place?: { words: string; abroad: boolean }
+  // (one of a closed set of words) for a purchase outside the U.S. `country`:
+  // the one a web address typed (`words`) ends in, assumed until one is given.
+  place?: { words: string; abroad: boolean; country?: string }
   // How it's paid, typed after what's bought ("in store", "in app"), or
   // anywhere with a store or a kind of purchase ("online", "website"). The
   // answer then takes `channel` as given.

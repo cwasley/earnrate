@@ -66,7 +66,7 @@ export const CountryInput = z
   .refine((code) => countryCode(code) !== null, NO_COUNTRY)
   .optional()
   .describe(
-    'Where the purchase is made, as a two-letter country code (FR, GB, JP), for a purchase abroad or in another currency: abroad, cards are ranked after their foreign transaction fees. Default US. A cruise line’s onboard account is usually billed in U.S. dollars. For purchases in port, the country is the port’s. For onboard charges, it’s where the line processes the charge, when known. Even a dollar charge processed abroad can incur a foreign transaction fee.',
+    'Where the purchase is made, as a two-letter country code (FR, GB, JP), for a purchase abroad or in another currency: abroad, cards are ranked after their foreign transaction fees. Default US, or the country a store’s web address ends in (amazon.co.uk). A cruise line’s onboard account is usually billed in U.S. dollars. For purchases in port, the country is the port’s. For onboard charges, it’s where the line processes the charge, when known. Even a dollar charge processed abroad can incur a foreign transaction fee.',
   )
 
 export const PaymentInput = PaymentMethod.optional().describe(

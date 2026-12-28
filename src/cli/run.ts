@@ -43,6 +43,7 @@ import { DEFAULT_MAX_CALLS } from '../merchants/fallback.ts'
 import { llmEnabled, openLlmSession } from '../merchants/from-env.ts'
 import { missedPath, missLogAt } from '../merchants/missed.ts'
 import {
+  atCountryGiven,
   namedWithNumber,
   resolvePlace,
   withCallerCategory,
@@ -119,7 +120,8 @@ Options:
   --json                 Print the full recommendation as JSON.
   --date <YYYY-MM-DD>    Purchase date. Default: today.
   --country <code>       Where you're paying. Abroad, cards rank after their
-                         foreign transaction fees. Default: US.
+                         foreign transaction fees. Default: US, or the
+                         country a web address ends in (amazon.co.uk).
   --port <name>          A cruise port you're paying in, in place of
                          --country: --port cozumel.
   ${PAYING_HELP}
@@ -427,6 +429,8 @@ export async function runStore(argv: string[], io: Io): Promise<number> {
     merchant = resolved.merchant
     notices.push(...resolved.notices)
   }
+  if (options.countryGiven || options.port !== null)
+    merchant = atCountryGiven(merchant, country)
   const missedFile = missedPath(io.env)
   if (
     missedFile !== null &&
