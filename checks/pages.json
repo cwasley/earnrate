@@ -2026,6 +2026,11 @@
       "way": "chrome",
       "hash": "48aeb9e1245bc4a6"
     },
+    "https://www.penfed.org/credit-cards/power-cash-rewards-visa": {
+      "passed": "2026-12-28",
+      "way": "chrome",
+      "hash": "2b7bb5625b3e6c14"
+    },
     "https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/Agreement-Standard-Credit-Card.pdf": {
       "passed": "2026-12-28",
       "way": "chrome",
@@ -2503,7 +2508,6 @@
   "waiting": {
     "https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/": "2026-12-24",
     "https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/": "2026-12-24",
-    "https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/": "2026-12-24",
-    "https://www.penfed.org/credit-cards/power-cash-rewards-visa": "2026-12-24"
+    "https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/": "2026-12-24"
   }
 }
