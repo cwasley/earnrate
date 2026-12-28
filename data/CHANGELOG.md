@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.28
+
+PenFed doubled the Power Cash Rewards welcome offer: a $200 statement credit after $1,500 in purchases within 90 days of opening, up from $100 for the same spending ("will receive a $200 statement credit upon spending $1500 in purchase transactions within 90 days", [card page](https://www.penfed.org/credit-cards/power-cash-rewards-visa), read on 2026-12-28). It's still one credit per account. The card's rates are unchanged.
+
 ## 2026.12.27.2
 
 No rates changed. 12 stores are found by the address their own site opens, which had been taken for an unknown store: oldnavy.gap.com, athleta.gap.com, bananarepublic.gap.com, factory.jcrew.com (J.Crew), us.pandora.net (Pandora Jewelry), us.trip.com, vacation.hotwire.com, us.norton.com, us.dollarshaveclub.com, ww2.freshthyme.com, cafe.hardrock.com and open.spotify.com. Each was tried on December 27: the store's address already on file (jcrewfactory.com for J.Crew's) sent on to it.

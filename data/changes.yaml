@@ -3,6 +3,17 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.28'
+  date: 2026-12-28
+  changes:
+    - cause: issuer
+      card: penfed-power-cash-rewards
+      field: welcome_offer
+      was: { dollars: 100, spend: 1500, months: 3 }
+      now: { dollars: 200, spend: 1500, months: 3 }
+      source: https://www.penfed.org/credit-cards/power-cash-rewards-visa
+      detected: 2026-12-28
+
 - version: '2026.12.27.2'
   date: 2026-12-27
   changes:
