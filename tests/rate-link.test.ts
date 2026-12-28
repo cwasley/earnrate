@@ -246,6 +246,15 @@ describe('report links', () => {
     ])
   })
 
+  test('taxes adding up to more than a line of a link holds still open', () => {
+    const link = asOpened([
+      { what: 'federal taxes', monthly: 600_000 },
+      { what: 'irs', monthly: 600_000 },
+    ])
+    expect(link.opened).toMatchObject([{ label: 'Taxes', monthly: 1_200_000 }])
+    expect(link.theirs).toEqual(link.sent)
+  })
+
   test('typical spending stays out of the link', () => {
     const fragment = encodeReport(catalog, {
       input: {

@@ -64,8 +64,11 @@ export const sum = (values: number[]) => values.reduce((s, n) => s + n, 0)
 // never reads as one card's rate.
 export const tenths = (r: number) => pct(Math.round(r * 10) / 10)
 // After the IRS fee a tenth is much of what's left, so it's exact: "1.25%".
+// Two ways of reaching 1.475 land on either side of it, so it's settled first.
 export const rateWords = (r: FeeRate, afterIrsFee = false) => {
-  const rate = afterIrsFee ? pct(r.rate) : tenths(r.rate)
+  const rate = afterIrsFee
+    ? pct(Math.round(r.rate * 1e6) / 1e6)
+    : tenths(r.rate)
   return r.split ? `about ${rate}` : rate
 }
 

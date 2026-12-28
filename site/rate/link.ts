@@ -29,7 +29,13 @@ import type { ReportInput } from '../../src/engine/wallet-report.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { ReportCodes } from '../report-check.ts'
 import type { Channel } from '../../src/engine/types.ts'
-import { MAX_CARDS, MAX_LINES, SPEND_STEP, spendOk } from '../report-policy.ts'
+import {
+  MAX_CARDS,
+  MAX_LINES,
+  MAX_MONTHLY,
+  SPEND_STEP,
+  spendOk,
+} from '../report-policy.ts'
 
 export const LINK_VERSION = '1'
 
@@ -127,9 +133,15 @@ function lineRef(catalog: Catalog, l: ResolvedLine): string | null {
   return `m${merchantId}${as ? `.${shortCode('category', as.id)}` : ''}${paidMark(channel, usual)}`
 }
 
-function lineToken(catalog: Catalog, l: ResolvedLine): string | null {
+// Taxes typed twice add up to one line, which can be more than a link's line
+// holds: it goes in parts, which reading it adds up again.
+function lineTokens(catalog: Catalog, l: ResolvedLine): string[] {
   const ref = lineRef(catalog, l)
-  return ref && `${String(rounded(l.monthly))}${ref}`
+  if (ref === null) return []
+  const tokens: string[] = []
+  for (let left = rounded(l.monthly); left > 0; left -= MAX_MONTHLY)
+    tokens.push(`${String(Math.min(left, MAX_MONTHLY))}${ref}`)
+  return tokens
 }
 
 export function encodeReport(catalog: Catalog, link: ReportLink): string {
@@ -161,7 +173,7 @@ export function encodeReport(catalog: Catalog, link: ReportLink): string {
     link.lines === null
       ? ''
       : roundedLines(link.lines)
-          .flatMap((l) => lineToken(catalog, l) ?? [])
+          .flatMap((l) => lineTokens(catalog, l))
           .join(','),
   ]
   while (sections.at(-1) === '') sections.pop()

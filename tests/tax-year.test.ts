@@ -3,6 +3,7 @@ import { loadCatalog } from '../src/data/load.ts'
 import { billsAudit } from '../src/engine/bills.ts'
 import { easyMode } from '../src/engine/easy-mode.ts'
 import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
+import { rateWords } from '../src/engine/fee-baseline.ts'
 import { feeCheckBasis, feeCheckView } from '../src/engine/fee-check.ts'
 import {
   keepOrReplace,
@@ -253,6 +254,14 @@ describe('the annual-fee section', () => {
     expect(row?.added).toBeCloseTo(120, 2)
     expect(row?.detail).toBe('1.25% vs. 0.25%, on $12,000 a year')
     expect(basis?.levels[1]?.said.baseline).toContain(NOTE)
+  })
+
+  test('a rate that ends in half a hundredth reads the same however it was reached', () => {
+    const after = (rate: number) => rateWords({ rate, split: false }, true)
+    expect(after(3 * 1.075 - 1.75)).toBe('1.48%')
+    expect(after(1.475)).toBe('1.48%')
+    expect(after(17700 / 12000)).toBe('1.48%')
+    expect(after(1.47)).toBe('1.47%')
   })
 
   test('adds nothing for a card that earns less than the fee', () => {
