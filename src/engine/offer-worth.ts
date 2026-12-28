@@ -30,6 +30,8 @@ import {
   bonusAfterFeeText,
   bonusBelowFeeText,
   bonusTimeText,
+  ANY_CREDITS_NOT_COUNTED,
+  ANY_CREDITS_TICKED,
   CREDITS_NOT_COUNTED,
   CREDITS_TICKED,
   creditsNeededText,
@@ -961,7 +963,15 @@ export function cardWorthView(
       ),
       ...(b.credits.length === 0
         ? []
-        : [chosen.length > 0 ? CREDITS_TICKED : CREDITS_NOT_COUNTED]),
+        : [
+            b.sideLine === undefined
+              ? chosen.length > 0
+                ? CREDITS_TICKED
+                : CREDITS_NOT_COUNTED
+              : chosen.length > 0
+                ? ANY_CREDITS_TICKED
+                : ANY_CREDITS_NOT_COUNTED,
+          ]),
     ],
   }
 }

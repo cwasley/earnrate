@@ -881,6 +881,9 @@ export const CardSearchSchema = z.object({
           enroll: z.boolean(),
           listed: z.boolean(), // never counted toward a purchase
           checkout: z.boolean(), // taken off at checkout, like Uber Cash
+          // Paid in a program's second currency (Bilt Cash): call it that,
+          // never a statement credit.
+          currency: z.string().optional(),
           text: z.string(),
         }),
       ),
@@ -1171,6 +1174,7 @@ const SimulationSchema = z.object({
       ownNights: z.number(), // the dollars from nights at the user's own value
       ownNightIds: z.array(z.string()),
       unvaluedNightIds: z.array(z.string()), // no cap and no value given: not counted
+      mixed: z.literal(true).optional(), // not all statement credits: "credits"
       held: z.boolean(),
     }),
   ),

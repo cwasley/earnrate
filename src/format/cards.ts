@@ -94,7 +94,8 @@ export function formatCardInfo(
       (i) => `new accounts: ${i.text}; needs the opening date`,
     ),
     ...card.credits.map(
-      (c) => `${c.checkout ? 'credit' : 'statement credit'}: ${c.text}`,
+      (c) =>
+        `${c.checkout || c.currency !== undefined ? 'credit' : 'statement credit'}: ${c.text}`,
     ),
     ...(card.accountTerms === undefined
       ? []

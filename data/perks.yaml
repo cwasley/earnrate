@@ -1918,15 +1918,23 @@ card_perks:
     perks: []
 
 # Yearly amounts a program pays in a currency beside its points, that a
-# perk below `pays`. No page prices Bilt Cash for every use, so it has no
-# `worth` and counts nowhere: `worth: 1` would count a dollar of it as $1,
-# as a credit, on every surface. Whether to is the maintainer's call.
+# perk above or `account_terms` below `pays`. With `worth`, a dollar of it
+# counts as that many dollars from `from` on, as a credit the cardholder has
+# to use (never a statement credit), on every surface; without it, the perk
+# is named and never counted. Whether to is the maintainer's call.
 side_currencies:
   - name: Bilt Cash
     on: purchases with Bilt and its partners
+    worth: 1
+    from: 2027-01-01
+    note: Bilt Cash expires after 12 months and works only with Bilt and its partners.
     evidence:
       - url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
         quote: '$1 of Bilt Cash is $1 in value'
+      - url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+        quote: can be used directly throughout the Bilt ecosystem at our merchant partners
+      - url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+        quote: 'Each Bilt Cash award expires 12 months after you earn it, at the end of that month.'
 
 # Cards whose terms depend on when the account opened. An installed iPhone
 # app doesn't read this, so the card files keep the older terms' credits.

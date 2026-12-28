@@ -23,6 +23,11 @@ import {
 const termsOf = (catalog: Catalog, cardId: string) =>
   catalog.perks?.account_terms?.cards.find((t) => t.card === cardId)
 
+type SideCurrency = NonNullable<Perks['side_currencies']>[number]
+
+const counts = (s: SideCurrency, date: string) =>
+  s.worth !== undefined && (s.from === undefined || date >= s.from)
+
 const started = new WeakMap<Catalog, Map<string, Catalog>>()
 
 // The catalog an answer given on `today` reads: terms that start later are
@@ -34,13 +39,24 @@ export function catalogOn(catalog: Catalog, today: string): Catalog {
   const terms = perks?.account_terms
   if (!perks || !terms) return catalog
   const cards = terms.cards.filter((t) => t.from <= today)
-  if (cards.length === terms.cards.length) return catalog
-  const key = cards.map((t) => t.card).join()
+  const sides = perks.side_currencies?.map((s) =>
+    s.worth !== undefined && !counts(s, today) ? { ...s, worth: undefined } : s,
+  )
+  const waiting = sides?.some((s, i) => s !== perks.side_currencies?.[i])
+  if (cards.length === terms.cards.length && !waiting) return catalog
+  const key = [
+    ...cards.map((t) => t.card),
+    ...(sides ?? []).filter((s) => s.worth !== undefined).map((s) => s.name),
+  ].join()
   const kept = started.get(catalog) ?? new Map<string, Catalog>()
   started.set(catalog, kept)
   const found = kept.get(key) ?? {
     ...catalog,
-    perks: { ...perks, account_terms: { ...terms, cards } },
+    perks: {
+      ...perks,
+      account_terms: { ...terms, cards },
+      ...(sides ? { side_currencies: sides } : {}),
+    },
   }
   kept.set(key, found)
   return found
@@ -132,10 +148,16 @@ const sideCurrency = (perks: Perks | undefined, perk: CardPerk) =>
 export const sideCreditId = (name: string) =>
   name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 
-function sideCredits(perks: Perks | undefined, from: CardPerk[]): Credit[] {
+// `date` null: whatever day they count from.
+function sideCredits(
+  perks: Perks | undefined,
+  from: CardPerk[],
+  date: string | null,
+): Credit[] {
   return from.flatMap((perk) => {
     const side = sideCurrency(perks, perk)
     return side?.worth === undefined ||
+      (date !== null && !counts(side, date)) ||
       perk.kind !== 'special' ||
       perk.pays === undefined
       ? []
@@ -145,6 +167,7 @@ function sideCredits(perks: Perks | undefined, from: CardPerk[]): Credit[] {
             listed: { name: side.name, on: side.on },
             amount: perk.pays.amount * side.worth,
             period: 'cardmember_year' as const,
+            ...(side.note === undefined ? {} : { note: side.note }),
           },
         ]
   })
@@ -162,14 +185,32 @@ export function withSideCurrencies(catalog: Catalog): Catalog {
     cards: catalog.cards.map((card) => {
       const terms = termsOf(catalog, card.id)
       const [credit] = [
-        ...sideCredits(perks, cardPerksOf(perks, card.id)),
-        ...sideCredits(perks, perksFor(catalog, card.id, terms)),
+        ...sideCredits(perks, cardPerksOf(perks, card.id), null),
+        ...sideCredits(perks, perksFor(catalog, card.id, terms), null),
       ]
       return credit && !card.credits.some((c) => c.id === credit.id)
         ? { ...card, credits: [...card.credits, credit] }
         : card
     }),
   }
+}
+
+// The second currency a credit is paid in, or null for a statement credit.
+export const sideOf = (catalog: Catalog, credit: Pick<Credit, 'id'>) =>
+  catalog.perks?.side_currencies?.find(
+    (s) => sideCreditId(s.name) === credit.id,
+  ) ?? null
+
+// The card with every credit a wallet can mark on `date`, whoever holds it:
+// a second currency isn't one before it counts.
+export function cardOn(catalog: Catalog, card: Card, date: string): Card {
+  const early = (c: Credit) => {
+    const side = sideOf(catalog, c)
+    return side !== null && !counts(side, date)
+  }
+  return card.credits.some(early)
+    ? { ...card, credits: card.credits.filter((c) => !early(c)) }
+    : card
 }
 
 // The catalog with the card on its new terms for everyone, for a page built
@@ -217,7 +258,10 @@ export function namedPerks(
     catalog,
     card.id,
     at?.on === 'new' ? at.terms : undefined,
-  ).filter((p) => sideCurrency(catalog.perks, p)?.worth === undefined)
+  ).filter((p) => {
+    const side = sideCurrency(catalog.perks, p)
+    return side === undefined || !counts(side, date)
+  })
 }
 
 // The card's credits for a person on `date`, those past their own last day
@@ -230,11 +274,8 @@ export function creditsOn(
   date: string,
 ): Credit[] {
   const at = standing(catalog, card, held, date)
-  const sides = (catalog.perks?.side_currencies ?? [])
-    .filter((s) => s.worth !== undefined)
-    .map((s) => sideCreditId(s.name))
-  if (at === null && sides.length === 0) return card.credits
-  const own = card.credits.filter((c) => !sides.includes(c.id))
+  const own = card.credits.filter((c) => sideOf(catalog, c) === null)
+  if (at === null && own.length === card.credits.length) return card.credits
   // Past `day` it can end any day: only `date` itself is sure.
   const until =
     at?.on !== 'earlier' || at.day === null
@@ -257,6 +298,7 @@ export function creditsOn(
     ...sideCredits(
       catalog.perks,
       perksFor(catalog, card.id, at?.on === 'new' ? at.terms : undefined),
+      date,
     ),
   ]
 }
@@ -285,14 +327,20 @@ const perkSaid = (
           : ''
       }`
 
-// What the new terms pay that no figure counts, to say beside a verdict:
-// "$600 a year in Bilt Cash, not counted." Null on the older terms.
+// What to say beside a verdict of a second currency the card pays: its
+// limits where it's counted ("Bilt Cash expires after 12 months and works
+// only with Bilt and its partners."), or what the new terms pay that no
+// figure counts: "$600 a year in Bilt Cash, not counted."
 export function sideLine(
   catalog: Catalog,
   card: Pick<Card, 'id' | 'credits'>,
   held: WalletCard | null,
   date: string,
 ): string | null {
+  const counted = creditsOn(catalog, card, held, date).flatMap(
+    (c) => sideOf(catalog, c)?.note ?? [],
+  )
+  if (counted.length > 0) return counted.join(' ')
   const at = standing(catalog, card, held, date)
   if (at?.on !== 'new') return null
   const said = at.terms.perks
@@ -398,24 +446,22 @@ export const endedText = (
     ? termsText(catalog, card, held, date)
     : null
 
-// For a card's own page and search result: `sideLine`, and while some
-// accounts are still on the older terms, "Opened before Jan 1, 2027: $200 back each half year at
+// For a card's own page and search result, while some accounts are still on
+// the older terms: "Opened before Jan 1, 2027: $200 back each half year at
 // hotels through Bilt Travel until the first anniversary after that, or
 // longer by opting out."
-export function newAccountText(
+export function earlierAccountsText(
   catalog: Catalog,
   card: Pick<Card, 'id' | 'credits'>,
   date: string,
 ): string | null {
   const at = standing(catalog, card, null, date)
-  if (!at) return null
-  const now = sideLine(catalog, card, null, date)
-  if (date > lastDay(at.terms)) return now
+  if (!at || date > lastDay(at.terms)) return null
   const { terms } = at
   const credits = listed(
     card.credits
       .filter((c) => terms.ends.includes(c.id))
       .map((c) => `${creditBack(c)} ${creditWhere(catalog, c)}`),
   )
-  return `${now === null ? '' : `${now} `}Opened before ${shortDate(terms.from)}: ${credits} until the first anniversary after that${terms.opt_out ? ', or longer by opting out' : ''}.`
+  return `Opened before ${shortDate(terms.from)}: ${credits} until the first anniversary after that${terms.opt_out ? ', or longer by opting out' : ''}.`
 }

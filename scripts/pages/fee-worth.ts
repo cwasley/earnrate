@@ -6,7 +6,7 @@
 // site/cards/held-fee.ts has counted the credits they've marked used, so it
 // never shows a figure that isn't theirs. "Your cards" is a link to /rate.
 import type { MarkedCard } from '../../src/engine/credit-marks.ts'
-import { onNewTerms } from '../../src/engine/account-terms.ts'
+import { cardOn, onNewTerms } from '../../src/engine/account-terms.ts'
 import type { Card, Credit } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { AccountTerms } from '../../src/schema/perks.ts'
@@ -151,7 +151,10 @@ export function heldFeeData(
     cents: currencyValuation(catalog, { valuations: {} }, currency)
       .centsPerUnit,
     marked: {
-      credits: card.credits.map(({ id, enroll }) => ({ id, enroll })),
+      credits: cardOn(catalog, card, today).credits.map(({ id, enroll }) => ({
+        id,
+        enroll,
+      })),
       free_nights: card.free_nights.map(({ id }) => ({ id })),
     },
     years,

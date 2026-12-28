@@ -4,6 +4,7 @@ import { catalogProblems } from '../../src/data/integrity.ts'
 import {
   catalogOn,
   creditsOn,
+  namedPerks,
   withSideCurrencies,
 } from '../../src/engine/account-terms.ts'
 import {
@@ -31,6 +32,8 @@ import {
 } from '../../src/engine/wallet-report.ts'
 import { walletScore, walletScoreInput } from '../../src/engine/wallet-score.ts'
 import { walletSummary } from '../../src/engine/wallet-summary.ts'
+import { cardFields } from '../../src/engine/wallet-change.ts'
+import { formatCardInfo } from '../../src/format/cards.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { AccountTerms, Perks } from '../../src/schema/perks.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
@@ -39,7 +42,23 @@ import { forLink, walletReportInput } from '../../site/rate/own-report.ts'
 import { heldFee } from '../../site/cards/held-fee.ts'
 import { worthTopHtml } from '../../site/cards/worth-html.ts'
 
-const catalog = await loadCatalog()
+const counting = await loadCatalog()
+const CASH = 'bilt-cash'
+// #90 is the rule on its own: Bilt Cash named and not counted.
+const catalog: Catalog = {
+  ...counting,
+  cards: counting.cards.map((c) => ({
+    ...c,
+    credits: c.credits.filter((x) => x.id !== CASH),
+  })),
+  perks: {
+    ...(counting.perks as Perks),
+    side_currencies: (counting.perks?.side_currencies ?? []).map((s) => ({
+      ...s,
+      worth: undefined,
+    })),
+  },
+}
 const PALLADIUM = 'bilt-palladium'
 const OBSIDIAN = 'bilt-obsidian'
 const CREDIT = 'hotel-credit'
@@ -473,30 +492,34 @@ describe('golden #90: terms that depend on when the account opened', () => {
   })
 })
 
-describe('golden #91: Bilt Cash counted, by one line of data', () => {
-  const counting = withSideCurrencies({
-    ...catalog,
-    perks: {
-      ...(catalog.perks as Perks),
-      side_currencies: (catalog.perks?.side_currencies ?? []).map((s) => ({
-        ...s,
-        worth: 1,
-      })),
-    },
-  })
+describe('golden #91: Bilt Cash counted as a credit to use, from Jan 1', () => {
+  const held = (o: object, id = PALLADIUM) =>
+    wallet({ enrolled: [CREDIT, CASH], ...o }, id)
   const total = (id: string, day: string, from: Catalog) =>
     (feeCheckBasis(from, cardOf(id, from), day)?.credits ?? []).reduce(
       (sum, c) => sum + c.yearly,
       0,
     )
+  const infoOf = (id: string, day: string, w: Wallet | null = null) =>
+    cardInfo(counting, cardOf(id, counting), w, day)
 
-  test('#91a as it is, nothing counts it and no card has it as a credit', () => {
+  test('#91a without a worth nothing counts it, and with one the data passes', () => {
     expect(withSideCurrencies(catalog)).toBe(catalog)
-    expect(cardOf(PALLADIUM).credits.map((c) => c.id)).toEqual([CREDIT])
+    expect(catalogProblems(counting)).toEqual([])
+    const noNote = (counting.perks?.side_currencies ?? []).map((s) => ({
+      ...s,
+      note: undefined,
+    }))
+    expect(
+      catalogProblems({
+        ...counting,
+        perks: { ...(counting.perks as Perks), side_currencies: noNote },
+      }).join(),
+    ).toContain('needs a note on its limits')
   })
 
   test.each([
-    [PALLADIUM, NYE, 400, 600],
+    [PALLADIUM, NYE, 400, 400],
     [PALLADIUM, NEW_YEAR, 0, 600],
     [OBSIDIAN, NYE, 100, 100],
     [OBSIDIAN, NEW_YEAR, 0, 100],
@@ -505,20 +528,116 @@ describe('golden #91: Bilt Cash counted, by one line of data', () => {
     expect(total(id, day, counting)).toBe(counted)
   })
 
-  test('#91c counted, the data still passes', () => {
-    expect(catalogProblems(counting)).toEqual([])
+  test('#91c on Dec 31 every answer is as if it had no worth, a January renewal too', () => {
+    for (const id of [PALLADIUM, OBSIDIAN]) {
+      const answers = (from: Catalog) =>
+        [{}, { opened: '2026-01-10' }].map((o) => {
+          const w = held(o, id)
+          return [
+            { ...summaryOf(w, NYE, from) },
+            checklist(from, w, NYE),
+            keepOrReplace(from, w, id, NYE),
+            feeCheckBasis(from, cardOf(id, from), NYE, { wallet: w }),
+            cardInfo(from, cardOf(id, from), w, NYE),
+            cardInfo(from, cardOf(id, from), null, NYE),
+          ]
+        })
+      expect(answers(counting)).toEqual(answers(catalog))
+    }
   })
 
-  test('#91d counted, it is a credit a wallet can mark, and no longer named as uncounted', () => {
-    const w = wallet({ opened: '2026-03-15', enrolled: ['bilt-cash'] })
-    expect(summaryOf(w, '2027-04-15', counting).usedCredits).toBe(600)
+  test.each([
+    ['before the anniversary', { opened: '2026-03-15' }, NEW_YEAR, 400],
+    ['the month after it', { opened: '2026-03-15' }, '2027-03-20', 600],
+    ['after it', { opened: '2026-03-15' }, '2027-04-15', 600],
+    ['with no day saved', {}, NEW_YEAR, 600],
+    ['opened on the new terms', { opened: NEW_YEAR }, NEW_YEAR, 600],
+    [
+      'opted out',
+      {
+        opened: '2026-03-15',
+        credit_usage: { [CREDIT]: { period: '2027-H2', used: 50 } },
+      },
+      '2027-08-01',
+      600,
+    ],
+  ])('#91d a Palladium holder %s', (_, o, day, used) => {
+    expect(summaryOf(held(o), day, counting).usedCredits).toBe(used)
+  })
+
+  test('#91e a holder has $200 of it before the anniversary and $600 after, and can mark that much used', () => {
+    const at = (day: string) => {
+      const w = held({ anniversary: '03-15' })
+      const cash = summaryOf(w, day, counting).credits.find(
+        (c) => c.id === CASH,
+      )
+      const most = [200, 600].filter(
+        (n) =>
+          typeof cardFields(
+            counting,
+            cardOf(PALLADIUM, counting),
+            w.cards[0] ?? null,
+            { id: PALLADIUM, creditUsed: { [CASH]: n } },
+            day,
+          ) !== 'string',
+      )
+      return [cash?.left, cash?.until, most]
+    }
+    expect(at('2027-03-14')).toEqual([200, '2027-03-14', [200]])
+    expect(at('2027-03-15')).toEqual([600, '2028-03-14', [200, 600]])
+  })
+
+  test('#91f it is asked about, and counts only once said to be used', () => {
+    const w = wallet({ opened: '2026-03-15' })
+    const day = '2027-04-15'
+    expect(summaryOf(w, day, counting).usedCredits).toBe(0)
     expect(
-      feeCheckBasis(
+      checklist(counting, w, day).find((i) => i.kind === 'enroll')?.text,
+    ).toBe(
+      "Do you use Bilt Palladium Card's Bilt Cash credit? Once you say you do, it counts against the annual fee.",
+    )
+  })
+
+  test("#91g every card's words say its limits and never call it a statement credit", () => {
+    for (const id of [PALLADIUM, OBSIDIAN]) {
+      const card = cardOf(id, counting)
+      const basis = cardWorthBasis(
         counting,
-        cardOf(PALLADIUM, counting),
+        WalletSchema.parse({ cards: [] }),
+        id,
         NEW_YEAR,
-      )?.credits.map((c) => c.id),
-    ).toEqual(['bilt-cash'])
+        spendingAmounts(counting, { range: null }),
+      )
+      if (!basis) throw new Error(id)
+      const said = [
+        formatCardInfo(counting, infoOf(id, NEW_YEAR)),
+        cardWorthAnswer(basis, []).text,
+      ]
+      for (const text of said) {
+        expect(text).toContain(
+          'Bilt Cash expires after 12 months and works only with Bilt and its partners.',
+        )
+        expect(text).not.toMatch(/statement credit/i)
+        expect(text).not.toContain('not counted')
+      }
+      expect(said[0]).toContain(
+        `credit: $${id === PALLADIUM ? '600' : '100'} of Bilt Cash each cardmember year`,
+      )
+      expect(
+        namedPerks(counting, card, null, NEW_YEAR).some(
+          (p) => p.kind === 'special' && p.pays,
+        ),
+      ).toBe(false)
+    }
+  })
+
+  test('#91h what replaces the hotel credit is no longer "not counted"', () => {
+    expect(
+      summaryOf(held({ opened: '2026-03-15' }), '2027-04-15', counting)
+        .endedCredits,
+    ).toBe(
+      'Its Bilt Travel hotel credit ended with your first statement after Mar 15, 2027, replaced by $600 a year in Bilt Cash, unless you opted out.',
+    )
   })
 })
 

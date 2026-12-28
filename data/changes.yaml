@@ -3,6 +3,14 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.28.2'
+  date: 2026-12-28
+  changes:
+    - cause: addition
+      cards: [bilt-obsidian, bilt-palladium]
+      summary: From Jan 1, 2027, their yearly Bilt Cash counts against the annual fee at $1 each, once you say you use it.
+      source: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+
 - version: '2026.12.28.1'
   date: 2026-12-28
   changes:

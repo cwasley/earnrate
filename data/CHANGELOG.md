@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.28.2
+
+No rates changed, and nothing shows before January 1, 2027. From that day Bilt Cash counts against the annual fee at $1 each, for a cardholder who says they use it: $600 a year on Bilt Palladium and $100 on Bilt Obsidian for accounts on the new terms, and Palladium's $200 until then ("$1 of Bilt Cash is $1 in value", [Bilt Card 2.0 Program Overview](https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview), read on 2026-12-28). It's a credit to use, never a statement credit, and every answer that counts it says its limits: "Each Bilt Cash award expires 12 months after you earn it, at the end of that month", and it's spent with Bilt and its partners. `side_currencies` in `data/perks.yaml` holds the value, the day it starts and that note.
+
 ## 2026.12.28.1
 
 No rates changed, and nothing shows before January 1, 2027. From that day new Bilt Obsidian and Bilt Palladium accounts have other terms: Obsidian's $100 in Bilt Cash a year takes the place of its Bilt Travel hotel credit ($50 each half year), and Palladium's $600 the place of its hotel credit ($200 each half year) and its $200 in Bilt Cash a year. An account opened before then keeps today's terms until its first anniversary in 2027, which Bilt counts from the first billing cycle after the opening day, or longer by opting out ("If you accept a Bilt Card offer on or after 1/1/27, you get them right away.", [Bilt Card 2.0 Program Overview](https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview), read on 2026-12-28). The new `account_terms` in `data/perks.yaml` holds it. The card files keep the hotel credits, so an iPhone app without this rule shows them to everyone until it's updated.
