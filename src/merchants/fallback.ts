@@ -137,7 +137,7 @@ export function createLlmSession(options: {
     callsMade: () => calls,
     resolve: async (catalog, input, channel) => {
       const { merchant, notices } = await classify(catalog, input, channel)
-      return { merchant: withAddressCountry(input, merchant), notices }
+      return { merchant: withAddressCountry(catalog, input, merchant), notices }
     },
   }
 }

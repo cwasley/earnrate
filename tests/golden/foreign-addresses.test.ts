@@ -96,11 +96,19 @@ describe('#81 a web address ending in another country’s code', () => {
     })
   })
 
-  test('#81f a store on file under such an address is itself, never sure', () => {
+  test.each(['ana.co.jp', 'www.ana.co.jp', 'flight on ana.co.jp'])(
+    '#81f a store on file under such an address has no country: %s',
+    (text) => {
+      const r = answer(text)
+      expect(r.merchant.place?.country).toBeUndefined()
+      expect(r.assumptions.join(' ')).not.toContain('Japan')
+    },
+  )
+
+  test('#81f its own answer stays sure', () => {
     const r = answer('ana.co.jp')
     expect(r.merchant.merchantId).toBe('all-nippon-airways')
-    expect(r.decision?.confidence).toBe('medium')
-    expect(r.assumptions).toContain('Assumes ana.co.jp charges in Japan.')
+    expect(r.decision?.confidence).toBe('high')
   })
 
   test.each([

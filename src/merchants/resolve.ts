@@ -1206,6 +1206,7 @@ export function resolvePlace(
     resolvePlace(catalog, t, channel ?? 'online'),
   )
   return withAddressCountry(
+    catalog,
     text,
     withSaidPickup(catalog, text, placed, channel, (t) =>
       withSaid(catalog, t, named(t), named),
@@ -1214,13 +1215,19 @@ export function resolvePlace(
 }
 
 // "amazon.co.uk" is paid in the U.K., unless the words after it name a place
-// in the U.S.
+// in the U.S. or the address is on file for a store: that store's answer is
+// for people in the U.S.
 export function withAddressCountry(
+  catalog: Catalog,
   text: string,
   found: MerchantResolution,
 ): MerchantResolution {
   const at = foreignAddress(text)
-  if (!at || namesUsState(PLACE_AT_END.exec(text.trim())?.[2] ?? ''))
+  if (
+    !at ||
+    namesUsState(PLACE_AT_END.exec(text.trim())?.[2] ?? '') ||
+    resolveMerchant(catalog, at.address, null).merchantId !== null
+  )
     return found
   return {
     ...found,

@@ -17,8 +17,11 @@ const COMPANY = new Set(['co', 'com'])
 
 // Share links and names of companies elsewhere that only spell a word.
 const NAMES = new Set([
+  'cnn.it',
   'flic.kr',
   'linktr.ee',
+  'lnkd.in',
+  'msft.it',
   'pin.it',
   'redd.it',
   'spoti.fi',
