@@ -50,9 +50,9 @@ export const cardSearchText = (
 // `data-by` attribute, and the words `data-q` lacks of its other names, and of
 // its own without marks ("kohls"), as `data-also`, which the script reads only
 // when no row has what was typed. `data-brand` holds the card's brand
-// (`brandOf`: "amazon"), which finds the row once its start is typed, and
-// `data-name` its short forms ("ba|ba visa"), which find it when one is exactly
-// what was typed.
+// (`brandOf`: "amazon"), which finds the row once its start is typed, alone or
+// with a `data-by` phrase, and `data-name` its short forms ("ba|ba visa"),
+// which find it when one is exactly what was typed.
 export const cardIssuerAttr = (
   catalog: Catalog,
   card: Card,
@@ -116,12 +116,15 @@ export const FILTER_SCRIPT = `(() => {
       return said.length > 0 && said.every((w) => el.dataset.q.includes(w) || also.includes(' ' + w)) && byIssuer(el, also)
     }
     const cards = rows.some((el) => el.dataset.by !== undefined)
-    const named = q.replace(/[.'\u2019]/g, '').split(/[^a-z0-9]+/).filter((w) => w !== '')
-    const whole = named.join(' ')
-    const start = named.filter((w) => !filler.test(w))
-    const starts = start.join('').length >= ${String(BRAND_LETTERS)}
+    const whole = q.replace(/[.'\u2019]/g, '').split(/[^a-z0-9]+/).filter((w) => w !== '').join(' ')
+    const brandTyped = (el) => {
+      if (el.dataset.brand === undefined) return false
+      const by = el.dataset.by.split('|').sort((a, b) => b.length - a.length)
+      const start = by.reduce((t, p) => t.replace(' ' + p + ' ', ' '), ' ' + whole + ' ').split(' ').filter((w) => w !== '' && !filler.test(w))
+      return start.join('').length >= ${String(BRAND_LETTERS)} && el.dataset.brand.startsWith(start.join(' '))
+    }
     const found = !cards || rows.some(own(words)) ? own(words) : plain.length > 0 && rows.some(own(plain)) ? own(plain) : other
-    const matches = (el) => found(el) || (starts && (el.dataset.brand || '').startsWith(start.join(' '))) || (whole !== '' && (el.dataset.name || '').split('|').includes(whole))
+    const matches = (el) => found(el) || brandTyped(el) || (whole !== '' && (el.dataset.name || '').split('|').includes(whole))
     const onlyNoFx = noFx !== null && noFx.checked
     const narrowed = q !== '' || onlyNoFx
     if (all) {

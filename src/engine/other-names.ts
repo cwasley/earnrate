@@ -157,7 +157,11 @@ export function familiarName(catalog: Catalog, cardId: string): string | null {
   )
 }
 
-type Brand = { name: string; own: boolean }
+// "Synchrony Bank" has to go before "Synchrony", or "bank" is left.
+const longestFirst = (phrases: string[]) =>
+  phrases.sort((a, b) => b.length - a.length)
+
+type Brand = { name: string; own: boolean; issuer: string[] }
 const brands = new WeakMap<Catalog, Map<string, Brand | null>>()
 
 // The airline, hotel or store name shown beside a card, or one shown beside
@@ -177,9 +181,17 @@ export function brandOf(catalog: Catalog, card: Card): Brand | null {
         const own = ` ${plainName(c.name)} `
         const inOwn = [...shown.values()].find((n) => own.includes(` ${n} `))
         const name = inOwn ?? shown.get(c.id)
+        const by = catalog.issuers.find((i) => i.id === c.issuer)
+        const issuer = [by?.name ?? '', ...(by?.search ?? [])].map(plainName)
         return [
           c.id,
-          name === undefined ? null : { name, own: inOwn !== undefined },
+          name === undefined
+            ? null
+            : {
+                name,
+                own: inOwn !== undefined,
+                issuer: longestFirst([...new Set(issuer)]),
+              },
         ]
       }),
     )
@@ -191,19 +203,23 @@ export function brandOf(catalog: Catalog, card: Card): Brand | null {
 // Fewer letters than this start too many cards' own names.
 export const BRAND_LETTERS = 4
 
-// How closely a card's brand name fits what was typed, less the filler, when
-// that's the name or the start of it ("amer", "american air"): the words still
-// to type, a card with it in its own name just ahead of one it's only shown
-// beside. Null when it isn't.
+// How closely a card's brand name fits what was typed, less the filler and the
+// card's own issuer ("citi american"), when that's the name or the start of it
+// ("amer", "american air"): the words still to type, a card with it in its own
+// name just ahead of one it's only shown beside. Null when it isn't.
 export function brandCloseness(
   catalog: Catalog,
   card: Card,
   typed: string,
 ): number | null {
-  const words = nameWords(typed).filter((w) => !FILLER.has(w))
-  if (words.join('').length < BRAND_LETTERS) return null
   const brand = brandOf(catalog, card)
-  if (!brand?.name.startsWith(words.join(' '))) return null
+  if (brand === null) return null
+  const words = brand.issuer
+    .reduce((t, by) => t.replace(` ${by} `, ' '), ` ${plainName(typed)} `)
+    .split(' ')
+    .filter((w) => w !== '' && !FILLER.has(w))
+  if (words.join('').length < BRAND_LETTERS) return null
+  if (!brand.name.startsWith(words.join(' '))) return null
   return brand.name.split(' ').length - words.length + (brand.own ? 0.25 : 0.5)
 }
 

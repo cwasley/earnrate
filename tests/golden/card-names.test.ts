@@ -226,6 +226,39 @@ describe('typing the airline, hotel or store name shown beside a card', () => {
     },
   )
 
+  goldenTest.each([
+    'citi american airlines',
+    'citi american',
+    'citi amer',
+    'american airlines citi',
+    'the Citibank American Airlines card',
+  ])('%s, with the card’s own issuer, finds them all', (typed) => {
+    expect(ids(typed)).toEqual(AMERICAN)
+    expect(listed(typed).sort()).toEqual([...AMERICAN].sort())
+  })
+
+  goldenTest('an issuer’s longest name goes before one inside it', () => {
+    for (const typed of ['synchrony bank tj ma', 'tj ma synchrony'])
+      expect(ids(typed).sort(), typed).toEqual([
+        'tjx-rewards-credit-card',
+        'tjx-rewards-platinum-mastercard',
+      ])
+    for (const typed of ['U.S. Bank Amazon', 'us bank amazon'])
+      expect(listed(typed).sort(), typed).toEqual([
+        'usbank-amazon-business',
+        'usbank-amazon-prime-business',
+      ])
+  })
+
+  goldenTest('another issuer’s name with it does not', () => {
+    const typed = 'chase american airlines'
+    expect(search(typed).exact).toBe(false)
+    expect(ids(typed).filter((id) => AMERICAN.includes(id))).toEqual([])
+    expect(listed(typed)).toEqual([])
+    for (const typed of ['chase united', 'amex delta'])
+      expect(ids(typed), typed).toEqual(ids(typed, plain))
+  })
+
   goldenTest(
     'and nothing that goes on differently, or is too short, does',
     () => {
