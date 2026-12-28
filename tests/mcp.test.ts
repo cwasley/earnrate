@@ -763,6 +763,34 @@ describe('tools', () => {
     )
   })
 
+  test('a web address in another country is ranked there unless one is given', async () => {
+    const client = await connect(await walletCopy())
+    const line = 'Assumes amazon.co.uk charges in the U.K.'
+    for (const name of ['best_card_for_purchase', 'best_cards_for']) {
+      const ask = async (country?: string) =>
+        text(
+          await client.callTool({
+            name,
+            arguments: {
+              merchant: 'amazon.co.uk',
+              ...(country && { country }),
+            },
+          }),
+        )
+      expect(await ask()).toContain(line)
+      expect(await ask()).toMatch(/purchase outside the U\.S\./)
+      expect(await ask('US')).not.toMatch(/U\.K\.|foreign transaction fee/)
+      expect(await ask('GB')).not.toContain(line)
+    }
+    const looked = await client.callTool({
+      name: 'resolve_merchant',
+      arguments: { merchant: 'amazon.co.uk' },
+    })
+    expect(looked.structuredContent).toMatchObject({
+      place: { words: 'amazon.co.uk', abroad: true, country: 'GB' },
+    })
+  })
+
   test('a place after what is bought asks for its country', async () => {
     const client = await connect(await walletCopy())
     for (const name of ['best_card_for_purchase', 'best_cards_for']) {

@@ -63,6 +63,7 @@ import {
 import { formatOffers } from '../../format/offers.ts'
 import { formatRecommendation } from '../../format/recommendation.ts'
 import {
+  atCountryGiven,
   findMerchant,
   namesUsState,
   resolvePlace,
@@ -256,6 +257,7 @@ export function registerAnswerTools(
         merchant,
         purchase.channel,
         category ?? null,
+        country,
       )
       const retry =
         resolved.merchant.source === 'none'
@@ -366,7 +368,7 @@ export function registerAnswerTools(
           merchant: Merchant,
           channel: ChannelInput,
           country: CountryInput.describe(
-            'Two-letter country code for card acceptance. Default US.',
+            'Two-letter country code for card acceptance. Default US, or the country a store’s web address ends in (amazon.co.uk).',
           ),
           category: CategoryInput,
         }),
@@ -379,11 +381,12 @@ export function registerAnswerTools(
         openWorldHint: deps.llm !== null,
       },
     },
-    async ({ merchant, channel, category, country = 'US' }) => {
+    async ({ merchant, channel, category, country }) => {
       const resolved = await ctx.resolve(
         merchant,
         channel ?? null,
         category ?? null,
+        country,
       )
       const placed = placedPurchase(
         { country: countryOf(country) },
@@ -625,7 +628,10 @@ export function registerAnswerTools(
         args.merchant === undefined
           ? undefined
           : withCallerCategory(
-              resolvePlace(catalog, args.merchant, channel),
+              atCountryGiven(
+                resolvePlace(catalog, args.merchant, channel),
+                args.country,
+              ),
               args.category ?? null,
               catalog,
             ),

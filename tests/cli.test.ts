@@ -1087,6 +1087,21 @@ describe('paying abroad', () => {
     expect(bad.stderr).toMatch(/"GBR" isn't a country code/)
   })
 
+  test('a web address in another country is ranked there unless --country is given', async () => {
+    const line = 'Assumes amazon.co.uk charges in the U.K.\n'
+    for (const ask of [['amazon.co.uk'], ['best', 'amazon.co.uk']]) {
+      const assumed = await cli(ask)
+      expect(assumed.stdout).toContain(line)
+      expect(assumed.stdout).toMatch(/purchase outside the U\.S\./)
+      const home = await cli([...ask, '--country', 'US'])
+      expect(home.stdout).not.toContain(line)
+      expect(home.stdout).not.toMatch(/foreign transaction fee/)
+      const given = await cli([...ask, '--country', 'GB'])
+      expect(given.stdout).not.toContain(line)
+      expect(given.stdout).toMatch(/purchase outside the U\.S\./)
+    }
+  })
+
   test('--country takes UK as GB and refuses a code that is no country', async () => {
     expect(parseCliArgs(['etsy', '--country', 'uk'])).toMatchObject({
       options: { country: 'GB' },

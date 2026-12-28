@@ -20,7 +20,11 @@ import { cardValuation, currencyValuation } from '../engine/valuation.ts'
 import { isValuationProfile, savedValueIds } from '../engine/profiles.ts'
 import { cardText } from '../format/card-text.ts'
 import { formatNotes } from '../format/cards.ts'
-import { resolvePlace, withCallerCategory } from '../merchants/resolve.ts'
+import {
+  atCountryGiven,
+  resolvePlace,
+  withCallerCategory,
+} from '../merchants/resolve.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { defined, type NamedCard } from './inputs.ts'
 import type { ServerDeps } from './server.ts'
@@ -113,6 +117,7 @@ export function makeContext(deps: ServerDeps) {
     merchant: string,
     channel: Channel | null,
     category: string | null,
+    country: string | undefined,
   ): Promise<{ merchant: MerchantResolution; notices: string[] }> {
     const known = resolvePlace(catalog, merchant, channel)
     const resolved =
@@ -132,7 +137,10 @@ export function makeContext(deps: ServerDeps) {
         source === 'none' ? null : resolved.merchant.category,
         deps.today(),
       )
-    return resolved
+    return {
+      ...resolved,
+      merchant: atCountryGiven(resolved.merchant, country),
+    }
   }
 
   // Cards named in the conversation come first, then the saved wallet; with

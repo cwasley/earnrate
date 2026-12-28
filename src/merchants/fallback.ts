@@ -5,7 +5,11 @@ import type { Catalog } from '../schema/catalog.ts'
 import { describeClassifierError } from './anthropic.ts'
 import type { CachedClassification, MerchantCache } from './cache.ts'
 import type { Classifier } from './classifier.ts'
-import { normalizeMerchantName, resolveMerchant } from './resolve.ts'
+import {
+  normalizeMerchantName,
+  resolveMerchant,
+  withAddressCountry,
+} from './resolve.ts'
 
 export const DEFAULT_MAX_CALLS = 20
 
@@ -65,71 +69,75 @@ export function createLlmSession(options: {
   today: () => string
 }): LlmSession {
   let calls = 0
+  const classify: LlmSession['resolve'] = async (catalog, input, channel) => {
+    const known = resolveMerchant(catalog, input, channel)
+    if (known.source !== 'none') return { merchant: known, notices: [] }
+    if (hasCardNumber(input))
+      return {
+        merchant: known,
+        notices: [
+          'Skipped the Claude lookup: that looks like a card number, and earnrate never sends one anywhere.',
+        ],
+      }
+
+    const key = normalizeMerchantName(input)
+    const saved = options.cache.get(key)
+    if (saved && usable(catalog, saved)) {
+      return {
+        merchant: fromClassification(input, channel, saved, true),
+        notices: [],
+      }
+    }
+
+    if (calls >= options.maxCalls) {
+      return {
+        merchant: known,
+        notices: [
+          `Skipped the Claude lookup: this session already made ${String(options.maxCalls)} calls, the limit set by ${LLM_MAX_CALLS_ENV_VAR}.`,
+        ],
+      }
+    }
+    calls += 1
+
+    let classified: CachedClassification
+    try {
+      classified = {
+        ...(await options.classifier(input, catalog.categories)),
+        classifiedOn: options.today(),
+      }
+    } catch (e) {
+      return {
+        merchant: known,
+        notices: [`The Claude lookup failed: ${describeClassifierError(e)}.`],
+      }
+    }
+    if (!usable(catalog, classified)) {
+      return {
+        merchant: known,
+        notices: [
+          `The Claude lookup returned a category earnrate doesn't have ("${classified.category}"), so it was ignored.`,
+        ],
+      }
+    }
+
+    const notices: string[] = []
+    try {
+      await options.cache.set(key, classified)
+    } catch (e) {
+      notices.push(
+        `Couldn't save the classification to the merchant cache: ${e instanceof Error ? e.message : String(e)}`,
+      )
+    }
+    return {
+      merchant: fromClassification(input, channel, classified, false),
+      notices,
+    }
+  }
   return {
     callsMade: () => calls,
     resolve: async (catalog, input, channel) => {
-      const known = resolveMerchant(catalog, input, channel)
-      if (known.source !== 'none') return { merchant: known, notices: [] }
-      if (hasCardNumber(input))
-        return {
-          merchant: known,
-          notices: [
-            'Skipped the Claude lookup: that looks like a card number, and earnrate never sends one anywhere.',
-          ],
-        }
-
-      const key = normalizeMerchantName(input)
-      const saved = options.cache.get(key)
-      if (saved && usable(catalog, saved)) {
-        return {
-          merchant: fromClassification(input, channel, saved, true),
-          notices: [],
-        }
-      }
-
-      if (calls >= options.maxCalls) {
-        return {
-          merchant: known,
-          notices: [
-            `Skipped the Claude lookup: this session already made ${String(options.maxCalls)} calls, the limit set by ${LLM_MAX_CALLS_ENV_VAR}.`,
-          ],
-        }
-      }
-      calls += 1
-
-      let classified: CachedClassification
-      try {
-        classified = {
-          ...(await options.classifier(input, catalog.categories)),
-          classifiedOn: options.today(),
-        }
-      } catch (e) {
-        return {
-          merchant: known,
-          notices: [`The Claude lookup failed: ${describeClassifierError(e)}.`],
-        }
-      }
-      if (!usable(catalog, classified)) {
-        return {
-          merchant: known,
-          notices: [
-            `The Claude lookup returned a category earnrate doesn't have ("${classified.category}"), so it was ignored.`,
-          ],
-        }
-      }
-
-      const notices: string[] = []
-      try {
-        await options.cache.set(key, classified)
-      } catch (e) {
-        notices.push(
-          `Couldn't save the classification to the merchant cache: ${e instanceof Error ? e.message : String(e)}`,
-        )
-      }
-      return {
-        merchant: fromClassification(input, channel, classified, false),
-        notices,
-      }
+      const { merchant, notices } = await classify(catalog, input, channel)
+      return { merchant: withAddressCountry(input, merchant), notices }
     },
   }
 }

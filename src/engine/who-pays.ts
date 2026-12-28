@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { walletProblems } from '../data/integrity.ts'
 import {
+  atCountryGiven,
   byAmount,
   findMerchant,
   normalizeMerchantName,
@@ -150,7 +151,8 @@ function validBill(
     expected.channelWords === merchant.channelWords &&
     expected.giftCard?.words === merchant.giftCard?.words &&
     expected.inside?.at === merchant.inside?.at &&
-    expected.place?.abroad === merchant.place?.abroad &&
+    (expected.place?.abroad === merchant.place?.abroad ||
+      atCountryGiven(expected, purchase.country).place === merchant.place) &&
     expected.likelyMcc === merchant.likelyMcc &&
     expected.accepts?.join() === merchant.accepts?.join() &&
     Array.isArray(merchant.bookedVia) &&

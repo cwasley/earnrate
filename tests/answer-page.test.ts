@@ -122,6 +122,7 @@ describe('a place named in the search', () => {
     ['restaurants in paris', NOT_USED('in paris')],
     ['gas in december', NOT_USED('in december')],
     ['restaurants abroad', ABROAD_LINE],
+    ['amazon.co.uk', 'Assumes amazon.co.uk charges in the U.K.'],
   ])(
     'every-card answer to "%s" says it under the heading, not in its assumptions',
     async (search, line) => {
@@ -136,6 +137,7 @@ describe('a place named in the search', () => {
   test.each([
     ['groceries in london', NOT_USED('in london')],
     ['restaurants abroad', ABROAD_LINE],
+    ['amazon.co.uk', 'Assumes amazon.co.uk charges in the U.K.'],
   ])(
     'own-card answer to "%s" says it under the heading too',
     async (search, line) => {
