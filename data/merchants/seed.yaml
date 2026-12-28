@@ -875,7 +875,7 @@
   category: dining
 - id: hard-rock-cafe
   name: Hard Rock Cafe
-  domains: [hardrockcafe.com]
+  domains: [hardrockcafe.com, cafe.hardrock.com]
   category: dining
 - id: first-watch
   name: First Watch
@@ -1165,7 +1165,12 @@
     aliases: [paramount plus with showtime],
     category: streaming,
   }
-- { id: spotify, name: Spotify, domains: [spotify.com], category: streaming }
+- {
+    id: spotify,
+    name: Spotify,
+    domains: [spotify.com, open.spotify.com],
+    category: streaming,
+  }
 - {
     id: apple-tv,
     name: Apple TV,
@@ -1636,7 +1641,12 @@
   }
 - { id: uniqlo, name: Uniqlo, domains: [uniqlo.com], category: clothing }
 - { id: gap, name: Gap, domains: [gap.com], category: clothing }
-- { id: old-navy, name: Old Navy, domains: [oldnavy.com], category: clothing }
+- {
+    id: old-navy,
+    name: Old Navy,
+    domains: [oldnavy.com, oldnavy.gap.com],
+    category: clothing,
+  }
 - id: h-and-m
   name: H&M
   aliases: [h and m, h & m, hm]
@@ -1664,7 +1674,7 @@
 - {
     id: banana-republic,
     name: Banana Republic,
-    domains: [bananarepublic.com],
+    domains: [bananarepublic.com, bananarepublic.gap.com],
     category: clothing,
   }
 - {
@@ -1685,7 +1695,7 @@
     id: j-crew,
     name: J.Crew,
     aliases: [jcrew, j crew, j. crew],
-    domains: [jcrew.com],
+    domains: [jcrew.com, factory.jcrew.com],
     category: clothing,
   }
 - {
@@ -2014,7 +2024,7 @@
   category: clothing
 - id: athleta
   name: Athleta
-  domains: [athleta.com]
+  domains: [athleta.com, athleta.gap.com]
   category: clothing
 - id: mens-wearhouse
   name: "Men's Wearhouse"
@@ -2850,7 +2860,7 @@
 - id: trip-com
   name: Trip.com
   aliases: [trip com, ctrip]
-  domains: [trip.com]
+  domains: [trip.com, us.trip.com]
   category: travel
   note: "Codes as a travel agency, so airline- and hotel-direct bonuses don't apply."
 - id: agoda
@@ -2866,7 +2876,7 @@
   note: "Codes as a travel agency, so airline- and hotel-direct bonuses don't apply."
 - id: hotwire
   name: Hotwire
-  domains: [hotwire.com]
+  domains: [hotwire.com, vacation.hotwire.com]
   category: travel
   note: "Codes as a travel agency, so airline- and hotel-direct bonuses don't apply."
 
@@ -4439,7 +4449,7 @@
   category: grocery.supermarket
 - id: fresh-thyme-market
   name: Fresh Thyme Market
-  domains: [freshthyme.com]
+  domains: [freshthyme.com, ww2.freshthyme.com]
   category: grocery.supermarket
 - id: natural-grocers
   name: Natural Grocers
@@ -4851,7 +4861,7 @@
   category: online_retail
 - id: dollar-shave-club
   name: Dollar Shave Club
-  domains: [dollarshaveclub.com]
+  domains: [dollarshaveclub.com, us.dollarshaveclub.com]
   category: online_retail
 - id: the-farmers-dog
   name: The Farmer's Dog
@@ -5215,7 +5225,7 @@
 - id: norton
   name: Norton Antivirus
   aliases: [norton 360, norton lifelock]
-  domains: [norton.com]
+  domains: [norton.com, us.norton.com]
   category: software
 - id: mcafee
   name: McAfee

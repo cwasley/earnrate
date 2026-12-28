@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.27.2
+
+No rates changed. 12 stores are found by the address their own site opens, which had been taken for an unknown store: oldnavy.gap.com, athleta.gap.com, bananarepublic.gap.com, factory.jcrew.com (J.Crew), us.pandora.net (Pandora Jewelry), us.trip.com, vacation.hotwire.com, us.norton.com, us.dollarshaveclub.com, ww2.freshthyme.com, cafe.hardrock.com and open.spotify.com. Each was tried on December 27: the store's address already on file (jcrewfactory.com for J.Crew's) sent on to it.
+
 ## 2026.12.27.1
 
 Chase Sapphire Preferred earns 3x at supermarkets when the order is placed online, as Chase says ("online grocery (excluding Target ® , Walmart ® and wholesale clubs)", [card page](https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred), read on 2026-11-01). Only delivery services like Instacart, and meal kits, had counted, so kroger.com showed 1x. In store it stays 1x, and Target, Walmart, warehouse clubs, supermarket pharmacies and gift cards still don't count.
