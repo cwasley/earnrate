@@ -177,11 +177,15 @@ describe('a welcome bonus is saved at the offer public the day the account opene
   goldenTest(
     'every recorded offer saves its own terms on its first and last day',
     () => {
+      const today =
+        [TODAY, ...(catalog.offerRecords ?? []).map((r) => r.from)]
+          .toSorted()
+          .at(-1) ?? TODAY
       for (const card of catalog.cards)
-        for (const p of offerHistory(catalog, card, TODAY)?.periods ?? [])
-          for (const opened of [p.from, p.current ? TODAY : p.to]) {
-            if (opened > TODAY) continue
-            const saved = bonusOf(add(card.id, { opened }))
+        for (const p of offerHistory(catalog, card, today)?.periods ?? [])
+          for (const opened of [p.from, p.current ? today : p.to]) {
+            if (opened > today) continue
+            const saved = bonusOf(add(card.id, { opened }, catalog, today))
             expect
               .soft(
                 [saved?.points ?? null, saved?.dollars ?? null, saved?.spend],
