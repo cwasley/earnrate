@@ -60,19 +60,17 @@ export function FeeCheck({
   basis,
   fixed = false,
   range = null,
-  opensOn,
 }: {
   basis: FeeCheckBasis
   fixed?: boolean
   // The monthly amount tapped ("$500 to $1,000 a month"), in place of Less,
   // Yours and More.
   range?: string | null
-  opensOn?: FeeCheckAgainst
 }) {
   const name = useId()
   const [level, setLevel] = useState<FeeCheckLevelId | undefined>(undefined)
   const [against, setAgainst] = useState<FeeCheckAgainst | undefined>(
-    fixed ? 'baseline' : opensOn,
+    fixed ? 'baseline' : undefined,
   )
   const [picked, setPicked] = useState<string[] | undefined>(undefined)
   const { v, note } = useMemo(() => {

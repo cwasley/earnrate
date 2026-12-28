@@ -6,13 +6,11 @@ import {
   hiddenRatesText,
   keepOrReplace,
   keepOrReplaceAssumes,
-  keepOrReplaceHeadline,
   keepOrReplaceMath,
   keepOrReplaceText,
   keepOrReplaceUnsaid,
   replacementExtras,
   replacementKept,
-  replacementShort,
   samePointsText,
   transferText,
 } from '../src/engine/keep-or-replace.ts'
@@ -309,7 +307,6 @@ describe('no earnrate.dev screen shows a negative figure', () => {
           where,
           [
             keepOrReplaceText(catalog, k),
-            keepOrReplaceHeadline(catalog, k),
             keepOrReplaceUnsaid(k),
             keepOrReplaceMath(k),
             samePointsText(catalog, k),
@@ -326,7 +323,6 @@ describe('no earnrate.dev screen shows a negative figure', () => {
             `${where} ${r.cardId}`,
             [
               costsFigure(r.net),
-              replacementShort(k, r),
               replacementKept(k, r),
               alternativesText(catalog, r),
               ...replacementExtras(catalog, r),

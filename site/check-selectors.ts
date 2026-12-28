@@ -153,7 +153,7 @@ type Step = {
 const STEPS: Step[] = [
   { name: 'My wallet', url: '/#wallet', ready: '.held-row' },
   {
-    name: "a held card's Settings and Keep or replace?",
+    name: "a held card's Settings and Cheaper cards in its place",
     url: '/#wallet&card=amex-platinum',
     ready: 'fieldset.keep',
     act: async (page) => {

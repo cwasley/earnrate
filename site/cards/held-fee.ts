@@ -1,5 +1,6 @@
-// "Is the fee worth it?" on the page of a card the visitor holds: /rate's
-// answer, counting the credits they've marked used.
+// "Is the fee worth it?" on the page of a card the visitor holds, next to a
+// no-fee 2% card only: their other cards need the whole catalog, which this
+// page doesn't load. It counts the credits they've marked used.
 import { heldMarks, heldNights } from '../../src/engine/credit-marks.ts'
 import type { FeeCheckBasis } from '../../src/engine/fee-check.ts'
 import { creditWorth } from '../../src/engine/held-text.ts'

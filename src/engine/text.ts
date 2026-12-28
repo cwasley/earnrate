@@ -2971,9 +2971,7 @@ export function renewalText(
     return `${when}: it's paying for itself, about ${wholeDollars(r.net)} a year ahead after the fee${counting === '' ? '' : `, counting ${counting}`}.${direct}`
   const basis = `${r.typical ? 'At typical spending' : 'On your spending'}${there === '' ? '' : ` and ${there}`}`
   const over =
-    r.against === null
-      ? 'your other cards would'
-      : `the best no-fee card (${r.against}) would`
+    r.against === null ? 'your other cards would' : `${r.against} would`
   const earns = feeCardEarnsText(r.rewardsAdded, over)
   const credits = feeCardExtrasText(r)
   const withNight = roundCents(r.net + r.nightsNotCounted)

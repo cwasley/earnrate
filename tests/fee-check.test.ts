@@ -843,8 +843,13 @@ describe('Amex Gold, not held', () => {
 describe('Amex Gold held with the example wallet', () => {
   const b = basisOf(GOLD, example)
 
-  test('it opens next to a no-fee 2% card not counting its credits yet', () => {
-    const v = feeCheckView(b)
+  test('it opens next to the other cards', () => {
+    expect(feeCheckView(b)).toEqual(feeCheckView(b, { against: 'cards' }))
+    expect(feeCheckView(b).resultNote).toBe('next to your other cards')
+  })
+
+  test('next to a no-fee 2% card it does not count its credits yet', () => {
+    const v = feeCheckView(b, { against: 'baseline' })
     expect(v.against).toEqual({
       label: 'Compared with',
       options: [
@@ -861,13 +866,15 @@ describe('Amex Gold held with the example wallet', () => {
     expect(v.potential).toEqual({ label: 'Credits not yet marked', value: 424 })
     expect(v.credits?.title).toBe('Credits you use')
     expect(v.credits?.summary).toBe('None marked')
-    expect(at(b, 'less')).toEqual({
+    expect(at(b, 'less', 'baseline')).toEqual({
       headline: 'Covers $104 of its $325 fee',
       result: '$221 short',
       parts: [['earning', 104]],
     })
-    expect(feeCheckView(b, { level: 'less' }).breakEven).toBeNull()
-    expect(at(b, 'more')).toEqual({
+    expect(
+      feeCheckView(b, { level: 'less', against: 'baseline' }).breakEven,
+    ).toBeNull()
+    expect(at(b, 'more', 'baseline')).toEqual({
       headline: 'Covers its $325 fee',
       result: '$93 ahead',
       parts: [['earning', 418]],
@@ -875,7 +882,7 @@ describe('Amex Gold held with the example wallet', () => {
   })
 
   test('no point value is given while its credits not yet marked would cover the $116', () => {
-    const v = feeCheckView(b)
+    const v = feeCheckView(b, { against: 'baseline' })
     expect(v.potential?.value).toBeGreaterThanOrEqual(116)
     expect(v.breakEven).toBeNull()
     expect(v.pointValue).toBeNull()
@@ -883,16 +890,21 @@ describe('Amex Gold held with the example wallet', () => {
   })
 
   test('in words it says what its credits not yet marked would make it', () => {
-    const v = feeCheckView(b)
+    const v = feeCheckView(b, { against: 'baseline' })
     expect(v.ifMarked).toBe(
       "Counting its $424 in credits, it would be $308 ahead. Say which ones you use and they'll be counted.",
     )
-    expect(feeCheckView(b, { picked: b.credits.map((x) => x.id) }).result).toBe(
-      '$308 ahead',
-    )
+    expect(
+      feeCheckView(b, {
+        against: 'baseline',
+        picked: b.credits.map((x) => x.id),
+      }).result,
+    ).toBe('$308 ahead')
     expect(feeCheckView(basisOf(GOLD)).ifMarked).toBeNull()
     const preferred = 'chase-sapphire-preferred'
-    const held = feeCheckView(basisOf(preferred, example, real))
+    const held = feeCheckView(basisOf(preferred, example, real), {
+      against: 'baseline',
+    })
     expect(held.kind).toBe('even')
     expect(held.ifMarked).toMatch(
       /^Counting its \$\d+ in credits, it would be \$\d+ ahead\. Say which ones you use and they'll be counted\.$/,
@@ -927,6 +939,7 @@ describe('Amex Gold held with the example wallet', () => {
     })
     const all = feeCheckView(
       basisOf(GOLD, skipping(['dunkin', 'uber-cash', 'dining', 'resy'])),
+      { against: 'baseline' },
     )
     expect(figures(all)).toEqual({
       headline: 'Covers $209 of its $325 fee',
@@ -938,7 +951,9 @@ describe('Amex Gold held with the example wallet', () => {
     expect(all.breakEven).toBe('Covers its fee if a point is worth 1.3¢')
     expect(all.sentence).toMatch(/, \$116 short, not counting its credits\.$/)
 
-    const two = feeCheckView(basisOf(GOLD, skipping(['dunkin', 'uber-cash'])))
+    const two = feeCheckView(basisOf(GOLD, skipping(['dunkin', 'uber-cash'])), {
+      against: 'baseline',
+    })
     expect(two.potential).toEqual({
       label: 'Credits not yet marked',
       value: 220,
@@ -992,7 +1007,7 @@ describe('Amex Gold held with the example wallet', () => {
         c.id === GOLD ? { ...c, enrolled: ['uber-cash', 'dining'] } : c,
       ),
     }
-    const v = feeCheckView(basisOf(GOLD, marked))
+    const v = feeCheckView(basisOf(GOLD, marked), { against: 'baseline' })
     expect(figures(v)).toEqual({
       headline: 'Covers its $325 fee',
       result: '$124 ahead',

@@ -1,6 +1,6 @@
 // What a card's own airline, hotel or store adds to a year: the spending
 // there on top of everything else, and the checked bags the card makes free.
-// The fee section, the renewal to-do and Keep or replace all count it here,
+// The fee section, the renewal to-do and Cheaper cards all count it here,
 // so a held card has one figure. Node-free: earnrate.dev runs it.
 import {
   findMerchant,
@@ -285,6 +285,39 @@ export function perksAdded(
 
 export const perkDollars = (perks: CountedPerk[]): number =>
   perks.reduce((sum, p) => sum + Math.round(p.value), 0)
+
+// The checked bags a cheaper card makes free in the held card's place. They
+// count at the held card's brand (`use`), and at another airline only on an
+// amount the person entered there (`elsewhere`).
+export function bagsInPlace(
+  catalog: Catalog,
+  cardId: string,
+  year: {
+    use: BrandUse | null
+    spending: { lines: ResolvedLine[]; typical: boolean; none?: string[] }
+    others: readonly WalletCard[]
+    date: string
+  },
+): { bags: number; elsewhere: BrandCounted | null } {
+  const card = catalog.cards.find((c) => c.id === cardId)
+  const own = card ? brandUse(catalog, card, year.spending) : null
+  const same = own?.brand.merchant === year.use?.brand.merchant
+  const at = same ? year.use : own?.typed === true ? own : null
+  if (at === null) return { bags: 0, elsewhere: null }
+  const perks = perksAdded(
+    catalog,
+    cardId,
+    at.brand,
+    at.trips,
+    year.others,
+    year.date,
+  )
+  return {
+    bags: perkDollars(perks),
+    elsewhere:
+      same || perks.every((p) => p.full === 0) ? null : brandCounted(at, perks),
+  }
+}
 
 // "Southwest spending comes on top: $1,000 a year, about right for a few
 // trips a year."

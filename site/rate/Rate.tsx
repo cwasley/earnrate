@@ -581,7 +581,6 @@ function FeeCards({
                   basis={basis}
                   fixed={voice === 'neutral'}
                   range={range}
-                  {...(check === id ? { opensOn: 'cards' as const } : {})}
                 />
               ) : basis === undefined ? (
                 <Lines n={4} />

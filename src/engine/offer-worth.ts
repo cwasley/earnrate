@@ -73,6 +73,7 @@ import {
   taxNotes,
   type AdditionsRun,
   type MembersOnly,
+  type ResolvedLine,
 } from './simulate.ts'
 import {
   withFew,
@@ -110,7 +111,7 @@ const BASELINE_ID = 'no-fee-baseline'
 // With no cards saved, the no-fee card at `fee_baseline`'s rate stands in for
 // what the person pays with. It gets an id of its own, so the card on file it
 // copies is still compared.
-function besideWallet(
+export function besideWallet(
   catalog: Catalog,
   wallet: Wallet,
   today: string,
@@ -133,7 +134,7 @@ function besideWallet(
 // Someone who gets a card now can't earn a bonus whose activation has
 // closed, so a card not held is tried without it. Only these answers do this:
 // others rank a card as someone who activated in time earns with it.
-function openBonuses(catalog: Catalog, wallet: Wallet, today: string) {
+export function openBonuses(catalog: Catalog, wallet: Wallet, today: string) {
   const held = new Set(wallet.cards.map((c) => c.id))
   const missed = new Set<string>()
   const cards = catalog.cards.map((card) => {
@@ -145,6 +146,24 @@ function openBonuses(catalog: Catalog, wallet: Wallet, today: string) {
   return { catalog: { ...catalog, cards }, missed }
 }
 
+// Each card tried on one spending as someone who gets it now earns with it.
+// `every`: the same run with every bonus counted, when it's been made.
+export function openRun(
+  catalog: Catalog,
+  wallet: Wallet,
+  lines: ResolvedLine[],
+  start: string,
+  open: ReturnType<typeof openBonuses>,
+  every = additionsRun(catalog, wallet, lines, { start }),
+): AdditionsRun {
+  if (open.missed.size === 0) return every
+  const now = additionsRun(open.catalog, wallet, lines, { start })
+  return {
+    current: every.current,
+    tried: (card) => (open.missed.has(card.id) ? now : every).tried(card),
+  }
+}
+
 export function worthRuns(
   catalog: Catalog,
   wallet: Wallet,
@@ -154,20 +173,14 @@ export function worthRuns(
 ): WorthRuns {
   const beside = besideWallet(catalog, wallet, today, startingOut)
   const open = openBonuses(beside.catalog, beside.wallet, today)
-  const runOn = (from: Catalog, { lines }: SpendingAmounts['middle']) =>
-    additionsRun(from, beside.wallet, lines, { start: today })
-  const run = (
-    amount: SpendingAmounts['middle'],
-    every = runOn(beside.catalog, amount),
-  ): AdditionsRun => {
-    if (open.missed.size === 0) return every
-    const now = runOn(open.catalog, amount)
-    return {
-      current: every.current,
-      tried: (card) => (open.missed.has(card.id) ? now : every).tried(card),
-    }
-  }
-  const asElsewhere = runOn(beside.catalog, spending.middle)
+  const run = ({ lines }: SpendingAmounts['middle'], every?: AdditionsRun) =>
+    openRun(beside.catalog, beside.wallet, lines, today, open, every)
+  const asElsewhere = additionsRun(
+    beside.catalog,
+    beside.wallet,
+    spending.middle.lines,
+    { start: today },
+  )
   const middle = run(spending.middle, asElsewhere)
   const other = (level: RangeLevel) =>
     spending[level] === spending.middle ? middle : run(spending[level])

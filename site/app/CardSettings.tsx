@@ -58,13 +58,13 @@ import { openedChange, spentChange, trackingChange } from './bonus-change.ts'
 import { draftShown, type Draft } from './draft.ts'
 import { MONTH_NAMES } from './month-pick.ts'
 import { cards, issuerName } from './format.ts'
-import { KeepOrReplace } from './KeepOrReplace.tsx'
+import { CheaperCards } from './CheaperCards.tsx'
 import { dayTurned, useToday } from './today.ts'
 import {
+  CHEAPER_ASK,
+  CHEAPER_TITLE,
   COMPARE_CHEAPER,
-  KEEP_OR_REPLACE,
-  KEEP_OR_REPLACE_ASK,
-} from '../../src/engine/keep-or-replace.ts'
+} from '../../src/engine/cheaper-cards.ts'
 
 // A field's local value, which gives way to the saved one whenever that
 // changes. `key` stands for the saved value when it isn't a primitive.
@@ -298,7 +298,7 @@ export function CardSettings({
 }: {
   wallet: Wallet
   held: WalletCard
-  asked: boolean // "Keep or replace?" is showing its answer
+  asked: boolean // "Cheaper cards in its place" is showing its answer
   focus: SettingsFocus | null
   onAsk: () => void
   // The change, or why it was refused.
@@ -624,16 +624,16 @@ export function CardSettings({
       ) : null}
       {fee ? (
         <fieldset class="keep" data-keep={held.id}>
-          <legend>{KEEP_OR_REPLACE}</legend>
+          <legend>{CHEAPER_TITLE}</legend>
           {asked ? (
-            <KeepOrReplace
+            <CheaperCards
               wallet={wallet}
               cardId={held.id}
               spending={spending}
             />
           ) : (
             <>
-              <p class="muted small">{KEEP_OR_REPLACE_ASK}</p>
+              <p class="muted small">{CHEAPER_ASK}</p>
               <div class="row-buttons">
                 <button type="button" onClick={onAsk}>
                   {COMPARE_CHEAPER}

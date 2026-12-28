@@ -1173,6 +1173,7 @@ function perksProblems(
   problems.push(...feeBaselineProblems(catalog))
   problems.push(...tripCreditsProblems(catalog))
   problems.push(...cardPerksProblems(catalog, merchantIds))
+  problems.push(...cheaperVersionsProblems(catalog))
   problems.push(...cardNamesProblems(catalog, merchantIds))
   problems.push(...cardPillsProblems(catalog))
   if (EVERY_FEE_CARD_HAS_PERKS) problems.push(...missingCardPerks(catalog))
@@ -1464,6 +1465,44 @@ function cardPillsProblems(catalog: Catalog): string[] {
       cards.map((c) => c.requires_membership),
     ),
   ]
+}
+
+// data/perks.yaml's cheaper_versions: each card once, with a fee, and each
+// version one its holder could ask the same bank for today.
+function cheaperVersionsProblems(catalog: Catalog): string[] {
+  const list = catalog.perks?.cheaper_versions ?? []
+  const byId = new Map(catalog.cards.map((c) => [c.id, c]))
+  const problems = duplicates(list.map((v) => v.card)).map(
+    (id) => `perks cheaper_versions ${id}: listed twice`,
+  )
+  for (const { card: id, versions } of list) {
+    const where = `perks cheaper_versions ${id}`
+    const card = byId.get(id)
+    const fee = card?.annual_fee ?? 0
+    if (card === undefined || fee <= 0) {
+      problems.push(`${where}: not a card on file with an annual fee`)
+      continue
+    }
+    for (const twice of duplicates(versions))
+      problems.push(`${where}: ${twice} listed twice`)
+    for (const v of versions) {
+      const version = byId.get(v)
+      const wrong =
+        version === undefined
+          ? 'is not in the catalog'
+          : version.issuer !== card.issuer
+            ? 'is from another bank'
+            : version.business !== card.business
+              ? 'is not for the same kind of customer'
+              : version.applications_closed !== undefined
+                ? 'is closed to applications'
+                : version.annual_fee === undefined || version.annual_fee >= fee
+                  ? 'has no lower annual fee'
+                  : null
+      if (wrong !== null) problems.push(`${where}: ${v} ${wrong}`)
+    }
+  }
+  return problems
 }
 
 // data/perks.yaml's card_perks, brands and brand_prices: each card listed

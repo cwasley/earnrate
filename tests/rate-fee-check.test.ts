@@ -19,7 +19,7 @@ const viewFor = (wallet: Wallet | null) => {
   if (gold === undefined) throw new Error(GOLD)
   const basis = feeCheckBasis(catalog, gold, TODAY, { wallet })
   if (basis === null) throw new Error(`${GOLD} has no fee section`)
-  return feeCheckView(basis)
+  return feeCheckView(basis, { against: 'baseline' })
 }
 
 describe("/rate's fee section, for a held card's credits not yet marked", () => {
