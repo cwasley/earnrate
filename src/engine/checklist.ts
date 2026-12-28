@@ -556,7 +556,11 @@ export function checklistRows(
           row: row(
             `Use ${creditCalled(c)}`,
             'Mark used',
-            c.until === null ? null : `by ${near(c.until)}`,
+            c.until === null
+              ? c.by
+                ? 'now'
+                : null
+              : (c.by ?? `by ${near(c.until)}`),
             `${money(c.left)} left`,
           ),
         })

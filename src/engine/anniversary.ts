@@ -51,13 +51,20 @@ const usedSince = (
     return last !== null && olderThan(usage, last)
   })
 
+// Days after the opening day's anniversary by which the next billing cycle
+// has begun.
+const CYCLE_DAYS = 31
+
 // `day` is the first day of the new terms for an account opened before them,
-// null when the wallet doesn't tell it. `moved`: such an account, now on the
-// new terms. `kept`: its holder opted out.
+// null when the wallet doesn't tell it. With `sure`, only the opening day is
+// saved and the issuer counts from the next billing cycle: they start after
+// `day`, by `sure`. `moved`: such an account, now on the new terms. `kept`:
+// its holder opted out.
 export type Standing = {
   terms: AccountTerms
   on: 'new' | 'earlier'
   day: string | null
+  sure?: string
   moved?: true
   kept?: true
 }
@@ -73,9 +80,20 @@ export function standingUnder(
   if (held === null || (openedOn(held) ?? '') >= terms.from)
     return { terms, on: 'new', day: null }
   const day = anniversaryFrom(held, terms.from)
-  if (terms.opt_out && usedSince(terms, credits, held, day ?? lastDay(terms)))
+  const sure =
+    day !== null &&
+    terms.anniversary === 'next_statement' &&
+    held.anniversary === undefined
+      ? addDays(day, CYCLE_DAYS)
+      : undefined
+  const starts = sure ?? day
+  const when = { terms, day, ...(sure === undefined ? {} : { sure }) }
+  if (
+    terms.opt_out &&
+    usedSince(terms, credits, held, starts ?? lastDay(terms))
+  )
     return { terms, on: 'earlier', day: null, kept: true }
-  return date < (day ?? addDays(lastDay(terms), 1))
-    ? { terms, on: 'earlier', day }
-    : { terms, on: 'new', day, moved: true }
+  return date < (starts ?? addDays(lastDay(terms), 1))
+    ? { ...when, on: 'earlier' }
+    : { ...when, on: 'new', moved: true }
 }

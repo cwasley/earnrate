@@ -89,7 +89,7 @@ export function dayOne(
           usOnly: !creditPaysIn(catalog, cardId, credit, 'ZZ'),
           paidMembership: paidMembershipFor(catalog, cardId, id),
           note: credit.note ?? null,
-          validTo: credit.valid_to ?? null,
+          validTo: state.by ? null : (credit.valid_to ?? null),
         },
       ]
     })

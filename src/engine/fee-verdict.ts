@@ -5,6 +5,7 @@
 // it; the math is FeeWorth's.
 import type { Catalog } from '../schema/catalog.ts'
 import { type Wallet, type WalletCard } from '../schema/wallet.ts'
+import { yearAhead } from './account-terms.ts'
 import { ABOUT_EVEN_DOLLARS } from './compare.ts'
 import { creditChoices, usedCreditsYear } from './credits.ts'
 import {
@@ -159,7 +160,13 @@ export function feeVerdict(
       tone: toneOf(call.net, e),
     }
   }
-  const choices = creditChoices(catalog, card, held, today, valuations)
+  const choices = creditChoices(
+    catalog,
+    card,
+    held && yearAhead(catalog, card, held, today),
+    today,
+    valuations,
+  )
     .filter((c) => c.yearly !== null && c.yearly > 0)
     .sort((a, b) => (b.yearly ?? 0) - (a.yearly ?? 0))
     // Mid-sentence names: "the hotel credit", "Uber".

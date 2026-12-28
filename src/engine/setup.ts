@@ -64,8 +64,9 @@ import {
 import {
   creditDepends,
   creditsOn,
-  earlierAccountsText,
   endedText,
+  newAccountText,
+  sideLine,
 } from './account-terms.ts'
 import { cardLimits } from './card-pills.ts'
 import { QUICK_CARDS } from './quick-cards.ts'
@@ -395,8 +396,9 @@ export function cardInfo(
   const heldCard = wallet?.cards.find((c) => c.id === card.id) ?? null
   const accountTerms =
     heldCard === null
-      ? earlierAccountsText(catalog, card, today)
-      : endedText(catalog, card, heldCard, today)
+      ? newAccountText(catalog, card, today)
+      : (endedText(catalog, card, heldCard, today) ??
+        sideLine(catalog, card, heldCard, today))
   return {
     id: card.id,
     name: card.name,

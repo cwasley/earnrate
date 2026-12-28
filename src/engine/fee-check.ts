@@ -29,7 +29,7 @@ import {
   tripsFor,
   typedAtBrand,
 } from './brand-use.ts'
-import { catalogOn, namedPerks, termsText } from './account-terms.ts'
+import { catalogOn, namedPerks, termsText, yearAhead } from './account-terms.ts'
 import { EPSILON, HALF_CENT } from './compare.ts'
 import {
   aloneOn,
@@ -507,7 +507,9 @@ export function feeCheckBasis(
   const typed = own?.yearly ?? null
   const start = held === null ? today : (renewalDue(held, today) ?? today)
   const entry = (perks.card_perks ?? []).find((p) => p.card === card.id)
-  const inOrderShown = namedPerks(catalog, card, held, start).sort(
+  // Its credits and perks over that year, as the renewal leaves them.
+  const ahead = held && yearAhead(catalog, card, held, start)
+  const inOrderShown = namedPerks(catalog, card, ahead, start).sort(
     (a, b) => a.order - b.order,
   )
   const counted = pricedPerks(catalog, card.id, brand)
@@ -714,7 +716,7 @@ export function feeCheckBasis(
     }
   }
 
-  const choices = creditChoices(catalog, card, held, start, valuations)
+  const choices = creditChoices(catalog, card, ahead, start, valuations)
   const credits = choices.flatMap((x) =>
     x.yearly === null || x.yearly <= 0
       ? []

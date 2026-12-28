@@ -7,12 +7,7 @@ import type { Card, Credit } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { AccountTerms, CardPerk, Perks } from '../schema/perks.ts'
 import type { WalletCard } from '../schema/wallet.ts'
-import {
-  anniversaryOf,
-  lastDay,
-  standingUnder,
-  type Standing,
-} from './anniversary.ts'
+import { lastDay, standingUnder, type Standing } from './anniversary.ts'
 import { openedOn } from './intro.ts'
 import { addDays } from './periods.ts'
 import { creditLabel, creditWhere } from './rule-text.ts'
@@ -22,6 +17,7 @@ import {
   listed,
   shortDate,
   siteFirst,
+  wholeDollars,
 } from './text.ts'
 
 const termsOf = (catalog: Catalog, cardId: string) =>
@@ -65,10 +61,11 @@ export function openingFacts(
   const terms = termsOf(catalog, held.id)
   if (!terms || today < terms.from) return null
   const opened = openedOn(held)
-  const anniversary = anniversaryOf(held)
   return {
     ...(opened === null ? {} : { opened }),
-    ...(anniversary === null ? {} : { anniversary }),
+    ...(held.anniversary === undefined
+      ? {}
+      : { anniversary: held.anniversary }),
     ...(held.credit_usage === undefined
       ? {}
       : { credit_usage: held.credit_usage }),
@@ -87,6 +84,24 @@ function standing(
   const terms = termsOf(catalog, card.id)
   if (!terms || date < terms.from) return null
   return standingUnder(terms, card.credits, held, date)
+}
+
+// The held card for figures over the year from `date`: from the opening day's
+// anniversary on, a year on the new terms, though the older ones can last
+// into the next month.
+export function yearAhead(
+  catalog: Catalog,
+  card: Pick<Card, 'id' | 'credits'>,
+  held: WalletCard,
+  date: string,
+): WalletCard {
+  const at = standing(catalog, card, held, date)
+  return at?.on === 'earlier' &&
+    at.sure !== undefined &&
+    at.day !== null &&
+    date >= at.day
+    ? { ...held, anniversary: at.day.slice(5) }
+    : held
 }
 
 const cardPerksOf = (perks: Perks | undefined, cardId: string) =>
@@ -220,7 +235,13 @@ export function creditsOn(
     .map((s) => sideCreditId(s.name))
   if (at === null && sides.length === 0) return card.credits
   const own = card.credits.filter((c) => !sides.includes(c.id))
-  const until = at?.on === 'earlier' ? at.day : null
+  // Past `day` it can end any day: only `date` itself is sure.
+  const until =
+    at?.on !== 'earlier' || at.day === null
+      ? null
+      : date < at.day
+        ? addDays(at.day, -1)
+        : date
   const kept =
     at === null
       ? own
@@ -229,9 +250,7 @@ export function creditsOn(
         : until === null
           ? own
           : own.map((c) =>
-              at.terms.ends.includes(c.id)
-                ? { ...c, valid_to: addDays(until, -1) }
-                : c,
+              at.terms.ends.includes(c.id) ? { ...c, valid_to: until } : c,
             )
   return [
     ...kept,
@@ -242,12 +261,46 @@ export function creditsOn(
   ]
 }
 
-// "around Mar 15, 2027", or with no date saved "at your first account
+// "around Mar 15, 2027"; from the opening day alone "with your first
+// statement after Mar 15, 2027"; with no date saved "at your first account
 // anniversary in 2027".
-const whenEnds = ({ terms, day }: Standing) =>
+const whenEnds = ({ terms, day, sure }: Standing) =>
   day !== null
-    ? `around ${shortDate(day)}`
+    ? sure === undefined
+      ? `around ${shortDate(day)}`
+      : `with your first statement after ${shortDate(day)}`
     : `at your first ${ANNIVERSARY} ${terms.from.endsWith('-01-01') ? `in ${terms.from.slice(0, 4)}` : `after ${shortDate(terms.from)}`}`
+
+// "$600 a year in Bilt Cash, not counted", or a new perk's own label.
+const perkSaid = (
+  perks: Perks | undefined,
+  p: AccountTerms['perks'][number],
+) =>
+  p.pays === undefined
+    ? p.label
+    : `${wholeDollars(p.pays.amount)} a year in ${p.pays.in}${
+        perks?.side_currencies?.find((s) => s.name === p.pays?.in)?.worth ===
+        undefined
+          ? ', not counted'
+          : ''
+      }`
+
+// What the new terms pay that no figure counts, to say beside a verdict:
+// "$600 a year in Bilt Cash, not counted." Null on the older terms.
+export function sideLine(
+  catalog: Catalog,
+  card: Pick<Card, 'id' | 'credits'>,
+  held: WalletCard | null,
+  date: string,
+): string | null {
+  const at = standing(catalog, card, held, date)
+  if (at?.on !== 'new') return null
+  const said = at.terms.perks
+    .filter((p) => p.pays !== undefined)
+    .map((p) => perkSaid(catalog.perks, p))
+    .filter((s) => s.endsWith('not counted'))
+  return said.length === 0 ? null : `${listed(said)}.`
+}
 
 const unless = (terms: AccountTerms, words: string) =>
   terms.opt_out ? `, unless you ${words}` : ''
@@ -265,6 +318,27 @@ export function creditDepends(
   return at?.on !== 'earlier' || at.kept || !at.terms.ends.includes(creditId)
     ? null
     : `Ends ${whenEnds(at)}${unless(at.terms, 'opt out')}.${at.day === null ? " Save the card's opening or renewal date to see when." : ''}`
+}
+
+// When to use such a credit by, where no date says it: "before your 2027
+// anniversary" with no date saved, and past the opening day's anniversary
+// "before your first statement after Feb 7, 2027". Else null.
+export function creditUseBy(
+  catalog: Catalog,
+  card: Pick<Card, 'id' | 'credits'>,
+  held: WalletCard,
+  creditId: string,
+  date: string,
+): string | null {
+  const at = standing(catalog, card, held, date)
+  if (at?.on !== 'earlier' || at.kept || !at.terms.ends.includes(creditId))
+    return null
+  const { from } = at.terms
+  if (at.day === null)
+    return from.endsWith('-01-01')
+      ? `before your ${from.slice(0, 4)} anniversary`
+      : `before your first anniversary after ${shortDate(from)}`
+  return date < at.day ? null : `before ${whenEnds(at).replace('with ', '')}`
 }
 
 // The same about the card, before the change and after it: "Its Bilt Travel
@@ -289,8 +363,9 @@ export function termsText(
     )
     .map((c) => siteFirst(creditLabel(catalog, c)))
   if (names.length === 0) return null
-  const now = terms.perks.map((p) => p.label)
-  const past = at.on === 'new' && (at.day === null || at.day <= today)
+  const now = terms.perks.map((p) => perkSaid(catalog.perks, p))
+  const last = at.sure ?? at.day
+  const past = at.on === 'new' && (last === null || last <= today)
   const [ends, opt] = past
     ? ['ended', 'opted out']
     : [names.length === 1 ? 'ends' : 'end', 'opt out']
@@ -323,22 +398,24 @@ export const endedText = (
     ? termsText(catalog, card, held, date)
     : null
 
-// For a card's own page and search result, while some accounts are still on
-// the older terms: "Opened before Jan 1, 2027: $200 back each half year at
+// For a card's own page and search result: `sideLine`, and while some
+// accounts are still on the older terms, "Opened before Jan 1, 2027: $200 back each half year at
 // hotels through Bilt Travel until the first anniversary after that, or
 // longer by opting out."
-export function earlierAccountsText(
+export function newAccountText(
   catalog: Catalog,
   card: Pick<Card, 'id' | 'credits'>,
   date: string,
 ): string | null {
   const at = standing(catalog, card, null, date)
-  if (!at || date > lastDay(at.terms)) return null
+  if (!at) return null
+  const now = sideLine(catalog, card, null, date)
+  if (date > lastDay(at.terms)) return now
   const { terms } = at
   const credits = listed(
     card.credits
       .filter((c) => terms.ends.includes(c.id))
       .map((c) => `${creditBack(c)} ${creditWhere(catalog, c)}`),
   )
-  return `Opened before ${shortDate(terms.from)}: ${credits} until the first anniversary after that${terms.opt_out ? ', or longer by opting out' : ''}.`
+  return `${now === null ? '' : `${now} `}Opened before ${shortDate(terms.from)}: ${credits} until the first anniversary after that${terms.opt_out ? ', or longer by opting out' : ''}.`
 }

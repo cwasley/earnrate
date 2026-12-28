@@ -101,6 +101,7 @@ export type CreditSummary = {
   confirmed: boolean // said in use, so it counts against the annual fee
   currentPeriod: string | null // null for a cardmember year without an anniversary
   until: string | null // the period's last day, YYYY-MM-DD
+  by?: string // when to use it by in words, where `until` can't say it
   used: number
   left: number | null
   tracked: boolean // the wallet has recorded use of it
@@ -975,7 +976,7 @@ function creditSummaries(
           ? subscriptionCreditStatus(s.period, s.confirmed)
           : s.left === null
             ? "give the card's anniversary to track it"
-            : `${creditLeft(s.left, s.period)}${s.until === null ? '' : `, through ${shortDate(s.until)}`}${s.credit.listed ? `; ${LISTED_CREDIT_USED}` : ''}`
+            : `${creditLeft(s.left, s.period)}${s.until === null || s.by ? '' : `, through ${shortDate(s.until)}`}${s.credit.listed ? `; ${LISTED_CREDIT_USED}` : ''}`
     return {
       id: s.credit.id,
       name: s.name,
@@ -991,6 +992,7 @@ function creditSummaries(
       confirmed: s.confirmed,
       currentPeriod: s.key,
       until: s.until,
+      ...(s.by ? { by: s.by } : {}),
       used: s.used,
       left: s.left,
       tracked:

@@ -393,12 +393,14 @@ export const SideCurrencySchema = z.strictObject({
 
 // Cards whose issuer gives accounts opened on or after `from` other terms.
 // Older accounts keep theirs until their first anniversary on or after it,
-// or for good where the issuer lets them opt out (`opt_out`). The new terms
+// or for good where the issuer lets them opt out (`opt_out`). With
+// `anniversary: next_statement` the issuer counts it from the first billing
+// cycle after the opening day, up to a month later. The new terms
 // drop the credits in `ends`; each perk in `perks` takes the place of the
 // card's `card_perks` one with that order, or comes after them. The card
 // file holds the older terms, which installed iPhone apps show to everyone.
 // Quoted under `<card>.from`, `<card>.earlier`, `<card>.opt-out`,
-// `<card>.<credit>` and `<card>.perk.<order>`.
+// `<card>.anniversary`, `<card>.<credit>` and `<card>.perk.<order>`.
 export const AccountTermsSchema = z.strictObject({
   last_verified: IsoDate,
   verified_by: z.string().min(1),
@@ -409,6 +411,7 @@ export const AccountTermsSchema = z.strictObject({
         card: KebabId,
         from: IsoDate,
         opt_out: z.literal(true).optional(),
+        anniversary: z.literal('next_statement').optional(),
         ends: z.array(KebabId).min(1),
         perks: z
           .array(

@@ -1930,9 +1930,7 @@ side_currencies:
 
 # Cards whose terms depend on when the account opened. An installed iPhone
 # app doesn't read this, so the card files keep the older terms' credits.
-# Bilt counts the anniversary from the first day of the billing cycle after
-# the account opened, up to a month later than the date a wallet has, so
-# answers say "around". Read on 2026-12-28.
+# Read on 2026-12-28.
 account_terms:
   last_verified: 2026-12-28
   verified_by: claude
@@ -1942,6 +1940,7 @@ account_terms:
     - card: bilt-obsidian
       from: 2027-01-01
       opt_out: true
+      anniversary: next_statement
       ends: [hotel-credit]
       perks:
         - order: 3
@@ -1950,6 +1949,7 @@ account_terms:
     - card: bilt-palladium
       from: 2027-01-01
       opt_out: true
+      anniversary: next_statement
       ends: [hotel-credit]
       perks:
         - order: 2
@@ -1962,6 +1962,9 @@ account_terms:
     - rule: bilt-obsidian.earlier
       url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
       quote: 'If you already have a Bilt Card before 1/1/27, you get them on your first card account anniversary'
+    - rule: bilt-obsidian.anniversary
+      url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+      quote: 'Your card account anniversary is the first day of the billing cycle that follows your account open date.'
     - rule: bilt-obsidian.opt-out
       url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
       quote: 'You can opt out of the new benefits before your first card account anniversary'
@@ -1977,6 +1980,9 @@ account_terms:
     - rule: bilt-palladium.earlier
       url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
       quote: 'If you already have a Bilt Card before 1/1/27, you get them on your first card account anniversary'
+    - rule: bilt-palladium.anniversary
+      url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+      quote: 'Your card account anniversary is the first day of the billing cycle that follows your account open date.'
     - rule: bilt-palladium.opt-out
       url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
       quote: 'You can opt out of the new benefits before your first card account anniversary'

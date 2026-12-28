@@ -513,6 +513,8 @@ export const WalletSummarySchema = z.object({
           confirmed: z.boolean(), // said in use: counts against the annual fee
           currentPeriod: z.string().nullable(),
           until: z.string().nullable(),
+          // When to use it by, for a credit `until` can't date: say this.
+          by: z.string().optional(),
           used: z.number(),
           left: z.number().nullable(),
           tracked: z.boolean(),
@@ -736,6 +738,8 @@ export const OfferComparisonSchema = z.object({
         .optional(),
       bonusLine: z.string().nullable().optional(),
       feeLine: z.string().nullable().optional(),
+      // What it pays that no figure here counts: say it with the amount.
+      sideLine: z.string().optional(),
       // The bank likely won't open the card for this person.
       refused: z
         .object({
@@ -942,6 +946,7 @@ export const CardSearchSchema = z.object({
           feeLine: z.string().nullable(),
           refusedLine: z.string().nullable(),
           membershipLine: z.string().nullable(),
+          sideLine: z.string().optional(),
           credits: z.array(
             z.object({
               id: z.string(),

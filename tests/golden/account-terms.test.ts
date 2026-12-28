@@ -6,12 +6,21 @@ import {
   creditsOn,
   withSideCurrencies,
 } from '../../src/engine/account-terms.ts'
-import { checklist } from '../../src/engine/checklist.ts'
+import {
+  checklist,
+  checklistCalendar,
+  checklistRows,
+} from '../../src/engine/checklist.ts'
+import { cardWorthAnswer } from '../../src/engine/card-details.ts'
 import { usedCreditsYear } from '../../src/engine/credits.ts'
 import { exploreCards, ALL_PERSONAL_CARDS } from '../../src/engine/explore.ts'
 import { feeCheckBasis, feeCheckView } from '../../src/engine/fee-check.ts'
 import { keepOrReplace } from '../../src/engine/keep-or-replace.ts'
-import { cardWorthBasis } from '../../src/engine/offer-worth.ts'
+import {
+  cardWorthBasis,
+  cardWorthView,
+  worthOffers,
+} from '../../src/engine/offer-worth.ts'
 import { recommend } from '../../src/engine/recommend.ts'
 import { cardInfo } from '../../src/engine/setup.ts'
 import { typicalSpendLines } from '../../src/engine/simulate.ts'
@@ -28,6 +37,7 @@ import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 import { heldFeeData } from '../../scripts/pages/fee-worth.ts'
 import { forLink, walletReportInput } from '../../site/rate/own-report.ts'
 import { heldFee } from '../../site/cards/held-fee.ts'
+import { worthTopHtml } from '../../site/cards/worth-html.ts'
 
 const catalog = await loadCatalog()
 const PALLADIUM = 'bilt-palladium'
@@ -95,11 +105,11 @@ describe('golden #90: terms that depend on when the account opened', () => {
     expect(cardInfo(catalog, cardOf(PALLADIUM), null, NEW_YEAR)).toMatchObject({
       credits: [],
       accountTerms:
-        'Opened before Jan 1, 2027: $200 back each half year at hotels through Bilt Travel until the first anniversary after that, or longer by opting out.',
+        '$600 a year in Bilt Cash, not counted. Opened before Jan 1, 2027: $200 back each half year at hotels through Bilt Travel until the first anniversary after that, or longer by opting out.',
     })
     expect(
       cardInfo(catalog, cardOf(PALLADIUM), null, '2028-01-01').accountTerms,
-    ).toBeUndefined()
+    ).toBe('$600 a year in Bilt Cash, not counted.')
   })
 
   test('#90b Next card counts no hotel credit, in year one or two, from Jan 1 only', () => {
@@ -138,7 +148,50 @@ describe('golden #90: terms that depend on when the account opened', () => {
     expect(picks(NEW_YEAR, {})).toContain(PALLADIUM)
   })
 
-  test('#90d a holder with an opening day keeps the credit until the first 2027 anniversary', () => {
+  test.each([
+    [PALLADIUM, '$600 a year in Bilt Cash, not counted.'],
+    [OBSIDIAN, '$100 a year in Bilt Cash, not counted.'],
+  ])('#90p from Jan 1 the verdict on %s says "%s"', (id, line) => {
+    const spending = spendingAmounts(catalog, { range: null })
+    const nobody = WalletSchema.parse({ cards: [] })
+    const basis = (day: string) => {
+      const b = cardWorthBasis(catalog, nobody, id, day, spending)
+      if (!b) throw new Error(id)
+      return b
+    }
+    const saidOn = (day: string) => {
+      const view = cardWorthView(basis(day))
+      return [
+        cardWorthAnswer(basis(day), []).text,
+        worthTopHtml(view, { offer: null, assumes: null }),
+        cardInfo(catalog, cardOf(id), null, day).accountTerms ?? '',
+      ]
+    }
+    for (const said of saidOn(NEW_YEAR)) expect(said).toContain(line)
+    for (const said of saidOn(NYE)) expect(said).not.toContain('Bilt Cash')
+    const row = (day: string) => {
+      const w = worthOffers(
+        catalog,
+        nobody,
+        {
+          kind: 'any',
+          noAnnualFee: false,
+          business: false,
+          includeHeld: false,
+        },
+        day,
+        spending,
+      )
+      return [...w.keep, ...w.bonus, ...w.unlikely, ...w.leftOut].find(
+        (o) => o.cardId === id,
+      )
+    }
+    // Obsidian publishes no offer to rank.
+    if (id === PALLADIUM) expect(row(NEW_YEAR)?.sideLine).toBe(line)
+    expect(row(NYE)?.sideLine).toBeUndefined()
+  })
+
+  test('#90d a holder with an opening day keeps the credit until the first statement after the 2027 anniversary', () => {
     const held = { opened: '2026-03-15' }
     expect(summaryOf(wallet(held), NYE).credits).toMatchObject([
       { left: 200, until: '2026-12-31' },
@@ -149,16 +202,102 @@ describe('golden #90: terms that depend on when the account opened', () => {
       {
         left: 200,
         until: '2027-03-14',
-        text: '$200 back each half year at hotels through Bilt Travel: $200 left this half year, through Mar 14, 2027. Ends around Mar 15, 2027, unless you opt out.',
+        text: '$200 back each half year at hotels through Bilt Travel: $200 left this half year, through Mar 14, 2027. Ends with your first statement after Mar 15, 2027, unless you opt out.',
       },
     ])
     expect(before.endedCredits).toBeUndefined()
-    const after = summaryOf(wallet(held), '2027-03-15')
+    for (const day of ['2027-03-15', '2027-04-14']) {
+      const between = summaryOf(wallet(held), day)
+      expect(between.credits).toMatchObject([
+        {
+          left: 200,
+          until: null,
+          by: 'before your first statement after Mar 15, 2027',
+          text: '$200 back each half year at hotels through Bilt Travel: $200 left this half year. Ends with your first statement after Mar 15, 2027, unless you opt out.',
+        },
+      ])
+      expect(between.endedCredits).toBeUndefined()
+      expect(between.usedCredits).toBe(0)
+    }
+    const after = summaryOf(wallet(held), '2027-04-15')
     expect(after.credits).toEqual([])
     expect(after.endedCredits).toBe(
-      'Its Bilt Travel hotel credit ended around Mar 15, 2027, replaced by $600 Bilt Cash a year, unless you opted out.',
+      'Its Bilt Travel hotel credit ended with your first statement after Mar 15, 2027, replaced by $600 a year in Bilt Cash, not counted, unless you opted out.',
     )
     expect(after.usedCredits).toBe(0)
+  })
+
+  test('#90q opened Feb 7, 2026, a $400 booking on Feb 15, 2027 still has the $200', () => {
+    const said = JSON.stringify(
+      recommend(
+        catalog,
+        wallet({ opened: '2026-02-07' }),
+        {
+          merchant: 'Bilt Travel hotels',
+          amount: 400,
+          channel: null,
+          date: '2027-02-15',
+          country: 'US',
+        },
+        undefined,
+        { today: '2027-02-15' },
+      ),
+    )
+    expect(said).toContain('$200 back from its Bilt Travel hotel credit')
+    expect(said).toContain(
+      'Ends with your first statement after Feb 7, 2027, unless you opt out.',
+    )
+    expect(said).not.toContain('ended')
+  })
+
+  test('#90r the to-do says when to use it by: a date, then now, or the anniversary with no day saved', () => {
+    const todo = (held: object, day: string) => {
+      const items = checklistRows(catalog, wallet(held), day)
+      const item = items.find((i) => i.kind === 'credit')
+      const ics = checklistCalendar(items, '20270101T000000Z').replace(
+        /\r\n /g,
+        '',
+      )
+      return [item?.text, item?.row.when, item?.due, ics] as const
+    }
+    const held = { opened: '2026-02-07' }
+    const use = 'Use your $200 Bilt Travel hotel credit on Bilt Palladium Card'
+    expect(todo(held, '2027-01-10').slice(0, 3)).toEqual([
+      `${use} by Feb 6, 2027.`,
+      'by Feb 6',
+      '2027-02-06',
+    ])
+    expect(todo(held, '2027-02-15').slice(0, 3)).toEqual([
+      `${use} before your first statement after Feb 7, 2027.`,
+      'now',
+      null,
+    ])
+    const [text, when, , ics] = todo({}, '2027-01-10')
+    expect(text).toBe(`${use} before your 2027 anniversary.`)
+    expect(when).toBe('before your 2027 anniversary')
+    expect(ics).toContain('before your 2027 anniversary')
+    expect(ics).not.toContain('by Jun 30')
+    expect(todo({}, NYE).slice(0, 2)).toEqual([
+      `${use} by Dec 31, 2026.`,
+      'by Dec 31',
+    ])
+  })
+
+  test('#90s a used-up credit about to end is never said to renew', () => {
+    const used = (day: string) =>
+      JSON.stringify(
+        buy(
+          {
+            opened: '2026-03-15',
+            credit_usage: { [CREDIT]: { period: '2027-H1', used: 200 } },
+          },
+          day,
+        ),
+      )
+    for (const day of ['2027-01-10', '2027-03-20']) {
+      expect(used(day)).toContain('used up')
+      expect(used(day)).not.toContain('renews')
+    }
   })
 
   test('#90e the year ahead counts one half of the credit before a spring anniversary, both before one in December', () => {
@@ -217,11 +356,13 @@ describe('golden #90: terms that depend on when the account opened', () => {
     const held = { opened: '2026-03-15' }
     const before = JSON.stringify(buy(held, '2027-03-14'))
     expect(before).toContain('$200 back from its Bilt Travel hotel credit')
-    expect(before).toContain('Ends around Mar 15, 2027, unless you opt out.')
-    const after = JSON.stringify(buy(held, '2027-03-15'))
+    expect(before).toContain(
+      'Ends with your first statement after Mar 15, 2027, unless you opt out.',
+    )
+    const after = JSON.stringify(buy(held, '2027-04-15'))
     expect(after).not.toContain('$200 back')
     expect(after).toContain(
-      'Its Bilt Travel hotel credit ended around Mar 15, 2027',
+      'Its Bilt Travel hotel credit ended with your first statement after Mar 15, 2027',
     )
   })
 
@@ -229,7 +370,7 @@ describe('golden #90: terms that depend on when the account opened', () => {
     const w = wallet({ opened: '2026-02-07' })
     const day = '2027-01-10'
     const gone =
-      'Its Bilt Travel hotel credit ends around Feb 7, 2027, replaced by $600 Bilt Cash a year, unless you opt out.'
+      'Its Bilt Travel hotel credit ends with your first statement after Feb 7, 2027, replaced by $600 a year in Bilt Cash, not counted, unless you opt out.'
     const k = keepOrReplace(catalog, w, PALLADIUM, day)
     expect(k).toMatchObject({
       start: '2027-02-07',
@@ -241,6 +382,24 @@ describe('golden #90: terms that depend on when the account opened', () => {
     if (!basis) throw new Error('no fee section')
     expect(basis.credits).toEqual([])
     expect(JSON.stringify(feeCheckView(basis))).toContain(gone)
+    // Past the renewal the year is still the new terms', though the credit
+    // itself can last into March.
+    const later = '2027-02-15'
+    expect(keepOrReplace(catalog, w, PALLADIUM, later)?.renewal).toMatchObject({
+      credits: 0,
+      terms: gone,
+    })
+    expect(
+      feeCheckBasis(catalog, cardOf(PALLADIUM), later, { wallet: w })?.credits,
+    ).toEqual([])
+  })
+
+  test('#90t a saved renewal date is the day itself', () => {
+    const held = { opened: '2026-02-07', anniversary: '02-20' }
+    expect(summaryOf(wallet(held), '2027-02-19').credits[0]?.text).toContain(
+      'Ends around Feb 20, 2027, unless you opt out.',
+    )
+    expect(creditIds(PALLADIUM, held, '2027-02-20')).toEqual([])
   })
 
   test('#90l asked on Dec 31, a renewal in January still counts it', () => {
@@ -273,10 +432,10 @@ describe('golden #90: terms that depend on when the account opened', () => {
     }
     const [none, before] = score({ opened: '2026-03-15' }, NYE)
     expect(none).toBeUndefined()
-    const [opening, after] = score({ opened: '2026-03-15' }, '2027-03-20')
-    expect(opening).toEqual({ opened: '2026-03-15', anniversary: '03-15' })
+    const [opening, after] = score({ opened: '2026-03-15' }, '2027-04-20')
+    expect(opening).toEqual({ opened: '2026-03-15' })
     expect(Number(after)).toBeLessThan(Number(before))
-    const day = '2027-03-20'
+    const day = '2027-04-20'
     const input = walletReportInput(
       catalog,
       wallet({ opened: '2026-03-15' }),
@@ -288,12 +447,14 @@ describe('golden #90: terms that depend on when the account opened', () => {
       walletReport(catalog, input, day, typical, ''),
     )
     expect(said).not.toContain('in credits you use')
-    expect(said).toContain('hotel credit ended around Mar 15, 2027')
+    expect(said).toContain(
+      'hotel credit ended with your first statement after Mar 15, 2027',
+    )
     expect(forLink(catalog, input, day).cards[0]?.used).toEqual([])
   })
 
   test("#90o the card page's own fee section follows what the browser has saved", () => {
-    const day = '2027-04-01'
+    const day = '2027-04-20'
     expect(heldFeeData(catalog, cardOf(PALLADIUM), NYE)?.since).toBeUndefined()
     const data = heldFeeData(catalog, cardOf(PALLADIUM), NEW_YEAR)
     if (!data) throw new Error('no fee data')
@@ -350,7 +511,7 @@ describe('golden #91: Bilt Cash counted, by one line of data', () => {
 
   test('#91d counted, it is a credit a wallet can mark, and no longer named as uncounted', () => {
     const w = wallet({ opened: '2026-03-15', enrolled: ['bilt-cash'] })
-    expect(summaryOf(w, '2027-03-15', counting).usedCredits).toBe(600)
+    expect(summaryOf(w, '2027-04-15', counting).usedCredits).toBe(600)
     expect(
       feeCheckBasis(
         counting,

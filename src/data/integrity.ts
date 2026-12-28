@@ -1520,8 +1520,8 @@ function saysDate(quote: string, date: string): boolean {
 
 // data/perks.yaml's side_currencies and account_terms: each card listed once,
 // with credits of its own to end and perks that take a free place in its
-// order; its start, the older accounts' terms, the opt-out, each credit it
-// ends and each perk quoted, from the entry's own pages, and nothing else.
+// order; its start, the older accounts' terms, the opt-out, how it counts the
+// anniversary, each credit it ends and each perk quoted, from the entry's own pages, and nothing else.
 // The card can have no intro rates: a year ahead reads the opening day of a
 // card listed here, which would start them (projectedWallet).
 function accountTermsProblems(catalog: Catalog): string[] {
@@ -1584,6 +1584,11 @@ function accountTermsProblems(catalog: Catalog): string[] {
       problems.push(`${where}: a quote for earlier has no anniversary`)
     if (t.opt_out && !quotes('opt-out').every((q) => /opt out/i.test(q)))
       problems.push(`${where}: a quote for opt-out doesn't say so`)
+    if (
+      t.anniversary &&
+      !quotes('anniversary').every((q) => /billing cycle/i.test(q))
+    )
+      problems.push(`${where}: a quote for anniversary has no billing cycle`)
     for (const id of t.ends) {
       if (!card.credits.some((c) => c.id === id))
         problems.push(`${where}: ${t.card} has no credit '${id}'`)

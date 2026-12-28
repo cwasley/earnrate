@@ -9,7 +9,7 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { findMerchant } from '../merchants/resolve.ts'
-import { catalogOn, type OpeningFacts } from './account-terms.ts'
+import { catalogOn, type OpeningFacts, yearAhead } from './account-terms.ts'
 import { EPSILON, HALF_CENT, isClose } from './compare.ts'
 import {
   ALL_PERSONAL_CARDS,
@@ -417,7 +417,13 @@ export function reportStart(
     creditChoices: wallet.cards.flatMap((held) => {
       const card = catalog.cards.find((c) => c.id === held.id)
       const choices = card
-        ? creditChoices(catalog, card, held, today, input.valuations)
+        ? creditChoices(
+            catalog,
+            card,
+            yearAhead(catalog, card, held, today),
+            today,
+            input.valuations,
+          )
         : []
       return choices.length > 0 ? [{ cardId: held.id, choices }] : []
     }),

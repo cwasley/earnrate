@@ -10,7 +10,7 @@ import {
   loadChanges,
   loadTaxPayments,
 } from '../src/data/load.ts'
-import { creditsOn, earlierAccountsText } from '../src/engine/account-terms.ts'
+import { creditsOn, newAccountText } from '../src/engine/account-terms.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
@@ -1473,11 +1473,9 @@ function milestonesText(card: Card): string {
 
 function creditsText(card: Card): string {
   const credits = creditsOn(catalog, card, null, today)
-  const earlier = earlierAccountsText(catalog, card, today)
+  const earlier = newAccountText(catalog, card, today)
   if (credits.length === 0)
-    return earlier === null
-      ? ''
-      : `<h2>Statement credits</h2><p>${esc(earlier)}</p>`
+    return earlier === null ? '' : `<h2>Credits</h2><p>${esc(earlier)}</p>`
   const items = credits.map((c) => {
     const short = shortNote(c.note)
     return `<li><strong>${esc(capitalize(creditSummary(catalog, card, c)))}</strong>${c.enroll ? ` (${esc(setUpFirst(creditSetup(catalog, card.id, c.id)))})` : ''}${c.note && short ? `<br /><span class="muted">${esc(c.note)}</span>` : ''}</li>`

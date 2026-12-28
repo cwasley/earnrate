@@ -5,8 +5,10 @@ import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import {
   creditDepends,
   creditsOn,
+  creditUseBy,
   endedCredit,
   termsText,
+  yearAhead,
 } from './account-terms.ts'
 import { creditKind, type CreditKind } from './checkout.ts'
 import { categoryMatches, usableAt } from './evaluate.ts'
@@ -32,9 +34,6 @@ export type CreditState = CreditWords & {
   confirmed: boolean // the cardholder said they use it (creditConfirmed)
   key: string | null // the period, like 2026-Q4; null for a cardmember year without an anniversary
   used: number // dollars of credit received this period
-  // What it depends on, for a card whose terms change with the account's
-  // opening day (`creditDepends`).
-  depends?: string
 }
 
 // A credit its issuer limits to the U.S. (`us_only_credits` in
@@ -165,6 +164,7 @@ function creditState(
   const kind = creditKind(catalog, card, credit)
   const depends =
     holding && creditDepends(catalog, card, holding, credit.id, date)
+  const by = holding && creditUseBy(catalog, card, holding, credit.id, date)
   const end =
     period === null ? null : periodEnd(credit.period, period, anniversary)
   return {
@@ -189,8 +189,11 @@ function creditState(
     left: period === null ? null : roundCents(Math.max(0, amount - used)),
     until:
       end !== null && credit.valid_to !== undefined && credit.valid_to < end
-        ? credit.valid_to
+        ? by
+          ? null
+          : credit.valid_to
         : end,
+    ...(by ? { by } : {}),
     ...(depends ? { depends } : {}),
   }
 }
@@ -285,7 +288,6 @@ export function walletCreditsAt(
     if (
       state === null ||
       !counts(state) ||
-      state.until === null ||
       state.credit.min_amount !== undefined ||
       !tracksUse(state.credit) ||
       state.anyCard !== null
@@ -514,7 +516,12 @@ export const allCreditsYear = (
   creditsYear(
     catalog,
     card,
-    creditsOn(catalog, card, held, date),
+    creditsOn(
+      catalog,
+      card,
+      held && yearAhead(catalog, card, held, date),
+      date,
+    ),
     card.free_nights,
     valuations,
     date,
@@ -533,7 +540,9 @@ export const usedCreditsYear = (
   creditsYear(
     catalog,
     card,
-    creditsOn(catalog, card, held, date).filter((c) => creditInUse(c, held)),
+    creditsOn(catalog, card, yearAhead(catalog, card, held, date), date).filter(
+      (c) => creditInUse(c, held),
+    ),
     card.free_nights.filter((n) => nightInUse(n, held)),
     valuations,
     date,
@@ -619,7 +628,7 @@ export const unsaidCreditsYear = (
   creditsYear(
     catalog,
     card,
-    creditsOn(catalog, card, held, date).filter(
+    creditsOn(catalog, card, yearAhead(catalog, card, held, date), date).filter(
       (c) => !creditConfirmed(c, held) && !isSkipped(c, held),
     ),
     card.free_nights.filter(
