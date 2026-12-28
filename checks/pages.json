@@ -1936,6 +1936,21 @@
       "way": "automatic",
       "hash": "08e972329273e46c"
     },
+    "https://www.lowes.com/l/Credit": {
+      "passed": "2026-12-28",
+      "way": "chrome",
+      "hash": "a8d76943b97a6c6e"
+    },
+    "https://www.lowes.com/l/Credit/consumer-credit-center": {
+      "passed": "2026-12-28",
+      "way": "chrome",
+      "hash": "f739a9bd9e60a2ef"
+    },
+    "https://www.lowes.com/l/Credit/lowes-advantage-card-credit-offers": {
+      "passed": "2026-12-28",
+      "way": "chrome",
+      "hash": "1415adcc945cd5f1"
+    },
     "https://www.msccruises.com/manage-booking/before-you-go/on-board-payment": {
       "passed": "2026-12-28",
       "way": "chrome",
@@ -2006,9 +2021,29 @@
       "way": "automatic",
       "hash": "f107495c529ce2dd"
     },
+    "https://www.paypal.com/us/digital-wallet/manage-money/paypal-cashback-mastercard": {
+      "passed": "2026-12-28",
+      "way": "chrome",
+      "hash": "48aeb9e1245bc4a6"
+    },
+    "https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/Agreement-Standard-Credit-Card.pdf": {
+      "passed": "2026-12-28",
+      "way": "chrome",
+      "hash": "072b47c82281c524"
+    },
+    "https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/cash-rewards-rates.pdf": {
+      "passed": "2026-12-28",
+      "way": "chrome",
+      "hash": "3051c396a9919fd2"
+    },
+    "https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/cash-rewards-terms-conditions.pdf": {
+      "passed": "2026-12-28",
+      "way": "chrome",
+      "hash": "7328ef26deaa143a"
+    },
     "https://www.pnc.com/en/personal-banking/banking/credit-cards/pnc-cash-rewards-visa-credit-card.html": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "3a1c2baabc73e3ec"
     },
     "https://www.pocruises.com/essential-information/life-on-board": {
@@ -2113,7 +2148,7 @@
     },
     "https://www.synchronybankterms.com/gecrbterms/html/PayPalCashbackApplyTerms_combo.htm": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "aa5a23b90414f3f9"
     },
     "https://www.synchronybankterms.com/syfterms/html/VCCRewardsTerms.htm": {
@@ -2128,7 +2163,7 @@
     },
     "https://www.synchronycredit.com/gecrbterms/html/PayPalCashbackRewardsTerms.htm": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "b4d4af78e8744f4d"
     },
     "https://www.t-mobile.com/support/account/autopay": {
@@ -2136,9 +2171,14 @@
       "way": "automatic",
       "hash": "5dadc496cb646f3b"
     },
+    "https://www.target.com/c/target-circle-card-program-rules/-/N-4tgj0": {
+      "passed": "2026-12-28",
+      "way": "chrome",
+      "hash": "20d904f2b6439880"
+    },
     "https://www.target.com/circlecard": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "5e97ef6593025ae6"
     },
     "https://www.target.com/help/articles/target-circle/about-target-circle-card": {
@@ -2464,14 +2504,6 @@
     "https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/": "2026-12-24",
     "https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/": "2026-12-24",
     "https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/": "2026-12-24",
-    "https://www.lowes.com/l/Credit": "2026-12-24",
-    "https://www.lowes.com/l/Credit/consumer-credit-center": "2026-12-24",
-    "https://www.lowes.com/l/Credit/lowes-advantage-card-credit-offers": "2026-12-24",
-    "https://www.paypal.com/us/digital-wallet/manage-money/paypal-cashback-mastercard": "2026-12-24",
-    "https://www.penfed.org/credit-cards/power-cash-rewards-visa": "2026-12-24",
-    "https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/Agreement-Standard-Credit-Card.pdf": "2026-12-25",
-    "https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/cash-rewards-rates.pdf": "2026-12-24",
-    "https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/cash-rewards-terms-conditions.pdf": "2026-12-25",
-    "https://www.target.com/c/target-circle-card-program-rules/-/N-4tgj0": "2026-12-24"
+    "https://www.penfed.org/credit-cards/power-cash-rewards-visa": "2026-12-24"
   }
 }
