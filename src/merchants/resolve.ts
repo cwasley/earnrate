@@ -63,13 +63,21 @@ const SELLS_GOODS = new Set([
   'warehouse_club',
 ])
 
-const otherAddresses = ({ category, domains }: Merchant): string[] => {
+const otherAddresses = ({ category, domains, kind }: Merchant): string[] => {
   const sellsGoods = SELLS_GOODS.has(category.split('.')[0] ?? '')
-  return domains.flatMap((domain) =>
-    (sellsGoods ? STORE_ADDRESSES : PHONE_ADDRESS).map(
-      (first) => `${first}.${normalizeMerchantName(domain)}`,
-    ),
-  )
+  return domains.map(normalizeMerchantName).flatMap((domain) => {
+    const brand =
+      kind === 'portal' ? /^([^.]+)travel\.com$/.exec(domain)?.[1] : undefined
+    return [
+      ...(sellsGoods ? STORE_ADDRESSES : PHONE_ADDRESS).map(
+        (first) => `${first}.${domain}`,
+      ),
+      // chasetravel.com is also typed "chase travel.com" and travel.chase.com.
+      ...(brand === undefined
+        ? []
+        : [`${brand} travel.com`, `travel.${brand}.com`]),
+    ]
+  })
 }
 
 function buildIndex(merchants: Merchant[]): Map<string, Merchant> {
@@ -366,19 +374,55 @@ const NOT_AT_HOME_RENTALS = ['flight', 'car rental', 'cruise']
 const TRIP_BOUGHT =
   /^(?:$|(?:to|from|for|on|in|at|with|and|next|this|online|bookings?|reservations?|tickets?|fares?|deposits?)\b)/
 
-// The same in words right after the site's name: "Vrbo plane tickets".
-function tripAtHomeRental(catalog: Catalog, site: Merchant, rest: string) {
-  if (!HOME_RENTALS.has(site.id)) return false
-  const trips = NOT_AT_HOME_RENTALS.map((trip) => findCategory(catalog, trip))
-  const words = rest.replace(BOOKING_LEAD, '').split(' ')
+// Whether some words are one of these kinds of trip, bought.
+function boughtTrip(catalog: Catalog, trips: readonly string[], text: string) {
+  const kinds = trips.map((trip) => findCategory(catalog, trip))
+  const words = text.replace(BOOKING_LEAD, '').split(' ')
   return words.some((_, last) => {
     const category = findCategory(catalog, words.slice(0, last + 1).join(' '))
     return (
       category !== null &&
-      trips.includes(category) &&
+      kinds.includes(category) &&
       TRIP_BOUGHT.test(words.slice(last + 1).join(' '))
     )
   })
+}
+
+// The same in words right after the site's name: "Vrbo plane tickets".
+const tripAtHomeRental = (catalog: Catalog, site: Merchant, rest: string) =>
+  HOME_RENTALS.has(site.id) && boughtTrip(catalog, NOT_AT_HOME_RENTALS, rest)
+
+const TRIPS = [...NOT_AT_HOME_RENTALS, 'hotel']
+
+// A trip bought at a store that has a travel site of its own ("Costco
+// cruise", "hotel through Costco"), said as bought on that site. A store has
+// one when a site is named the store's name and "travel".
+function onOwnTravelSite(catalog: Catalog, query: string): string | null {
+  const { sites } = siteBookings(catalog)
+  const siteOf = (store: Merchant) =>
+    sites.get(`${normalizeMerchantName(store.name)} travel`)?.site
+  const storeAt = (text: string): Found | null => {
+    const named = knownStore(catalog, text)
+    if (named) return named
+    const key = Object.keys(WHOLE_NAMES).find((k) =>
+      `${text} `.startsWith(`${k} `),
+    )
+    const merchant = key && findMerchant(catalog, WHOLE_NAMES[key] ?? '')
+    return key && merchant ? { key, merchant } : null
+  }
+  const first = storeAt(query)
+  const site = first && siteOf(first.merchant)
+  const rest = (first ? query.slice(first.key.length) : '')
+    .trim()
+    .replace(/^online /, '')
+  if (site && rest !== '' && boughtTrip(catalog, TRIPS, rest))
+    return `${normalizeMerchantName(site.name)} ${rest}`
+  const [, thing = '', name = ''] = THING_THEN_SITE.exec(query) ?? []
+  const seller = name === '' ? null : storeAt(name)
+  const through = seller?.key === name ? siteOf(seller.merchant) : undefined
+  return through && boughtTrip(catalog, TRIPS, thing)
+    ? `${thing} through ${normalizeMerchantName(through.name)}`
+    : null
 }
 
 // A booking on a card's travel site, said either way round: "activities
@@ -715,6 +759,12 @@ function resolveQuery(
     overrides.has(query) || seeds.has(query)
       ? undefined
       : siteBooking(catalog, query, allowCruise)
+  const own =
+    booking || overrides.has(query) || seeds.has(query)
+      ? null
+      : onOwnTravelSite(catalog, query)
+  if (own !== null)
+    return resolveQuery(catalog, own, input, channel, allowCruise)
   if (booking && 'through' in booking)
     return resolveQuery(catalog, booking.through, input, channel, allowCruise)
   if (booking && 'none' in booking) return unknownPlace(input, channel)

@@ -410,7 +410,6 @@ describe('a store with more words after its name is still that store', () => {
     ['Starbucks University Hospital', 'starbucks'],
     ['Airbnb cleaning fee', 'airbnb'],
     ['Target school supplies', 'target'],
-    ['Costco car rental', 'costco'],
     ['CHIPOTLE 1234 LOS ANGELES CA', 'chipotle'],
     ['Chipotle Mexican Grill', 'chipotle'],
     ['Olive Garden Italian Restaurant', 'olive-garden'],
