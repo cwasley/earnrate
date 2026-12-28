@@ -23,11 +23,12 @@ import {
   typedIssuerPhrases,
 } from './card-search.ts'
 import {
+  brandCloseness,
+  brandSays,
+  brandTyped,
   isOtherNameWord,
   otherNameTyped,
   shortFormTyped,
-  shownNameSays,
-  shownNameTyped,
   tellingWord,
   withoutFiller,
 } from './other-names.ts'
@@ -512,13 +513,14 @@ export function cardInfo(
 // exact name, the common cards come first (`QUICK_CARDS`), then those with
 // the fewest limits (`cardLimits`), then the shortest ids. An issuer's name
 // typed in full keeps its cards, then those with the name in their own
-// (`issuerMatcher`). Only when no card's own names
-// match does it read what was typed without filler ("card"), then by the
-// cards' other names (`other-names.ts`), so those never change a search that
-// works without them, except that typing exactly the name shown beside a card
-// ("Amazon" for Prime Visa) lists it after the cards found, and typing exactly
-// its short form ("BA") lists it before them. Cards closed to applications
-// come after open ones, but for the common cards.
+// (`issuerMatcher`). Only when no card's own names match does it read what was
+// typed without filler ("card"), then by the cards' other names
+// (`other-names.ts`), so those never change a search that works without them,
+// except that typing the name shown beside a card, or the start of it
+// ("american"), lists that airline's, hotel's or store's cards before the rest
+// found, and typing exactly a card's short form ("BA") lists it before them
+// all. Cards closed to applications come after open ones, but for the common
+// cards.
 export function searchCards(
   catalog: Catalog,
   query: string,
@@ -602,18 +604,30 @@ export function searchCards(
     ...(matched === undefined ? {} : { matched }),
   })
   const found = (cards: Card[], exact: boolean, named: boolean) => {
-    const others = (typed: typeof shownNameTyped, listed: Card[]) =>
+    const others = (typed: typeof brandTyped, listed: Card[]) =>
       catalog.cards
         .filter((c) => !listed.includes(c) && typed(catalog, c, query))
         .sort(byGeneral)
-    const says = (c: Card) => withReason(c, shownNameSays(catalog, c, query))
     const first = others(shortFormTyped, cards)
+    const shown = others(brandTyped, [...first, ...cards])
+    // A card typed by its whole own name keeps its lead.
+    const leading = named ? cards.slice(0, 1) : []
+    const closeness = (c: Card) => brandCloseness(catalog, c, query) ?? Infinity
+    const rest = [...cards.slice(leading.length), ...shown]
+    const fitting = rest
+      .filter((c) => closeness(c) < Infinity)
+      .sort((a, b) => closeness(a) - closeness(b))
     return {
       cards: [
-        ...first.map(says),
-        ...cards.map((c) => cardInfo(catalog, c, wallet, today)),
-        ...others(shownNameTyped, [...first, ...cards]).map(says),
-      ],
+        ...first,
+        ...leading,
+        ...fitting,
+        ...rest.filter((c) => !fitting.includes(c)),
+      ].map((c) =>
+        cards.includes(c)
+          ? cardInfo(catalog, c, wallet, today)
+          : withReason(c, brandSays(catalog, c, query)),
+      ),
       exact,
       named,
     }

@@ -181,38 +181,109 @@ describe('the name shown beside a card’s own', () => {
   })
 })
 
-describe('typing exactly the name shown beside a card', () => {
-  goldenTest('lists it after the cards their own names find', () => {
-    expect(search('American Airlines').cards.at(-1)?.matched).toBe(
-      'for American Airlines',
-    )
-    expect(ids('american airlines', plain)).toEqual(['citi-aadvantage-mileup'])
-    expect(ids('American Airlines')).toEqual([
-      'citi-aadvantage-mileup',
-      'citi-aadvantage-executive',
-      'citi-aadvantage-globe',
-      'citi-aadvantage-platinum-select',
-      'citi-aadvantage-business',
-    ])
+const AMERICAN = [
+  'citi-aadvantage-mileup',
+  'citi-aadvantage-executive',
+  'citi-aadvantage-globe',
+  'citi-aadvantage-platinum-select',
+  'citi-aadvantage-business',
+]
+
+describe('typing the airline, hotel or store name shown beside a card', () => {
+  const close = (id: string, typed: string) => {
+    const card = catalog.cards.find((c) => c.id === id)
+    if (!card) throw new Error(id)
+    return cardCloseness(catalog, card, shortName, typed)
+  }
+
+  goldenTest.each([
+    'American Airlines',
+    'american air',
+    'American Airlines card',
+  ])(
+    '%s finds the airline’s cards, the one that says it in its own name first',
+    (typed) => {
+      expect(ids(typed, plain)).toEqual(['citi-aadvantage-mileup'])
+      expect(ids(typed)).toEqual(AMERICAN)
+      expect(search(typed).cards.at(-1)?.matched).toBe('for American Airlines')
+      expect(listed(typed).sort()).toEqual([...AMERICAN].sort())
+      expect(closest(typed)).toEqual(['citi-aadvantage-mileup'])
+    },
+  )
+
+  goldenTest.each(['amer', 'american', 'american a', 'american card'])(
+    '%s lists them before the American Express cards, which all stay',
+    (typed) => {
+      const rest = ids(typed, plain).filter((id) => !AMERICAN.includes(id))
+      expect(rest).toContain('amex-gold')
+      expect(ids(typed)).toEqual([...AMERICAN, ...rest])
+      expect(listed(typed).sort()).toEqual(
+        [...new Set([...listed(typed, plain), ...AMERICAN])].sort(),
+      )
+      expect(Math.max(...AMERICAN.map((id) => close(id, typed)))).toBeLessThan(
+        close('amex-gold', typed),
+      )
+    },
+  )
+
+  goldenTest.each([
+    'citi american airlines',
+    'citi american',
+    'citi amer',
+    'american airlines citi',
+    'the Citibank American Airlines card',
+  ])('%s, with the card’s own issuer, finds them all', (typed) => {
+    expect(ids(typed)).toEqual(AMERICAN)
+    expect(listed(typed).sort()).toEqual([...AMERICAN].sort())
   })
 
-  goldenTest('in the lists too, the furthest from what was typed', () => {
-    expect(listed('american airlines').sort()).toEqual(
-      ids('american airlines').sort(),
-    )
-    const close = (id: string) => {
-      const card = catalog.cards.find((c) => c.id === id)
-      if (!card) throw new Error(id)
-      return cardCloseness(catalog, card, shortName, 'american airlines')
-    }
-    expect(close('citi-aadvantage-globe')).toBeGreaterThan(
-      Math.max(...listed('american airlines', plain).map(close)),
-    )
+  goldenTest('an issuer’s longest name goes before one inside it', () => {
+    for (const typed of ['synchrony bank tj ma', 'tj ma synchrony'])
+      expect(ids(typed).sort(), typed).toEqual([
+        'tjx-rewards-credit-card',
+        'tjx-rewards-platinum-mastercard',
+      ])
+    for (const typed of ['U.S. Bank Amazon', 'us bank amazon'])
+      expect(listed(typed).sort(), typed).toEqual([
+        'usbank-amazon-business',
+        'usbank-amazon-prime-business',
+      ])
   })
 
-  goldenTest('and nothing short of the whole name does', () => {
-    for (const typed of ['amazo', 'amazon business', 'american'])
+  goldenTest('another issuer’s name with it does not', () => {
+    const typed = 'chase american airlines'
+    expect(search(typed).exact).toBe(false)
+    expect(ids(typed).filter((id) => AMERICAN.includes(id))).toEqual([])
+    expect(listed(typed)).toEqual([])
+    for (const typed of ['chase united', 'amex delta'])
       expect(ids(typed), typed).toEqual(ids(typed, plain))
+  })
+
+  goldenTest(
+    'and nothing that goes on differently, or is too short, does',
+    () => {
+      for (const typed of [
+        'ame',
+        'amex',
+        'american e',
+        'american express',
+        'american express card',
+        'ama',
+        'amazon business',
+        'card',
+      ]) {
+        expect(ids(typed), typed).toEqual(ids(typed, plain))
+        expect(listed(typed), typed).toEqual(listed(typed, plain))
+      }
+    },
+  )
+
+  goldenTest('finds a store’s cards from the start of its name', () => {
+    for (const typed of ['amaz', 'amazo']) {
+      expect(ids(typed), typed).toContain('chase-prime-visa')
+      expect(listed(typed), typed).toContain('chase-prime-visa')
+    }
+    expect(ids('redc')[0]).toBe('td-bank-target-circle-card')
   })
 })
 

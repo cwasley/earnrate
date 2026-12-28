@@ -47,7 +47,11 @@ import { ROOT } from './helpers.ts'
 import { scan, unexplained, type Finding } from './no-minus-helpers.ts'
 import { PAGES_CSS_LINK } from '../scripts/pages/site.ts'
 import { FILTER_SCRIPT, filterScript } from '../scripts/pages/filter.ts'
-import { cardMatchesTyped } from '../src/engine/card-search.ts'
+import {
+  cardMatchesTyped,
+  familiarName,
+  plainName,
+} from '../src/engine/card-search.ts'
 import { otherNames } from '../src/engine/other-names.ts'
 import { cardText } from '../src/format/card-text.ts'
 import { landingPage } from '../site/vite.config.ts'
@@ -756,7 +760,7 @@ describe('the built static pages', () => {
     expect(html).toContain('<input id="filter-no-fx" type="checkbox" />')
     const marked = [
       ...html.matchAll(
-        /<li data-q="[^"]*"(?: data-by="[^"]*")?(?: data-also="[^"]*")?(?: data-name="[^"]*")? data-no-fx><a href="\/cards\/([^"]+)"/g,
+        /<li data-q="[^"]*"(?: data-by="[^"]*")?(?: data-also="[^"]*")?(?: data-brand="[^"]*")?(?: data-name="[^"]*")? data-no-fx><a href="\/cards\/([^"]+)"/g,
       ),
     ].map((m) => m[1])
     expect(marked.sort()).toEqual(
@@ -785,16 +789,17 @@ describe('the built static pages', () => {
     const html = readFileSync(path.join(out, 'cards/index.html'), 'utf8')
     const rows = [
       ...html.matchAll(
-        /<li data-q="([^"]*)"(?: data-by="([^"]*)")?(?: data-also="([^"]*)")?(?: data-name="([^"]*)")?[^>]*><a href="\/cards\/([^"]+)"/g,
+        /<li data-q="([^"]*)"(?: data-by="([^"]*)")?(?: data-also="([^"]*)")?(?: data-brand="([^"]*)")?(?: data-name="([^"]*)")?[^>]*><a href="\/cards\/([^"]+)"/g,
       ),
     ].map((m) => ({
-      id: m[5] ?? '',
+      id: m[6] ?? '',
       hidden: false,
       dataset: {
         q: unescape(m[1] ?? ''),
         ...(m[2] === undefined ? {} : { by: unescape(m[2]) }),
         ...(m[3] === undefined ? {} : { also: unescape(m[3]) }),
-        ...(m[4] === undefined ? {} : { name: unescape(m[4]) }),
+        ...(m[4] === undefined ? {} : { brand: unescape(m[4]) }),
+        ...(m[5] === undefined ? {} : { name: unescape(m[5]) }),
       },
     }))
     expect(rows).toHaveLength(catalog.cards.length)
@@ -883,13 +888,25 @@ describe('the built static pages', () => {
     )
     expect(shown('')).toHaveLength(catalog.cards.length)
     const { shortName } = cardText(catalog)
+    const starts = (name: string) =>
+      Array.from(name, (_, i) => name.slice(0, i + 1))
     for (const typed of [
       ...catalog.cards.flatMap((c) => [
         c.id,
         ...otherNames(catalog, c).map((n) => n.name),
+        ...starts(plainName(familiarName(catalog, c.id) ?? '')),
       ]),
+      'american card',
+      'american airlines card',
+      'american express card',
       'alaska card',
       'chase amazon',
+      'citi american airlines',
+      'american airlines citi',
+      'citibank american card',
+      'chase american airlines',
+      'U.S. Bank Amazon',
+      'synchrony bank tj ma',
       'barclays aadvantage',
       'the prime visa card',
       'sams club',

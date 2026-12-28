@@ -157,16 +157,74 @@ export function familiarName(catalog: Catalog, cardId: string): string | null {
   )
 }
 
-// Whether what was typed is exactly the name a list shows beside the card's
-// own ("american airlines", "tj maxx"), and why the card has it.
-export function shownNameTyped(
+// "Synchrony Bank" has to go before "Synchrony", or "bank" is left.
+const longestFirst = (phrases: string[]) =>
+  phrases.sort((a, b) => b.length - a.length)
+
+type Brand = { name: string; own: boolean; issuer: string[] }
+const brands = new WeakMap<Catalog, Map<string, Brand | null>>()
+
+// The airline, hotel or store name shown beside a card, or one shown beside
+// other cards that this card's own name has in full (AAdvantage MileUp's says
+// "American Airlines").
+export function brandOf(catalog: Catalog, card: Card): Brand | null {
+  let byCard = brands.get(catalog)
+  if (!byCard) {
+    const shown = new Map(
+      catalog.cards.flatMap((c) => {
+        const name = familiarName(catalog, c.id)
+        return name === null ? [] : [[c.id, plainName(name)]]
+      }),
+    )
+    byCard = new Map(
+      catalog.cards.map((c) => {
+        const own = ` ${plainName(c.name)} `
+        const inOwn = [...shown.values()].find((n) => own.includes(` ${n} `))
+        const name = inOwn ?? shown.get(c.id)
+        const by = catalog.issuers.find((i) => i.id === c.issuer)
+        const issuer = [by?.name ?? '', ...(by?.search ?? [])].map(plainName)
+        return [
+          c.id,
+          name === undefined
+            ? null
+            : {
+                name,
+                own: inOwn !== undefined,
+                issuer: longestFirst([...new Set(issuer)]),
+              },
+        ]
+      }),
+    )
+    brands.set(catalog, byCard)
+  }
+  return byCard.get(card.id) ?? null
+}
+
+// Fewer letters than this start too many cards' own names.
+export const BRAND_LETTERS = 4
+
+// How closely a card's brand name fits what was typed, less the filler and the
+// card's own issuer ("citi american"), when that's the name or the start of it
+// ("amer", "american air"): the words still to type, a card with it in its own
+// name just ahead of one it's only shown beside. Null when it isn't.
+export function brandCloseness(
   catalog: Catalog,
   card: Card,
   typed: string,
-): boolean {
-  const shown = familiarName(catalog, card.id)
-  return shown !== null && plainName(shown) === plainName(typed)
+): number | null {
+  const brand = brandOf(catalog, card)
+  if (brand === null) return null
+  const words = brand.issuer
+    .reduce((t, by) => t.replace(` ${by} `, ' '), ` ${plainName(typed)} `)
+    .split(' ')
+    .filter((w) => w !== '' && !FILLER.has(w))
+  if (words.join('').length < BRAND_LETTERS) return null
+  if (!brand.name.startsWith(words.join(' '))) return null
+  return brand.name.split(' ').length - words.length + (brand.own ? 0.25 : 0.5)
 }
+
+export const brandTyped = (catalog: Catalog, card: Card, typed: string) =>
+  brandCloseness(catalog, card, typed) !== null
 
 // Whether what was typed is exactly one of the card's short forms, with or
 // without its network or filler ("ba", "ba visa", "ba card"). Two or three
@@ -190,19 +248,23 @@ function shortForms(catalog: Catalog, card: Card): string[] {
 }
 
 // What finds a card when it's exactly what was typed, for a page's own script.
-export function exactNames(catalog: Catalog, card: Card): string[] {
-  const shown = familiarName(catalog, card.id)
-  return [
-    ...new Set([
-      ...(shown === null ? [] : [plainName(shown)]),
-      ...shortForms(catalog, card),
-    ]),
-  ]
-}
+export const exactNames = (catalog: Catalog, card: Card): string[] => [
+  ...new Set(shortForms(catalog, card)),
+]
 
-export const shownNameSays = (catalog: Catalog, card: Card, typed: string) =>
-  otherNames(catalog, card).find((n) => plainName(n.name) === plainName(typed))
-    ?.says ?? otherNameTyped(catalog, card, typed)?.name.says
+// Why a card found by its brand or a short form was.
+export function brandSays(catalog: Catalog, card: Card, typed: string) {
+  const says = (name: string | undefined) =>
+    otherNames(catalog, card).find((n) => plainName(n.name) === name)?.says
+  const brand = brandTyped(catalog, card, typed)
+    ? brandOf(catalog, card)?.name
+    : undefined
+  return (
+    says(plainName(typed)) ??
+    says(brand) ??
+    otherNameTyped(catalog, card, typed)?.name.says
+  )
+}
 
 type Row = { own: string[]; others: { is: OtherName; words: string[] }[] }
 const rows = new WeakMap<Catalog, Map<string, Row>>()
