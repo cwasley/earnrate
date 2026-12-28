@@ -139,8 +139,12 @@ function lineTokens(catalog: Catalog, l: ResolvedLine): string[] {
   const ref = lineRef(catalog, l)
   if (ref === null) return []
   const tokens: string[] = []
-  for (let left = rounded(l.monthly); left > 0; left -= MAX_MONTHLY)
+  let left = rounded(l.monthly)
+  // A link holds no more lines than this, however large the amount.
+  while (left > 0 && tokens.length < MAX_LINES) {
     tokens.push(`${String(Math.min(left, MAX_MONTHLY))}${ref}`)
+    left -= MAX_MONTHLY
+  }
   return tokens
 }
 

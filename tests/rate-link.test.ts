@@ -255,6 +255,19 @@ describe('report links', () => {
     expect(link.theirs).toEqual(link.sent)
   })
 
+  test('an amount past what any link could hold stops at the most one can', () => {
+    const input = { cards: CARDS, memberships: [], valuations: {} }
+    const fragment = encodeReport(catalog, {
+      input,
+      lines: lines([{ what: 'irs', monthly: 1e24 }]),
+    })
+    expect(fragment.length).toBeLessThan(2000)
+    const opened = decodeReport(catalog, fragment)
+    expect(opened.ok && opened.link.lines).toMatchObject([
+      { label: 'Taxes', monthly: 40_000_000 },
+    ])
+  })
+
   test('typical spending stays out of the link', () => {
     const fragment = encodeReport(catalog, {
       input: {
