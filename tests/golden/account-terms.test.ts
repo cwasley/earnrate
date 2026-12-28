@@ -407,7 +407,9 @@ describe('golden #90: terms that depend on when the account opened', () => {
     const k = keepOrReplace(catalog, w, PALLADIUM, NYE)
     expect(k).toMatchObject({ start: '2027-01-10', renewal: { credits: 400 } })
     expect(k?.renewal.terms).toBeUndefined()
-    expect(catalogOn(catalog, NEW_YEAR)).toBe(catalog)
+    const later = catalogOn(catalog, NEW_YEAR)
+    expect(catalogOn(catalog, '2027-01-02')).toBe(later)
+    expect(catalogOn(later, NEW_YEAR)).toBe(later)
     expect(catalogOn(catalog, NYE).perks?.account_terms?.cards).toEqual([])
   })
 
@@ -419,6 +421,30 @@ describe('golden #90: terms that depend on when the account opened', () => {
       credits: { yearly: 100 },
     })
     expect(at(NEW_YEAR)).toMatchObject({ cardId: OBSIDIAN, credits: null })
+  })
+
+  test('#90u asked in January about a renewal in late December, the terms are the ones on the day asked', () => {
+    const at = (day: string) => {
+      const k = keepOrReplace(
+        catalog,
+        wallet({ anniversary: '12-20' }),
+        PALLADIUM,
+        day,
+      )
+      return [
+        k?.start,
+        k?.renewal.credits,
+        k?.renewal.terms,
+        k?.samePoints?.credits?.yearly,
+      ]
+    }
+    expect(at(NYE)).toEqual(['2026-12-20', 400, undefined, 100])
+    expect(at(NEW_YEAR)).toEqual([
+      '2026-12-20',
+      400,
+      'Its Bilt Travel hotel credit ends around Dec 20, 2027, replaced by $600 a year in Bilt Cash, not counted, unless you opt out.',
+      undefined,
+    ])
   })
 
   test("#90n the score and the report read the holder's own day", () => {

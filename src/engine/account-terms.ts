@@ -20,21 +20,31 @@ import {
   wholeDollars,
 } from './text.ts'
 
-const termsOf = (catalog: Catalog, cardId: string) =>
+// `started`: set by `catalogOn`.
+type Terms = AccountTerms & { started?: true }
+
+const termsOf = (catalog: Catalog, cardId: string): Terms | undefined =>
   catalog.perks?.account_terms?.cards.find((t) => t.card === cardId)
 
 const started = new WeakMap<Catalog, Map<string, Catalog>>()
 
-// The catalog an answer given on `today` reads: terms that start later are
-// left out, so a year counted from a renewal after they start doesn't show
-// them before their day. Everything that counts from a later day than the
-// one it's asked on goes through it.
+// The catalog an answer given on `today` reads, whatever day it counts from:
+// terms that start later are left out, so a renewal after they start doesn't
+// show them before their day, and those that have started hold for a renewal
+// just before they did. Everything that counts from another day than the one
+// it's asked on goes through it.
 export function catalogOn(catalog: Catalog, today: string): Catalog {
   const { perks } = catalog
   const terms = perks?.account_terms
   if (!perks || !terms) return catalog
-  const cards = terms.cards.filter((t) => t.from <= today)
-  if (cards.length === terms.cards.length) return catalog
+  const cards = terms.cards
+    .filter((t) => t.from <= today)
+    .map((t: Terms) => (t.started ? t : { ...t, started: true as const }))
+  if (
+    cards.length === terms.cards.length &&
+    cards.every((t, i) => t === terms.cards[i])
+  )
+    return catalog
   const key = cards.map((t) => t.card).join()
   const kept = started.get(catalog) ?? new Map<string, Catalog>()
   started.set(catalog, kept)
@@ -82,8 +92,9 @@ function standing(
   date: string,
 ): Standing | null {
   const terms = termsOf(catalog, card.id)
-  if (!terms || date < terms.from) return null
-  return standingUnder(terms, card.credits, held, date)
+  if (!terms || (date < terms.from && !terms.started)) return null
+  const day = date < terms.from ? terms.from : date
+  return standingUnder(terms, card.credits, held, day)
 }
 
 // The held card for figures over the year from `date`: from the opening day's
