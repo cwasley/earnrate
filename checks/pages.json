@@ -427,8 +427,8 @@
       "hash": "9bc32ffbac73db2c"
     },
     "https://global.americanexpress.com/card-benefits/view-all/amex-green": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "4f107c38e8daeb24"
     },
     "https://homegoods.com/tjx-rewards-credit-card": {
@@ -906,6 +906,26 @@
       "way": "automatic",
       "hash": "1f38e1c18cf44f6d"
     },
+    "https://www.americanexpress.com/en-us/business/credit-cards/blue-business-cash/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ec142e2a0a37295e"
+    },
+    "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "5bf8dd6dd2896131"
+    },
+    "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "5842f0bd402b4745"
+    },
+    "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-reserve/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1a8b270216fbfd47"
+    },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/bluebusinesscash-credit-card/45094-9-0": {
       "passed": "2026-12-28",
       "way": "automatic",
@@ -915,6 +935,16 @@
       "passed": "2026-12-28",
       "way": "automatic",
       "hash": "903d2200adc67f82"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "072945cd472bc404"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "894a2d3c41101cf9"
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0": {
       "passed": "2026-12-28",
@@ -1007,9 +1037,109 @@
       "hash": "44fc84635189035b"
     },
     "https://www.americanexpress.com/en-us/travel/benefits/clear/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "deb53810bdda22c9"
+    },
+    "https://www.americanexpress.com/us/content/rewards-info/retail.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ba58ba4351fcdd4b"
+    },
+    "https://www.americanexpress.com/us/content/rewards-info/travel.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f79a3bda2f6b4491"
+    },
+    "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-blue-business-plus-credit-card-amex/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9331cececb4cc5c3"
+    },
+    "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-gold-card-amex/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c19d4d719b28e9c2"
+    },
+    "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "889c39c96124aee7"
+    },
+    "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/amex-marriott-bonvoy-business-credit-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "44b0808b3d51507e"
+    },
+    "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/hilton-honors/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9fa8cadbbc47f1bc"
+    },
+    "https://www.americanexpress.com/us/credit-cards/card/blue-cash-everyday/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "da2fa5399314c800"
+    },
+    "https://www.americanexpress.com/us/credit-cards/card/blue-cash-preferred/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "b5540a6e9814fbc6"
+    },
+    "https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-blue-american-express-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "55904e9eedf87477"
+    },
+    "https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "61cd91d67c4edc84"
+    },
+    "https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4771c85f289218f2"
+    },
+    "https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "6358c8afa8542fa3"
+    },
+    "https://www.americanexpress.com/us/credit-cards/card/gold-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "81c06d4d1ce08a70"
+    },
+    "https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "3281cf9448156375"
+    },
+    "https://www.americanexpress.com/us/credit-cards/card/hilton-honors-surpass/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "e2ee1fb8c629d8b4"
+    },
+    "https://www.americanexpress.com/us/credit-cards/card/hilton-honors/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "7abe690ef31444f3"
+    },
+    "https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "62faf747f70d7ef5"
+    },
+    "https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "6643ed2b70f98e46"
+    },
+    "https://www.americanexpress.com/us/credit-cards/card/platinum/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "736efb60ca764038"
     },
     "https://www.apple.com/apple-card/": {
       "passed": "2026-12-28",
@@ -2312,32 +2442,6 @@
     "https://citicards.citi.com/hc/dwk-pdfs/Business-Benefits-Overview.pdf": "2026-12-24",
     "https://citicards.citi.com/hc/dwk-pdfs/Globe-Benefits-Overview.pdf": "2026-12-24",
     "https://citicards.citi.com/hc/dwk-pdfs/Platinum-Benefits-Overview.pdf": "2026-12-24",
-    "https://www.americanexpress.com/en-us/business/credit-cards/blue-business-cash/": "2026-12-24",
-    "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/": "2026-12-24",
-    "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/": "2026-12-24",
-    "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-reserve/": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0": "2026-12-24",
-    "https://www.americanexpress.com/us/content/rewards-info/retail.html": "2026-12-24",
-    "https://www.americanexpress.com/us/content/rewards-info/travel.html": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-blue-business-plus-credit-card-amex/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-gold-card-amex/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/amex-marriott-bonvoy-business-credit-card/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/hilton-honors/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/card/blue-cash-everyday/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/card/blue-cash-preferred/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-blue-american-express-card/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-gold-american-express-card/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-platinum-american-express-card/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/card/gold-card/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/card/hilton-honors-surpass/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/card/hilton-honors/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/": "2026-12-24",
-    "https://www.americanexpress.com/us/credit-cards/card/platinum/": "2026-12-24",
     "https://www.lowes.com/l/Credit": "2026-12-24",
     "https://www.lowes.com/l/Credit/consumer-credit-center": "2026-12-24",
     "https://www.lowes.com/l/Credit/lowes-advantage-card-credit-offers": "2026-12-24",
