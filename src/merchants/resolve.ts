@@ -373,7 +373,7 @@ const NOT_AT_HOME_RENTALS = ['flight', 'car rental', 'cruise']
 // What can follow a trip that was bought. Anything else makes it a place
 // ("cruise port", "airlines arena").
 const TRIP_BOUGHT =
-  /^(?:$|(?:to|from|for|on|in|at|with|and|next|this|online|bookings?|reservations?|tickets?|fares?|deposits?)\b)/
+  /^(?:$|(?:to|from|for|on|in|at|with|and|next|this|online|bookings?|reservations?|tickets?|fares?|deposits?)\b|(?:rooms?|stays?|packages?)$)/
 
 // Whether some words are one of these kinds of trip, bought.
 function boughtTrip(catalog: Catalog, trips: readonly string[], text: string) {
