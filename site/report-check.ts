@@ -69,7 +69,7 @@ export type ReportCodes = {
 const CODE = /^[0-9a-z]{4}$/
 const MARK = /^([pux])([0-9a-z]{4})$/
 const VALUE = /^([0-9a-z]{4}):(\d{1,3}(?:\.\d{1,4})?)$/
-const LINE = /^(\d{1,7})([com])([a-z0-9-]+)(?:\.([0-9a-z]{4}))?$/
+const LINE = /^(\d{1,7})([com])([a-z0-9-]+)(?:\.([0-9a-z]{4}))?(?:\.[oi])?$/
 
 const list = (s: string) => (s === '' ? [] : s.split(','))
 

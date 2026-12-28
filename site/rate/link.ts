@@ -3,7 +3,8 @@
 // values>/<spending>`. Cards, categories, memberships, currencies, pick
 // options and statement credits go by a short code made from their id;
 // stores by their id. After a card's code, `.p` is a pick, `.u` a credit
-// marked as used and `.x` one marked as not used.
+// marked as used and `.x` one marked as not used. `.o` (online) or `.i` (in
+// store) ends a spending line not paid the way its store or kind usually is.
 // Whoever opens the link rebuilds the report from it in their own browser.
 import {
   categoryResolution,
@@ -27,6 +28,7 @@ import { num } from '../../src/engine/text.ts'
 import type { ReportInput } from '../../src/engine/wallet-report.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { ReportCodes } from '../report-check.ts'
+import type { Channel } from '../../src/engine/types.ts'
 import { MAX_CARDS, MAX_LINES, SPEND_STEP, spendOk } from '../report-policy.ts'
 
 export const LINK_VERSION = '1'
@@ -98,20 +100,36 @@ export function roundedLines(lines: ResolvedLine[]): ResolvedLine[] {
     .filter((l) => l.monthly > 0)
 }
 
-function lineToken(catalog: Catalog, l: ResolvedLine): string | null {
-  const dollars = String(rounded(l.monthly))
+const PAID = { o: 'online', i: 'in_store' } as const
+
+const paidMark = (channel: Channel | null, usual: Channel | null) =>
+  channel === null || channel === usual
+    ? ''
+    : channel === 'online'
+      ? '.o'
+      : '.i'
+
+// What a line is spent on, after its dollars.
+function lineRef(catalog: Catalog, l: ResolvedLine): string | null {
+  const { source, merchantId, channel } = l.merchant
   const category = catalog.categories.find((c) => c.id === l.merchant.category)
-  if (l.merchant.source === 'category') {
+  if (source === 'category') {
     if (!category) return null
     const kind = l.label === otherLabel(category.name) ? 'o' : 'c'
-    return `${dollars}${kind}${shortCode('category', category.id)}`
+    const usual = categoryResolution(catalog, category.id, null).channel
+    return `${kind}${shortCode('category', category.id)}${paidMark(channel, usual)}`
   }
-  const id = l.merchant.merchantId
-  if (id === null) return null
+  if (merchantId === null) return null
   const as = catalog.categories.find(
     (c) => c.name === l.label && l.label !== l.merchant.resolvedName,
   )
-  return `${dollars}m${id}${as ? `.${shortCode('category', as.id)}` : ''}`
+  const usual = resolveMerchantById(catalog, merchantId, null)?.channel ?? null
+  return `m${merchantId}${as ? `.${shortCode('category', as.id)}` : ''}${paidMark(channel, usual)}`
+}
+
+function lineToken(catalog: Catalog, l: ResolvedLine): string | null {
+  const ref = lineRef(catalog, l)
+  return ref && `${String(rounded(l.monthly))}${ref}`
 }
 
 export function encodeReport(catalog: Catalog, link: ReportLink): string {
@@ -285,12 +303,18 @@ function readLine(
   tables: ReturnType<typeof codeTables>,
   token: string,
 ): ResolvedLine {
-  const m = /^(\d{1,7})([com])([a-z0-9-]+)(?:\.([0-9a-z]{4}))?$/.exec(token)
+  const m =
+    /^(\d{1,7})([com])([a-z0-9-]+)(?:\.([0-9a-z]{4}))?(?:\.([oi]))?$/.exec(
+      token,
+    )
   if (!m) throw new Refused(DAMAGED)
   const monthly = Number(m[1])
   if (!spendOk(monthly)) throw new Refused(DAMAGED)
   const kind = m[2]
   const ref = m[3] ?? ''
+  const paid = m[5] === 'o' || m[5] === 'i' ? PAID[m[5]] : null
+  // Two lines at one store are named apart by these words.
+  const words = paid && { channelWords: paid.replace('_', ' ') }
   const categoryOf = (c: string) => {
     const id = tables.category.get(c)
     const category = catalog.categories.find((x) => x.id === id)
@@ -305,22 +329,24 @@ function readLine(
     const merchant = (kind === 'o' ? otherInCategory : categoryResolution)(
       catalog,
       category.id,
-      null,
+      paid,
     )
     return {
       label,
       monthly,
-      // What says whose tax it is.
-      merchant: isTaxPayment(category.id)
-        ? { ...merchant, input: label }
-        : merchant,
+      merchant: {
+        ...merchant,
+        ...words,
+        // What says whose tax it is.
+        ...(isTaxPayment(category.id) && { input: label }),
+      },
     }
   }
-  const merchant = resolveMerchantById(catalog, ref, null)
+  const merchant = resolveMerchantById(catalog, ref, paid)
   if (!merchant) throw new Refused(UNKNOWN('a store'))
   return {
     label: m[4] === undefined ? merchant.resolvedName : categoryOf(m[4]).name,
     monthly,
-    merchant,
+    merchant: { ...merchant, ...words },
   }
 }

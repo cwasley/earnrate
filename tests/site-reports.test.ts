@@ -727,6 +727,19 @@ describe('short report links', () => {
     }
     same(REPORT)
     same(OTHER)
+    const card = shortCode('card', 'amex-gold')
+    const dining = shortCode('category', 'dining')
+    for (const line of [
+      '5mcostco.o',
+      '5mcostco.i',
+      `5mcostco.${dining}.o`,
+      `5c${dining}.i`,
+      `5o${dining}.o`,
+      '5mcostco.x',
+      `5mcostco.o.${dining}`,
+      '5mcostco.o.i',
+    ])
+      same(`1/${card}///${line}`)
     const tokens = [
       ...catalog.cards.slice(0, 6).map((c) => shortCode('card', c.id)),
       shortCode('option', 'top-category/restaurants'),
@@ -737,7 +750,20 @@ describe('short report links', () => {
       'costco',
       'zzzz',
     ]
-    const glue = ['/', ',', '.p', '.u', '.x', ':1.5', '5c', '5m', '5o', '.']
+    const glue = [
+      '/',
+      ',',
+      '.p',
+      '.u',
+      '.x',
+      ':1.5',
+      '5c',
+      '5m',
+      '5o',
+      '.',
+      '.o',
+      '.i',
+    ]
     let seed = 11
     const random = () => {
       seed = (seed * 48271) % 2147483647
