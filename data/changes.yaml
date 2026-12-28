@@ -10,6 +10,9 @@
       cards: [bilt-obsidian, bilt-palladium]
       summary: From Jan 1, 2027, their yearly Bilt Cash counts against the annual fee at $1 each, once you say you use it.
       source: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+    - cause: wording
+      card: bilt-palladium
+      summary: Its welcome offer's note says the $300 in Bilt Cash is not counted here.
 
 - version: '2026.12.28.1'
   date: 2026-12-28

@@ -20,7 +20,7 @@ welcome_offer:
   points: 50000
   spend: 4000
   months: 3
-  note: 'Within 90 days of account opening, on purchases other than rent or mortgage. Also Bilt Gold status and $300 in Bilt Cash on approval, which earnrate does not value. For new Bilt Card 2.0 cardholders.'
+  note: 'Within 90 days of account opening, on purchases other than rent or mortgage. Also Bilt Gold status and $300 in Bilt Cash on approval, not counted here. For new Bilt Card 2.0 cardholders.'
 rules:
   - id: bilt-travel-hotels
     match: { merchants: [bilt-travel-hotels] }
