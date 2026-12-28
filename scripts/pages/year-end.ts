@@ -18,6 +18,7 @@ import {
   addDays,
   currentPeriodEnd,
   inEffect,
+  periodEnd,
   periodKey,
 } from '../../src/engine/periods.ts'
 import {
@@ -79,6 +80,7 @@ type CreditItem = { credit: Credit; key: string }
 type CapItem = { cap: Cap; rules: Rule[] }
 type Ending = {
   offer: boolean
+  // The ones the credit lists don't already have, so none is listed twice.
   credits: Credit[]
   rules: Rule[]
   starting: Rule[]
@@ -129,16 +131,17 @@ export function yearEnd(ctx: PageContext, year: number): YearEnd {
   const upcoming = (date: string | undefined) =>
     date !== undefined && date >= today && date <= end
 
+  // Its December, half-year, quarter or year closes on the year's last day.
+  const closesWithYear = (c: Credit) =>
+    inEffect(c, end) && currentPeriodEnd(c.period, end, null) === end
+
   const endingCredits = (monthly: boolean) =>
     cards
       .map((card) => ({
         card,
         items: card.credits
           .filter(
-            (c) =>
-              (c.period === 'month') === monthly &&
-              inEffect(c, end) &&
-              currentPeriodEnd(c.period, end, null) === end,
+            (c) => (c.period === 'month') === monthly && closesWithYear(c),
           )
           .map((credit) => ({
             credit,
@@ -163,7 +166,9 @@ export function yearEnd(ctx: PageContext, year: number): YearEnd {
         offer:
           card.welcome_offer !== undefined &&
           upcoming(card.welcome_offer.valid_to),
-        credits: card.credits.filter((c) => upcoming(c.valid_to)),
+        credits: card.credits.filter(
+          (c) => upcoming(c.valid_to) && !closesWithYear(c),
+        ),
         rules: card.rules.filter(
           (r) => !isRotating(card, r) && upcoming(r.valid_to),
         ),
@@ -711,6 +716,9 @@ function quoteOnce() {
 // the enrollment sentence and the issuer's quote open from it.
 function creditItem(ctx: PageContext, card: Card, item: CreditItem): string {
   const { credit } = item
+  const last =
+    credit.valid_to !== undefined &&
+    credit.valid_to === periodEnd(credit.period, item.key, null)
   const what = `${money(periodAmount(credit, item.key))} back ${creditWhere(ctx.catalog, credit)}`
   const min = creditTerms({ min_amount: credit.min_amount })
   const setup = creditSetup(ctx.catalog, card.id, credit.id)
@@ -721,7 +729,7 @@ function creditItem(ctx: PageContext, card: Card, item: CreditItem): string {
     ? ` <span class="ye-tag">${capitalize(setup.verb)}</span>`
     : ''
   const more = `${enroll}${noteHtml(credit.note)}${firstQuote(ctx, card, credit.id, periodAmount(credit, item.key) === credit.amount ? undefined : MONTH_NAMES[Number(item.key.slice(5, 7)) - 1])}`
-  const line = `<strong>${esc(what)}</strong> <span class="muted">${esc(`${periodPhrase(credit.period, item.key)}${min}`)}</span>${tag}`
+  const line = `<strong>${esc(what)}</strong> <span class="muted">${esc(`${periodPhrase(credit.period, item.key)}${min}${last ? ', then it ends' : ''}`)}</span>${tag}`
   return more === ''
     ? `<li><p>${line}</p></li>`
     : `<li><details class="ye-row"><summary>${line}</summary>${more}</details></li>`
