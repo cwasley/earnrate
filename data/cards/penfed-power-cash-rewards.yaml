@@ -9,17 +9,17 @@ network: visa
 currency: cash
 last_verified: 2026-11-04
 verified_by: claude
-offer_checked: 2026-12-05
+offer_checked: 2026-12-28
 source_urls:
   - https://www.penfed.org/credit-cards/power-cash-rewards-visa
 base_rate: 1.5
 annual_fee: 0
 foreign_transaction_fee: 0
 welcome_offer:
-  dollars: 100
+  dollars: 200
   spend: 1500
   months: 3
-  note: The page says within 90 days of account opening (about 3 months); one $100 statement credit per account.
+  note: The page says within 90 days of account opening (about 3 months); one $200 statement credit per account.
 rules:
   - id: honors-advantage
     match: { any: true }
@@ -45,4 +45,4 @@ evidence:
     quote: 'No Foreign Transaction Fees Use your PenFed credit card worldwide without any additional fees.'
   - rule: welcome_offer
     url: https://www.penfed.org/credit-cards/power-cash-rewards-visa
-    quote: 'will receive a $100 statement credit upon spending $1500 in purchase transactions within 90 days'
+    quote: 'will receive a $200 statement credit upon spending $1500 in purchase transactions within 90 days'

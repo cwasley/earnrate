@@ -3041,10 +3041,10 @@ offer_days:
         quote: 'Earn 20,000 points when you spend $2,000 within 90 days of account opening'
   - card: penfed-power-cash-rewards
     days: 90
-    offer: { dollars: 100, spend: 1500, months: 3 }
+    offer: { dollars: 200, spend: 1500, months: 3 }
     evidence:
       - url: https://www.penfed.org/credit-cards/power-cash-rewards-visa
-        quote: 'will receive a $100 statement credit upon spending $1500 in purchase transactions within 90 days'
+        quote: 'will receive a $200 statement credit upon spending $1500 in purchase transactions within 90 days'
   - card: td-bank-target-circle-card
     days: 60
     offer: { dollars: 50, spend: 50, months: 2 }
