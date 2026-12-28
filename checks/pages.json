@@ -2,139 +2,799 @@
   "version": 1,
   "pages": {
     "https://api.robinhood.com/creditcard/legal/interest-fees": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "7c015567d9ae3f08"
+    },
+    "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044487.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9f3050526fc5b04c"
+    },
+    "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1c737b9b6fb6a2f9"
+    },
+    "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ba87a543e767ea3b"
+    },
+    "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "d8f2bcaff3671736"
+    },
+    "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e089043.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1318034b6a711aed"
+    },
+    "https://apply.syf.com/tjx": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "b3766b2d639ffe84"
+    },
+    "https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "d6d4738b94af005e"
+    },
+    "https://business.bankofamerica.com/en/credit-cards/atmos-rewards": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "100953907ccd129b"
+    },
+    "https://cards.barclaycardus.com/banking/cardmember-agreement/gap-cobrand/general-account-pricing-information/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ce0ece35c7770760"
+    },
+    "https://cards.barclaycardus.com/banking/cards/faqs/carnival-faqs/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f1b9cc5ef7d65089"
+    },
+    "https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "b227d544eafb97ad"
+    },
+    "https://cards.barclaycardus.com/banking/credit-card/princess/visa-signature/co-brand-partner-site/e423c6db-0d35-4c90-b12e-eb4514d30704/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "927d63493dfcc2f1"
+    },
+    "https://cashplus.usbank.com/cash-plus/samplemerchants": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4dc6d17078dee445"
+    },
+    "https://corporate.lowes.com/newsroom/press-releases/lowes-launches-mylowes-rewards-loyalty-program-aimed-helping-diyers-get-more-value-when-they-choose-lowes-their-home-improvement-needs-01-10-24": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c06b09bffb0454b7"
+    },
+    "https://creditcards.chase.com/business-credit-cards/IHG/business": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f5196b6159209779"
+    },
+    "https://creditcards.chase.com/business-credit-cards/ink/business-preferred": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9b465587c35827e4"
+    },
+    "https://creditcards.chase.com/business-credit-cards/ink/cash": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ceb63a9fd4b17fdb"
     },
     "https://creditcards.chase.com/business-credit-cards/ink/premier": {
       "passed": "2026-12-24",
       "way": "chrome",
       "hash": "6629716990b66eab"
     },
+    "https://creditcards.chase.com/business-credit-cards/ink/unlimited": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a0030d8ea81fc32a"
+    },
+    "https://creditcards.chase.com/business-credit-cards/southwest/performance-business": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4c314b93490045b3"
+    },
+    "https://creditcards.chase.com/business-credit-cards/southwest/premier-business": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "114500947fee2319"
+    },
+    "https://creditcards.chase.com/business-credit-cards/united/united-business-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8858005cfe43114d"
+    },
+    "https://creditcards.chase.com/business-credit-cards/united/united-club-business": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "985f60a3caa1bf19"
+    },
+    "https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "e4a7e7bdd86a689e"
+    },
+    "https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "54f5fa6835d7c4ce"
+    },
+    "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "97af3ac527fb05d2"
+    },
+    "https://creditcards.chase.com/cash-back-credit-cards/freedom/rise": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "e8b67500cda4f6b5"
+    },
+    "https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "e035176dd5c4a774"
+    },
+    "https://creditcards.chase.com/rewards-credit-cards/disney/inspire": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "60bca4d82daa54df"
+    },
+    "https://creditcards.chase.com/rewards-credit-cards/disney/premier": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "e6f32ac265663d39"
+    },
+    "https://creditcards.chase.com/rewards-credit-cards/disney/rewards": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "604ff0074c9b3adb"
+    },
     "https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred": {
-      "passed": "2026-12-27",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "f73d46a67abef001"
     },
     "https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve": {
-      "passed": "2026-12-25",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "6be049cde5c8a6cb"
     },
+    "https://creditcards.chase.com/southwest/performance-business-credit-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "027d3136bec04ce3"
+    },
+    "https://creditcards.chase.com/southwest/premier-business-credit-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ce66f8c12aae2b71"
+    },
+    "https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "7cbf33b406dcb266"
+    },
     "https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus": {
-      "passed": "2026-12-24",
-      "way": "chrome",
-      "hash": "dfde8d07a6afb30b"
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "d6b46ed92b094a16"
     },
     "https://creditcards.chase.com/travel-credit-cards/avios/british-airways": {
-      "passed": "2026-12-24",
-      "way": "chrome",
-      "hash": "ae355a6498b1ba66"
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "eeb06f2337337b25"
     },
     "https://creditcards.chase.com/travel-credit-cards/avios/iberia": {
-      "passed": "2026-12-24",
-      "way": "chrome",
-      "hash": "d7e73910e9fb52fb"
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "31156688b5ccdd4a"
+    },
+    "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "246cb3a1492b38b4"
+    },
+    "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "e6f3282b3dfac196"
+    },
+    "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a5d15e8630494dc7"
+    },
+    "https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bold": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f2e4437e485678d9"
+    },
+    "https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a82e1c17c3b66b9e"
     },
     "https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bountiful": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "0ec9bb62e2412fb2"
     },
+    "https://creditcards.chase.com/travel-credit-cards/southwest/plus": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "621c63d65aa20c39"
+    },
+    "https://creditcards.chase.com/travel-credit-cards/southwest/premier": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "27271e4def88d748"
+    },
+    "https://creditcards.chase.com/travel-credit-cards/southwest/priority": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "53072b6926dc12c8"
+    },
+    "https://creditcards.chase.com/travel-credit-cards/united/united-club": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4091b6389b49e65d"
+    },
+    "https://creditcards.chase.com/travel-credit-cards/united/united-explorer": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f02192ee4aa1e1b3"
+    },
+    "https://creditcards.chase.com/travel-credit-cards/united/united-gateway": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "df316d5c06ba5680"
+    },
+    "https://creditcards.chase.com/travel-credit-cards/united/united-quest": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "136d02e4cc751154"
+    },
+    "https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "50e91fa63d4011ea"
+    },
+    "https://creditcards.wellsfargo.com/active-cash-credit-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9bf1f9554d0427b9"
+    },
+    "https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a2227d5ca11953bc"
+    },
+    "https://creditcards.wellsfargo.com/autograph-visa-credit-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "e6fd2ec3f730056d"
+    },
+    "https://d.comenity.net/breadcashback/common/Legal/RewardsTermsAndConditionsDisclosure.xhtml": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8c66d8993d9b79c6"
+    },
+    "https://d.comenity.net/legaldocs/breadcashback/legal-documents/cca": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "63012f5e4293a810"
+    },
+    "https://disclosures.capitalone.com/disclosure.41737.en-US.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ec23f2b5f2914548"
+    },
+    "https://disclosures.capitalone.com/disclosure.41743.en-US.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9c4bb92b001a2c86"
+    },
+    "https://disclosures.capitalone.com/disclosure.41856.en-US.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "047ff55c4cf898fd"
+    },
+    "https://disclosures.capitalone.com/disclosure.42136.en-US.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "0229350608a73104"
+    },
     "https://disclosures.capitalone.com/disclosure.42243.en-US.html": {
-      "passed": "2026-12-25",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "d06e55d8e34195ce"
     },
     "https://disclosures.capitalone.com/disclosure.42300.en-US.html": {
-      "passed": "2026-12-26",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "108e3ad857d57167"
     },
+    "https://disclosures.capitalone.com/disclosure.42603.en-US.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "7bed65f60adacea2"
+    },
+    "https://disclosures.capitalone.com/disclosure.42614.en-US.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "5002e992c6a68483"
+    },
+    "https://disclosures.capitalone.com/disclosure.42723.en-US.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a2dd605b04130c19"
+    },
+    "https://disclosures.capitalone.com/disclosure.42998.en-US.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f33d775dcde3eedb"
+    },
     "https://disclosures.capitalone.com/disclosure.43007.en-US.html": {
-      "passed": "2026-12-26",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "675e9eac6e074f05"
     },
+    "https://disclosures.capitalone.com/disclosure.43015.en-US.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "d3ebb5e0520e1a22"
+    },
     "https://disclosures.capitalone.com/disclosure.43203.en-US.html": {
-      "passed": "2026-12-25",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "700b977f8f740310"
     },
+    "https://disclosures.capitalone.com/disclosure.43579.en-US.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1b63c37a7266c03b"
+    },
     "https://disclosures.capitalone.com/disclosure.43595.en-US.html": {
-      "passed": "2026-12-26",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "6c439721a6c73dfc"
+    },
+    "https://disclosures.capitalone.com/disclosure.43602.en-US.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "088b59dcd735c447"
+    },
+    "https://disclosures.capitalone.com/disclosure.43609.en-US.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1b63c37a7266c03b"
+    },
+    "https://disneycruise.disney.go.com/faq/preparing-for-cruise/currency-credit-cards/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "5ab3149c5232054f"
+    },
+    "https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "b722dd1e7c32dad3"
+    },
+    "https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/disney-cruise-line/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "e2c7986f2c223cf7"
+    },
+    "https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-consumer-cards-in-capital-one-n.a.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "df88700214c242ff"
+    },
+    "https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-discover-by-capital-one-n.a.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a6ebc20add4cbb07"
+    },
+    "https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-kohls-rewards-visa-in-capital-one-n.a.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "2fafe7cc77950e81"
+    },
+    "https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-rei-co-op-mastercard-card-in-capital-one-n.a.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "df88700214c242ff"
+    },
+    "https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-visa-signature-and-world-mastercard-cards-in-capital-one-n.a.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "df88700214c242ff"
+    },
+    "https://explorajourneys.com/us/en/faq/currency": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9bc32ffbac73db2c"
     },
     "https://global.americanexpress.com/card-benefits/view-all/amex-green": {
       "passed": "2026-12-24",
       "way": "chrome",
       "hash": "4f107c38e8daeb24"
     },
+    "https://homegoods.com/tjx-rewards-credit-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "49b1490b588539e6"
+    },
+    "https://media.chase.com/news/chase-and-amazon-announce-new-benefits-features-amazon-visa-card-portfolio": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "02a47cfc8ad5498e"
+    },
+    "https://news.alaskaair.com/loyalty/alaska-airlines-and-bank-of-america-present-a-new-premium-credit-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8b69415cff2be703"
+    },
+    "https://news.alaskaair.com/loyalty/introducing-atmos-rewards/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "e6605bf3edd138cf"
+    },
+    "https://news.marriott.com/news/2019/01/16/marriott-international-announces-marriott-bonvoy-the-new-brand-name-of-its-loyalty-program": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "5c6c459cc28138e8"
+    },
+    "https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "bfab47c3c177db51"
+    },
+    "https://onboarding.usbank.com/access/terms-NGVSG0TK3HOH3D8": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4687d80464ff24c1"
+    },
+    "https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=18569&offerId=8BB5BD89H1&sourceCode=88416&page=terms": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "d4995b683284575d"
+    },
+    "https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=18569&offerId=HQWRM3D57Q&sourceCode=88268&page=terms": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "27c67045f8c11595"
+    },
+    "https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=8069&offerId=36672BDX52&sourceCode=87869&page=terms": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "eb896dfe57d98339"
+    },
+    "https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=8069&offerId=WRH8D23H2R&sourceCode=88256&page=terms": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "eb896dfe57d98339"
+    },
+    "https://online.citi.com/US/nga/cards/displayterms?app=UNSOL&HKOP=694a2bccaa4fab7c7710d9d9f1f36fbac5552a971559393761b722e87102c50f": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "df6e52f1ac2242f1"
+    },
+    "https://online1.elancard.com/pdap/terms?locationCode=24193&offerId=5W8QWVRP5M&sourceCode=88155&st=y": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "7def88f4444e77d5"
+    },
+    "https://pay.amazon.com/using-amazon-pay/amazon-store-card-earn-points": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4f6e2be387518a7f"
+    },
+    "https://rewards.usbank.com/benefits/card/AltitudeConnectBenefits/program-rules": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "2bfa61d0ed10e591"
+    },
+    "https://rewards.usbank.com/benefits/card/AltitudeGoBenefits/program-rules": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "2441dfea72e6ecc8"
+    },
+    "https://rewards.usbank.com/benefits/card/SmartlyBenefits/program-rules": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "5227548ae471c3fa"
+    },
     "https://robinhood.com/creditcard/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "93bb30509bee0df4"
     },
     "https://robinhood.com/us/en/support/articles/robinhood-gold-card-faq/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "04d2a31499e83ccd"
     },
     "https://robinhood.com/us/en/support/articles/robinhood-gold-card-rewards/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "5dd62accd88b45a0"
     },
     "https://robinhood.com/us/en/support/articles/robinhood-gold-card-waitlist/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "f874de793a46c991"
     },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC59329.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "369ae4fb4153eb0c"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "93047c64d9ddb559"
+    },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61472.html": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "2dfa1881e7fba0be"
     },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61498.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a7781611c7203b13"
+    },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61715.html": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "89778a4fd2b7d21f"
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61716.html": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "89778a4fd2b7d21f"
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61785.html": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "89778a4fd2b7d21f"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61808.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8aebce1b86bf78c2"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61809.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "41747eb50fc9ddfe"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC62957.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8f11e2a6ec7d1115"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63171.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a7781611c7203b13"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63172.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a429951cc2f28a4c"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63218.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8f11e2a6ec7d1115"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63749.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a7781611c7203b13"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63764.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "89778a4fd2b7d21f"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63827.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a7781611c7203b13"
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63834.html": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "6f1daef9b9e7b6e4"
     },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64083.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1f733e8ee89ec2c3"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64337.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "6f3883de1e8da74f"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64414.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "46d8ab9c13eb8442"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64433.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "83e77a9dcf733ab3"
+    },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64842.html": {
-      "passed": "2026-12-25",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "9ae852647f0ac1bf"
     },
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65222.html": {
-      "passed": "2026-12-27",
-      "way": "chrome",
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65070.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8f11e2a6ec7d1115"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65087.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "89dd4174d5d67962"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65105.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "93047c64d9ddb559"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65195.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "89778a4fd2b7d21f"
     },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65222.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "89778a4fd2b7d21f"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65294.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8f11e2a6ec7d1115"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65295.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8f11e2a6ec7d1115"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65336.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8f11e2a6ec7d1115"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65355.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8f11e2a6ec7d1115"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65397.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a7781611c7203b13"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65424.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8f11e2a6ec7d1115"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65426.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8f11e2a6ec7d1115"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65549.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ccf2cdf405899f33"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65756.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8f11e2a6ec7d1115"
+    },
+    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65777.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8f11e2a6ec7d1115"
+    },
     "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/508_BGC11559_SAPPHIRE_RESERVE-1.pdf": {
-      "passed": "2026-12-25",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4ece4c306d9b0770"
+    },
+    "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11375_v2.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4ece4c306d9b0770"
+    },
+    "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11378_v2.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4ece4c306d9b0770"
+    },
+    "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11386_v2.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4ece4c306d9b0770"
+    },
+    "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11581.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4ece4c306d9b0770"
+    },
+    "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11584.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "4ece4c306d9b0770"
     },
     "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11599.pdf": {
-      "passed": "2026-12-27",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "4ece4c306d9b0770"
+    },
+    "https://support.biltrewards.com/hc/en-us/articles/51040634049165-Renting-a-car-through-Bilt": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "02db4f6168fa492b"
+    },
+    "https://thepointsguy.com/loyalty-programs/monthly-valuations/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "97d7fade8058cac5"
+    },
+    "https://us.ponant.com/faq": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c42273aa668040f9"
+    },
+    "https://venmo.com/about/creditcard/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "b63a48b9eaf053d1"
+    },
+    "https://venmo.com/about/creditcard/rewards": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "fd5992237bb453ac"
+    },
+    "https://visitfaroeislands.com/en/plan-your-stay/get-ready-for-your-trip/general-facts/money": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "2999fd476b7b3c1f"
+    },
+    "https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "18fc4a5d8b415df4"
+    },
+    "https://www.alliantcreditunion.org/bank/visa-signature-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "12bd1c0dc0232a94"
     },
     "https://www.amazon.com/primevisa/benefits": {
       "passed": "2026-12-28",
@@ -142,445 +802,1522 @@
       "hash": "89550411c33b64f4"
     },
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-classic-green-card-09-30-2026.pdf": {
-      "passed": "2026-12-24",
-      "way": "chrome",
-      "hash": "e2d59f1d6438bd56"
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "7275f454ce8edfd1"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-gold-card-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "201cc20bf16466ba"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/platinum-card-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "201cc20bf16466ba"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-everyday-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8b52b973736f498d"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-preferred-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "6d2bf2b037016136"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/bonvoy-bevy-amex-card-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "64e80088c4b5605f"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/bonvoy-brilliant-amex-card-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "64e80088c4b5605f"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-reserve-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "64e80088c4b5605f"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-blue-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "64e80088c4b5605f"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-gold-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "64e80088c4b5605f"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-platinum-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "64e80088c4b5605f"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-aspire-card-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "64e80088c4b5605f"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-card-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "64e80088c4b5605f"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-surpass-card-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "52b52bb05fc00c95"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-cash-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4107b88304fa0b85"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-plus-cc-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4107b88304fa0b85"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/bonvoy-business-amex-card-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "2e6664c3a8838349"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/delta-skymiles-gold-business-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "2e6664c3a8838349"
+    },
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/hilton-honors-american-express-business-card-09-30-2026.pdf": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "2e6664c3a8838349"
     },
     "https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf": {
-      "passed": "2026-12-24",
-      "way": "chrome",
-      "hash": "4a9f5d42cc607e6c"
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9d8451eaafa350e8"
+    },
+    "https://www.americanexpress.com/en-us/benefits/rewards/rewards-information/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1f38e1c18cf44f6d"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/bluebusinesscash-credit-card/45094-9-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "14cc372433c5f8de"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/bluebusinessplus-credit-card/45094-9-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "903d2200adc67f82"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "0f0d839a09329614"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a79c3b183f7ab4dd"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "2d571441b71d0e1b"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/hilton-honors-american-express-business-credit-card/45094-9-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "23184416490ec6aa"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/marriott-bonvoy-business-american-express-card/45094-9-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "e43831dd22554bf2"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-everyday-credit-card/25330-10-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "2c07ed0ba9da19b2"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-preferred-credit-card/25330-10-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9dae4adfe2891ab0"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-blue-american-express-card/25330-10-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9d69deb852545568"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-gold-american-express-card/25330-10-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4db2a6fcd2cf80bf"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-platinum-american-express-card/25330-10-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c26ea52091c9d9b1"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-reserve-american-express-card/25330-10-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8b0267a40302de8b"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "fb40ffcbeb55e3c6"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-aspire-credit-card/25330-10-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "d4bcfc3039dc714f"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-credit-card/25330-10-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1f2550ab83be519e"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-surpass-credit-card/25330-10-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "650adf3a89cde98b"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f95f363b7192df77"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-brilliant-card/25330-10-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4edc4baf0b2a48d2"
+    },
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "44fc84635189035b"
     },
     "https://www.americanexpress.com/en-us/travel/benefits/clear/": {
       "passed": "2026-12-24",
       "way": "chrome",
       "hash": "deb53810bdda22c9"
     },
+    "https://www.apple.com/apple-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "91aabd36a443bbf2"
+    },
+    "https://www.att.com/legal/modal/idpassets/fragment/legal/prod/legalmodal/support/km-solution-ids/000/000102486.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8f02285c182f2eea"
+    },
+    "https://www.australia.com/en-gb/facts-and-planning/about-australia/useful-tips.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "432f69b1456cfc6f"
+    },
     "https://www.bankofamerica.com/bofa-rewards/increasing-bofa-rewards-with-credit-cards/": {
-      "passed": "2026-12-26",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "8b2d7d3d44b9a399"
     },
+    "https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a3df7780e77d16d9"
+    },
+    "https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "70109099fe888ad4"
+    },
     "https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/": {
-      "passed": "2026-12-26",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "788e399ce5414dbc"
     },
     "https://www.bankofamerica.com/credit-cards/products/cash-back-credit-card/cash-back-category-choices/": {
-      "passed": "2026-12-26",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "a7f5bff3ba2ca8bb"
     },
+    "https://www.bankofamerica.com/credit-cards/products/norwegian-cruise-lines-credit-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f2e1db37f87dfc69"
+    },
+    "https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "284b92eb69a61387"
+    },
+    "https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "3d90afed10ae6dcd"
+    },
+    "https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "aca42c397d22da55"
+    },
+    "https://www.bankofamerica.com/credit-cards/products/travel-rewards-credit-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "fa62139fc66dd35a"
+    },
+    "https://www.bankofamerica.com/credit-cards/products/unlimited-cash-back-credit-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "e1768e6397756b3f"
+    },
+    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079333&productoffercode=75&locale=en_US": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "05289b1a4507f896"
+    },
+    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "87106baffb02380a"
+    },
     "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079537&productoffercode=8H&locale=en_US": {
-      "passed": "2026-12-26",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "727851e590bbb81a"
     },
+    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081060&productoffercode=RS&locale=en_US": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "92a61df18b6d48e6"
+    },
+    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081112&productoffercode=S2&locale=en_US": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "627f84520be1b6b6"
+    },
+    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "549ddfdf821e2a26"
+    },
+    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081180&productoffercode=E3&locale=en_US": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1ed9d83cd0e65f89"
+    },
+    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081937&productoffercode=PH&locale=en_US": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "6b18ba9e8fcb2b97"
+    },
+    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4082058&productoffercode=6E&locale=en_US": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "0e8a42f34888d5ab"
+    },
+    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079333&isMobile=true&locale=en_US&poCd=75": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "50c7617cf7b014ce"
+    },
+    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079485&isMobile=true&locale=en_US&poCd=UN": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "50c7617cf7b014ce"
+    },
+    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079537&isMobile=true&locale=en_US&poCd=8H": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "283b7510432cbeb6"
+    },
+    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081060&isMobile=true&locale=en_US&poCd=RS": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "50c7617cf7b014ce"
+    },
+    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c7efa17fd029d491"
+    },
+    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081136&isMobile=true&locale=en_US&poCd=7F": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "50c7617cf7b014ce"
+    },
+    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081180&isMobile=true&locale=en_US&poCd=E3": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "50c7617cf7b014ce"
+    },
+    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081937&isMobile=true&locale=en_US&poCd=PH": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "50c7617cf7b014ce"
+    },
+    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4082058&isMobile=true&locale=en_US&poCd=6E": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "283b7510432cbeb6"
+    },
+    "https://www.bankofamerica.com/smallbusiness/credit-cards/terms-and-conditions/?campaignid=4082063&productoffercode=K8&locale=en_US": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9dedad45a9e0a526"
+    },
+    "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4262d86a3564ecb6"
+    },
+    "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c179ae308b2f3d86"
+    },
+    "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1d56fce1579be5c4"
+    },
+    "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8c087158900a5c02"
+    },
+    "https://www.bestbuy.com/site/misc/financing-rewards/pcmcat102500050032.c": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "6782a33dc71dd605"
+    },
+    "https://www.bilt.com/card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "25505ad7b088f2fb"
+    },
+    "https://www.bilt.com/card/blue": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "0db92bbd34abbc19"
+    },
+    "https://www.bilt.com/card/obsidian": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "04efa2e42e04fca9"
+    },
+    "https://www.bilt.com/card/palladium": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "efcc5e1a8c6ac7f4"
+    },
+    "https://www.bilt.com/terms/bilt-card-offer-terms": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "12cf56f28b1d594e"
+    },
+    "https://www.breadfinancial.com/en/bread-financial-cashback-card.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "098fbc6899a5052e"
+    },
+    "https://www.caltechefcu.org/home/membership/eligibility": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "5cf26f4a6b4c4950"
+    },
+    "https://www.caltechefcu.org/home/products/lending/mastercard": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a547d6c5f9ee819f"
+    },
+    "https://www.caltechefcu.org/home/products/lending/mastercard/disclosure": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4c05ca05f80a79c8"
+    },
+    "https://www.caltechefcu.org/home/products/lending/mastercard/mastercard_faqs": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "09e0cdd431bd2c2c"
+    },
+    "https://www.caltechefcu.org/home/products/lending/mastercard/student_mastercard": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8a12ebd504a1c7b9"
+    },
+    "https://www.caltechefcu.org/home/resources/fees": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8fc5fef950b18912"
+    },
+    "https://www.capitalone.com/credit-cards/kohls/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "7b02059cbd99429d"
+    },
+    "https://www.capitalone.com/credit-cards/platinum-secured/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a5507a854cc64909"
+    },
+    "https://www.capitalone.com/credit-cards/platinum/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "3f0cdaf7eb090af3"
+    },
+    "https://www.capitalone.com/credit-cards/quicksilver-secured/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "cbac9ce5de805e68"
+    },
+    "https://www.capitalone.com/credit-cards/quicksilver/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "2acda6b18e5404e1"
+    },
+    "https://www.capitalone.com/credit-cards/quicksilverone/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "341c7f1441735204"
+    },
+    "https://www.capitalone.com/credit-cards/rei/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "680f19e5695e993a"
+    },
     "https://www.capitalone.com/credit-cards/savor/": {
-      "passed": "2026-12-26",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "3d21321479794c83"
     },
     "https://www.capitalone.com/credit-cards/savorone/": {
-      "passed": "2026-12-26",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "87c5329b8603d1ec"
     },
     "https://www.capitalone.com/credit-cards/venture-x/": {
-      "passed": "2026-12-25",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "c43e95c29303ef42"
     },
+    "https://www.capitalone.com/credit-cards/venture/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c7fdbdc4a9b5d7f0"
+    },
+    "https://www.capitalone.com/credit-cards/ventureone/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "d78817f4256621df"
+    },
+    "https://www.capitalone.com/learn-grow/money-management/all-about-platinum-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "04695ab579ab9692"
+    },
+    "https://www.capitalone.com/learn-grow/money-management/capital-one-credit-cards/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "be8dbf4101b19090"
+    },
+    "https://www.capitalone.com/learn-grow/money-management/foreign-transaction-fees/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "87627d2207d0b3dd"
+    },
+    "https://www.capitalone.com/small-business/credit-cards/cash-back/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "41542724403ea655"
+    },
+    "https://www.capitalone.com/small-business/credit-cards/spark-cash-plus/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8d078a13c3488d37"
+    },
+    "https://www.capitalone.com/small-business/credit-cards/spark-cash/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "600716cada9a5775"
+    },
     "https://www.capitalone.com/small-business/credit-cards/venture-x-business/": {
-      "passed": "2026-12-25",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "c1a2e44bdeddbebe"
     },
+    "https://www.carnival.com/popups/bookingengine/reservation-terms-and-conditions": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "cb2141677b4a8663"
+    },
+    "https://www.celebritycruises.com/faqs/all-faqs": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "98aa7f6f1af49403"
+    },
     "https://www.chase.com/aerlinguscard/rewardsagreement": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "99f26338487c9cae"
+    },
+    "https://www.chase.com/amazon/rewardsagreement": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c406f38e4b8687c8"
     },
     "https://www.chase.com/bacard/rewardsagreement": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "99f26338487c9cae"
+    },
+    "https://www.chase.com/freedomflex/rewardsagreement": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c406f38e4b8687c8"
+    },
+    "https://www.chase.com/freedomrise/rewardsagreement": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c406f38e4b8687c8"
+    },
+    "https://www.chase.com/freedomunlimited/rewardsagreement": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c406f38e4b8687c8"
     },
     "https://www.chase.com/iberiacard/rewardsagreement": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "99f26338487c9cae"
     },
+    "https://www.chase.com/inkbusinesscash/rewardsagreement": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c406f38e4b8687c8"
+    },
+    "https://www.chase.com/inkbusinesspreferred/rewardsagreement": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c406f38e4b8687c8"
+    },
     "https://www.chase.com/inkbusinesspremier/rewardsagreement": {
-      "passed": "2026-12-24",
-      "way": "chrome",
-      "hash": "83405bc2d9d1f745"
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8cac8a0c817b9e42"
+    },
+    "https://www.chase.com/inkbusinessunlimited/rewardsagreement": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c406f38e4b8687c8"
+    },
+    "https://www.chase.com/marriottboldcard/rewardsagreement": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c406f38e4b8687c8"
     },
     "https://www.chase.com/marriottbountifulcard/rewardsagreement": {
-      "passed": "2026-12-24",
-      "way": "chrome",
-      "hash": "cc3917826bf1b1cc"
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "957afb1fb9e06f77"
+    },
+    "https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a51a090f94acd6e1"
+    },
+    "https://www.chase.com/personal/credit-cards/education/rewards-benefits/how-to-combine-chase-credit-card-points-in-household": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "25003f0892ba6742"
+    },
+    "https://www.chase.com/personal/credit-cards/freedom/flex-learnmore": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "85ab8114062e3792"
     },
     "https://www.chase.com/personal/credit-cards/rewards-category-faq": {
-      "passed": "2026-12-27",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "04ef3f5247d6e084"
     },
+    "https://www.chase.com/unitedbusinesscard/rewardsagreement": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c406f38e4b8687c8"
+    },
+    "https://www.chase.com/unitedclubbusinesscard/rewardsagreement": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "209d3c8476b3033f"
+    },
+    "https://www.chase.com/unitedgatewaycard/rewardsagreement": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c406f38e4b8687c8"
+    },
+    "https://www.citi.com/credit-cards/aadvantage-mile-up-credit-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "2bcf0a9bace78fab"
+    },
+    "https://www.citi.com/credit-cards/aadvantage-mile-up-credit-card/additional-information": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ae245dca1a2dec32"
+    },
+    "https://www.citi.com/credit-cards/citi-aadvantage-business-credit-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "0244ed7924ccc8bd"
+    },
+    "https://www.citi.com/credit-cards/citi-aadvantage-business-credit-card/additional-information": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ae245dca1a2dec32"
+    },
+    "https://www.citi.com/credit-cards/citi-aadvantage-credit-cards": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "0f72ee28575cc3e1"
+    },
+    "https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8ba7d174af023a74"
+    },
+    "https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard/additional-information": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ae245dca1a2dec32"
+    },
+    "https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "bbc004b7f678b024"
+    },
+    "https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard/additional-information": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ae245dca1a2dec32"
+    },
+    "https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9155b60017ac4cc8"
+    },
+    "https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card/additional-information": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ae245dca1a2dec32"
+    },
+    "https://www.citi.com/credit-cards/citi-best-buy-credit-cards": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "330112268651561b"
+    },
+    "https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1807eb3bfcac3642"
+    },
+    "https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card/additional-information": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1d127164044708b6"
+    },
     "https://www.citi.com/credit-cards/citi-custom-cash-credit-card": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "04dd70c2d4564b79"
     },
+    "https://www.citi.com/credit-cards/citi-double-cash-credit-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "556c36306dd7d161"
+    },
+    "https://www.citi.com/credit-cards/citi-strata-credit-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "0351c198a90137bf"
+    },
     "https://www.citi.com/credit-cards/citi-strata-elite-credit-card": {
-      "passed": "2026-12-25",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "38884045c8b5e747"
     },
     "https://www.citi.com/credit-cards/citi-strata-premier-credit-card": {
-      "passed": "2026-12-25",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "9821333ccd252d1f"
     },
+    "https://www.citi.com/credit-cards/costco-anywhere-visa-business-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1807eb3bfcac3642"
+    },
+    "https://www.citi.com/credit-cards/costco-anywhere-visa-business-card/additional-information": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1d127164044708b6"
+    },
     "https://www.citi.com/usc/Multi/Featured/default.htm": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "cfb93e2763241497"
     },
+    "https://www.citigroup.com/global/news/press-release/2025/citi-launches-citi-strata-elite-credit-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a721a229be85ce1b"
+    },
+    "https://www.costco.com/executive-rewards.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "d8e8b28c008c4873"
+    },
+    "https://www.costco.com/join-costco.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "2848b2da5b7527bb"
+    },
+    "https://www.costcotravel.com/info/terms-and-conditions": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "b3cf428e8ef39584"
+    },
+    "https://www.creditonebank.com/credit-cards/american-express-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1f260b926da97e0b"
+    },
+    "https://www.creditonebank.com/credit-cards/american-express-for-rebuilding-credit": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ffb009d44cbe1021"
+    },
+    "https://www.creditonebank.com/credit-cards/omni-american-express": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "85a4d12ad76cc296"
+    },
+    "https://www.creditonebank.com/credit-cards/platinum-no-fee": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "478f48fbeaffff03"
+    },
+    "https://www.creditonebank.com/credit-cards/platinum-suite-visa": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "143433437437b2f5"
+    },
+    "https://www.creditonebank.com/credit-cards/platinum-visa-for-rebuilding-credit": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "cb9fa1f5dc73f457"
+    },
+    "https://www.creditonebank.com/credit-cards/platinum-x5-visa": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "eba28af37b3e9c4a"
+    },
+    "https://www.creditonebank.com/credit-cards/secured-card-visa": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f51c6f46304d090f"
+    },
+    "https://www.creditonebank.com/credit-cards/wander-american-express": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1eb78c154356586f"
+    },
+    "https://www.creditonebank.com/terms/7as?pc=WXD8": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "0ce3b663e8c3ca61"
+    },
+    "https://www.creditonebank.com/terms/7cn?pc=WO14": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "241b881e3f71a349"
+    },
+    "https://www.creditonebank.com/terms/7dc?pc=WSB5": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "d556ac9ad7591bbf"
+    },
+    "https://www.creditonebank.com/terms/7de?pc=WL96": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "d556ac9ad7591bbf"
+    },
+    "https://www.creditonebank.com/terms/7dt?pc=WL79": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "04dfde51de048c0a"
+    },
+    "https://www.creditonebank.com/terms/7eb?pc=WL92": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "04dfde51de048c0a"
+    },
+    "https://www.creditonebank.com/terms/7gs?pc=WXR2": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "886f960461396e3d"
+    },
+    "https://www.creditonebank.com/terms/8o?pc=WS44": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8de8a41656969aa8"
+    },
+    "https://www.creditonebank.com/terms/9al?pc=WXM3": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "d556ac9ad7591bbf"
+    },
+    "https://www.delta.com/paywithmiles": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "e6bda23a3e250cb1"
+    },
+    "https://www.delta.com/us/en/baggage/overview": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a00bcc2418ed43f3"
+    },
     "https://www.discover.com/credit-cards/card-smarts/best-international-travel-credit-card/": {
-      "passed": "2026-12-26",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "e4ff89875f848882"
     },
     "https://www.discover.com/credit-cards/card-smarts/using-cashback-bonus/": {
-      "passed": "2026-12-26",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "2696ccf09c086ae3"
     },
     "https://www.discover.com/credit-cards/cash-back/cashback-bonus.html": {
-      "passed": "2026-12-26",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "2e1cc1e2472860b1"
     },
     "https://www.discover.com/credit-cards/cash-back/cashback-calendar.html": {
-      "passed": "2026-12-26",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "574af3d593ab3a06"
     },
+    "https://www.discover.com/credit-cards/cash-back/chrome/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1f86a764f6a81c7d"
+    },
     "https://www.discover.com/credit-cards/cash-back/it-card/": {
-      "passed": "2026-12-26",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "85c78ac3faec2a7f"
     },
+    "https://www.discover.com/credit-cards/travel/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "454e957b5d1443a3"
+    },
+    "https://www.fidelity.com/spend-save/faqs-rewards-credit-cards": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "21f0ed8067fb074d"
+    },
+    "https://www.fidelity.com/spend-save/visa-signature-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "79858febaaa18603"
+    },
+    "https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c16647905628fd9c"
+    },
+    "https://www.gap.com/customer-service/encore-program?cid=1099008": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "ac66478afaf44bde"
+    },
+    "https://www.hilton.com/en/hilton-honors/terms/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "af161937640fe514"
+    },
+    "https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/shipboard-account": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c945fb7acce199b1"
+    },
+    "https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/what-currency-is-used-on-board": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "979bca23d471bab0"
+    },
+    "https://www.irs.gov/payments/frequency-limit-table-by-type-of-tax-payment": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "60fcdebb85c7df88"
+    },
+    "https://www.irs.gov/payments/pay-by-debit-or-credit-card-when-you-e-file": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "7d67386dd301c502"
+    },
+    "https://www.irs.gov/payments/pay-your-taxes-by-debit-or-credit-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "17bcbe999234746a"
+    },
+    "https://www.jetblue.com/legal/fees": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "39e28ffa21cc18d9"
+    },
+    "https://www.kohls.com/feature/rewards-terms.jsp": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "08e972329273e46c"
+    },
     "https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "1b7c1dd6ac296b1f"
     },
     "https://www.navyfederal.org/loans-cards/credit-cards/faqs.html": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "4aa37b37ceca2315"
     },
     "https://www.navyfederal.org/loans-cards/credit-cards/more-rewards.html": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "07c48d26a8196748"
     },
     "https://www.navyfederal.org/membership/eligibility.html": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "5b724555b6be2a90"
     },
+    "https://www.ncl.com/faq/accepted-currency-onboard": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "637ca5bf15d83842"
+    },
+    "https://www.ncl.com/faq/why-is-there-a-hold-on-my-credit-card-after-the-first-payment-wa": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "3ca0d387f2be25d0"
+    },
+    "https://www.ncl.com/world-points": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9dc9df040c241c88"
+    },
+    "https://www.nordstrom.com/becomecardmember": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "130128116154f47a"
+    },
+    "https://www.nordstrom.com/browse/nordy-club": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "cd8afbd30f0b84bf"
+    },
+    "https://www.nordstrom.com/browse/nordy-club/faq": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "02cbd2757fb1c130"
+    },
+    "https://www.nordstrom.com/browse/nordy-club/terms-conditions": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f4c4b398113cec2e"
+    },
+    "https://www.onepay.com/credit-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "5412fe63ca7db123"
+    },
+    "https://www.onepay.com/legal/onepay-rewards-terms": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f107495c529ce2dd"
+    },
+    "https://www.pnc.com/en/personal-banking/banking/credit-cards/pnc-cash-rewards-visa-credit-card.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "3a1c2baabc73e3ec"
+    },
+    "https://www.pocruises.com/essential-information/life-on-board": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c7460118b58718a8"
+    },
+    "https://www.portoftorshavn.com/cruise-ships": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9eae2595faf39e2a"
+    },
+    "https://www.princess.com/en-us/faq/onboard-experience": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c00f855702a51b3a"
+    },
+    "https://www.royalcaribbean.com/faq/questions/how-do-i-pay-for-things-on-perfect-day-at-cococay": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "a48d3fd5562a45d9"
+    },
+    "https://www.royalcaribbean.com/faq/questions/royal-caribbean-visa-upgrade": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "7274872239a67397"
+    },
+    "https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "926d8b64af487e7f"
+    },
+    "https://www.royalcaribbean.com/faq/questions/will-holds-be-placed-on-my-credit-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "93bba941c14f30da"
+    },
+    "https://www.royalcaribbean.com/royalone": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "0ed9ba1c217b9937"
+    },
+    "https://www.samsclub.com/join": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "d092901e78c4662c"
+    },
+    "https://www.seabourn.com/en/faq/on-board/is-cash-accepted-on-board": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "334b561408f47669"
+    },
+    "https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f5bf801e6f00f2e1"
+    },
+    "https://www.sofi.com/card/rewards?cardtype=c": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "900353b15771451b"
+    },
+    "https://www.sofi.com/card/rewards?cardType=c": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "8ee90c93e8a2440e"
+    },
+    "https://www.sofi.com/card/terms?cardType=c": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "64f107f4080590af"
+    },
+    "https://www.sofi.com/credit-card/unlimited/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "5c19cb830caaa58a"
+    },
+    "https://www.southwest.com/html/customer-service/travel-fees.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "04b6cfffebf8d91f"
+    },
+    "https://www.southwest.com/rapid-rewards/points/how-to-redeem/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "2ff768c4b420b72f"
+    },
+    "https://www.synchrony.com/amazon": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "17bd14f8afdc13e8"
+    },
+    "https://www.synchrony.com/partner/sams-club": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "06e795b40ad02213"
+    },
+    "https://www.synchrony.com/partner/tjx": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "4e178bde6bbbd822"
+    },
+    "https://www.synchronybankterms.com/gecrbterms/html/PayPalCashbackApplyTerms_combo.htm": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "aa5a23b90414f3f9"
+    },
+    "https://www.synchronybankterms.com/syfterms/html/VCCRewardsTerms.htm": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "22f44603ecd78be9"
+    },
+    "https://www.synchronybankterms.com/syfterms/html/VenmoVCCApplyTerms_combo.htm": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f92f914e075c07c2"
+    },
+    "https://www.synchronycredit.com/gecrbterms/html/PayPalCashbackRewardsTerms.htm": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "b4d4af78e8744f4d"
+    },
+    "https://www.t-mobile.com/support/account/autopay": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "5dadc496cb646f3b"
+    },
+    "https://www.target.com/circlecard": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "5e97ef6593025ae6"
+    },
+    "https://www.target.com/help/articles/target-circle/about-target-circle-card": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "360b2c48d6d6c4fe"
+    },
     "https://www.thankyou.com/ccterms": {
-      "passed": "2026-12-24",
-      "way": "chrome",
-      "hash": "d6f78ec1c2179b82"
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "b80933c2c672433e"
+    },
+    "https://www.thankyou.com/dcterms": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "72e19dff610825b8"
+    },
+    "https://www.thankyou.com/pointsTransparency.htm": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "5afd1ca9bed861ac"
     },
     "https://www.thankyou.com/terms": {
-      "passed": "2026-12-25",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "22c5b217cdb19d43"
     },
+    "https://www.trade.gov/country-commercial-guides/bahamas-business-travel": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "19cf1c86c0f54e10"
+    },
+    "https://www.trade.gov/country-commercial-guides/barbados-business-travel": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "fa96ea47659b3fba"
+    },
+    "https://www.trade.gov/country-commercial-guides/belize-business-travel": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9d092b890965a1d5"
+    },
+    "https://www.trade.gov/country-commercial-guides/el-salvador-business-travel": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "74d54d41d55d055c"
+    },
+    "https://www.trade.gov/country-commercial-guides/jamaica-business-travel": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "c25f69b67d78da33"
+    },
+    "https://www.trade.gov/country-commercial-guides/panama-business-travel": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "30503017915e4dc7"
+    },
+    "https://www.uber.com/us/en/u/uber-one/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "3809b537bf91c0c5"
+    },
     "https://www.usaa.com/banking/credit-cards-public/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "1adfaa41a10aff9c"
     },
     "https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "d8b5f3de794836b3"
     },
     "https://www.usaa.com/banking/credit-cards-public/build-credit/eagle-ascend/rates-and-fees/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "9f21a816f2bcadbc"
     },
     "https://www.usaa.com/banking/credit-cards-public/build-credit/secured-american-express/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "d8b5f3de794836b3"
     },
     "https://www.usaa.com/banking/credit-cards-public/build-credit/secured-american-express/rates-and-fees/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "9f21a816f2bcadbc"
     },
     "https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "b425d88cce160264"
     },
     "https://www.usaa.com/banking/credit-cards-public/cash-back/eagle-adapt/rates-and-fees/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "9f21a816f2bcadbc"
     },
     "https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "adf90e29446caac8"
     },
     "https://www.usaa.com/banking/credit-cards-public/cash-back/preferred-cash/rates-and-fees/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "9f21a816f2bcadbc"
     },
     "https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "cef7f89679cee741"
     },
     "https://www.usaa.com/banking/credit-cards-public/cash-back/rewards-plus/rates-and-fees/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "9f21a816f2bcadbc"
     },
     "https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "39ec5c91bc21eb79"
     },
     "https://www.usaa.com/banking/credit-cards-public/rewards/travel-eagle-navigator/rates-and-fees/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "3a8c58baf0e5bef6"
     },
     "https://www.usaa.com/banking/terms/cashback-rewards-plus-amex-credit-card-reward-program/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "81ed5c471940e95b"
     },
     "https://www.usaa.com/banking/terms/eagle-adapt-visa-credit-card-reward-program/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "6ada9bc226b4123a"
     },
     "https://www.usaa.com/banking/terms/eagle-ascend-amex-credit-card-reward-program/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "1d3902df612612c7"
     },
     "https://www.usaa.com/banking/terms/preferred-cash-rewards-visa-credit-card-reward-program/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "ee1066c431a8ab37"
     },
     "https://www.usaa.com/banking/terms/usaa-eagle-navigator-visa-credit-card-reward-program/": {
-      "passed": "2026-12-24",
-      "way": "chrome",
+      "passed": "2026-12-28",
+      "way": "automatic",
       "hash": "6371a157a34d3f97"
+    },
+    "https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "76501e6c02ae2e4a"
+    },
+    "https://www.usbank.com/credit-cards/altitude-connect-visa-signature-credit-card.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f1a07a81e8eb7843"
+    },
+    "https://www.usbank.com/credit-cards/altitude-go-visa-signature-credit-card.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "220de80ce86a3a87"
+    },
+    "https://www.usbank.com/credit-cards/bank-smartly-visa-signature-credit-card.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "fcc3d9cf142aa75d"
+    },
+    "https://www.usbank.com/credit-cards/cash-plus-visa-signature-credit-card.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "3e1e69d7168ac79c"
+    },
+    "https://www.usbank.com/customer-service/knowledge-base/KB0198361.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "42e5850847251b48"
+    },
+    "https://www.usbank.com/splash/amazon-business/card-transition.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9b80023a59386818"
+    },
+    "https://www.verizon.com/financial-services/verizon-visa-card/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "7b82bb2a8c0aad42"
+    },
+    "https://www.verizon.com/support/auto-pay-faqs/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "f80cfb257c928349"
+    },
+    "https://www.verizon.com/support/verizon-visa-card-faqs/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "6dc0d38dce22130a"
+    },
+    "https://www.verizon.com/support/verizon-visa-card-rewards-legal/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "57169ee610e2d01c"
+    },
+    "https://www.vikingcruises.com/oceans/my-trip/frequently-asked-questions/index.html": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "7498d5bb7e7bc912"
+    },
+    "https://www.virginvoyages.com/faq/the-days-at-sea/onboard-payments": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "3e099a778ae9072d"
+    },
+    "https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "9a513b2d4a3154da"
+    },
+    "https://www.wellsfargo.com/credit-cards/active-cash/guide-to-benefits/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "6a39645f269da99f"
+    },
+    "https://www.wellsfargo.com/credit-cards/active-cash/terms/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "046292d6acba622d"
+    },
+    "https://www.wellsfargo.com/credit-cards/autograph-journey-visa/guide-to-benefits/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "6a39645f269da99f"
+    },
+    "https://www.wellsfargo.com/credit-cards/autograph-journey-visa/terms/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "db7342a128dc419e"
+    },
+    "https://www.wellsfargo.com/credit-cards/autograph-visa/guide-to-benefits/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "6a39645f269da99f"
+    },
+    "https://www.wellsfargo.com/credit-cards/autograph-visa/streaming/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "1073032d3df50091"
+    },
+    "https://www.wellsfargo.com/credit-cards/autograph-visa/terms/": {
+      "passed": "2026-12-28",
+      "way": "automatic",
+      "hash": "7186ecbdc7df3691"
     }
   },
+  "earlier": {
+    "https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus": [
+      {
+        "passed": "2026-12-24",
+        "way": "chrome",
+        "hash": "dfde8d07a6afb30b"
+      }
+    ],
+    "https://creditcards.chase.com/travel-credit-cards/avios/british-airways": [
+      {
+        "passed": "2026-12-24",
+        "way": "chrome",
+        "hash": "ae355a6498b1ba66"
+      }
+    ],
+    "https://creditcards.chase.com/travel-credit-cards/avios/iberia": [
+      {
+        "passed": "2026-12-24",
+        "way": "chrome",
+        "hash": "d7e73910e9fb52fb"
+      }
+    ],
+    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-classic-green-card-09-30-2026.pdf": [
+      {
+        "passed": "2026-12-24",
+        "way": "chrome",
+        "hash": "e2d59f1d6438bd56"
+      }
+    ],
+    "https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf": [
+      {
+        "passed": "2026-12-24",
+        "way": "chrome",
+        "hash": "4a9f5d42cc607e6c"
+      }
+    ],
+    "https://www.chase.com/inkbusinesspremier/rewardsagreement": [
+      {
+        "passed": "2026-12-24",
+        "way": "chrome",
+        "hash": "83405bc2d9d1f745"
+      }
+    ],
+    "https://www.chase.com/marriottbountifulcard/rewardsagreement": [
+      {
+        "passed": "2026-12-24",
+        "way": "chrome",
+        "hash": "cc3917826bf1b1cc"
+      }
+    ],
+    "https://www.thankyou.com/ccterms": [
+      {
+        "passed": "2026-12-24",
+        "way": "chrome",
+        "hash": "d6f78ec1c2179b82"
+      }
+    ]
+  },
   "waiting": {
-    "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044487.pdf": "2026-12-25",
-    "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e044647.pdf": "2026-12-24",
-    "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e045275.html": "2026-12-24",
-    "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf": "2026-12-24",
-    "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e089043.pdf": "2026-12-25",
-    "https://apply.syf.com/tjx": "2026-12-24",
-    "https://asset.chase.com/content/dam/card/rulesregulations/en/RPC0044_0474_0553.pdf": "2026-12-24",
-    "https://business.bankofamerica.com/en/credit-cards/atmos-rewards": "2026-12-24",
-    "https://cards.barclaycardus.com/banking/cardmember-agreement/gap-cobrand/general-account-pricing-information/": "2026-12-24",
     "https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/": "2026-12-24",
-    "https://cards.barclaycardus.com/banking/cards/faqs/carnival-faqs/": "2026-12-24",
     "https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/": "2026-12-24",
     "https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/": "2026-12-24",
-    "https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/": "2026-12-24",
-    "https://cards.barclaycardus.com/banking/credit-card/princess/visa-signature/co-brand-partner-site/e423c6db-0d35-4c90-b12e-eb4514d30704/": "2026-12-24",
-    "https://cashplus.usbank.com/cash-plus/samplemerchants": "2026-12-24",
     "https://citicards.citi.com/hc/dwk-pdfs/Business-Benefits-Overview.pdf": "2026-12-24",
     "https://citicards.citi.com/hc/dwk-pdfs/Globe-Benefits-Overview.pdf": "2026-12-24",
     "https://citicards.citi.com/hc/dwk-pdfs/Platinum-Benefits-Overview.pdf": "2026-12-24",
-    "https://corporate.lowes.com/newsroom/press-releases/lowes-launches-mylowes-rewards-loyalty-program-aimed-helping-diyers-get-more-value-when-they-choose-lowes-their-home-improvement-needs-01-10-24": "2026-12-24",
-    "https://creditcards.chase.com/business-credit-cards/IHG/business": "2026-12-24",
-    "https://creditcards.chase.com/business-credit-cards/ink/business-preferred": "2026-12-24",
-    "https://creditcards.chase.com/business-credit-cards/ink/cash": "2026-12-24",
-    "https://creditcards.chase.com/business-credit-cards/ink/unlimited": "2026-12-24",
-    "https://creditcards.chase.com/business-credit-cards/southwest/performance-business": "2026-12-24",
-    "https://creditcards.chase.com/business-credit-cards/southwest/premier-business": "2026-12-24",
-    "https://creditcards.chase.com/business-credit-cards/united/united-business-card": "2026-12-24",
-    "https://creditcards.chase.com/business-credit-cards/united/united-club-business": "2026-12-24",
-    "https://creditcards.chase.com/business-credit-cards/world-of-hyatt/hyatt-business-card": "2026-12-24",
-    "https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards": "2026-12-24",
-    "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex": "2026-12-24",
-    "https://creditcards.chase.com/cash-back-credit-cards/freedom/rise": "2026-12-24",
-    "https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited": "2026-12-24",
-    "https://creditcards.chase.com/rewards-credit-cards/disney/inspire": "2026-12-24",
-    "https://creditcards.chase.com/rewards-credit-cards/disney/premier": "2026-12-24",
-    "https://creditcards.chase.com/rewards-credit-cards/disney/rewards": "2026-12-24",
-    "https://creditcards.chase.com/southwest/performance-business-credit-card": "2026-12-24",
-    "https://creditcards.chase.com/southwest/premier-business-credit-card": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/avios/british-airways": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/avios/iberia": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/bold": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/southwest/plus": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/southwest/premier": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/southwest/priority": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/united/united-club": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/united/united-explorer": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/united/united-gateway": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/united/united-quest": "2026-12-24",
-    "https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card": "2026-12-24",
-    "https://creditcards.wellsfargo.com/active-cash-credit-card/": "2026-12-24",
-    "https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/": "2026-12-24",
-    "https://creditcards.wellsfargo.com/autograph-visa-credit-card/": "2026-12-24",
-    "https://d.comenity.net/breadcashback/common/Legal/RewardsTermsAndConditionsDisclosure.xhtml": "2026-12-24",
-    "https://d.comenity.net/legaldocs/breadcashback/legal-documents/cca": "2026-12-24",
-    "https://disclosures.capitalone.com/disclosure.41737.en-US.html": "2026-12-24",
-    "https://disclosures.capitalone.com/disclosure.41743.en-US.html": "2026-12-24",
-    "https://disclosures.capitalone.com/disclosure.41856.en-US.html": "2026-12-24",
-    "https://disclosures.capitalone.com/disclosure.42136.en-US.html": "2026-12-24",
-    "https://disclosures.capitalone.com/disclosure.42603.en-US.html": "2026-12-24",
-    "https://disclosures.capitalone.com/disclosure.42614.en-US.html": "2026-12-24",
-    "https://disclosures.capitalone.com/disclosure.42723.en-US.html": "2026-12-24",
-    "https://disclosures.capitalone.com/disclosure.42998.en-US.html": "2026-12-24",
-    "https://disclosures.capitalone.com/disclosure.43015.en-US.html": "2026-12-24",
-    "https://disclosures.capitalone.com/disclosure.43579.en-US.html": "2026-12-26",
-    "https://disclosures.capitalone.com/disclosure.43602.en-US.html": "2026-12-26",
-    "https://disclosures.capitalone.com/disclosure.43609.en-US.html": "2026-12-26",
-    "https://disneycruise.disney.go.com/faq/preparing-for-cruise/currency-credit-cards/": "2026-12-24",
-    "https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/": "2026-12-24",
-    "https://disneyrewards.com/rewards-dollars/inspire-and-premier-earn/disney-cruise-line/": "2026-12-24",
-    "https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-consumer-cards-in-capital-one-n.a.pdf": "2026-12-25",
-    "https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-discover-by-capital-one-n.a.pdf": "2026-12-25",
-    "https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-kohls-rewards-visa-in-capital-one-n.a.pdf": "2026-12-25",
-    "https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-rei-co-op-mastercard-card-in-capital-one-n.a.pdf": "2026-12-25",
-    "https://ecm.capitalone.com/WCM/card/credit-card-agreements-q3-2026/credit-card-agreement-for-visa-signature-and-world-mastercard-cards-in-capital-one-n.a.pdf": "2026-12-25",
-    "https://explorajourneys.com/us/en/faq/currency": "2026-12-24",
-    "https://homegoods.com/tjx-rewards-credit-card": "2026-12-24",
-    "https://media.chase.com/news/chase-and-amazon-announce-new-benefits-features-amazon-visa-card-portfolio": "2026-12-24",
-    "https://news.alaskaair.com/loyalty/alaska-airlines-and-bank-of-america-present-a-new-premium-credit-card/": "2026-12-24",
-    "https://news.alaskaair.com/loyalty/introducing-atmos-rewards/": "2026-12-24",
-    "https://news.marriott.com/news/2019/01/16/marriott-international-announces-marriott-bonvoy-the-new-brand-name-of-its-loyalty-program": "2026-12-24",
-    "https://onboarding.usbank.com/access/terms-HD8W35MF2E55E4S": "2026-12-24",
-    "https://onboarding.usbank.com/access/terms-NGVSG0TK3HOH3D8": "2026-12-24",
-    "https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=18569&offerId=8BB5BD89H1&sourceCode=88416&page=terms": "2026-12-24",
-    "https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=18569&offerId=HQWRM3D57Q&sourceCode=88268&page=terms": "2026-12-24",
-    "https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=8069&offerId=36672BDX52&sourceCode=87869&page=terms": "2026-12-24",
-    "https://onboarding.usbank.com/gateway/partner/credit-card/begin?locationCode=8069&offerId=WRH8D23H2R&sourceCode=88256&page=terms": "2026-12-24",
-    "https://online.citi.com/US/nga/cards/displayterms?app=UNSOL&HKOP=694a2bccaa4fab7c7710d9d9f1f36fbac5552a971559393761b722e87102c50f": "2026-12-24",
-    "https://online1.elancard.com/pdap/terms?locationCode=24193&offerId=5W8QWVRP5M&sourceCode=88155&st=y": "2026-12-24",
-    "https://pay.amazon.com/using-amazon-pay/amazon-store-card-earn-points": "2026-12-24",
-    "https://rewards.usbank.com/benefits/card/AltitudeConnectBenefits/program-rules": "2026-12-24",
-    "https://rewards.usbank.com/benefits/card/AltitudeGoBenefits/program-rules": "2026-12-24",
-    "https://rewards.usbank.com/benefits/card/SmartlyBenefits/program-rules": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC59329.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61498.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61808.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC61809.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC62957.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63171.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63172.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63218.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63749.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63764.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63827.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64083.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64337.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64414.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64433.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65070.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65087.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65105.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65195.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65294.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65295.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65336.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65355.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65397.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65424.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65426.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65549.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65756.html": "2026-12-24",
-    "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65777.html": "2026-12-24",
-    "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11375_v2.pdf": "2026-12-24",
-    "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11378_v2.pdf": "2026-12-24",
-    "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11386_v2.pdf": "2026-12-24",
-    "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11581.pdf": "2026-12-24",
-    "https://static.chasecdn.com/content/services/structured-document/document.en.pdf/card/benefits-center/product-benefits-guide-pdf/BGC11584.pdf": "2026-12-24",
-    "https://support.biltrewards.com/hc/en-us/articles/51040634049165-Renting-a-car-through-Bilt": "2026-12-24",
-    "https://thepointsguy.com/loyalty-programs/monthly-valuations/": "2026-12-24",
-    "https://us.ponant.com/faq": "2026-12-24",
-    "https://venmo.com/about/creditcard/": "2026-12-24",
-    "https://venmo.com/about/creditcard/rewards": "2026-12-24",
-    "https://visitfaroeislands.com/en/plan-your-stay/get-ready-for-your-trip/general-facts/money": "2026-12-24",
-    "https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp": "2026-12-24",
-    "https://www.alliantcreditunion.org/bank/visa-signature-card": "2026-12-24",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-classic-green-card-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-gold-card-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/platinum-card-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-everyday-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/blue-cash-preferred-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/bonvoy-bevy-amex-card-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/bonvoy-brilliant-amex-card-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-reserve-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-blue-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-gold-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/delta-skymiles-platinum-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-aspire-card-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-card-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-lending/hilton-honors-american-express-surpass-card-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-cash-09-30-2026.pdf": "2026-12-26",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/blue-business-plus-cc-09-30-2026.pdf": "2026-12-26",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/bonvoy-business-amex-card-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/delta-skymiles-gold-business-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/sbs-small-business/hilton-honors-american-express-business-card-09-30-2026.pdf": "2026-12-25",
-    "https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf": "2026-12-24",
-    "https://www.americanexpress.com/en-us/benefits/rewards/rewards-information/": "2026-12-26",
     "https://www.americanexpress.com/en-us/business/credit-cards/blue-business-cash/": "2026-12-24",
     "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-gold/": "2026-12-24",
     "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-platinum/": "2026-12-24",
     "https://www.americanexpress.com/en-us/business/credit-cards/delta-skymiles-reserve/": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/bluebusinesscash-credit-card/45094-9-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/bluebusinessplus-credit-card/45094-9-0": "2026-12-24",
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0": "2026-12-24",
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-platinum/73773-9-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-reserve/73819-9-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/hilton-honors-american-express-business-credit-card/45094-9-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/marriott-bonvoy-business-american-express-card/45094-9-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-everyday-credit-card/25330-10-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/blue-cash-preferred-credit-card/25330-10-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-blue-american-express-card/25330-10-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-gold-american-express-card/25330-10-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-platinum-american-express-card/25330-10-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/delta-skymiles-reserve-american-express-card/25330-10-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/gold-card/25330-10-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-aspire-credit-card/25330-10-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-credit-card/25330-10-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/hilton-honors-surpass-credit-card/25330-10-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-bevy-card/25330-10-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/marriott-bonvoy-brilliant-card/25330-10-0": "2026-12-24",
-    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/personal/platinum-card/25330-10-0": "2026-12-24",
     "https://www.americanexpress.com/us/content/rewards-info/retail.html": "2026-12-24",
     "https://www.americanexpress.com/us/content/rewards-info/travel.html": "2026-12-24",
     "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-blue-business-plus-credit-card-amex/": "2026-12-24",
@@ -601,219 +2338,16 @@
     "https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/": "2026-12-24",
     "https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/": "2026-12-24",
     "https://www.americanexpress.com/us/credit-cards/card/platinum/": "2026-12-24",
-    "https://www.apple.com/apple-card/": "2026-12-24",
-    "https://www.att.com/legal/modal/idpassets/fragment/legal/prod/legalmodal/support/km-solution-ids/000/000102486.html": "2026-12-24",
-    "https://www.australia.com/en-gb/facts-and-planning/about-australia/useful-tips.html": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/products/norwegian-cruise-lines-credit-card/": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/products/royal-one-credit-card/": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/products/royal-one-plus-credit-card/": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/products/travel-rewards-credit-card/": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/products/unlimited-cash-back-credit-card/": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079333&productoffercode=75&locale=en_US": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4079485&productoffercode=UN&locale=en_US": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081060&productoffercode=RS&locale=en_US": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081112&productoffercode=S2&locale=en_US": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081136&productoffercode=7F&locale=en_US": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081180&productoffercode=E3&locale=en_US": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081937&productoffercode=PH&locale=en_US": "2026-12-24",
-    "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4082058&productoffercode=6E&locale=en_US": "2026-12-24",
-    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079333&isMobile=true&locale=en_US&poCd=75": "2026-12-25",
-    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079485&isMobile=true&locale=en_US&poCd=UN": "2026-12-25",
-    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4079537&isMobile=true&locale=en_US&poCd=8H": "2026-12-25",
-    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081060&isMobile=true&locale=en_US&poCd=RS": "2026-12-25",
-    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081112&isMobile=true&locale=en_US&poCd=S2": "2026-12-24",
-    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081136&isMobile=true&locale=en_US&poCd=7F": "2026-12-25",
-    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081180&isMobile=true&locale=en_US&poCd=E3": "2026-12-25",
-    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4081937&isMobile=true&locale=en_US&poCd=PH": "2026-12-25",
-    "https://www.bankofamerica.com/salesservices/getDisclosurePDFInline?cId=4082058&isMobile=true&locale=en_US&poCd=6E": "2026-12-25",
-    "https://www.bankofamerica.com/smallbusiness/credit-cards/terms-and-conditions/?campaignid=4082063&productoffercode=K8&locale=en_US": "2026-12-24",
-    "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255": "2026-12-24",
-    "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594": "2026-12-24",
-    "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156": "2026-12-24",
-    "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250": "2026-12-24",
-    "https://www.bestbuy.com/site/misc/financing-rewards/pcmcat102500050032.c": "2026-12-24",
-    "https://www.bilt.com/card": "2026-12-24",
-    "https://www.bilt.com/card/blue": "2026-12-24",
-    "https://www.bilt.com/card/obsidian": "2026-12-24",
-    "https://www.bilt.com/card/palladium": "2026-12-24",
-    "https://www.bilt.com/terms/bilt-card-offer-terms": "2026-12-24",
-    "https://www.breadfinancial.com/en/bread-financial-cashback-card.html": "2026-12-24",
-    "https://www.caltechefcu.org/home/membership/eligibility": "2026-12-24",
-    "https://www.caltechefcu.org/home/products/lending/mastercard": "2026-12-24",
-    "https://www.caltechefcu.org/home/products/lending/mastercard/disclosure": "2026-12-24",
-    "https://www.caltechefcu.org/home/products/lending/mastercard/mastercard_faqs": "2026-12-24",
-    "https://www.caltechefcu.org/home/products/lending/mastercard/student_mastercard": "2026-12-24",
-    "https://www.caltechefcu.org/home/resources/fees": "2026-12-24",
-    "https://www.capitalone.com/credit-cards/kohls/": "2026-12-24",
-    "https://www.capitalone.com/credit-cards/platinum-secured/": "2026-12-26",
-    "https://www.capitalone.com/credit-cards/platinum/": "2026-12-26",
-    "https://www.capitalone.com/credit-cards/quicksilver-secured/": "2026-12-26",
-    "https://www.capitalone.com/credit-cards/quicksilver/": "2026-12-24",
-    "https://www.capitalone.com/credit-cards/quicksilverone/": "2026-12-24",
-    "https://www.capitalone.com/credit-cards/rei/": "2026-12-24",
-    "https://www.capitalone.com/credit-cards/venture/": "2026-12-24",
-    "https://www.capitalone.com/credit-cards/ventureone/": "2026-12-24",
-    "https://www.capitalone.com/learn-grow/money-management/all-about-platinum-card/": "2026-12-26",
-    "https://www.capitalone.com/learn-grow/money-management/capital-one-credit-cards/": "2026-12-26",
-    "https://www.capitalone.com/learn-grow/money-management/foreign-transaction-fees/": "2026-12-24",
-    "https://www.capitalone.com/small-business/credit-cards/cash-back/": "2026-12-24",
-    "https://www.capitalone.com/small-business/credit-cards/spark-cash-plus/": "2026-12-24",
-    "https://www.capitalone.com/small-business/credit-cards/spark-cash/": "2026-12-24",
-    "https://www.carnival.com/popups/bookingengine/reservation-terms-and-conditions": "2026-12-24",
-    "https://www.celebritycruises.com/faqs/all-faqs": "2026-12-24",
-    "https://www.chase.com/amazon/rewardsagreement": "2026-12-24",
-    "https://www.chase.com/freedomflex/rewardsagreement": "2026-12-24",
-    "https://www.chase.com/freedomrise/rewardsagreement": "2026-12-24",
-    "https://www.chase.com/freedomunlimited/rewardsagreement": "2026-12-24",
-    "https://www.chase.com/inkbusinesscash/rewardsagreement": "2026-12-24",
-    "https://www.chase.com/inkbusinesspreferred/rewardsagreement": "2026-12-24",
-    "https://www.chase.com/inkbusinesspremier/rewardsagreement": "2026-12-24",
-    "https://www.chase.com/inkbusinessunlimited/rewardsagreement": "2026-12-24",
-    "https://www.chase.com/marriottboldcard/rewardsagreement": "2026-12-24",
-    "https://www.chase.com/marriottbountifulcard/rewardsagreement": "2026-12-24",
-    "https://www.chase.com/personal/credit-cards/education/rewards-benefits/guide-to-chase-freedom-flex-rotating-bonus-categories": "2026-12-24",
-    "https://www.chase.com/personal/credit-cards/education/rewards-benefits/how-to-combine-chase-credit-card-points-in-household": "2026-12-24",
-    "https://www.chase.com/personal/credit-cards/freedom/flex-learnmore": "2026-12-24",
-    "https://www.chase.com/unitedbusinesscard/rewardsagreement": "2026-12-24",
-    "https://www.chase.com/unitedclubbusinesscard/rewardsagreement": "2026-12-24",
-    "https://www.chase.com/unitedgatewaycard/rewardsagreement": "2026-12-24",
-    "https://www.citi.com/credit-cards/aadvantage-mile-up-credit-card": "2026-12-24",
-    "https://www.citi.com/credit-cards/aadvantage-mile-up-credit-card/additional-information": "2026-12-25",
-    "https://www.citi.com/credit-cards/citi-aadvantage-business-credit-card": "2026-12-24",
-    "https://www.citi.com/credit-cards/citi-aadvantage-business-credit-card/additional-information": "2026-12-25",
-    "https://www.citi.com/credit-cards/citi-aadvantage-credit-cards": "2026-12-24",
-    "https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard": "2026-12-24",
-    "https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard/additional-information": "2026-12-25",
-    "https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard": "2026-12-24",
-    "https://www.citi.com/credit-cards/citi-aadvantage-globe-mastercard/additional-information": "2026-12-25",
-    "https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card": "2026-12-24",
-    "https://www.citi.com/credit-cards/citi-aadvantage-platinum-elite-credit-card/additional-information": "2026-12-25",
-    "https://www.citi.com/credit-cards/citi-best-buy-credit-cards": "2026-12-24",
-    "https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card": "2026-12-24",
-    "https://www.citi.com/credit-cards/citi-costco-anywhere-visa-credit-card/additional-information": "2026-12-25",
-    "https://www.citi.com/credit-cards/citi-double-cash-credit-card": "2026-12-24",
-    "https://www.citi.com/credit-cards/citi-strata-credit-card": "2026-12-24",
-    "https://www.citi.com/credit-cards/costco-anywhere-visa-business-card": "2026-12-24",
-    "https://www.citi.com/credit-cards/costco-anywhere-visa-business-card/additional-information": "2026-12-25",
-    "https://www.citigroup.com/global/news/press-release/2025/citi-launches-citi-strata-elite-credit-card": "2026-12-24",
-    "https://www.costco.com/executive-rewards.html": "2026-12-24",
-    "https://www.costco.com/join-costco.html": "2026-12-24",
-    "https://www.costcotravel.com/info/terms-and-conditions": "2026-12-24",
-    "https://www.creditonebank.com/credit-cards/american-express-card": "2026-12-24",
-    "https://www.creditonebank.com/credit-cards/american-express-for-rebuilding-credit": "2026-12-24",
-    "https://www.creditonebank.com/credit-cards/omni-american-express": "2026-12-24",
-    "https://www.creditonebank.com/credit-cards/platinum-no-fee": "2026-12-24",
-    "https://www.creditonebank.com/credit-cards/platinum-suite-visa": "2026-12-24",
-    "https://www.creditonebank.com/credit-cards/platinum-visa-for-rebuilding-credit": "2026-12-24",
-    "https://www.creditonebank.com/credit-cards/platinum-x5-visa": "2026-12-24",
-    "https://www.creditonebank.com/credit-cards/secured-card-visa": "2026-12-24",
-    "https://www.creditonebank.com/credit-cards/wander-american-express": "2026-12-24",
-    "https://www.creditonebank.com/terms/7as?pc=WXD8": "2026-12-24",
-    "https://www.creditonebank.com/terms/7cn?pc=WO14": "2026-12-24",
-    "https://www.creditonebank.com/terms/7dc?pc=WSB5": "2026-12-24",
-    "https://www.creditonebank.com/terms/7de?pc=WL96": "2026-12-24",
-    "https://www.creditonebank.com/terms/7dt?pc=WL79": "2026-12-24",
-    "https://www.creditonebank.com/terms/7eb?pc=WL92": "2026-12-24",
-    "https://www.creditonebank.com/terms/7gs?pc=WXR2": "2026-12-24",
-    "https://www.creditonebank.com/terms/8o?pc=WS44": "2026-12-24",
-    "https://www.creditonebank.com/terms/9al?pc=WXM3": "2026-12-24",
-    "https://www.delta.com/paywithmiles": "2026-12-24",
-    "https://www.delta.com/us/en/baggage/overview": "2026-12-24",
-    "https://www.discover.com/credit-cards/cash-back/chrome/": "2026-12-24",
-    "https://www.discover.com/credit-cards/travel/": "2026-12-24",
-    "https://www.fidelity.com/spend-save/faqs-rewards-credit-cards": "2026-12-24",
-    "https://www.fidelity.com/spend-save/visa-signature-card": "2026-12-24",
-    "https://www.gap.com/customer-service/encore-program-credit-card-faq?cid=1099006": "2026-12-24",
-    "https://www.gap.com/customer-service/encore-program?cid=1099008": "2026-12-24",
-    "https://www.hilton.com/en/hilton-honors/terms/": "2026-12-24",
-    "https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/shipboard-account": "2026-12-24",
-    "https://www.hollandamerica.com/en/us/faq/onboard-cruise-experience/onboard-information/what-currency-is-used-on-board": "2026-12-24",
-    "https://www.irs.gov/payments/frequency-limit-table-by-type-of-tax-payment": "2026-12-24",
-    "https://www.irs.gov/payments/pay-by-debit-or-credit-card-when-you-e-file": "2026-12-24",
-    "https://www.irs.gov/payments/pay-your-taxes-by-debit-or-credit-card": "2026-12-24",
-    "https://www.jetblue.com/legal/fees": "2026-12-24",
-    "https://www.kohls.com/feature/rewards-terms.jsp": "2026-12-24",
     "https://www.lowes.com/l/Credit": "2026-12-24",
     "https://www.lowes.com/l/Credit/consumer-credit-center": "2026-12-24",
     "https://www.lowes.com/l/Credit/lowes-advantage-card-credit-offers": "2026-12-24",
     "https://www.msccruises.com/manage-booking/before-you-go/on-board-payment": "2026-12-24",
-    "https://www.ncl.com/faq/accepted-currency-onboard": "2026-12-24",
-    "https://www.ncl.com/faq/why-is-there-a-hold-on-my-credit-card-after-the-first-payment-wa": "2026-12-24",
-    "https://www.ncl.com/world-points": "2026-12-24",
-    "https://www.nordstrom.com/becomecardmember": "2026-12-24",
-    "https://www.nordstrom.com/browse/nordy-club": "2026-12-24",
-    "https://www.nordstrom.com/browse/nordy-club/faq": "2026-12-24",
-    "https://www.nordstrom.com/browse/nordy-club/terms-conditions": "2026-12-24",
-    "https://www.onepay.com/credit-card": "2026-12-24",
-    "https://www.onepay.com/legal/onepay-rewards-terms": "2026-12-24",
     "https://www.paypal.com/us/digital-wallet/manage-money/paypal-cashback-mastercard": "2026-12-24",
     "https://www.penfed.org/credit-cards/power-cash-rewards-visa": "2026-12-24",
     "https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/Agreement-Standard-Credit-Card.pdf": "2026-12-25",
     "https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/cash-rewards-rates.pdf": "2026-12-24",
     "https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/cash-rewards-terms-conditions.pdf": "2026-12-25",
-    "https://www.pnc.com/en/personal-banking/banking/credit-cards/pnc-cash-rewards-visa-credit-card.html": "2026-12-24",
-    "https://www.pocruises.com/essential-information/life-on-board": "2026-12-24",
-    "https://www.portoftorshavn.com/cruise-ships": "2026-12-24",
-    "https://www.princess.com/en-us/faq/onboard-experience": "2026-12-24",
-    "https://www.royalcaribbean.com/faq/questions/how-do-i-pay-for-things-on-perfect-day-at-cococay": "2026-12-24",
-    "https://www.royalcaribbean.com/faq/questions/royal-caribbean-visa-upgrade": "2026-12-24",
-    "https://www.royalcaribbean.com/faq/questions/seapass-onboard-spending-account": "2026-12-24",
-    "https://www.royalcaribbean.com/faq/questions/will-holds-be-placed-on-my-credit-card": "2026-12-24",
-    "https://www.royalcaribbean.com/royalone": "2026-12-24",
-    "https://www.samsclub.com/join": "2026-12-24",
-    "https://www.seabourn.com/en/faq/on-board/is-cash-accepted-on-board": "2026-12-24",
-    "https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml": "2026-12-24",
-    "https://www.sofi.com/card/rewards?cardtype=c": "2026-12-24",
-    "https://www.sofi.com/card/rewards?cardType=c": "2026-12-24",
-    "https://www.sofi.com/card/terms?cardType=c": "2026-12-24",
-    "https://www.sofi.com/credit-card/unlimited/": "2026-12-24",
-    "https://www.southwest.com/html/customer-service/travel-fees.html": "2026-12-24",
-    "https://www.southwest.com/rapid-rewards/points/how-to-redeem/": "2026-12-24",
-    "https://www.synchrony.com/amazon": "2026-12-24",
-    "https://www.synchrony.com/partner/sams-club": "2026-12-24",
-    "https://www.synchrony.com/partner/tjx": "2026-12-24",
-    "https://www.synchronybankterms.com/gecrbterms/html/PayPalCashbackApplyTerms_combo.htm": "2026-12-24",
-    "https://www.synchronybankterms.com/syfterms/html/VCCRewardsTerms.htm": "2026-12-24",
-    "https://www.synchronybankterms.com/syfterms/html/VenmoVCCApplyTerms_combo.htm": "2026-12-24",
-    "https://www.synchronycredit.com/gecrbterms/html/PayPalCashbackRewardsTerms.htm": "2026-12-24",
-    "https://www.t-mobile.com/support/account/autopay": "2026-12-24",
     "https://www.target.com/c/target-circle-card-program-rules/-/N-4tgj0": "2026-12-24",
-    "https://www.target.com/circlecard": "2026-12-24",
-    "https://www.target.com/help/articles/target-circle/about-target-circle-card": "2026-12-24",
-    "https://www.thankyou.com/ccterms": "2026-12-24",
-    "https://www.thankyou.com/dcterms": "2026-12-24",
-    "https://www.thankyou.com/pointsTransparency.htm": "2026-12-24",
-    "https://www.thankyou.com/pointsTransparency.htm#other-cards": "2026-12-24",
-    "https://www.trade.gov/country-commercial-guides/bahamas-business-travel": "2026-12-24",
-    "https://www.trade.gov/country-commercial-guides/barbados-business-travel": "2026-12-24",
-    "https://www.trade.gov/country-commercial-guides/belize-business-travel": "2026-12-24",
-    "https://www.trade.gov/country-commercial-guides/el-salvador-business-travel": "2026-12-24",
-    "https://www.trade.gov/country-commercial-guides/jamaica-business-travel": "2026-12-24",
-    "https://www.trade.gov/country-commercial-guides/panama-business-travel": "2026-12-24",
-    "https://www.uber.com/us/en/u/uber-one/": "2026-12-24",
-    "https://www.usbank.com/business-banking/business-credit-cards/amazon-business-credit-cards.html": "2026-12-24",
-    "https://www.usbank.com/credit-cards/altitude-connect-visa-signature-credit-card.html": "2026-12-24",
-    "https://www.usbank.com/credit-cards/altitude-go-visa-signature-credit-card.html": "2026-12-24",
-    "https://www.usbank.com/credit-cards/bank-smartly-visa-signature-credit-card.html": "2026-12-24",
-    "https://www.usbank.com/credit-cards/cash-plus-visa-signature-credit-card.html": "2026-12-24",
-    "https://www.usbank.com/customer-service/knowledge-base/KB0198361.html": "2026-12-24",
-    "https://www.usbank.com/splash/amazon-business/card-transition.html": "2026-12-24",
-    "https://www.verizon.com/financial-services/verizon-visa-card/": "2026-12-24",
-    "https://www.verizon.com/support/auto-pay-faqs/": "2026-12-24",
-    "https://www.verizon.com/support/verizon-visa-card-faqs/": "2026-12-24",
-    "https://www.verizon.com/support/verizon-visa-card-rewards-legal/": "2026-12-24",
-    "https://www.vikingcruises.com/oceans/my-trip/frequently-asked-questions/index.html": "2026-12-24",
-    "https://www.virginvoyages.com/faq/the-days-at-sea/onboard-payments": "2026-12-24",
-    "https://www.visa.com/en-us/personal/travel/dynamic-currency-conversion": "2026-12-24",
-    "https://www.wellsfargo.com/credit-cards/active-cash/guide-to-benefits/": "2026-12-24",
-    "https://www.wellsfargo.com/credit-cards/active-cash/terms/": "2026-12-24",
-    "https://www.wellsfargo.com/credit-cards/autograph-journey-visa/guide-to-benefits/": "2026-12-24",
-    "https://www.wellsfargo.com/credit-cards/autograph-journey-visa/terms/": "2026-12-24",
-    "https://www.wellsfargo.com/credit-cards/autograph-visa/guide-to-benefits/": "2026-12-24",
-    "https://www.wellsfargo.com/credit-cards/autograph-visa/streaming/": "2026-12-24",
-    "https://www.wellsfargo.com/credit-cards/autograph-visa/terms/": "2026-12-24"
+    "https://www.thankyou.com/pointsTransparency.htm#other-cards": "2026-12-24"
   }
 }
