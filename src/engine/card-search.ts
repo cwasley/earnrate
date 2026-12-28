@@ -4,15 +4,16 @@
 // issuer's, and, once an issuer's name is typed in full, it's one that name
 // names (`cardMatchesTyped`). Its other names count only when no card's own
 // names match, so they never add to a search that already works, except that
-// typing exactly the name shown beside a card (`familiarName`) always finds
-// it, after the cards found by their own, and typing exactly its short form
-// ("BA") finds it first. Node-free.
+// typing the name shown beside a card (`familiarName`), or the start of it
+// ("american"), always finds it, and typing exactly its short form ("BA")
+// finds it first. Node-free.
 import {
+  brandCloseness,
+  brandTyped,
   otherNames,
   otherNameTyped,
   ownNameTyped,
   shortFormTyped,
-  shownNameTyped,
   withoutFiller,
 } from './other-names.ts'
 import { NETWORK_NAMES } from './text.ts'
@@ -243,7 +244,7 @@ export function cardMatchesTyped(
           otherNameTyped(catalog, card, typed)?.all === true,
       )
     : foundByOwn(catalog, card, shortName, typed, step) ||
-        shownNameTyped(catalog, card, typed) ||
+        brandTyped(catalog, card, typed) ||
         shortFormTyped(catalog, card, typed)
 }
 
@@ -279,12 +280,9 @@ export function typedCloseness(names: string[], typed: string): number {
   )
 }
 
-// More than any name's words, so these sort after every closer card.
-const SHOWN_NAME_ONLY = 100
-
 // `typedCloseness` for a card, by its other names too when they're what the
-// search matched on. A card found only by the name shown beside its own goes
-// after the rest.
+// search matched on, or by the airline, hotel or store name being typed
+// (`brandCloseness`).
 export function cardCloseness(
   catalog: Catalog,
   card: Card,
@@ -300,10 +298,10 @@ export function cardCloseness(
       [...own, ...otherNames(catalog, card).map((n) => n.name)],
       typed,
     )
-  const last =
-    shownNameTyped(catalog, card, typed) &&
-    !foundByOwn(catalog, card, shortName, typed, step)
-  return typedCloseness(own, typed) + (last ? SHOWN_NAME_ONLY : 0)
+  return Math.min(
+    typedCloseness(own, typed),
+    brandCloseness(catalog, card, typed) ?? Infinity,
+  )
 }
 
 // The list of every card: earnrate.dev's /cards/ and the app's Cards tab.

@@ -8,6 +8,7 @@ import {
   plainNameWords,
   searchWords,
 } from '../../src/engine/card-search.ts'
+import { BRAND_LETTERS, brandOf } from '../../src/engine/other-names.ts'
 import type { Card } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import { esc } from './site.ts'
@@ -48,9 +49,10 @@ export const cardSearchText = (
 // The issuer phrases that name a card's row (`cardIssuerPhrases`), as its
 // `data-by` attribute, and the words `data-q` lacks of its other names, and of
 // its own without marks ("kohls"), as `data-also`, which the script reads only
-// when no row has what was typed. `data-name` holds the name shown beside the
-// card's own ("amazon") and its short forms ("ba|ba visa"), which find the row
-// when one is exactly what was typed.
+// when no row has what was typed. `data-brand` holds the card's brand
+// (`brandOf`: "amazon"), which finds the row once its start is typed, and
+// `data-name` its short forms ("ba|ba visa"), which find it when one is exactly
+// what was typed.
 export const cardIssuerAttr = (
   catalog: Catalog,
   card: Card,
@@ -60,8 +62,9 @@ export const cardIssuerAttr = (
   const also = plainNameWords(catalog, card)
     .filter((w) => !q.includes(w))
     .join(' ')
+  const brand = brandOf(catalog, card)
   const exact = exactNames(catalog, card).join('|')
-  return ` data-by="${esc(cardIssuerPhrases(catalog, card, shortName).join('|'))}"${also === '' ? '' : ` data-also="${esc(also)}"`}${exact === '' ? '' : ` data-name="${esc(exact)}"`}`
+  return ` data-by="${esc(cardIssuerPhrases(catalog, card, shortName).join('|'))}"${also === '' ? '' : ` data-also="${esc(also)}"`}${brand === null ? '' : ` data-brand="${esc(brand.name)}"`}${exact === '' ? '' : ` data-name="${esc(exact)}"`}`
 }
 
 // Shows the rows ([data-q]) holding every word typed and the groups
@@ -113,9 +116,12 @@ export const FILTER_SCRIPT = `(() => {
       return said.length > 0 && said.every((w) => el.dataset.q.includes(w) || also.includes(' ' + w)) && byIssuer(el, also)
     }
     const cards = rows.some((el) => el.dataset.by !== undefined)
-    const whole = q.replace(/[.'\u2019]/g, '').split(/[^a-z0-9]+/).filter((w) => w !== '').join(' ')
+    const named = q.replace(/[.'\u2019]/g, '').split(/[^a-z0-9]+/).filter((w) => w !== '')
+    const whole = named.join(' ')
+    const start = named.filter((w) => !filler.test(w))
+    const starts = start.join('').length >= ${String(BRAND_LETTERS)}
     const found = !cards || rows.some(own(words)) ? own(words) : plain.length > 0 && rows.some(own(plain)) ? own(plain) : other
-    const matches = (el) => found(el) || (whole !== '' && (el.dataset.name || '').split('|').includes(whole))
+    const matches = (el) => found(el) || (starts && (el.dataset.brand || '').startsWith(start.join(' '))) || (whole !== '' && (el.dataset.name || '').split('|').includes(whole))
     const onlyNoFx = noFx !== null && noFx.checked
     const narrowed = q !== '' || onlyNoFx
     if (all) {
