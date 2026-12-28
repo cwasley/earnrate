@@ -107,7 +107,7 @@
       "hash": "ceb63a9fd4b17fdb"
     },
     "https://creditcards.chase.com/business-credit-cards/ink/premier": {
-      "passed": "2026-12-24",
+      "passed": "2026-12-28",
       "way": "chrome",
       "hash": "6629716990b66eab"
     },
@@ -143,7 +143,7 @@
     },
     "https://creditcards.chase.com/cash-back-credit-cards/amazon-prime-rewards": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "54f5fa6835d7c4ce"
     },
     "https://creditcards.chase.com/cash-back-credit-cards/freedom/flex": {
@@ -553,7 +553,7 @@
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC59329.html": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "369ae4fb4153eb0c"
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC60938.html": {
@@ -633,7 +633,7 @@
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC63834.html": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "6f1daef9b9e7b6e4"
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC64083.html": {
@@ -1558,7 +1558,7 @@
     },
     "https://www.chase.com/inkbusinesspremier/rewardsagreement": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "8cac8a0c817b9e42"
     },
     "https://www.chase.com/inkbusinessunlimited/rewardsagreement": {
@@ -1593,7 +1593,7 @@
     },
     "https://www.chase.com/personal/credit-cards/rewards-category-faq": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "04ef3f5247d6e084"
     },
     "https://www.chase.com/unitedbusinesscard/rewardsagreement": {

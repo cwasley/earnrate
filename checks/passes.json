@@ -1144,12 +1144,12 @@
         {
           "passed": "2026-12-28",
           "hash": "679913ea9c081631",
-          "by": "automatic"
+          "by": "hand"
         }
       ],
       "full": [
         {
-          "passed": "2026-12-24",
+          "passed": "2026-12-28",
           "hash": "76a49c0b870d41b2",
           "by": "hand"
         }
@@ -1217,12 +1217,12 @@
         {
           "passed": "2026-12-28",
           "hash": "19155a34d3fb6cb2",
-          "by": "automatic"
+          "by": "hand"
         }
       ],
       "full": [
         {
-          "passed": "2026-12-23",
+          "passed": "2026-12-28",
           "hash": "4d6041cda0396dee",
           "by": "hand"
         }
