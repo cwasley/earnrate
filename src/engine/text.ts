@@ -2977,10 +2977,13 @@ export function renewalText(
     assumed?: string | null
     brand?: { name: string; use: { yearly: number; typed: boolean } } | null
     bags?: number
+    terms?: string
   },
 ): string {
   const when = `${name} renews around ${shortDate(r.due)} (${renewalFeeWords(r)})`
-  const direct = [r.assumed, r.direct].map((s) => (s ? ` ${s}` : '')).join('')
+  const direct = [r.terms, r.assumed, r.direct]
+    .map((s) => (s ? ` ${s}` : ''))
+    .join('')
   // The free night is what puts it ahead: give the math and name it.
   const tipped = r.freeNights > 0 && r.net >= 0 && r.net < r.freeNights
   const there = atBrandText(r.brand ?? null)

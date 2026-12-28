@@ -4,6 +4,7 @@
 // when the owner puts spending in the link. What a free night is worth to its
 // owner counts on /rate and stays out of the link. Picks the wallet doesn't set are
 // left for whoever opens the link to assume, as /rate does.
+import { creditsOn, openingFacts } from '../../src/engine/account-terms.ts'
 import type { Picks } from '../../src/engine/explore.ts'
 import {
   resolveSpendLines,
@@ -48,6 +49,7 @@ export function walletReportInput(
       if (!card) return []
       const m = heldMarks(card, h)
       const nights = heldNights(card, h)
+      const opening = openingFacts(catalog, h, today)
       return [
         {
           id: h.id,
@@ -55,6 +57,7 @@ export function walletReportInput(
           ...(m.used.length > 0 ? { used: m.used } : {}),
           ...(m.skipped.length > 0 ? { skipped: m.skipped } : {}),
           ...(Object.keys(nights).length > 0 ? { nights } : {}),
+          ...(opening ? { opening } : {}),
         },
       ]
     }),
@@ -87,6 +90,24 @@ export function spendingLines(
   return lines.length === 0 ? null : lines
 }
 
+// A report as its link holds it. Nobody who opens it knows when a card's
+// account opened, so a credit the card no longer has isn't marked used.
+export const forLink = (
+  catalog: Catalog,
+  input: ReportInput,
+  today: string,
+): ReportInput => ({
+  ...input,
+  cards: input.cards.map((c) => {
+    const card = catalog.cards.find((x) => x.id === c.id)
+    if (!card || !c.opening || !c.used) return c
+    const held = { id: c.id, cap_usage: {}, activated: [], ...c.opening }
+    const now = creditsOn(catalog, card, held, today).map((x) => x.id)
+    const ended = card.credits.map((x) => x.id).filter((x) => !now.includes(x))
+    return { ...c, used: c.used.filter((x) => !ended.includes(x)) }
+  }),
+})
+
 export type OwnParts = { input: ReportInput; lines: ResolvedLine[] | null }
 
 // Null when the wallet holds no card earnrate lists.
@@ -100,7 +121,10 @@ export function ownParts(
   if (!wallet) return null
   const input = walletReportInput(catalog, wallet, today)
   if (input.cards.length === 0) return null
-  return { input, lines: spending ? spendingLines(catalog, rows) : null }
+  return {
+    input: forLink(catalog, input, today),
+    lines: spending ? spendingLines(catalog, rows) : null,
+  }
 }
 
 // The link's report string, without the "w=".

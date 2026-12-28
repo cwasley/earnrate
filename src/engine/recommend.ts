@@ -61,7 +61,13 @@ import {
   type MilestoneHit,
 } from './milestones.ts'
 import { daysBetween } from './periods.ts'
-import { counts, creditAt, creditDollars, type CreditState } from './credits.ts'
+import {
+  counts,
+  creditAt,
+  endedCreditAt,
+  creditDollars,
+  type CreditState,
+} from './credits.ts'
 import { perkOpen, perksAt } from './checkout.ts'
 import {
   coverRanks,
@@ -289,6 +295,9 @@ type Entry = {
   credit: CreditState | null
   creditDollars: number | null
   creditPct: number
+  // Said where a credit that ended with the account's older terms would have
+  // paid (`endedCreditAt`).
+  ended: string | null
   // What the card is charged: the amount less a credit taken off at
   // checkout, which earns nothing. Null without an amount.
   charged: number | null
@@ -747,6 +756,17 @@ function rankEntries(
       credit,
       creditDollars: back,
       creditPct,
+      ended:
+        options.credits === false || unpaid
+          ? null
+          : endedCreditAt(
+              catalog,
+              card,
+              held,
+              { ...merchant, category },
+              purchase.date,
+              purchase.country,
+            ),
       charged,
       earningShare,
       effectiveReturnPct:
@@ -1278,7 +1298,8 @@ function reasoningFor(
     // answer's lead says once.
     const note =
       from === null || from === undefined
-        ? credit.note
+        ? [credit.note, entry.credit.depends].filter(Boolean).join(' ') ||
+          undefined
         : from.some((f) => f.cardId === card.id)
           ? ownNote(card, credit.id, balanceCaveat(catalog, entry.credit))
           : undefined
@@ -1318,6 +1339,8 @@ function reasoningFor(
       .join(' ')
     if (line !== '') lines.push(line)
   }
+
+  if (entry.ended !== null) lines.push(entry.ended)
 
   if (valuation.pooledFrom !== null) {
     const heldPartners = entry.poolsWith.map(
@@ -2678,6 +2701,7 @@ export function recommend(
     ? siteCreditLines(
         catalog,
         chosen.card,
+        chosen.held,
         displayName(chosen),
         chosen.through.merchant.id,
         purchase.date,

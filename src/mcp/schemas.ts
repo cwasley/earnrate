@@ -539,6 +539,7 @@ export const WalletSummarySchema = z.object({
           text: z.string(),
         }),
       ),
+      endedCredits: z.string().optional(), // ended with the terms it opened on
       usedCredits: z.number(), // a year, counted against the annual fee
       usedCreditsText: z.string().nullable(),
       chosen: z
@@ -879,6 +880,9 @@ export const CardSearchSchema = z.object({
           text: z.string(),
         }),
       ),
+      // What accounts opened before its terms changed still have, or for a
+      // card the user holds, what it no longer does: say it with the credits.
+      accountTerms: z.string().optional(),
       // Memberships it includes at a store (DashPass), worth no set dollars.
       perks: z.array(
         z.object({

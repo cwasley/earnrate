@@ -4,6 +4,7 @@
 // categories and next quarter's) and the calendar-year caps that start over
 // on January 1, straight from the card files. Cards saved on earnrate.dev
 // come first, chosen in the visitor's browser.
+import { creditsOn } from '../../src/engine/account-terms.ts'
 import { creditSetup } from '../../src/engine/checkout.ts'
 import { periodAmount } from '../../src/engine/credits.ts'
 import { creditWhere } from '../../src/engine/rule-text.ts'
@@ -133,7 +134,7 @@ export function yearEnd(ctx: PageContext, year: number): YearEnd {
     cards
       .map((card) => ({
         card,
-        items: card.credits
+        items: creditsOn(catalog, card, null, today)
           .filter(
             (c) =>
               (c.period === 'month') === monthly &&
@@ -163,7 +164,9 @@ export function yearEnd(ctx: PageContext, year: number): YearEnd {
         offer:
           card.welcome_offer !== undefined &&
           upcoming(card.welcome_offer.valid_to),
-        credits: card.credits.filter((c) => upcoming(c.valid_to)),
+        credits: creditsOn(catalog, card, null, today).filter((c) =>
+          upcoming(c.valid_to),
+        ),
         rules: card.rules.filter(
           (r) => !isRotating(card, r) && upcoming(r.valid_to),
         ),

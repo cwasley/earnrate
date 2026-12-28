@@ -8,6 +8,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import { openingFacts } from './account-terms.ts'
 import { EPSILON } from './compare.ts'
 import { creditChoices } from './credits.ts'
 import { heldMarks, heldNights } from './credit-marks.ts'
@@ -249,6 +250,7 @@ export function walletScoreInput(
       }
       const m = heldMarks(card, h)
       const nights = heldNights(card, h)
+      const opening = openingFacts(catalog, h, today)
       return [
         {
           id: h.id,
@@ -256,6 +258,7 @@ export function walletScoreInput(
           ...(m.used.length > 0 ? { used: m.used } : {}),
           ...(m.skipped.length > 0 ? { skipped: m.skipped } : {}),
           ...(Object.keys(nights).length > 0 ? { nights } : {}),
+          ...(opening ? { opening } : {}),
           ...(h.activated.length > 0 ? { activated: h.activated } : {}),
         },
       ]

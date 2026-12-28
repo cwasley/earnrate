@@ -3,6 +3,7 @@ import type { Card, Cap, Credit, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { CheckedBy } from '../schema/checks.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import { endedText } from './account-terms.ts'
 import { bonusStatus, type BonusStatus } from './bonus.ts'
 import { cardChecked } from './checked.ts'
 import {
@@ -145,6 +146,8 @@ export type CardSummary = {
   caps: CapSummary[]
   milestones: MilestoneSummary[] // spend milestones and progress toward them
   credits: CreditSummary[] // merchant statement credits and what's left
+  // Credits that ended with the terms the account opened on, in words.
+  endedCredits?: string
   freeNights: FreeNightSummary[] // one a year each, after the anniversary
   // The credits and free nights the cardholder uses, a year: what counts
   // against the annual fee, and that in words.
@@ -782,6 +785,7 @@ export function walletSummary(
     if (!card) continue
     const valuation = cardValuation(catalog, wallet, card)
     const checked = cardChecked(card, catalog)
+    const ended = endedText(catalog, card, held, today)
     cards.push({
       cardId: card.id,
       cardName: card.name,
@@ -807,6 +811,7 @@ export function walletSummary(
       caps: capSummaries(catalog, card, held, valuation.currency, today),
       milestones: milestoneSummaries(card, held, today),
       credits: creditSummaries(catalog, card, held, today),
+      ...(ended === null ? {} : { endedCredits: ended }),
       freeNights: nightSummaries(catalog, wallet, card, held),
       ...usedCredits(catalog, wallet, card, held, today),
       chosen: held.chosen
@@ -959,6 +964,7 @@ function creditSummaries(
   today: string,
 ): CreditSummary[] {
   return creditStates(catalog, card, held, today).map((s) => {
+    const where = creditWhere(catalog, s.credit)
     const status = s.skipped
       ? CREDIT_SKIPPED
       : !s.enrolled
@@ -991,7 +997,7 @@ function creditSummaries(
         tracksUse(s.credit) && held.credit_usage?.[s.credit.id] !== undefined,
       listed: s.credit.listed !== undefined,
       subscription: !tracksUse(s.credit),
-      text: `${creditBack(s)} ${creditWhere(catalog, s.credit)}${creditTermsAfter(creditWhere(catalog, s.credit), s.credit)}${s.anyCard ? `, spent with any ${NETWORK_SHORT[s.anyCard] ?? s.anyCard} card` : ''}: ${status}.`,
+      text: `${creditBack(s)} ${where}${creditTermsAfter(where, s.depends ? { ...s.credit, valid_to: undefined } : s.credit)}${s.anyCard ? `, spent with any ${NETWORK_SHORT[s.anyCard] ?? s.anyCard} card` : ''}: ${status}.${s.depends ? ` ${s.depends}` : ''}`,
     }
   })
 }

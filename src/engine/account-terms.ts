@@ -1,0 +1,344 @@
+// Card terms that depend on when the account opened (`account_terms` in
+// data/perks.yaml), and yearly amounts in a program's second currency
+// (`side_currencies`). Read a card's credits through `creditsOn` and its
+// perks through `namedPerks`, never `card.credits` or `card_perks`, wherever
+// they're shown or counted. Node-free: earnrate.dev and the iPhone app run it.
+import type { Card, Credit } from '../schema/card.ts'
+import type { Catalog } from '../schema/catalog.ts'
+import type { AccountTerms, CardPerk, Perks } from '../schema/perks.ts'
+import type { WalletCard } from '../schema/wallet.ts'
+import {
+  anniversaryOf,
+  lastDay,
+  standingUnder,
+  type Standing,
+} from './anniversary.ts'
+import { openedOn } from './intro.ts'
+import { addDays } from './periods.ts'
+import { creditLabel, creditWhere } from './rule-text.ts'
+import {
+  ANNIVERSARY,
+  creditBack,
+  listed,
+  shortDate,
+  siteFirst,
+} from './text.ts'
+
+const termsOf = (catalog: Catalog, cardId: string) =>
+  catalog.perks?.account_terms?.cards.find((t) => t.card === cardId)
+
+const started = new WeakMap<Catalog, Map<string, Catalog>>()
+
+// The catalog an answer given on `today` reads: terms that start later are
+// left out, so a year counted from a renewal after they start doesn't show
+// them before their day. Everything that counts from a later day than the
+// one it's asked on goes through it.
+export function catalogOn(catalog: Catalog, today: string): Catalog {
+  const { perks } = catalog
+  const terms = perks?.account_terms
+  if (!perks || !terms) return catalog
+  const cards = terms.cards.filter((t) => t.from <= today)
+  if (cards.length === terms.cards.length) return catalog
+  const key = cards.map((t) => t.card).join()
+  const kept = started.get(catalog) ?? new Map<string, Catalog>()
+  started.set(catalog, kept)
+  const found = kept.get(key) ?? {
+    ...catalog,
+    perks: { ...perks, account_terms: { ...terms, cards } },
+  }
+  kept.set(key, found)
+  return found
+}
+
+export type OpeningFacts = Pick<
+  WalletCard,
+  'opened' | 'anniversary' | 'credit_usage'
+>
+
+// The saved facts `standing` reads, for an answer worked out from less than
+// the wallet; null for a card whose terms don't depend on them on `today`.
+export function openingFacts(
+  catalog: Catalog,
+  held: WalletCard,
+  today: string,
+): OpeningFacts | null {
+  const terms = termsOf(catalog, held.id)
+  if (!terms || today < terms.from) return null
+  const opened = openedOn(held)
+  const anniversary = anniversaryOf(held)
+  return {
+    ...(opened === null ? {} : { opened }),
+    ...(anniversary === null ? {} : { anniversary }),
+    ...(held.credit_usage === undefined
+      ? {}
+      : { credit_usage: held.credit_usage }),
+  }
+}
+
+// Which of a card's terms someone has on `date`: `held` null for a card they
+// don't have, which would open on the new ones. Null for a card with one set
+// of terms, and before the new ones start.
+function standing(
+  catalog: Catalog,
+  card: Pick<Card, 'id' | 'credits'>,
+  held: WalletCard | null,
+  date: string,
+): Standing | null {
+  const terms = termsOf(catalog, card.id)
+  if (!terms || date < terms.from) return null
+  return standingUnder(terms, card.credits, held, date)
+}
+
+const cardPerksOf = (perks: Perks | undefined, cardId: string) =>
+  perks?.card_perks?.find((p) => p.card === cardId)?.perks ?? []
+
+function perksFor(catalog: Catalog, cardId: string, terms?: AccountTerms) {
+  const own = cardPerksOf(catalog.perks, cardId)
+  if (!terms) return own
+  const evidence = catalog.perks?.account_terms?.evidence ?? []
+  const added = terms.perks.map((p): CardPerk => ({
+    kind: 'special',
+    ...p,
+    evidence: evidence
+      .filter((e) => e.rule === `${cardId}.perk.${String(p.order)}`)
+      .map(({ url, quote }) => ({ url, quote })),
+  }))
+  return [
+    ...own.filter((p) => !added.some((a) => a.order === p.order)),
+    ...added,
+  ]
+}
+
+const sideCurrency = (perks: Perks | undefined, perk: CardPerk) =>
+  perk.kind === 'special' && perk.pays
+    ? perks?.side_currencies?.find((s) => s.name === perk.pays?.in)
+    : undefined
+
+export const sideCreditId = (name: string) =>
+  name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+
+function sideCredits(perks: Perks | undefined, from: CardPerk[]): Credit[] {
+  return from.flatMap((perk) => {
+    const side = sideCurrency(perks, perk)
+    return side?.worth === undefined ||
+      perk.kind !== 'special' ||
+      perk.pays === undefined
+      ? []
+      : [
+          {
+            id: sideCreditId(side.name),
+            listed: { name: side.name, on: side.on },
+            amount: perk.pays.amount * side.worth,
+            period: 'cardmember_year' as const,
+          },
+        ]
+  })
+}
+
+// The catalog with each second currency that has a `worth` among its cards'
+// credits, so a wallet can mark it used by id. The same catalog while none
+// has one. Whatever puts data/perks.yaml in a catalog calls it.
+export function withSideCurrencies(catalog: Catalog): Catalog {
+  const { perks } = catalog
+  if (!perks?.side_currencies?.some((s) => s.worth !== undefined))
+    return catalog
+  return {
+    ...catalog,
+    cards: catalog.cards.map((card) => {
+      const terms = termsOf(catalog, card.id)
+      const [credit] = [
+        ...sideCredits(perks, cardPerksOf(perks, card.id)),
+        ...sideCredits(perks, perksFor(catalog, card.id, terms)),
+      ]
+      return credit && !card.credits.some((c) => c.id === credit.id)
+        ? { ...card, credits: [...card.credits, credit] }
+        : card
+    }),
+  }
+}
+
+// The catalog with the card on its new terms for everyone, for a page built
+// ahead of knowing whose card it is; null while it has one set of terms.
+export function onNewTerms(
+  catalog: Catalog,
+  cardId: string,
+  today: string,
+): Catalog | null {
+  const { perks } = catalog
+  const terms = termsOf(catalog, cardId)
+  if (!perks?.account_terms || !terms || today < terms.from) return null
+  return {
+    ...catalog,
+    cards: catalog.cards.map((c) =>
+      c.id === cardId
+        ? { ...c, credits: creditsOn(catalog, c, null, today) }
+        : c,
+    ),
+    perks: {
+      ...perks,
+      card_perks: (perks.card_perks ?? []).map((p) =>
+        p.card === cardId
+          ? { ...p, perks: perksFor(catalog, cardId, terms) }
+          : p,
+      ),
+      account_terms: {
+        ...perks.account_terms,
+        cards: perks.account_terms.cards.filter((t) => t.card !== cardId),
+      },
+    },
+  }
+}
+
+// The perks a card's fee section names, for a person and a day as
+// `creditsOn` takes them, less those counted as a credit.
+export function namedPerks(
+  catalog: Catalog,
+  card: Pick<Card, 'id' | 'credits'>,
+  held: WalletCard | null,
+  date: string,
+): CardPerk[] {
+  const at = standing(catalog, card, held, date)
+  return perksFor(
+    catalog,
+    card.id,
+    at?.on === 'new' ? at.terms : undefined,
+  ).filter((p) => sideCurrency(catalog.perks, p)?.worth === undefined)
+}
+
+// The card's credits for a person on `date`, those past their own last day
+// included: the held card's as saved, or null for a card not held. One the
+// new terms end has its last day set where the wallet tells it.
+export function creditsOn(
+  catalog: Catalog,
+  card: Pick<Card, 'id' | 'credits'>,
+  held: WalletCard | null,
+  date: string,
+): Credit[] {
+  const at = standing(catalog, card, held, date)
+  const sides = (catalog.perks?.side_currencies ?? [])
+    .filter((s) => s.worth !== undefined)
+    .map((s) => sideCreditId(s.name))
+  if (at === null && sides.length === 0) return card.credits
+  const own = card.credits.filter((c) => !sides.includes(c.id))
+  const until = at?.on === 'earlier' ? at.day : null
+  const kept =
+    at === null
+      ? own
+      : at.on === 'new'
+        ? own.filter((c) => !at.terms.ends.includes(c.id))
+        : until === null
+          ? own
+          : own.map((c) =>
+              at.terms.ends.includes(c.id)
+                ? { ...c, valid_to: addDays(until, -1) }
+                : c,
+            )
+  return [
+    ...kept,
+    ...sideCredits(
+      catalog.perks,
+      perksFor(catalog, card.id, at?.on === 'new' ? at.terms : undefined),
+    ),
+  ]
+}
+
+// "around Mar 15, 2027", or with no date saved "at your first account
+// anniversary in 2027".
+const whenEnds = ({ terms, day }: Standing) =>
+  day !== null
+    ? `around ${shortDate(day)}`
+    : `at your first ${ANNIVERSARY} ${terms.from.endsWith('-01-01') ? `in ${terms.from.slice(0, 4)}` : `after ${shortDate(terms.from)}`}`
+
+const unless = (terms: AccountTerms, words: string) =>
+  terms.opt_out ? `, unless you ${words}` : ''
+
+// What a held card's credit depends on: "Ends around Mar 15, 2027, unless
+// you opt out." Null for a credit that depends on nothing.
+export function creditDepends(
+  catalog: Catalog,
+  card: Pick<Card, 'id' | 'credits'>,
+  held: WalletCard,
+  creditId: string,
+  date: string,
+): string | null {
+  const at = standing(catalog, card, held, date)
+  return at?.on !== 'earlier' || at.kept || !at.terms.ends.includes(creditId)
+    ? null
+    : `Ends ${whenEnds(at)}${unless(at.terms, 'opt out')}.${at.day === null ? " Save the card's opening or renewal date to see when." : ''}`
+}
+
+// The same about the card, before the change and after it: "Its Bilt Travel
+// hotel credit ended around Mar 15, 2027, replaced by $600 Bilt Cash a year,
+// unless you opted out." Null for a card whose terms depend on nothing,
+// and for a credit the cardholder doesn't use.
+// `date` is the day the figures beside it count from, `today` the day it's
+// said on.
+export function termsText(
+  catalog: Catalog,
+  card: Pick<Card, 'id' | 'credits'>,
+  held: WalletCard,
+  date: string,
+  today = date,
+): string | null {
+  const at = standing(catalog, card, held, date)
+  if (at === null || at.kept || (at.on === 'new' && !at.moved)) return null
+  const { terms } = at
+  const names = card.credits
+    .filter(
+      (c) => terms.ends.includes(c.id) && !held.skipped_credits?.includes(c.id),
+    )
+    .map((c) => siteFirst(creditLabel(catalog, c)))
+  if (names.length === 0) return null
+  const now = terms.perks.map((p) => p.label)
+  const past = at.on === 'new' && (at.day === null || at.day <= today)
+  const [ends, opt] = past
+    ? ['ended', 'opted out']
+    : [names.length === 1 ? 'ends' : 'end', 'opt out']
+  return `Its ${listed(names)} ${names.length === 1 ? 'credit' : 'credits'} ${ends} ${whenEnds(at)}${now.length === 0 ? '' : `, replaced by ${listed(now)}`}${unless(terms, opt)}.`
+}
+
+// Whether a credit the new terms ended would have paid for `covers`.
+export const endedCredit = (
+  catalog: Catalog,
+  card: Pick<Card, 'id' | 'credits'>,
+  held: WalletCard,
+  date: string,
+  covers: (credit: Credit) => boolean,
+): boolean => {
+  const at = standing(catalog, card, held, date)
+  return (
+    at?.moved === true &&
+    card.credits.some((c) => at.terms.ends.includes(c.id) && covers(c))
+  )
+}
+
+// `termsText` once a held card has lost a credit, else null.
+export const endedText = (
+  catalog: Catalog,
+  card: Pick<Card, 'id' | 'credits'>,
+  held: WalletCard,
+  date: string,
+): string | null =>
+  endedCredit(catalog, card, held, date, () => true)
+    ? termsText(catalog, card, held, date)
+    : null
+
+// For a card's own page and search result, while some accounts are still on
+// the older terms: "Opened before Jan 1, 2027: $200 back each half year at
+// hotels through Bilt Travel until the first anniversary after that, or
+// longer by opting out."
+export function earlierAccountsText(
+  catalog: Catalog,
+  card: Pick<Card, 'id' | 'credits'>,
+  date: string,
+): string | null {
+  const at = standing(catalog, card, null, date)
+  if (!at || date > lastDay(at.terms)) return null
+  const { terms } = at
+  const credits = listed(
+    card.credits
+      .filter((c) => terms.ends.includes(c.id))
+      .map((c) => `${creditBack(c)} ${creditWhere(catalog, c)}`),
+  )
+  return `Opened before ${shortDate(terms.from)}: ${credits} until the first anniversary after that${terms.opt_out ? ', or longer by opting out' : ''}.`
+}

@@ -5,7 +5,8 @@
 // to give it to this person. Node-free.
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
-import { WalletCardSchema, type Wallet } from '../schema/wallet.ts'
+import type { Wallet } from '../schema/wallet.ts'
+import { catalogOn } from './account-terms.ts'
 import { addMonths, bonusDollars, offerDays } from './bonus.ts'
 import { cardRefusal, type CardRefusal } from './card-refusal.ts'
 import { paidMembershipFor } from './checkout.ts'
@@ -701,9 +702,9 @@ export function cardWorthBasis(
   }
   const choices = (date: string) =>
     creditChoices(
-      catalog,
+      catalogOn(catalog, today),
       card,
-      WalletCardSchema.parse({ id: card.id }),
+      null,
       date,
       wallet.valuations,
     )

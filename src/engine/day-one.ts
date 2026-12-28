@@ -1,5 +1,5 @@
 import type { Catalog } from '../schema/catalog.ts'
-import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import type { Wallet } from '../schema/wallet.ts'
 import { addMonths } from './bonus.ts'
 import { paidMembershipFor } from './checkout.ts'
 import {
@@ -37,9 +37,8 @@ export function dayOne(
     }
 
   const issuer = catalog.issuers.find((i) => i.id === card.issuer)?.name ?? null
-  const preview: WalletCard = { id: cardId, activated: [], cap_usage: {} }
   const states = new Map(
-    creditStates(catalog, card, held ?? preview, today).map((s) => [
+    creditStates(catalog, card, held ?? null, today).map((s) => [
       s.credit.id,
       s,
     ]),

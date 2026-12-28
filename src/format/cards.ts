@@ -96,6 +96,9 @@ export function formatCardInfo(
     ...card.credits.map(
       (c) => `${c.checkout ? 'credit' : 'statement credit'}: ${c.text}`,
     ),
+    ...(card.accountTerms === undefined
+      ? []
+      : [card.accountTerms.replace(/\.$/, '')]),
     ...card.perks.map((p) => `perk: ${p.text}`),
     ...card.freeNights.map((n) => `free night: ${n.text}`),
     ...card.yearlyPoints.map(

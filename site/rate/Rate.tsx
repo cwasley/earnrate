@@ -96,7 +96,7 @@ import { Bar } from './Bar.tsx'
 import { holdTapped, keepHeld } from './hold.ts'
 import { decodeReport, encodeReport, reportPart } from './link.ts'
 import { OWN_WALLET, pullSynced, storageChanged } from './own-wallet.ts'
-import { spendingLines, walletReportInput } from './own-report.ts'
+import { forLink, spendingLines, walletReportInput } from './own-report.ts'
 import {
   comparisonRows,
   countedNote,
@@ -191,6 +191,7 @@ const withMarks = (c: ReportCard, m: Marks | undefined): ReportCard => ({
   id: c.id,
   picks: c.picks,
   ...(c.nights ? { nights: c.nights } : {}),
+  ...(c.opening ? { opening: c.opening } : {}),
   ...(m && m.used.length > 0 ? { used: m.used } : {}),
   ...(m && m.skipped.length > 0 ? { skipped: m.skipped } : {}),
 })
@@ -1388,7 +1389,7 @@ function ShareBox({
   const linkState = useLinkState(mine)
   const own = linkState?.link ?? null
   const pageReport = encodeReport(catalog, {
-    input,
+    input: forLink(catalog, input, localToday()),
     lines: spending.typical ? null : spending.lines,
   }).slice(2)
   const report = mine.report(include) ?? pageReport

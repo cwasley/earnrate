@@ -43,6 +43,7 @@ export function weeklySources(raw: Catalog): {
     ['tax-payments', catalog.taxPayments],
     ['bill-prices', catalog.billPrices],
     ['brand-prices', catalog.perks?.brand_prices],
+    ['account-terms', catalog.perks?.account_terms],
     ['costco-travel', catalog.costcoTravel],
   ] as const) {
     if (source) others.push({ id, ...source })
@@ -124,6 +125,9 @@ export function weeklySources(raw: Catalog): {
   const names = catalog.perks?.card_names
   fromQuotes('perks', [
     ...(local ? [{ ...local, rule: 'local-currency' }] : []),
+    ...(catalog.perks?.side_currencies ?? []).flatMap((s) =>
+      s.evidence.map((e) => ({ ...e, rule: `side-currency.${s.name}` })),
+    ),
     ...[
       ...(names?.cards ?? []).map((c) => ({ of: c.id, former: c.former })),
       ...(names?.programs ?? []).map((p) => ({
@@ -196,6 +200,12 @@ type Reference = {
   in_collapsed?: boolean
 }
 
+// Parts of perks.yaml with their own `source_urls`, and the source each is.
+const OWN_SOURCE: Record<string, string> = {
+  brand_prices: 'brand-prices',
+  account_terms: 'account-terms',
+}
+
 function references(file: string, data: unknown): Reference[] {
   const result: Reference[] = []
   function visit(value: unknown, fields: string[], owner: string): void {
@@ -242,8 +252,8 @@ function references(file: string, data: unknown): Reference[] {
         visit(
           item,
           next,
-          file === 'perks.yaml' && fields.length === 0 && key === 'brand_prices'
-            ? 'brand-prices'
+          file === 'perks.yaml' && fields.length === 0 && OWN_SOURCE[key]
+            ? OWN_SOURCE[key]
             : card,
         )
         if (

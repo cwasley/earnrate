@@ -1,3 +1,4 @@
+import { endedText } from '../../src/engine/account-terms.ts'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import {
@@ -336,6 +337,7 @@ export function CardSettings({
   const milestones = milestoneSummaries(card, held, today)
   const trackedSpend = milestones.find((m) => m.tracked)
   const credits = creditStates(catalog, card, held, today)
+  const ended = endedText(catalog, card, held, today)
   const nights = nightStates(catalog, wallet.valuations, card, held)
   const choices = creditChoices(catalog, card, held, today, wallet.valuations)
   const next = picksNext(catalog, card, held, today, issuerName(info.issuer))
@@ -596,6 +598,7 @@ export function CardSettings({
           </details>
         </div>
       ) : null}
+      {ended === null ? null : <p class="muted small">{ended}</p>}
       {info.needsAnniversary || fee ? (
         <Anniversary
           hint={anniversaryText}

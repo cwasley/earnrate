@@ -1,0 +1,418 @@
+import { describe, expect, test } from 'vitest'
+import { loadCatalog } from '../../src/data/load.ts'
+import { catalogProblems } from '../../src/data/integrity.ts'
+import {
+  catalogOn,
+  creditsOn,
+  withSideCurrencies,
+} from '../../src/engine/account-terms.ts'
+import { checklist } from '../../src/engine/checklist.ts'
+import { usedCreditsYear } from '../../src/engine/credits.ts'
+import { exploreCards, ALL_PERSONAL_CARDS } from '../../src/engine/explore.ts'
+import { feeCheckBasis, feeCheckView } from '../../src/engine/fee-check.ts'
+import { keepOrReplace } from '../../src/engine/keep-or-replace.ts'
+import { cardWorthBasis } from '../../src/engine/offer-worth.ts'
+import { recommend } from '../../src/engine/recommend.ts'
+import { cardInfo } from '../../src/engine/setup.ts'
+import { typicalSpendLines } from '../../src/engine/simulate.ts'
+import { spendingAmounts } from '../../src/engine/spending-range.ts'
+import {
+  walletReportText,
+  walletReport,
+} from '../../src/engine/wallet-report.ts'
+import { walletScore, walletScoreInput } from '../../src/engine/wallet-score.ts'
+import { walletSummary } from '../../src/engine/wallet-summary.ts'
+import type { Catalog } from '../../src/schema/catalog.ts'
+import type { AccountTerms, Perks } from '../../src/schema/perks.ts'
+import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
+import { heldFeeData } from '../../scripts/pages/fee-worth.ts'
+import { forLink, walletReportInput } from '../../site/rate/own-report.ts'
+import { heldFee } from '../../site/cards/held-fee.ts'
+
+const catalog = await loadCatalog()
+const PALLADIUM = 'bilt-palladium'
+const OBSIDIAN = 'bilt-obsidian'
+const CREDIT = 'hotel-credit'
+const NYE = '2026-12-31'
+const NEW_YEAR = '2027-01-01'
+
+const cardOf = (id: string, from = catalog) => {
+  const card = from.cards.find((c) => c.id === id)
+  if (!card) throw new Error(id)
+  return card
+}
+const wallet = (held: object, id = PALLADIUM): Wallet =>
+  WalletSchema.parse({ cards: [{ id, enrolled: [CREDIT], ...held }] })
+const summaryOf = (w: Wallet, day: string, from = catalog) => {
+  const [card] = walletSummary(from, w, day).cards
+  if (!card) throw new Error('no card')
+  return card
+}
+const creditIds = (id: string, held: object | null, day: string) =>
+  creditsOn(
+    catalog,
+    cardOf(id),
+    held && (wallet(held, id).cards[0] ?? null),
+    day,
+  ).map((c) => c.id)
+const yearOf = (held: object, day: string, id = PALLADIUM) => {
+  const w = wallet(held, id)
+  const [h] = w.cards
+  if (!h) throw new Error(id)
+  return usedCreditsYear(catalog, cardOf(id), h, day, {}).yearly
+}
+const buy = (held: object, date: string) =>
+  recommend(
+    catalog,
+    wallet(held),
+    {
+      merchant: 'Bilt Travel hotels',
+      amount: 300,
+      channel: null,
+      date,
+      country: 'US',
+    },
+    undefined,
+    { today: date },
+  )
+
+describe('golden #90: terms that depend on when the account opened', () => {
+  test("#90a someone without the card sees today's terms through Dec 31 and the new ones from Jan 1", () => {
+    for (const [id, perk] of [
+      [PALLADIUM, '$600 Bilt Cash a year'],
+      [OBSIDIAN, '$100 Bilt Cash a year'],
+    ] as const) {
+      const card = cardOf(id)
+      expect(creditsOn(catalog, card, null, NYE)).toBe(card.credits)
+      expect(creditIds(id, null, NEW_YEAR)).toEqual([])
+      expect(cardInfo(catalog, card, null, NYE).accountTerms).toBeUndefined()
+      const names = (day: string) =>
+        JSON.stringify(feeCheckBasis(catalog, card, day))
+      expect(feeCheckBasis(catalog, card, NEW_YEAR)?.credits).toEqual([])
+      expect(names(NYE)).not.toContain(perk)
+      expect(names(NEW_YEAR)).toContain(perk)
+    }
+    expect(cardInfo(catalog, cardOf(PALLADIUM), null, NEW_YEAR)).toMatchObject({
+      credits: [],
+      accountTerms:
+        'Opened before Jan 1, 2027: $200 back each half year at hotels through Bilt Travel until the first anniversary after that, or longer by opting out.',
+    })
+    expect(
+      cardInfo(catalog, cardOf(PALLADIUM), null, '2028-01-01').accountTerms,
+    ).toBeUndefined()
+  })
+
+  test('#90b Next card counts no hotel credit, in year one or two, from Jan 1 only', () => {
+    const credits = (day: string) =>
+      cardWorthBasis(
+        catalog,
+        WalletSchema.parse({ cards: [] }),
+        PALLADIUM,
+        day,
+        spendingAmounts(catalog, { range: null }),
+      )?.credits.map((c) => c.id)
+    expect(credits(NYE)).toEqual([CREDIT])
+    expect(credits(NEW_YEAR)).toEqual([])
+  })
+
+  test('#90c a card for a hotel booking names the credit only to someone who still has it', () => {
+    const picks = (day: string, held: object | null) =>
+      exploreCards(
+        catalog,
+        {
+          merchant: 'Bilt Travel hotels',
+          category: null,
+          amount: null,
+          channel: null,
+          date: day,
+        },
+        {
+          filters: ALL_PERSONAL_CARDS,
+          memberships: [],
+          valuations: {},
+          ...(held ? { heldCards: wallet(held).cards } : {}),
+        },
+      ).credits.map((c) => c.cardId)
+    expect(picks(NYE, null)).toContain(PALLADIUM)
+    expect(picks(NEW_YEAR, null)).not.toContain(PALLADIUM)
+    expect(picks(NEW_YEAR, {})).toContain(PALLADIUM)
+  })
+
+  test('#90d a holder with an opening day keeps the credit until the first 2027 anniversary', () => {
+    const held = { opened: '2026-03-15' }
+    expect(summaryOf(wallet(held), NYE).credits).toMatchObject([
+      { left: 200, until: '2026-12-31' },
+    ])
+    expect(summaryOf(wallet(held), NYE).credits[0]?.text).not.toContain('opt')
+    const before = summaryOf(wallet(held), '2027-03-14')
+    expect(before.credits).toMatchObject([
+      {
+        left: 200,
+        until: '2027-03-14',
+        text: '$200 back each half year at hotels through Bilt Travel: $200 left this half year, through Mar 14, 2027. Ends around Mar 15, 2027, unless you opt out.',
+      },
+    ])
+    expect(before.endedCredits).toBeUndefined()
+    const after = summaryOf(wallet(held), '2027-03-15')
+    expect(after.credits).toEqual([])
+    expect(after.endedCredits).toBe(
+      'Its Bilt Travel hotel credit ended around Mar 15, 2027, replaced by $600 Bilt Cash a year, unless you opted out.',
+    )
+    expect(after.usedCredits).toBe(0)
+  })
+
+  test('#90e the year ahead counts one half of the credit before a spring anniversary, both before one in December', () => {
+    expect(yearOf({ opened: '2026-03-15' }, NEW_YEAR)).toBe(200)
+    expect(yearOf({ opened: '2025-12-20' }, NEW_YEAR)).toBe(400)
+    expect(yearOf({ opened: '2026-03-15' }, NEW_YEAR, OBSIDIAN)).toBe(50)
+  })
+
+  test('#90f a saved renewal date dates the change with no opening day', () => {
+    expect(
+      creditIds(PALLADIUM, { anniversary: '03-15' }, '2027-03-14'),
+    ).toEqual([CREDIT])
+    expect(
+      creditIds(PALLADIUM, { anniversary: '03-15' }, '2027-03-15'),
+    ).toEqual([])
+  })
+
+  test('#90g a holder with no day saved keeps the credit all of 2027, told what it depends on', () => {
+    expect(summaryOf(wallet({}), NYE).credits[0]?.text).not.toContain('Ends')
+    const [credit] = summaryOf(wallet({}), NEW_YEAR).credits
+    expect(credit).toMatchObject({ left: 200, until: '2027-06-30' })
+    expect(credit?.text).toContain(
+      "Ends at your first account anniversary in 2027, unless you opt out. Save the card's opening or renewal date to see when.",
+    )
+    expect(yearOf({}, NEW_YEAR)).toBe(400)
+    expect(creditIds(PALLADIUM, {}, '2027-12-31')).toEqual([CREDIT])
+    expect(creditIds(PALLADIUM, {}, '2028-01-01')).toEqual([])
+  })
+
+  test('#90h an account opened on or after Jan 1 never has it, and is told of no change', () => {
+    expect(creditIds(PALLADIUM, { opened: NYE }, NEW_YEAR)).toEqual([CREDIT])
+    expect(creditIds(PALLADIUM, { opened: NYE }, NYE)).toEqual([CREDIT])
+    for (const day of [NEW_YEAR, '2027-06-01', '2028-06-01']) {
+      const card = summaryOf(wallet({ opened: NEW_YEAR }), day)
+      expect(card.credits).toEqual([])
+      expect(card.endedCredits).toBeUndefined()
+    }
+  })
+
+  test('#90i use saved for a half year after the anniversary is an opt-out: the credit stays, with no line', () => {
+    const held = {
+      opened: '2026-03-15',
+      credit_usage: { [CREDIT]: { period: '2027-H2', used: 50 } },
+    }
+    const [credit] = summaryOf(wallet(held), '2027-08-01').credits
+    expect(credit).toMatchObject({ left: 150, until: '2027-12-31' })
+    expect(credit?.text).not.toContain('opt')
+    expect(creditIds(PALLADIUM, held, '2028-03-01')).toEqual([CREDIT])
+    const same = { [CREDIT]: { period: '2027-H1', used: 50 } }
+    expect(
+      creditIds(PALLADIUM, { ...held, credit_usage: same }, '2027-08-01'),
+    ).toEqual([])
+  })
+
+  test('#90j a purchase uses the credit before the anniversary and says why not after', () => {
+    const held = { opened: '2026-03-15' }
+    const before = JSON.stringify(buy(held, '2027-03-14'))
+    expect(before).toContain('$200 back from its Bilt Travel hotel credit')
+    expect(before).toContain('Ends around Mar 15, 2027, unless you opt out.')
+    const after = JSON.stringify(buy(held, '2027-03-15'))
+    expect(after).not.toContain('$200 back')
+    expect(after).toContain(
+      'Its Bilt Travel hotel credit ended around Mar 15, 2027',
+    )
+  })
+
+  test('#90k the renewal, Keep or replace and the fee section count the year past the anniversary without it', () => {
+    const w = wallet({ opened: '2026-02-07' })
+    const day = '2027-01-10'
+    const gone =
+      'Its Bilt Travel hotel credit ends around Feb 7, 2027, replaced by $600 Bilt Cash a year, unless you opt out.'
+    const k = keepOrReplace(catalog, w, PALLADIUM, day)
+    expect(k).toMatchObject({
+      start: '2027-02-07',
+      renewal: { credits: 0, terms: gone },
+    })
+    const todo = checklist(catalog, w, day).find((i) => i.kind === 'renewal')
+    expect(todo?.text).toContain(gone)
+    const basis = feeCheckBasis(catalog, cardOf(PALLADIUM), day, { wallet: w })
+    if (!basis) throw new Error('no fee section')
+    expect(basis.credits).toEqual([])
+    expect(JSON.stringify(feeCheckView(basis))).toContain(gone)
+  })
+
+  test('#90l asked on Dec 31, a renewal in January still counts it', () => {
+    const w = wallet({ opened: '2026-01-10' })
+    const k = keepOrReplace(catalog, w, PALLADIUM, NYE)
+    expect(k).toMatchObject({ start: '2027-01-10', renewal: { credits: 400 } })
+    expect(k?.renewal.terms).toBeUndefined()
+    expect(catalogOn(catalog, NEW_YEAR)).toBe(catalog)
+    expect(catalogOn(catalog, NYE).perks?.account_terms?.cards).toEqual([])
+  })
+
+  test('#90m the Obsidian weighed in its place has no hotel credit from Jan 1', () => {
+    const at = (day: string) =>
+      keepOrReplace(catalog, wallet({}), PALLADIUM, day)?.samePoints
+    expect(at(NYE)).toMatchObject({
+      cardId: OBSIDIAN,
+      credits: { yearly: 100 },
+    })
+    expect(at(NEW_YEAR)).toMatchObject({ cardId: OBSIDIAN, credits: null })
+  })
+
+  test("#90n the score and the report read the holder's own day", () => {
+    const typical = { lines: typicalSpendLines(catalog), typical: true }
+    const score = (held: object, day: string) => {
+      const input = walletScoreInput(catalog, wallet(held), day)
+      return [
+        input.cards[0]?.opening,
+        walletScore(catalog, input, day, typical, { memo: false })?.score,
+      ]
+    }
+    const [none, before] = score({ opened: '2026-03-15' }, NYE)
+    expect(none).toBeUndefined()
+    const [opening, after] = score({ opened: '2026-03-15' }, '2027-03-20')
+    expect(opening).toEqual({ opened: '2026-03-15', anniversary: '03-15' })
+    expect(Number(after)).toBeLessThan(Number(before))
+    const day = '2027-03-20'
+    const input = walletReportInput(
+      catalog,
+      wallet({ opened: '2026-03-15' }),
+      day,
+    )
+    expect(input.cards[0]?.used).toEqual([CREDIT])
+    const said = walletReportText(
+      catalog,
+      walletReport(catalog, input, day, typical, ''),
+    )
+    expect(said).not.toContain('in credits you use')
+    expect(said).toContain('hotel credit ended around Mar 15, 2027')
+    expect(forLink(catalog, input, day).cards[0]?.used).toEqual([])
+  })
+
+  test("#90o the card page's own fee section follows what the browser has saved", () => {
+    const day = '2027-04-01'
+    expect(heldFeeData(catalog, cardOf(PALLADIUM), NYE)?.since).toBeUndefined()
+    const data = heldFeeData(catalog, cardOf(PALLADIUM), NEW_YEAR)
+    if (!data) throw new Error('no fee data')
+    const credits = (held: object) => {
+      const fee = heldFee(
+        data,
+        { wallet: wallet(held), rows: null, range: null },
+        day,
+      )
+      return fee.kind === 'year' ? fee.basis.credits.map((c) => c.id) : fee.kind
+    }
+    expect(credits({})).toEqual([CREDIT])
+    expect(credits({ opened: '2026-05-01' })).toBe('error')
+    expect(credits({ opened: '2026-03-15' })).toEqual([])
+    expect(credits({ opened: '2027-01-02' })).toEqual([])
+  })
+})
+
+describe('golden #91: Bilt Cash counted, by one line of data', () => {
+  const counting = withSideCurrencies({
+    ...catalog,
+    perks: {
+      ...(catalog.perks as Perks),
+      side_currencies: (catalog.perks?.side_currencies ?? []).map((s) => ({
+        ...s,
+        worth: 1,
+      })),
+    },
+  })
+  const total = (id: string, day: string, from: Catalog) =>
+    (feeCheckBasis(from, cardOf(id, from), day)?.credits ?? []).reduce(
+      (sum, c) => sum + c.yearly,
+      0,
+    )
+
+  test('#91a as it is, nothing counts it and no card has it as a credit', () => {
+    expect(withSideCurrencies(catalog)).toBe(catalog)
+    expect(cardOf(PALLADIUM).credits.map((c) => c.id)).toEqual([CREDIT])
+  })
+
+  test.each([
+    [PALLADIUM, NYE, 400, 600],
+    [PALLADIUM, NEW_YEAR, 0, 600],
+    [OBSIDIAN, NYE, 100, 100],
+    [OBSIDIAN, NEW_YEAR, 0, 100],
+  ])('#91b %s on %s: $%d in credits, $%d with it', (id, day, not, counted) => {
+    expect(total(id, day, catalog)).toBe(not)
+    expect(total(id, day, counting)).toBe(counted)
+  })
+
+  test('#91c counted, the data still passes', () => {
+    expect(catalogProblems(counting)).toEqual([])
+  })
+
+  test('#91d counted, it is a credit a wallet can mark, and no longer named as uncounted', () => {
+    const w = wallet({ opened: '2026-03-15', enrolled: ['bilt-cash'] })
+    expect(summaryOf(w, '2027-03-15', counting).usedCredits).toBe(600)
+    expect(
+      feeCheckBasis(
+        counting,
+        cardOf(PALLADIUM, counting),
+        NEW_YEAR,
+      )?.credits.map((c) => c.id),
+    ).toEqual(['bilt-cash'])
+  })
+})
+
+describe('account_terms integrity', () => {
+  const perks = catalog.perks as Perks
+  const terms = perks.account_terms
+  if (!terms) throw new Error('no account_terms')
+  const problems = (change: Partial<AccountTerms>, evidence = terms.evidence) =>
+    catalogProblems({
+      ...catalog,
+      perks: {
+        ...perks,
+        account_terms: {
+          ...terms,
+          cards: terms.cards.map((t) =>
+            t.card === PALLADIUM ? { ...t, ...change } : t,
+          ),
+          evidence,
+        },
+      },
+    })
+
+  test('passes as written', () => {
+    expect(problems({})).toEqual([])
+  })
+
+  test.each([
+    [{ from: '2027-01-02' }, 'no quote for from says 2027-01-02'],
+    [{ ends: ['airline'] }, "bilt-palladium has no credit 'airline'"],
+    [
+      { perks: [{ order: 2, label: '$700 Bilt Cash a year' }] },
+      "no quote has every figure of '$700 Bilt Cash a year'",
+    ],
+    [
+      { perks: [{ order: 6, label: '$600 Bilt Cash a year' }] },
+      'order should run 1 to 5',
+    ],
+    [{ card: 'no-such-card' }, "card 'no-such-card' is not in the catalog"],
+    [{ opt_out: undefined }, 'bilt-palladium.opt-out: a quote for nothing'],
+  ])('refuses %j', (change, said) => {
+    expect(problems(change).join('\n')).toContain(said)
+  })
+
+  test('refuses terms with no quote for the older accounts, and a quote from another page', () => {
+    expect(
+      problems(
+        {},
+        terms.evidence.filter((e) => e.rule !== 'bilt-palladium.earlier'),
+      ).join('\n'),
+    ).toContain('no quote for earlier')
+    expect(
+      problems(
+        {},
+        terms.evidence.map((e) => ({ ...e, url: 'https://example.com/' })),
+      ).join('\n'),
+    ).toContain("isn't in its source_urls")
+  })
+})
