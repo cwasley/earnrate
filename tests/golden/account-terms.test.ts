@@ -26,6 +26,7 @@ import { cardInfo } from '../../src/engine/setup.ts'
 import { typicalSpendLines } from '../../src/engine/simulate.ts'
 import { spendingAmounts } from '../../src/engine/spending-range.ts'
 import {
+  reportStart,
   walletReportText,
   walletReport,
 } from '../../src/engine/wallet-report.ts'
@@ -35,7 +36,9 @@ import type { Catalog } from '../../src/schema/catalog.ts'
 import type { AccountTerms, Perks } from '../../src/schema/perks.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
 import { heldFeeData } from '../../scripts/pages/fee-worth.ts'
+import { decodeReport, encodeReport } from '../../site/rate/link.ts'
 import { forLink, walletReportInput } from '../../site/rate/own-report.ts'
+import { rateNotes } from '../../site/rate/picture-text.ts'
 import { heldFee } from '../../site/cards/held-fee.ts'
 import { worthTopHtml } from '../../site/cards/worth-html.ts'
 
@@ -496,6 +499,53 @@ describe('golden #90: terms that depend on when the account opened', () => {
     expect(credits({ opened: '2026-05-01' })).toBe('error')
     expect(credits({ opened: '2026-03-15' })).toEqual([])
     expect(credits({ opened: '2027-01-02' })).toEqual([])
+  })
+
+  test('#90v a report opened from a link says which terms it counts, in one line, all of 2027', () => {
+    const typical = { lines: typicalSpendLines(catalog), typical: true }
+    const linked = (ids: string[]) => {
+      const cards = ids.map((id) => ({ id, picks: {}, used: [CREDIT] }))
+      const read = decodeReport(
+        catalog,
+        encodeReport(catalog, {
+          input: { cards, memberships: [], valuations: {} },
+          lines: null,
+        }),
+      )
+      if (!read.ok) throw new Error(read.message)
+      return read.link.input
+    }
+    const said = (ids: string[], day: string, from = catalog) => {
+      const start = reportStart(from, linked(ids), day, typical, 'neutral')
+      return {
+        hotels: start.counted.some((c) => c.creditIds.includes(CREDIT)),
+        terms: rateNotes(from, start, 'test', 'neutral', day).filter((n) =>
+          /older terms|anniversary|opt out/.test(n),
+        ),
+      }
+    }
+    const line = "Counts Bilt Palladium's older terms, from before Jan 1, 2027."
+    for (const day of ['2027-01-02', '2027-12-31'])
+      expect(said([PALLADIUM], day)).toEqual({ hotels: true, terms: [line] })
+    expect(said([OBSIDIAN, PALLADIUM], '2027-01-02').terms).toEqual([
+      "Counts Bilt Obsidian's and Bilt Palladium's older terms, from before Jan 1, 2027.",
+    ])
+    expect(said([PALLADIUM], NYE)).toEqual({ hotels: true, terms: [] })
+    expect(said([PALLADIUM], '2028-01-01')).toEqual({
+      hotels: false,
+      terms: [],
+    })
+    expect(said(['amex-gold'], '2027-01-02').terms).toEqual([])
+    const own = walletReportInput(catalog, wallet({}), '2027-01-02')
+    expect(
+      rateNotes(
+        catalog,
+        reportStart(catalog, own, '2027-01-02', typical),
+        'test',
+        'you',
+        '2027-01-02',
+      ).join(' '),
+    ).not.toContain('older terms')
   })
 })
 

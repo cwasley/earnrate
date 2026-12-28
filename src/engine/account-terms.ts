@@ -15,6 +15,8 @@ import {
   ANNIVERSARY,
   creditBack,
   listed,
+  possessive,
+  shortCardName,
   shortDate,
   siteFirst,
   wholeDollars,
@@ -381,6 +383,31 @@ export function termsText(
     ? ['ended', 'opted out']
     : [names.length === 1 ? 'ends' : 'end', 'opt out']
   return `Its ${listed(names)} ${names.length === 1 ? 'credit' : 'credits'} ${ends} ${whenEnds(at)}${now.length === 0 ? '' : `, replaced by ${listed(now)}`}${unless(terms, opt)}.`
+}
+
+// Which terms a report opened from a link counts, since a link never says when
+// an account opened: "Counts Bilt Palladium's older terms, from before Jan 1,
+// 2027." Null once they're the new ones, and with no such card.
+export function linkTermsText(
+  catalog: Catalog,
+  cardIds: readonly string[],
+  date: string,
+): string | null {
+  const older = catalog.cards.flatMap((card) => {
+    if (!cardIds.includes(card.id)) return []
+    const held = { id: card.id, cap_usage: {}, activated: [] }
+    const at = standing(catalog, card, held, date)
+    return at?.on === 'earlier'
+      ? [{ from: at.terms.from, name: possessive(shortCardName(card.name)) }]
+      : []
+  })
+  const said = [...new Set(older.map((o) => o.from))]
+    .sort()
+    .map(
+      (from) =>
+        `Counts ${listed(older.filter((o) => o.from === from).map((o) => o.name))} older terms, from before ${shortDate(from)}.`,
+    )
+  return said.length === 0 ? null : said.join(' ')
 }
 
 // Whether a credit the new terms ended would have paid for `covers`.
