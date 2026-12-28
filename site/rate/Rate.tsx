@@ -7,6 +7,7 @@ import {
   useState,
 } from 'preact/hooks'
 import { catalog, dataVersion } from 'virtual:catalog'
+import { linkTermsText } from '../../src/engine/account-terms.ts'
 import type { Picks } from '../../src/engine/explore.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import type { Spending } from '../../src/engine/renewal.ts'
@@ -46,7 +47,12 @@ import {
   type WalletScore,
 } from '../../src/engine/wallet-score.ts'
 import { pickName } from '../../src/engine/rule-text.ts'
-import { capitalize, listed, type Voice } from '../../src/engine/text.ts'
+import {
+  capitalize,
+  listed,
+  lowerFirst,
+  type Voice,
+} from '../../src/engine/text.ts'
 import type { Wallet } from '../../src/schema/wallet.ts'
 import { CardArt } from '../app/CardArt.tsx'
 import { CardLink, CardText, PickerLink } from '../app/CardLink.tsx'
@@ -1397,6 +1403,11 @@ function ShareBox({
   const held = linked.ok
     ? holds(linked.link.input, linked.link.lines, scored)
     : holds(input, spending.typical ? null : spending.lines, scored)
+  const terms = linkTermsText(
+    catalog,
+    (linked.ok ? linked.link.input : input).cards.map((c) => c.id),
+    localToday(),
+  )
   const have: Saved | null = own
   const dark = useDark()
   const boxed =
@@ -1506,6 +1517,9 @@ function ShareBox({
         <p class="small">Changes made only on this page aren’t in your link.</p>
       ) : null}
       {ranged ? <p class="small">Your link uses typical spending.</p> : null}
+      {terms === null ? null : (
+        <p class="small">Your link {lowerFirst(terms)}</p>
+      )}
       {linkState?.trouble ? <p class="small">{linkState.trouble}</p> : null}
       {shown === null || shown === boxed ? null : (
         <input

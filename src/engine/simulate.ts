@@ -8,7 +8,7 @@ import {
 import type { Cap, Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
-import { openingFacts, termsText } from './account-terms.ts'
+import { linkTermsText, openingFacts, termsText } from './account-terms.ts'
 import { allCreditsYear, usedCreditsYear, type CreditsYear } from './credits.ts'
 import {
   bestPicks,
@@ -999,7 +999,10 @@ export function simulateWallet(
         ),
       )
   }
-  for (const { card } of cards) {
+  // Whoever opens a shared report isn't the one holding the cards.
+  const older = voice === 'neutral' ? linkTermsText(catalog, held, start) : null
+  if (older !== null) notes.push(older)
+  for (const { card } of voice === 'neutral' ? [] : cards) {
     const raw = held.includes(card.id)
       ? wallet.cards.find((h) => h.id === card.id)
       : undefined
