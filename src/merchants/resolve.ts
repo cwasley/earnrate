@@ -3,6 +3,7 @@ import type { Channel, MerchantResolution } from '../engine/types.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import { Network } from '../schema/common.ts'
 import { stripProcessorPrefixes } from './descriptor.ts'
+import { namesFederalTax } from './federal-tax-name.ts'
 import { foreignAddress } from './foreign-address.ts'
 import { fitsStore } from './longer-name.ts'
 import { withSaid, withSaidOnline, withSaidPickup } from './said.ts'
@@ -1156,6 +1157,7 @@ function stateOffice(query: string): { state: string; office: string } | null {
 
 function officeCategory(query: string): string | undefined {
   if (query === 'department of motor vehicles') return 'government'
+  if (namesFederalTax(query)) return 'government.taxes'
   const office = stateOffice(query)?.office
   if (office === undefined) return undefined
   return /revenue|taxation/.test(office) ? 'government.taxes' : 'government'
@@ -1403,7 +1405,8 @@ const WORD_AFTER_AMOUNT = /^(at|on|for|in)\s+/i
 const LAST_WORD_A_NUMBER = /\s(\d+)$/
 
 // A store whose own name or alias ends in a whole number, typed whole:
-// "Phillips 66", "Motel 6". A dollar sign or cents always make it an amount.
+// "Phillips 66", "Motel 6", or a tax form's: "form 1040". A dollar sign or
+// cents always make it an amount.
 export function namedWithNumber(catalog: Catalog, text: string): boolean {
   const typed = text.trim()
   const number = LAST_WORD_A_NUMBER.exec(typed)?.[1]
@@ -1411,6 +1414,7 @@ export function namedWithNumber(catalog: Catalog, text: string): boolean {
   const key = normalizeMerchantName(typed)
   if (!key.endsWith(` ${number}`)) return false
   return (
+    /^(?:pay|(?:irs )?form) 1040$/.test(key) ||
     buildIndex(catalog.merchants.overrides).has(key) ||
     buildIndex(catalog.merchants.seed).has(key)
   )
