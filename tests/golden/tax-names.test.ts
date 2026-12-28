@@ -7,7 +7,8 @@ import {
   simulateWallet,
   spendLineFor,
 } from '../../src/engine/simulate.ts'
-import { resolvePlace } from '../../src/merchants/resolve.ts'
+import { resolveLine } from '../../src/import/analyze.ts'
+import { resolvePlace, splitPurchaseText } from '../../src/merchants/resolve.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
 import { purchase } from './fixtures.ts'
 
@@ -76,5 +77,99 @@ describe('#72 the IRS and its processor by their own names are federal taxes', (
       'https://pay1040.example.com',
     ])
       expect(place(typed).source).toBe('none')
+  })
+})
+
+describe('#83 a federal tax by its form, collector or kind', () => {
+  const FEDERAL = [
+    '1040',
+    'Pay 1040',
+    'form 1040',
+    '1040-ES',
+    'payUSAtax',
+    'US Internal Revenue Service',
+    'Internal Revenue Service (IRS)',
+    'PAY1040 IRS TAX',
+    'IRS USATAXPYMT',
+    'federal estimated tax',
+    'IRS quarterly estimated',
+    'federal taxes owed',
+    'pay my federal taxes owed',
+    'self employment tax',
+    'self-employment taxes',
+    'self employment tax in california',
+  ]
+  goldenTest.each(FEDERAL)('#83a "%s" nets what "IRS" does', (typed) => {
+    expect(isFederalTax(place(typed))).toBe(true)
+    expect(answer(typed, [DOUBLE]).taxNet).toEqual(
+      answer('IRS', [DOUBLE]).taxNet,
+    )
+  })
+
+  goldenTest('#83b as spending they are all the one line of taxes', () => {
+    const lines = resolveSpendLines(
+      catalog,
+      FEDERAL.map((what) => spendLineFor(catalog, what, 100)),
+    )
+    expect(lines).toMatchObject([
+      { label: 'Taxes', monthly: 100 * FEDERAL.length },
+    ])
+  })
+
+  goldenTest.each([
+    'ACI Payments',
+    'aci payments irs',
+    'EFTPS',
+    'school tax',
+    'car registration',
+    'HOA',
+    'hoa fees',
+    'state estimated tax',
+    'california estimated tax',
+    'state 1040',
+    'federal and state taxes',
+    'sales tax',
+    'federal',
+    'federal student loan',
+    'Federal Donuts',
+    'Federal Tax Service',
+    '1040 Bar & Grill',
+    '1040 Tax Prep',
+    'Pay 1040 Tax Service',
+    'IRS Tax Relief Services',
+  ])('#83c "%s" is still unknown', (typed) => {
+    expect(place(typed).source).toBe('none')
+    expect(isFederalTax(place(typed))).toBe(false)
+  })
+
+  goldenTest(
+    '#83d a form’s number is an amount only after another name',
+    () => {
+      const split = (typed: string) => splitPurchaseText(catalog, typed)
+      expect(split('pay 1040')).toEqual({ merchant: 'pay 1040', amount: null })
+      expect(split('form 1040 $500')).toEqual({
+        merchant: 'form 1040',
+        amount: 500,
+      })
+      expect(split('irs 1040')).toEqual({ merchant: 'irs', amount: 1040 })
+      expect(split('starbucks 1040')).toEqual({
+        merchant: 'starbucks',
+        amount: 1040,
+      })
+    },
+  )
+
+  goldenTest('#83e a statement’s line too', () => {
+    const known = (description: string) =>
+      resolveLine(catalog, {
+        date: DATE,
+        description,
+        amount: 500,
+        issuerCategory: null,
+        category: null,
+      }).known
+    expect(isFederalTax(known('PAY1040 IRS TAX'))).toBe(true)
+    expect(isFederalTax(known('IRS USATAXPYMT'))).toBe(true)
+    expect(known('ACI PAYMENTS INC').source).toBe('none')
   })
 })

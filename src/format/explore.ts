@@ -47,6 +47,7 @@ import {
   leftOutLines,
   earnsYearlyText,
   groupedNotes,
+  heldCardsCost,
   heldCardsEarn,
   rowDollars,
   nameInSentence,
@@ -266,8 +267,9 @@ export function formatAdditions(
   named = false,
 ): string {
   const name = cardNamer(catalog)
+  const { rewards } = r.current
   const lines = [
-    `${heldCardsEarn(named)} about ${wholeDollars(r.current.rewards)} a year on this spending${r.current.annualFees > 0 ? `, with ${wholeDollars(r.current.annualFees)} in annual fees${r.current.heldCredits > 0 ? ` and ${wholeDollars(r.current.heldCredits)} of ${r.current.credits.some((c) => c.held && c.nights > 0) ? 'credits and free nights' : 'credits'} you use` : ''}: ${afterFeesText(r.current.net)}` : ''}.`,
+    `${Math.round(rewards) < 0 ? heldCardsCost(named) : heldCardsEarn(named)} about ${wholeDollars(Math.abs(rewards))} a year on this spending${r.current.annualFees > 0 ? `, with ${wholeDollars(r.current.annualFees)} in annual fees${r.current.heldCredits > 0 ? ` and ${wholeDollars(r.current.heldCredits)} of ${r.current.credits.some((c) => c.held && c.nights > 0) ? 'credits and free nights' : 'credits'} you use` : ''}: ${afterFeesText(r.current.net)}` : ''}.`,
   ]
   for (const split of splitText(r.current, name)) lines.push(`  ${split}`)
   const gains = r.additions.filter((a) => a.gain > 0)

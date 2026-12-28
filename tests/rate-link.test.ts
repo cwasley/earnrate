@@ -85,6 +85,7 @@ const essentials = (link: ReportLink) => ({
       merchantId: l.merchant.merchantId,
       category: l.merchant.category,
       source: l.merchant.source,
+      channel: l.merchant.channel,
     })) ?? null,
 })
 
@@ -168,6 +169,103 @@ describe('report links', () => {
     expect(decoded.ok && decoded.link.lines?.map((l) => l.monthly)).toEqual(
       TYPICAL_MONTHLY_SPEND.map((t) => t.monthly),
     )
+  })
+
+  const CARDS = [
+    'bank-of-america-customized-cash-rewards',
+    'amex-blue-cash-everyday',
+    'citi-costco-anywhere-visa',
+    'citi-double-cash',
+  ].map((id) => ({ id, picks: {} }))
+  const asOpened = (rows: { what: string; monthly: number }[]) => {
+    const input = { cards: CARDS, memberships: [], valuations: {} }
+    const sent = lines(rows)
+    const fragment = encodeReport(catalog, { input, lines: sent })
+    const decoded = decodeReport(catalog, fragment)
+    if (!decoded.ok) throw new Error(decoded.message)
+    const figures = (counted: typeof sent) =>
+      reportStart(catalog, input, '2026-12-28', {
+        lines: counted,
+        typical: false,
+      }).simulation.lines.map((l) => [l.earned, l.returnPct, l.cards])
+    const opened = decoded.link.lines ?? []
+    return {
+      fragment,
+      opened,
+      sent: figures(sent),
+      theirs: figures(opened),
+      again: encodeReport(catalog, decoded.link),
+    }
+  }
+
+  test.each([
+    'target.com',
+    'walmart.com',
+    'costco.com',
+    'best buy online',
+    'amazon in store',
+    'groceries online',
+    'clothing stores online',
+    'restaurants in store',
+    'target',
+    'costco',
+    'netflix',
+    'costco cruise',
+  ])('whoever opens a link with %s in it sees the same figures', (what) => {
+    const link = asOpened([{ what, monthly: 300 }])
+    expect(link.theirs).toEqual(link.sent)
+    expect(link.again).toBe(link.fragment)
+  })
+
+  test('one store paid both ways stays two lines, each with its own figures', () => {
+    const link = asOpened([
+      { what: 'Target', monthly: 200 },
+      { what: 'target.com', monthly: 300 },
+    ])
+    expect(link.opened.map((l) => l.monthly)).toEqual([200, 300])
+    expect(new Set(link.opened.map((l) => l.label)).size).toBe(2)
+    expect(link.theirs).toEqual(link.sent)
+  })
+
+  test('only a line paid another way than usual says so, and an older link opens as it did', () => {
+    const ends = (what: string) =>
+      asOpened([{ what, monthly: 300 }])
+        .fragment.split('/')
+        .at(-1)
+    expect(ends('target')).toBe('300mtarget')
+    expect(ends('target.com')).toBe('300mtarget.o')
+    expect(ends('amazon')).toBe('300mamazon')
+    expect(ends('amazon in store')).toBe('300mamazon.i')
+    const old = decodeReport(
+      catalog,
+      `w=1/${shortCode('card', 'citi-double-cash')}///300mtarget,45mnetflix.${shortCode('category', 'streaming')}`,
+    )
+    expect(old.ok && old.link.lines).toMatchObject([
+      { label: 'Target', monthly: 300, merchant: { channel: null } },
+      { label: 'Streaming services', monthly: 45 },
+    ])
+  })
+
+  test('taxes adding up to more than a line of a link holds still open', () => {
+    const link = asOpened([
+      { what: 'federal taxes', monthly: 600_000 },
+      { what: 'irs', monthly: 600_000 },
+    ])
+    expect(link.opened).toMatchObject([{ label: 'Taxes', monthly: 1_200_000 }])
+    expect(link.theirs).toEqual(link.sent)
+  })
+
+  test('an amount past what any link could hold stops at the most one can', () => {
+    const input = { cards: CARDS, memberships: [], valuations: {} }
+    const fragment = encodeReport(catalog, {
+      input,
+      lines: lines([{ what: 'irs', monthly: 1e24 }]),
+    })
+    expect(fragment.length).toBeLessThan(2000)
+    const opened = decodeReport(catalog, fragment)
+    expect(opened.ok && opened.link.lines).toMatchObject([
+      { label: 'Taxes', monthly: 40_000_000 },
+    ])
   })
 
   test('typical spending stays out of the link', () => {

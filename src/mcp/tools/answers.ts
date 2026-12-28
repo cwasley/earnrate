@@ -34,6 +34,8 @@ import {
   resolveSpendLines,
   simulateAdditions,
   simulateCatalog,
+  unknownSpending,
+  type ResolvedLine,
 } from '../../engine/simulate.ts'
 import {
   rangeForMonthly,
@@ -439,6 +441,8 @@ export function registerAnswerTools(
   const spendingFrom = (
     given: GivenLine[],
     monthly: number | undefined,
+    unknownIn = (lines: ResolvedLine[]) =>
+      lines.filter((l) => l.merchant.source === 'none'),
   ): SpendingAmounts | string => {
     if (given.length === 0)
       return spendingAmounts(catalog, {
@@ -454,7 +458,7 @@ export function registerAnswerTools(
         monthly: l.monthly,
       })),
     )
-    const unknown = lines.filter((l) => l.merchant.source === 'none')
+    const unknown = unknownIn(lines)
     if (unknown.length > 0)
       return `earnrate doesn't know ${unknown.map((l) => `"${l.merchant.input}"`).join(', ')}. Give a category for those lines instead.`
     const none = nothingCounted(catalog, lines)
@@ -691,7 +695,11 @@ export function registerAnswerTools(
       },
     },
     async (args) => {
-      const spending = spendingFrom(args.spending ?? [], args.monthlySpending)
+      const spending = spendingFrom(
+        args.spending ?? [],
+        args.monthlySpending,
+        unknownSpending,
+      )
       if (typeof spending === 'string') return fail(spending)
       const { lines } = spending.middle
       const assumed = spendingNote(spending)
