@@ -71,6 +71,21 @@
       "way": "automatic",
       "hash": "4dc6d17078dee445"
     },
+    "https://citicards.citi.com/hc/dwk-pdfs/Business-Benefits-Overview.pdf": {
+      "passed": "2026-12-28",
+      "way": "chrome",
+      "hash": "4f7aabf22cdddcff"
+    },
+    "https://citicards.citi.com/hc/dwk-pdfs/Globe-Benefits-Overview.pdf": {
+      "passed": "2026-12-28",
+      "way": "chrome",
+      "hash": "ca06475232966f22"
+    },
+    "https://citicards.citi.com/hc/dwk-pdfs/Platinum-Benefits-Overview.pdf": {
+      "passed": "2026-12-28",
+      "way": "chrome",
+      "hash": "6d499f2cbf728c66"
+    },
     "https://corporate.lowes.com/newsroom/press-releases/lowes-launches-mylowes-rewards-loyalty-program-aimed-helping-diyers-get-more-value-when-they-choose-lowes-their-home-improvement-needs-01-10-24": {
       "passed": "2026-12-28",
       "way": "automatic",
@@ -1158,7 +1173,7 @@
     },
     "https://www.bankofamerica.com/bofa-rewards/increasing-bofa-rewards-with-credit-cards/": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "8b2d7d3d44b9a399"
     },
     "https://www.bankofamerica.com/credit-cards/products/alaska-airlines-credit-card/": {
@@ -1183,7 +1198,7 @@
     },
     "https://www.bankofamerica.com/credit-cards/products/norwegian-cruise-lines-credit-card/": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "f2e1db37f87dfc69"
     },
     "https://www.bankofamerica.com/credit-cards/products/premium-rewards-credit-card/": {
@@ -1248,7 +1263,7 @@
     },
     "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4081937&productoffercode=PH&locale=en_US": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "6b18ba9e8fcb2b97"
     },
     "https://www.bankofamerica.com/credit-cards/terms-and-conditions/?campaignid=4082058&productoffercode=6E&locale=en_US": {
@@ -1318,7 +1333,7 @@
     },
     "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "1d56fce1579be5c4"
     },
     "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250": {
@@ -1921,6 +1936,11 @@
       "way": "automatic",
       "hash": "08e972329273e46c"
     },
+    "https://www.msccruises.com/manage-booking/before-you-go/on-board-payment": {
+      "passed": "2026-12-28",
+      "way": "chrome",
+      "hash": "0c5d490ab34d009c"
+    },
     "https://www.navyfederal.org/loans-cards/credit-cards/cash-rewards.html": {
       "passed": "2026-12-28",
       "way": "automatic",
@@ -1953,7 +1973,7 @@
     },
     "https://www.ncl.com/world-points": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "9dc9df040c241c88"
     },
     "https://www.nordstrom.com/becomecardmember": {
@@ -2140,6 +2160,11 @@
       "passed": "2026-12-28",
       "way": "automatic",
       "hash": "5afd1ca9bed861ac"
+    },
+    "https://www.thankyou.com/pointsTransparency.htm#other-cards": {
+      "passed": "2026-12-28",
+      "way": "chrome",
+      "hash": "f1c3921a2d84f072"
     },
     "https://www.thankyou.com/terms": {
       "passed": "2026-12-28",
@@ -2439,19 +2464,14 @@
     "https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/": "2026-12-24",
     "https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/": "2026-12-24",
     "https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/": "2026-12-24",
-    "https://citicards.citi.com/hc/dwk-pdfs/Business-Benefits-Overview.pdf": "2026-12-24",
-    "https://citicards.citi.com/hc/dwk-pdfs/Globe-Benefits-Overview.pdf": "2026-12-24",
-    "https://citicards.citi.com/hc/dwk-pdfs/Platinum-Benefits-Overview.pdf": "2026-12-24",
     "https://www.lowes.com/l/Credit": "2026-12-24",
     "https://www.lowes.com/l/Credit/consumer-credit-center": "2026-12-24",
     "https://www.lowes.com/l/Credit/lowes-advantage-card-credit-offers": "2026-12-24",
-    "https://www.msccruises.com/manage-booking/before-you-go/on-board-payment": "2026-12-24",
     "https://www.paypal.com/us/digital-wallet/manage-money/paypal-cashback-mastercard": "2026-12-24",
     "https://www.penfed.org/credit-cards/power-cash-rewards-visa": "2026-12-24",
     "https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/Agreement-Standard-Credit-Card.pdf": "2026-12-25",
     "https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/cash-rewards-rates.pdf": "2026-12-24",
     "https://www.pnc.com/content/dam/pnc-com/pdf/personal/CreditCards/cash-rewards-terms-conditions.pdf": "2026-12-25",
-    "https://www.target.com/c/target-circle-card-program-rules/-/N-4tgj0": "2026-12-24",
-    "https://www.thankyou.com/pointsTransparency.htm#other-cards": "2026-12-24"
+    "https://www.target.com/c/target-circle-card-program-rules/-/N-4tgj0": "2026-12-24"
   }
 }
