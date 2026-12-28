@@ -54,7 +54,7 @@ import { spendingNote } from '../../engine/offer-worth-text.ts'
 import { findCatalogCard } from '../../engine/wallet-change.ts'
 import type { MerchantResolution } from '../../engine/types.ts'
 import type { Catalog } from '../../schema/catalog.ts'
-import { formatCardInfo } from '../../format/cards.ts'
+import { formatCardInfo, termsBeside } from '../../format/cards.ts'
 import { formatCheatSheet } from '../../format/cheat-sheet.ts'
 import {
   formatAdditions,
@@ -954,6 +954,7 @@ export function registerAnswerTools(
           : `No card matched "${query ?? ''}". earnrate covers ${String(catalog.cards.length)} US cards; list them all by leaving the query out.`
       const cards = result.cards.map((c, i) => ({
         ...c,
+        accountTerms: termsBeside(c, details?.[i]),
         ...(withoutPointValue(details?.[i]) ?? {
           earning: null,
           feeWorth: null,

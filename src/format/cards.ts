@@ -28,6 +28,20 @@ import {
 } from '../engine/setup.ts'
 import type { Catalog } from '../schema/catalog.ts'
 
+// A card's `accountTerms` beside its other answers, less the line its "is it
+// worth it?" says already; undefined when that's all there was.
+export function termsBeside(
+  card: Pick<CardInfo, 'accountTerms'>,
+  details: Pick<CardDetails, 'worth'> | null | undefined,
+): string | undefined {
+  const said = details?.worth?.sideLine
+  const rest =
+    said === undefined
+      ? card.accountTerms
+      : card.accountTerms?.replace(said, '').trim()
+  return rest === '' ? undefined : rest
+}
+
 // `saved` has the wallet's memberships, which its picks count as
 // cardDetails counts them in its rates.
 export function formatCardInfo(
@@ -45,6 +59,7 @@ export function formatCardInfo(
   const full = catalog.cards.find((k) => k.id === card.id)
   const issuer = full ? issuerName(catalog, full.issuer) : 'the bank'
   const closed = full ? closedText(catalog, full) : null
+  const terms = termsBeside(card, details)
   const needs = [
     ...(details && details.earning.length > 0
       ? [`earns: ${details.earning.join('; ')}`]
@@ -97,9 +112,7 @@ export function formatCardInfo(
       (c) =>
         `${c.checkout || c.currency !== undefined ? 'credit' : 'statement credit'}: ${c.text}`,
     ),
-    ...(card.accountTerms === undefined
-      ? []
-      : [card.accountTerms.replace(/\.$/, '')]),
+    ...(terms === undefined ? [] : [terms.replace(/\.$/, '')]),
     ...card.perks.map((p) => `perk: ${p.text}`),
     ...card.freeNights.map((n) => `free night: ${n.text}`),
     ...card.yearlyPoints.map(

@@ -12,7 +12,7 @@ import {
   checklistCalendar,
   checklistRows,
 } from '../../src/engine/checklist.ts'
-import { cardWorthAnswer } from '../../src/engine/card-details.ts'
+import { cardDetails, cardWorthAnswer } from '../../src/engine/card-details.ts'
 import { usedCreditsYear } from '../../src/engine/credits.ts'
 import { exploreCards, ALL_PERSONAL_CARDS } from '../../src/engine/explore.ts'
 import { feeCheckBasis, feeCheckView } from '../../src/engine/fee-check.ts'
@@ -33,7 +33,7 @@ import {
 import { walletScore, walletScoreInput } from '../../src/engine/wallet-score.ts'
 import { walletSummary } from '../../src/engine/wallet-summary.ts'
 import { cardFields } from '../../src/engine/wallet-change.ts'
-import { formatCardInfo } from '../../src/format/cards.ts'
+import { formatCardInfo, termsBeside } from '../../src/format/cards.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { AccountTerms, Perks } from '../../src/schema/perks.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
@@ -569,6 +569,51 @@ describe('golden #91: Bilt Cash counted as a credit to use, from Jan 1', () => {
           ]
         })
       expect(answers(counting)).toEqual(answers(catalog))
+    }
+  })
+
+  test('#91i asked from Jan 1 about a renewal in late December, a year of Bilt Cash counts', () => {
+    const w = held({ opened: '2025-12-20' })
+    const at = (day: string) => [
+      keepOrReplace(counting, w, PALLADIUM, day)?.renewal.credits,
+      feeCheckBasis(counting, cardOf(PALLADIUM, counting), day, {
+        wallet: w,
+      })?.credits.map((c) => c.yearly),
+      checklist(counting, w, day).find((i) => i.kind === 'renewal')?.text,
+    ]
+    expect(at(NYE)).toEqual([
+      400,
+      [400],
+      expect.stringContaining('plus $400 in credits you use'),
+    ])
+    expect(at(NEW_YEAR)).toEqual([
+      600,
+      [400, 200],
+      expect.stringMatching(/plus \$600 in credits you use: about .* ahead/),
+    ])
+  })
+
+  test('#91j a search says its limits once, beside the verdict', () => {
+    const limits =
+      'Bilt Cash expires after 12 months and works only with Bilt and its partners.'
+    for (const id of [PALLADIUM, OBSIDIAN]) {
+      const worth = {
+        spending: spendingAmounts(counting, { range: null }),
+        credits: [],
+      }
+      const said = (w: Wallet | null) => {
+        const [details] =
+          cardDetails(counting, [id], w, NEW_YEAR, { worth }) ?? []
+        const info = infoOf(id, NEW_YEAR, w)
+        return formatCardInfo(counting, info, details)
+      }
+      const text = said(null)
+      expect(text.split(limits.slice(0, -1)).length - 1).toBe(1)
+      expect(text.split('is it worth it')[1]).toContain(limits)
+      expect(text).toContain('Opened before Jan 1, 2027')
+      const own = held({ opened: NEW_YEAR }, id)
+      expect(said(own)).toContain(limits.slice(0, -1))
+      expect(termsBeside(infoOf(id, NEW_YEAR, own), null)).toBe(limits)
     }
   })
 

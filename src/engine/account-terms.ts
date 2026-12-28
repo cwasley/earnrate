@@ -46,7 +46,11 @@ export function catalogOn(catalog: Catalog, today: string): Catalog {
     .filter((t) => t.from <= today)
     .map((t: Terms) => (t.started ? t : { ...t, started: true as const }))
   const sides = perks.side_currencies?.map((s) =>
-    s.worth !== undefined && !counts(s, today) ? { ...s, worth: undefined } : s,
+    s.worth === undefined || s.from === undefined
+      ? s
+      : counts(s, today)
+        ? { ...s, from: undefined }
+        : { ...s, worth: undefined },
   )
   if (
     cards.length === terms.cards.length &&
