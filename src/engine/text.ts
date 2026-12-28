@@ -1059,6 +1059,19 @@ export function placeAssumption(
     : `Didn't use "${place.words}": ranked this as a U.S. purchase. ${SAY_ABROAD}`
 }
 
+// Said once for a year with a foreign store's web address in it.
+export function foreignSpendingNotes(
+  merchants: readonly MerchantResolution[],
+): string[] {
+  const at = merchants.filter((m) => m.place?.country !== undefined)
+  return at.length === 0
+    ? []
+    : [
+        ...new Set(at.flatMap((m) => placeAssumption(m, true) ?? [])),
+        "Spending outside the U.S. counts after each card's foreign transaction fee.",
+      ]
+}
+
 // Words after "in" that could name a place outside the U.S., where the answer
 // would be another one, or a country only assumed.
 export const placeUnread = (
@@ -1205,6 +1218,9 @@ export const heldCardText = (named: boolean) =>
   named ? 'One of the cards you named.' : 'In your wallet.'
 export const heldCardsEarn = (named: boolean) =>
   named ? 'The cards you named earn' : 'Your wallet earns'
+// Where foreign transaction fees are more than the rewards.
+export const heldCardsCost = (named: boolean) =>
+  named ? 'The cards you named cost' : 'Your wallet costs'
 
 // The iPhone app's note over an answer from every card.
 export const EVERY_CARD_NOTE =

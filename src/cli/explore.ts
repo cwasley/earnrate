@@ -20,6 +20,7 @@ import {
   simulateCatalog,
   spendLineFor,
   type SpendLine,
+  unknownSpending,
 } from '../engine/simulate.ts'
 import { spendingNote } from '../engine/offer-worth-text.ts'
 import { spendingAmounts } from '../engine/spending-range.ts'
@@ -400,7 +401,7 @@ export async function runSimulate(argv: string[], io: Io): Promise<number> {
   const { lines } = spending.middle
   const note = spendingNote(spending)
   const assumed = note === null ? '' : `${note}\n\n`
-  const unknown = lines.filter((l) => l.merchant.source === 'none')
+  const unknown = unknownSpending(lines)
   if (unknown.length > 0) {
     io.stderr(
       `Not a category or a store earnrate knows: ${unknown.map((l) => `"${l.merchant.input}"`).join(', ')}. Categories include groceries, dining, gas, travel, streaming and other.\n`,

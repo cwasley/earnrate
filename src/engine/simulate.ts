@@ -37,6 +37,7 @@ import {
   type MembershipCost,
 } from './memberships.ts'
 import { irsFeePct } from './irs-fee.ts'
+import { foreignFeeFor } from './recommend.ts'
 import { choicePeriod, periodKey, type Period } from './periods.ts'
 import {
   applyBooking,
@@ -65,6 +66,7 @@ import {
   currencyName,
   leftOutText,
   likeAssumption,
+  foreignSpendingNotes,
   money,
   paymentNote,
   pct,
@@ -127,11 +129,22 @@ export const countsTravelSites = (
   line.merchant.source === 'category' &&
   linesCountSites(catalog, line.merchant.category)
 
+// Where a line is paid: a store's foreign web address ("amazon.co.uk") is in
+// the country it ends in, anything else in the U.S.
+const paidIn = ({ merchant }: Pick<ResolvedLine, 'merchant'>) =>
+  merchant.place?.country ?? 'US'
+
+// A store's foreign address counts though the store isn't known, as one
+// purchase there does: at everyday rates, less the foreign transaction fee.
+export const unknownSpending = (lines: ResolvedLine[]): ResolvedLine[] =>
+  lines.filter((l) => l.merchant.source === 'none' && paidIn(l) === 'US')
+
 export type LineResult = {
   label: string
   spend: number // dollars a year
   // Dollars a year. On federal taxes, what's left after the IRS fee; a card
-  // that earns less than the fee takes none of it.
+  // that earns less than the fee takes none of it. At a foreign store, what's
+  // left after the foreign transaction fee, below zero when that's more.
   earned: number
   returnPct: number
   cards: string[] // card ids that took this spend, most first
@@ -542,17 +555,18 @@ function lineFrame(
   }
   const hit = frames.get(key)
   if (hit) return hit
+  const country = paidIn({ merchant })
   const frame: LineFrame = {
     context: purchaseContext(catalog, wallet, merchant, merchant.category, {
       amount: null,
       date: start,
-      country: 'US',
+      country,
     }),
     sites: countsTravelSites(catalog, { merchant })
       ? siteContexts(catalog, wallet, merchant.category, {
           amount: null,
           date: start,
-          country: 'US',
+          country,
           channel: merchant.channel,
         })
       : [],
@@ -630,6 +644,11 @@ export function simulateWallet(
         : irsFeePct(catalog, line.merchant, card, line.monthly),
     ),
   )
+  const foreignFees = lines.map((line) =>
+    cards.map(({ card }) =>
+      foreignFeeFor(catalog, card, { country: paidIn(line) }),
+    ),
+  )
   const dates = monthDates(start)
   const partial = partialCapPeriods(
     cards.map((c) => c.card),
@@ -667,7 +686,7 @@ export function simulateWallet(
         let pick: {
           card: Card
           best: Earning
-          perDollar: number // after any IRS fee
+          perDollar: number // after any IRS or foreign transaction fee
           irsFee: number // percent
           room: number
           site: SiteContext | null
@@ -676,7 +695,7 @@ export function simulateWallet(
           byAmount: boolean
         } | null = null
         for (const [j, { card, byAmount }] of cards.entries()) {
-          if (!usableAt(card, line.merchant, 'US')) continue
+          if (!usableAt(card, line.merchant, paidIn(line))) continue
           const cents = lineCents[i]?.[j] ?? 0
           const raw = state.cards.find((h) => h.id === card.id)
           if (!raw) continue
@@ -690,7 +709,8 @@ export function simulateWallet(
           )
           const { best } = evaluation
           const irsFee = irsFees[i]?.[j] ?? 0
-          const perDollar = (best.rate * cents - irsFee) / 100
+          const perDollar =
+            (best.rate * cents - irsFee - (foreignFees[i]?.[j] ?? 0)) / 100
           const room =
             best.cap && best.cap.remaining > 0 ? best.cap.remaining : Infinity
           if (!pick || perDollar > pick.perDollar + EPSILON)
@@ -953,6 +973,7 @@ export function simulateWallet(
       }),
     ),
     ...likeNotes(lines),
+    ...foreignSpendingNotes(lines.map((l) => l.merchant)),
     ...milestoneNotes,
     ...lineResults.flatMap((l) =>
       (l.through ?? []).map((t) => {
@@ -1073,7 +1094,7 @@ export function candidatePicks(
           { valuations: {}, memberships, cards: [picked] },
           line.merchant,
           line.merchant.category,
-          { amount: null, date, country: 'US' },
+          { amount: null, date, country: paidIn(line) },
         )
         return (
           evaluateCard(card, picked, ctx).best.rate >
@@ -1265,7 +1286,8 @@ function ratesByLine(
   }
   return lines.map((line, i) => {
     const frame = frames[i]
-    if (!frame || !usableAt(card, line.merchant, 'US')) return lineRates([])
+    if (!frame || !usableAt(card, line.merchant, paidIn(line)))
+      return lineRates([])
     const cents = countsAt(catalog, currency, frame.context.merchantIds)
       ? centsPerUnit
       : 0
@@ -1273,8 +1295,10 @@ function ratesByLine(
       line.beforeIrsFee === true
         ? 0
         : irsFeePct(catalog, line.merchant, card, line.monthly)
+    const foreignFee = foreignFeeFor(catalog, card, { country: paidIn(line) })
     const worth = (rate: number) =>
-      (rate * cents - irsFee) / 100 + yearlyPerDollar(card, centsPerUnit, rate)
+      (rate * cents - irsFee - foreignFee) / 100 +
+      yearlyPerDollar(card, centsPerUnit, rate)
     const months = dates.map((date): MonthRate => {
       const held = withCurrentPicks(card, raw, date)
       const bestOf = (h: WalletCard) =>
@@ -1388,13 +1412,18 @@ function bestYear(
     .filter((c) => c.card.yearly_points.length === 0)
     .flatMap(ratesOf)
   const mostSpend = (rates: LineRates[][]) =>
-    lines.reduce((sum, { monthly }, i) => {
+    lines.reduce((sum, line, i) => {
       const at = (r: LineRates[], m: number) => r[i]?.months[m]
+      // A foreign store is paid by card even when every card loses money there.
+      const least = paidIn(line) === 'US' ? 0 : -Infinity
       const months = monthDates(start).filter((_, m) => {
-        const floor = Math.max(0, ...floors.map((f) => at(f, m)?.rest ?? 0))
+        const floor = Math.max(
+          least,
+          ...floors.map((f) => at(f, m)?.rest ?? least),
+        )
         return rates.some((r) => (at(r, m)?.top ?? -1) + EPSILON >= floor)
       })
-      return sum + monthly * months.length
+      return sum + line.monthly * months.length
     }, 0)
   const flat = all.reduce(
     (sum, c) =>
