@@ -136,6 +136,11 @@
       "way": "chrome",
       "hash": "4ece4c306d9b0770"
     },
+    "https://www.amazon.com/primevisa/benefits": {
+      "passed": "2026-12-28",
+      "way": "collin",
+      "hash": "89550411c33b64f4"
+    },
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-classic-green-card-09-30-2026.pdf": {
       "passed": "2026-12-24",
       "way": "chrome",
@@ -529,7 +534,6 @@
     "https://visitfaroeislands.com/en/plan-your-stay/get-ready-for-your-trip/general-facts/money": "2026-12-24",
     "https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp": "2026-12-24",
     "https://www.alliantcreditunion.org/bank/visa-signature-card": "2026-12-24",
-    "https://www.amazon.com/primevisa/benefits": "2026-12-24",
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-classic-green-card-09-30-2026.pdf": "2026-12-25",
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-gold-card-09-30-2026.pdf": "2026-12-25",
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/platinum-card-09-30-2026.pdf": "2026-12-25",
