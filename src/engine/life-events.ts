@@ -8,6 +8,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Merchant } from '../schema/merchant.ts'
 import { findMerchant } from '../merchants/resolve.ts'
 import { EPSILON } from './compare.ts'
+import { rateEnd } from './named-companies.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
@@ -351,10 +352,9 @@ export function eventGroups(
 // The day a time-limited rate (a rotating quarter, a promo) ends, so a page
 // people plan months ahead with never presents it as lasting.
 export function rateEnds(catalog: Catalog, e: ExploreEntry): string | null {
-  const end = catalog.cards
-    .find((c) => c.id === e.cardId)
-    ?.rules.find((r) => r.id === e.matchedRule)?.valid_to
-  return end === undefined ? null : shortDate(end)
+  const card = catalog.cards.find((c) => c.id === e.cardId)
+  const end = rateEnd(card, e.matchedRule)
+  return end === null ? null : shortDate(end)
 }
 
 // " via Citi Travel" after a rate that needs the site, else nothing.

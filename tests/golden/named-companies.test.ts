@@ -212,22 +212,26 @@ describe('golden #92: the line that says which companies count', () => {
   })
 
   test('#92l with no top categories saved, the line shows from Feb 17', () => {
-    const bare = (date: string) =>
+    const bare = (date: string, merchant = 'phone bill') =>
       recommend(
         catalog,
         WalletSchema.parse({ cards: [{ id: GOLD }] }),
         {
-          merchant: 'phone bill',
+          merchant,
           amount: null,
           channel: null,
           date,
           country: 'US',
         },
-        resolvePlace(catalog, 'phone bill', null),
+        resolvePlace(catalog, merchant, null),
       )
     expect(bare(BEFORE).pickFirst).toBeDefined()
     expect(bare(AFTER).pickFirst).toBeUndefined()
     expect(bare(AFTER).notes).toContain(WIRELESS)
+    // At a named carrier, what's missing is the pick.
+    const named = bare(AFTER, 'Verizon')
+    expect(named.notes.join(' ')).toContain('if cell phone service is one of')
+    expect(named.notes).not.toContain(WIRELESS)
   })
 
   test('#92m a card that earns more wherever it is bought needs no line', () => {

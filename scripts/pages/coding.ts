@@ -44,7 +44,11 @@ import {
   fitTitle,
   SITE,
 } from './site.ts'
-import { pickName, rulePreposition } from '../../src/engine/rule-text.ts'
+import {
+  namedOnly,
+  pickName,
+  rulePreposition,
+} from '../../src/engine/rule-text.ts'
 import { EXCLUSION, supportingQuote } from '../../src/engine/quotes.ts'
 
 const SHOWN = 6 // cards named per line before "and N more"
@@ -925,6 +929,8 @@ export function howItCodes(
         (r) =>
           inEffect(r, ctx.today) &&
           r.match.merchants?.includes(merchant.id) &&
+          // A named company's brand, which the bank doesn't name itself.
+          !(namedOnly(r) && r.unverified !== undefined) &&
           r.rate > card.base_rate,
       )
       .sort((a, b) => b.rate - a.rate)

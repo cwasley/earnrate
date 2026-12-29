@@ -1,6 +1,7 @@
 import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
+import { rateEnd } from '../../src/engine/named-companies.ts'
 import { cardChecked, checkedLine } from '../../src/engine/checked.ts'
 import {
   exploreCards,
@@ -211,13 +212,11 @@ function CardRow({
       {(() => {
         // A rotating or promotional rate says when it ends, as the static
         // pages do.
-        const ends = card?.rules.find(
-          (r) => r.id === entry.matchedRule,
-        )?.valid_to
+        const ends = rateEnd(card, entry.matchedRule)
         const lines = requirementLines(
           entry.cardId,
           entry.requirements,
-          ends === undefined ? null : shortDate(ends),
+          ends === null ? null : shortDate(ends),
         )
         return lines.length > 0 ? (
           <ul class="needs">

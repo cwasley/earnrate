@@ -6,6 +6,7 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { EPSILON, isClose } from './compare.ts'
+import { namedOnly } from './rule-text.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
@@ -304,8 +305,11 @@ function bonusRows(
   for (const card of cards)
     for (const rule of card.rules) {
       if (rule.rate <= card.base_rate || !inEffect(rule, today)) continue
+      if (namedOnly(rule) && rule.unverified !== undefined) continue
       const rows: RowQuery[] = []
-      for (const id of rule.match.categories ?? []) {
+      // A rate kept to named companies is a row for the first of them.
+      const kinds = namedOnly(rule) ? [] : (rule.match.categories ?? [])
+      for (const id of kinds) {
         if (broader(id)) continue
         const name = catalog.categories.find((c) => c.id === id)?.name
         if (name) rows.push(categoryRow(catalog, id, name))
@@ -318,9 +322,7 @@ function bonusRows(
         const name = catalog.categories.find((c) => c.id === id)?.name
         if (name) rows.push(categoryRow(catalog, id, name))
       }
-      const first = (
-        rule.match.categories?.length ? [] : (rule.match.merchants ?? [])
-      )
+      const first = (kinds.length > 0 ? [] : (rule.match.merchants ?? []))
         .map((id) => findMerchant(catalog, id))
         .find((m) => m !== undefined && m.kind !== 'booking')
       if (first) rows.push(storeRow(first))

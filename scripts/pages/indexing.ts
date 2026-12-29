@@ -6,7 +6,7 @@
 import type { ExploreEntry, Exploration } from '../../src/engine/explore.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { Merchant } from '../../src/schema/merchant.ts'
-import { namedOnly } from '../../src/engine/named-companies.ts'
+import { namedOnly } from '../../src/engine/rule-text.ts'
 import { hasCodingNotes } from './coding.ts'
 
 const rankingKey = (list: ExploreEntry[]) =>

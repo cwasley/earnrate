@@ -2,6 +2,7 @@
 // protection on file (data/protections.yaml), its limits and what it needs.
 // The iPhone app opens these two addresses as its own screens
 // (PROTECTION_PAGES in src/engine/site-paths.ts), so they can't move.
+import { rateEnd } from '../../src/engine/named-companies.ts'
 import { closedText } from '../../src/engine/closed.ts'
 import {
   ALL_PERSONAL_CARDS,
@@ -182,7 +183,12 @@ export function coveredCards(ctx: PageContext, kind: ProtectionKind) {
     const base = entry?.effectiveReturnPct ?? 0
     const better = atStores.flatMap(({ name, entries }) => {
       const e = entries.find((x) => x.cardId === id)
-      return e && e.effectiveReturnPct > base ? [{ name, e }] : []
+      const rule = catalog.cards
+        .find((c) => c.id === id)
+        ?.rules.find((r) => r.id === e?.matchedRule)
+      return e && e.effectiveReturnPct > base && rule?.unverified === undefined
+        ? [{ name, e }]
+        : []
     })
     const best = Math.max(...better.map((b) => b.e.effectiveReturnPct))
     const at = better.filter((b) => b.e.effectiveReturnPct === best)
@@ -264,12 +270,12 @@ function coverLines(
 
 function row(ctx: PageContext, kind: ProtectionKind, c: Covered): string {
   const { card, entry, only } = c
-  const end = entry && card.rules.find((r) => r.id === entry.matchedRule)
+  const end = entry && rateEnd(card, entry.matchedRule)
   const lines = entry
     ? ctx.requirementLines(
         card.id,
         entry.requirements,
-        end?.valid_to === undefined ? null : ctx.dayWords(end.valid_to),
+        end === null ? null : ctx.dayWords(end),
       )
     : []
   if (only !== null)

@@ -1,7 +1,12 @@
 // /categories/<category>: what each issuer's bonus in a category covers and
 // leaves out, side by side, quoted from the card files' evidence.
 import { categoryMatches } from '../../src/engine/evaluate.ts'
-import { optionName } from '../../src/engine/rule-text.ts'
+import { listedRules } from '../../src/engine/named-companies.ts'
+import {
+  namedOnly,
+  optionName,
+  type ListedRule,
+} from '../../src/engine/rule-text.ts'
 import {
   activationLine,
   bareRate,
@@ -81,8 +86,8 @@ function foldTiers(defs: Definition[]): Definition[] {
 // The quotes that say what's covered; ones that only state the rate or cap
 // are on the card's page.
 const RATE_ONLY = /\d%|\d+x\b|\$\d|\bbonus of\b|\btier\b/i
-function definingQuotes(ctx: PageContext, card: Card, rule: Rule) {
-  const all = ctx.quotesFor(card, rule.id)
+function definingQuotes(ctx: PageContext, card: Card, rule: ListedRule) {
+  const all = (rule.ids ?? [rule.id]).flatMap((id) => ctx.quotesFor(card, id))
   const defining = all.filter((q) => !RATE_ONLY.test(q.quote))
   return defining.length > 0 ? defining : all.slice(0, 1)
 }
@@ -145,7 +150,7 @@ function definitions(ctx: PageContext, family: string): Definition[] {
   const found: Definition[] = []
   for (const card of ctx.catalog.cards) {
     if (card.applications_closed !== undefined) continue
-    for (const rule of card.rules) {
+    for (const rule of listedRules(ctx.catalog, card, ctx.today)) {
       if (rule.rate <= card.base_rate || rule.unverified !== undefined) continue
       if (rule.valid_to !== undefined && rule.valid_to < ctx.today) continue
       const m = rule.match
@@ -162,7 +167,7 @@ function definitions(ctx: PageContext, family: string): Definition[] {
       }
       if (
         m.categories?.some((c) => related(c, family)) &&
-        !m.merchants?.length
+        (!m.merchants?.length || namedOnly(rule))
       ) {
         found.push({ card, rule, option: null, tiers: [] })
         continue

@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
+import { rateEnd } from '../../src/engine/named-companies.ts'
 import { shortDate, rankedFigure, rowDollars } from '../../src/engine/text.ts'
 import type { whoPaysAnswer } from '../../src/engine/who-pays-bill.ts'
 import {
@@ -56,9 +57,7 @@ function Every({
           )}
           {shown.map((entry, index) => {
             const card = cards.get(entry.cardId)
-            const end = card?.rules.find(
-              (r) => r.id === entry.matchedRule,
-            )?.valid_to
+            const end = rateEnd(card, entry.matchedRule)
             const reason = card && answerReason(catalog, card, entry, today)
             return (
               <article class="row" key={entry.cardId}>

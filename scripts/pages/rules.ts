@@ -12,7 +12,10 @@ import {
   words,
   capSentence,
 } from '../../src/engine/text.ts'
-import { ruleWhat as engineRuleWhat } from '../../src/engine/rule-text.ts'
+import {
+  ruleWhat as engineRuleWhat,
+  type ListedRule,
+} from '../../src/engine/rule-text.ts'
 import { cardText } from '../../src/format/card-text.ts'
 import { findMerchant } from '../../src/merchants/resolve.ts'
 import type { Card, Rule } from '../../src/schema/card.ts'
@@ -89,7 +92,7 @@ export function ruleKit(catalog: Catalog, today: string) {
   // `omit` leaves out lines a page already says once for all of a card's rules.
   function ruleConditions(
     card: Card,
-    rule: Rule,
+    rule: ListedRule,
     omit: {
       cap?: boolean
       activation?: boolean
@@ -120,6 +123,7 @@ export function ruleKit(catalog: Catalog, today: string) {
             ? `Through ${shortDate(rule.valid_to)}`
             : `From ${shortDate(rule.valid_from ?? '')}`,
       )
+    lines.push(...(rule.limits ?? []).map(capitalize))
     const cap = omit.cap === true ? null : capLine(card, rule)
     if (cap) lines.push(cap)
     if (rule.unverified !== undefined)
