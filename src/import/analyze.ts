@@ -316,7 +316,12 @@ export function analyzeStatement(
       progress &&
       (!progress.firstPurchase || (progress.after === 0 && line.amount > 0)) &&
       countsTowardBonus(progress, line.date) &&
-      bonusMerchantQualifies(catalog, cardId, merchant) &&
+      bonusMerchantQualifies(
+        catalog,
+        cardId,
+        merchant,
+        wallet.cards.find((c) => c.id === cardId)?.bonus,
+      ) &&
       !alreadyRecorded(entry, 'bonus')
     ) {
       progress.after = roundCents(Math.max(0, progress.after + line.amount))

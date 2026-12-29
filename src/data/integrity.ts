@@ -33,6 +33,7 @@ import {
   perkPrice,
   SPECIAL_PERKS_MAX,
   type CardNames,
+  type OfferDays,
 } from '../schema/perks.ts'
 import { WALLET_VERSION, type Wallet } from '../schema/wallet.ts'
 
@@ -1133,35 +1134,65 @@ function perksProblems(
     }
   }
   problems.push(...purchaseWordProblems(catalog, merchantIds, evidence))
-  const offerDays = new Set<string>()
+  const offerDays: OfferDays[] = []
   for (const d of perks.offer_days ?? []) {
     const where = `perks offer_days ${d.card}`
-    if (offerDays.has(d.card)) problems.push(`${where}: listed twice`)
-    offerDays.add(d.card)
-    evidence(where, d.card, d.evidence)
+    if (
+      offerDays.some(
+        (x) =>
+          x.card === d.card &&
+          x.ended === d.ended &&
+          (!d.ended || (sameOffer(x.offer, d.offer) && x.days === d.days)),
+      )
+    )
+      problems.push(`${where}: listed twice`)
+    offerDays.push(d)
     const card = catalog.cards.find((x) => x.id === d.card)
     const offer = card?.welcome_offer
-    if (card && !offer)
-      problems.push(`${where}: ${d.card} has no welcome offer`)
-    else if (offer && !sameOffer(d.offer, offer))
-      problems.push(`${where}: its offer isn't the card's welcome offer`)
+    const isQuoted = (e: OfferDays['evidence'][number]) =>
+      card?.evidence.some(
+        (x) =>
+          x.rule === 'welcome_offer' && x.url === e.url && x.quote === e.quote,
+      ) === true
+    // An offer that waits for one purchase keeps its entry once it ends.
+    const keep =
+      d.offer.spend === 0
+        ? '; if that offer ended, keep this entry and add `ended: true`, so a bonus tracked at it still waits for its purchase'
+        : ''
+    if (d.ended) {
+      if (!card)
+        problems.push(`${where}: card '${d.card}' is not in the catalog`)
+      problems.push(...quoteLengthProblems(where, d.evidence))
+      if (d.offer.spend > 0)
+        problems.push(
+          `${where}: only an offer with no minimum spend keeps its entry once it ends; remove this one`,
+        )
+      if (
+        offer &&
+        sameOffer(d.offer, offer) &&
+        d.evidence.every((e) => isQuoted(e))
+      )
+        problems.push(
+          `${where}: it's marked ended, but it's still the card's welcome offer`,
+        )
+    } else {
+      evidence(where, d.card, d.evidence)
+      if (card && !offer)
+        problems.push(`${where}: ${d.card} has no welcome offer${keep}`)
+      else if (offer && !sameOffer(d.offer, offer))
+        problems.push(
+          `${where}: its offer isn't the card's welcome offer${keep}`,
+        )
+      for (const e of d.evidence)
+        if (card && !isQuoted(e))
+          problems.push(
+            `${where}: '${e.quote}' isn't one of its welcome_offer quotes`,
+          )
+    }
     if (Math.round((d.days * 12) / 365) !== d.offer.months)
       problems.push(
         `${where}: ${String(d.days)} days isn't about the offer's ${String(d.offer.months)} months`,
       )
-    for (const e of d.evidence)
-      if (
-        card &&
-        !card.evidence.some(
-          (x) =>
-            x.rule === 'welcome_offer' &&
-            x.url === e.url &&
-            x.quote === e.quote,
-        )
-      )
-        problems.push(
-          `${where}: '${e.quote}' isn't one of its welcome_offer quotes`,
-        )
     const days = new RegExp(`\\b${String(d.days)} days\\b`)
     if (!d.evidence.some((e) => days.test(e.quote)))
       problems.push(`${where}: no quote says ${String(d.days)} days`)

@@ -332,11 +332,14 @@ export const PaymentRuleNoteSchema = PlainRuleNoteSchema.extend({
 // `offer` is the welcome offer the days belong to: the app keeps this file
 // from its bundle but downloads offers, so a different offer ignores them.
 // `outside` names the stores (merchant ids) the qualifying purchase must be
-// outside of, which a quote names ("outside of REI").
+// outside of, which a quote names ("outside of REI"). `ended` keeps the entry
+// of an offer that waited for one purchase once the card no longer has it,
+// for bonuses tracked at it; its quotes stay as they were read.
 export const OfferDaysSchema = z.strictObject({
   card: KebabId,
   days: z.number().int().positive(),
   outside: z.array(KebabId).min(1).optional(),
+  ended: z.literal(true).optional(),
   offer: z
     .strictObject({
       points: z.number().positive().optional(),
