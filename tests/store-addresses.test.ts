@@ -117,6 +117,7 @@ const NO_ADDRESS = [
   'fenway-park',
   'flamingo-las-vegas',
   'flying-j',
+  'godaddy-ads',
   'grand-hyatt',
   'h-e-b-pharmacy',
   'hampton-inn',

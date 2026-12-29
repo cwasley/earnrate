@@ -189,7 +189,8 @@
 - id: phone
   preposition: on
   name: Cell phone service
-  aliases: [phone, cell phone, phone bill, cell phone bill, wireless]
+  aliases:
+    [phone, cell phone, phone bill, cell phone bill, wireless, wireless bill]
   mccs: [4814]
 - id: utilities
   preposition: on
@@ -491,6 +492,7 @@
 - id: online_advertising
   preposition: on
   name: Social media and search advertising
+  aliases: [advertising]
 
 - id: other
   slug: everyday-spending

@@ -58,7 +58,30 @@ rules:
     rate: 2
     geography: us_only
     cap: key-business-categories
+    valid_to: 2027-02-16
     note: U.S. shipping providers. Shares the $2 million yearly cap.
+  # From February 17, 2027, only at the companies Amex names: `what` is its
+  # list.
+  - id: us-shipping-named
+    match:
+      categories: [shipping]
+      merchants:
+        [ups, fedex, usps, auctane, dhl, worldwide-express, old-dominion]
+    rate: 2
+    geography: us_only
+    cap: key-business-categories
+    valid_from: 2027-02-17
+    what: UPS, FedEx, USPS, Auctane, DHL, Worldwide Express and Old Dominion Freight Line
+    note: Shipping bought directly from the company. Shares the $2 million yearly cap.
+  - id: us-shipping-auctane
+    match: { categories: [shipping], merchants: [stamps-com, shipstation] }
+    rate: 2
+    geography: us_only
+    cap: key-business-categories
+    valid_from: 2027-02-17
+    what: Stamps.com and ShipStation
+    unverified: Amex names Auctane, which owns Stamps.com and ShipStation, and doesn't say whether its brands count.
+    note: Shares the $2 million yearly cap.
   - id: large-purchases
     match: { any: true }
     rate: 2
@@ -169,6 +192,15 @@ evidence:
   - rule: us-shipping
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0#offer-terms
     quote: 'at U.S. shipping providers, or (4) eligible purchases of $5,000 or more'
+  - rule: us-shipping-named
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0#offer-terms
+    quote: 'Effective February 17, 2027, eligible purchases at U.S. shipping providers will be limited to purchases made directly with UPS'
+  - rule: us-shipping-named
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0#offer-terms
+    quote: 'purchases made directly with UPS, FedEx, United States Postal Service, Auctane, DHL, Worldwide Express, and Old Dominion Freight Line, Inc.'
+  - rule: us-shipping-auctane
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0#offer-terms
+    quote: 'purchases made directly with UPS, FedEx, United States Postal Service, Auctane, DHL, Worldwide Express, and Old Dominion Freight Line, Inc.'
   - rule: annual_fee
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0#offer-terms
     quote: 'The annual fee for the Business Platinum Card® is $895.'
@@ -246,5 +278,6 @@ evidence:
     quote: 'Effective January 1, 2027, Fine Hotels + Resorts® bookings will require a minimum two-night stay'
 todo:
   - "Construction material and hardware suppliers are modeled as earnrate's home improvement category."
-  - 'From February 17, 2027, U.S. shipping providers count only when bought directly from UPS, FedEx, USPS, Auctane, DHL, Worldwide Express and Old Dominion Freight Line. Not modeled yet.'
+  - "From February 17, 2027, Amex names the shipping companies that count, and doesn't say whether their brands do. Stamps.com and ShipStation (Auctane) earn 2x with a note that it isn't confirmed."
+  - "The $10 wireless credit is limited to 11 named carriers from February 17, 2027. A credit's stores can't change on a date, so the credit is switched to those carriers that day; its note says both rules until then."
   - 'Amex''s rewards terms count eligible purchases as "purchases for goods and services minus returns and other credits" and don''t say whether that takes out benefit statement credits. Its credits are modeled as earning the card''s rate on the whole purchase, with the credit on top.'

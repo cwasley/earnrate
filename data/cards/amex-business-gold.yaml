@@ -45,17 +45,78 @@ rules:
   - id: top-two-us
     match:
       choice: top-two
-      categories:
-        [online_advertising, electronics, software, dining, gas, phone]
-    exclude:
-      {
-        categories: [gas.grocery_store, gas.superstore],
-        merchants: [google-fi-wireless],
-      }
+      categories: [electronics, software, dining, gas]
+    exclude: { categories: [gas.grocery_store, gas.superstore] }
     rate: 4
     geography: us_only
     cap: top-two
-    note: In the 2 of 6 categories with the most purchases each billing period, the first $150,000 a calendar year across both. U.S. online, TV and radio advertising; U.S. electronics stores and software and cloud providers; U.S. restaurants, including takeout and delivery; U.S. gas stations (not at superstores, supermarkets or warehouse clubs); and U.S. wireless phone service bought directly from the carrier (not Google Fi, resellers or authorized retailers).
+    note: In the 2 of 6 categories with the most purchases each billing period, the first $150,000 a calendar year across both. U.S. electronics stores and software and cloud providers; U.S. restaurants, including takeout and delivery; and U.S. gas stations (not at superstores, supermarkets or warehouse clubs).
+  # Advertising and wireless count anywhere through February 16, 2027, then
+  # only at the companies Amex names. A named rule's `what` is Amex's list.
+  - id: top-two-advertising
+    match: { choice: top-two, categories: [online_advertising] }
+    rate: 4
+    geography: us_only
+    cap: top-two
+    valid_to: 2027-02-16
+    note: When advertising is one of the top 2 categories. U.S. online, TV and radio advertising. Shares the $150,000 yearly cap.
+  - id: top-two-advertising-named
+    match:
+      choice: top-two
+      categories: [online_advertising]
+      merchants:
+        [
+          meta-ads,
+          google-ads,
+          amazon-ads,
+          microsoft-advertising,
+          godaddy-ads,
+          yelp-ads,
+        ]
+    rate: 4
+    geography: us_only
+    cap: top-two
+    valid_from: 2027-02-17
+    what: Meta, Google, Amazon, Microsoft, GoDaddy and Yelp
+    note: When advertising is one of the top 2 categories. Online, TV and radio advertising bought directly from Meta, Google, Amazon, Microsoft, GoDaddy or Yelp. Shares the $150,000 yearly cap.
+  - id: top-two-wireless
+    match: { choice: top-two, categories: [phone] }
+    exclude: { merchants: [google-fi-wireless] }
+    rate: 4
+    geography: us_only
+    cap: top-two
+    valid_to: 2027-02-16
+    note: When wireless phone service is one of the top 2 categories. U.S. wireless phone service bought directly from the carrier (not Google Fi, resellers or authorized retailers). Shares the $150,000 yearly cap.
+  - id: top-two-wireless-named
+    match:
+      choice: top-two
+      categories: [phone]
+      merchants:
+        [
+          verizon,
+          att,
+          t-mobile,
+          spectrum-mobile,
+          uscellular,
+          optimum-mobile,
+          ultra-mobile,
+          mint-mobile,
+        ]
+    rate: 4
+    geography: us_only
+    cap: top-two
+    valid_from: 2027-02-17
+    what: Verizon, AT&T, T-Mobile, Frontier, Comcast, Charter, Spectrum Mobile, UScellular, Optimum, Ultra Mobile and Mint Mobile
+    note: When wireless phone service is one of the top 2 categories. Monthly wireless service bought directly from Verizon, AT&T, T-Mobile, Frontier, Comcast, Charter, Spectrum Mobile, UScellular, Optimum, Ultra Mobile or Mint Mobile. Shares the $150,000 yearly cap.
+  - id: top-two-wireless-xfinity
+    match: { choice: top-two, categories: [phone], merchants: [xfinity-mobile] }
+    rate: 4
+    geography: us_only
+    cap: top-two
+    valid_from: 2027-02-17
+    what: Xfinity Mobile
+    unverified: Amex names Comcast, whose cell service is Xfinity Mobile, and doesn't say whether the brand counts.
+    note: When wireless phone service is one of the top 2 categories. Shares the $150,000 yearly cap.
   - id: top-two-transit
     match: { choice: top-two, categories: [transit] }
     rate: 4
@@ -108,7 +169,7 @@ evidence:
   - rule: top-two-us
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
     quote: 'in the 2 categories (of 6) where the Card Account had the most eligible purchases each billing period'
-  - rule: top-two-us
+  - rule: top-two-advertising
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
     quote: 'purchases of online, television, and radio advertising made from media providers located in the U.S.'
   - rule: top-two-us
@@ -120,12 +181,27 @@ evidence:
   - rule: top-two-us
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
     quote: 'superstores, supermarkets and warehouse clubs that sell gasoline are not considered gas stations'
-  - rule: top-two-us
+  - rule: top-two-wireless
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
     quote: 'monthly wireless telephone service charges made directly from a wireless telephone service provider located in the U.S.'
-  - rule: top-two-us
+  - rule: top-two-wireless
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
     quote: 'Any purchases from Google Fi, third parties, authorized retailers or resellers are excluded.'
+  - rule: top-two-advertising-named
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
+    quote: 'Effective February 17, 2027, eligible purchases of online, television, and radio advertising made from media providers located in the U.S.'
+  - rule: top-two-advertising-named
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
+    quote: 'will be limited to purchases made directly with Meta, Google, Amazon, Microsoft, GoDaddy, and Yelp'
+  - rule: top-two-wireless-named
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
+    quote: 'made directly from a wireless telephone service provider located in the U.S. will be limited to purchases made directly with'
+  - rule: top-two-wireless-named
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
+    quote: 'purchases made directly with Verizon, AT&T, T-Mobile, Frontier, Comcast, Charter, Spectrum Mobile, UScellular, Optimum, Ultra Mobile, and Mint Mobile'
+  - rule: top-two-wireless-xfinity
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
+    quote: 'purchases made directly with Verizon, AT&T, T-Mobile, Frontier, Comcast, Charter, Spectrum Mobile, UScellular, Optimum, Ultra Mobile, and Mint Mobile'
   - rule: top-two-transit
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
     quote: 'trains, taxi cabs, rideshare services, ferries, tolls, parking, buses, and subways'
@@ -178,5 +254,5 @@ evidence:
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
     quote: 'statement credit for one Walmart+ monthly membership fee (up to $12.95 plus applicable taxes)'
 todo:
-  - "From February 17, 2027, advertising counts only when bought directly from Meta, Google, Amazon, Microsoft, GoDaddy and Yelp, and wireless only from Verizon, AT&T, T-Mobile, Frontier, Comcast, Charter, Spectrum Mobile, UScellular, Optimum, Ultra Mobile and Mint Mobile. earnrate has no way to limit a category to named merchants from a date, so this isn't modeled yet."
+  - "From February 17, 2027, Amex names the companies whose advertising and wireless service count, and doesn't say whether their other brands do. earnrate reads the list as written: LinkedIn Ads (Microsoft), Visible (Verizon), Cricket (AT&T) and Metro (T-Mobile) earn 1x, and Xfinity Mobile (Comcast) earns 4x with a note that it isn't confirmed. Frontier has no cell service on file, so its bills stay internet service."
   - 'Amex''s rewards terms count eligible purchases as "purchases for goods and services minus returns and other credits" and don''t say whether that takes out benefit statement credits. Its credits are modeled as earning the card''s rate on the whole purchase, with the credit on top.'

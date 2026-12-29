@@ -2,6 +2,22 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.29
+
+No rates change before February 17, 2027. From that day Amex pays three bonus rates only at companies it names (both terms pages read on 2026-12-29):
+
+| Card              | Rate                                                  | Counts from February 17, 2027                                                                                           | Source                                                                                                                                        |
+| ----------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Business Gold     | 4x advertising, when it's a top 2 category            | Meta, Google, Amazon, Microsoft, GoDaddy and Yelp                                                                       | [terms](https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms)             |
+| Business Gold     | 4x wireless phone service, when it's a top 2 category | Verizon, AT&T, T-Mobile, Frontier, Comcast, Charter, Spectrum Mobile, UScellular, Optimum, Ultra Mobile and Mint Mobile | [terms](https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms)             |
+| Business Platinum | 2x shipping                                           | UPS, FedEx, USPS, Auctane, DHL, Worldwide Express and Old Dominion Freight Line                                         | [terms](https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0#offer-terms) |
+
+Anywhere else those purchases earn 1x from that day, or Business Platinum's 2x on purchases of $5,000 or more. Amex doesn't say whether a named company's other brands count. Xfinity Mobile (Comcast), Stamps.com and ShipStation (both Auctane) earn the rate with a note that it isn't confirmed. Visible (Verizon), Cricket (AT&T), Metro (T-Mobile) and LinkedIn Ads (Microsoft) earn 1x.
+
+Business Platinum's $10 monthly wireless credit is limited to the same 11 carriers from that day. Its note already says so. The credit itself isn't changed yet.
+
+New stores: Amazon Ads, GoDaddy Ads, Yelp Ads, UScellular, Auctane, Stamps.com, ShipStation, Worldwide Express and Old Dominion Freight Line. "Amazon Ads" and "GoDaddy Ads" had been read as Amazon and GoDaddy. "Advertising" and "wireless bill" are now known words.
+
 ## 2026.12.28.2
 
 No rates changed. Bilt Obsidian and Bilt Blue have welcome offers, which earnrate had said they didn't: $200 and $100 in Bilt Cash on approval, with nothing to spend first ("Welcome offer: $200 in Bilt Cash upon approval — no spend required.", [Obsidian's card page](https://www.bilt.com/card/obsidian); "you will receive $100 in Bilt Cash on or about the Account Open Date", [offer terms](https://www.bilt.com/terms/bilt-card-offer-terms); both read on 2026-12-28). Bilt gives no end date. Each counts at $1 for $1 now, as Prime Visa's gift card does. Bilt pays any of its cards' welcome offers only to people who "have not previously held a Bilt Card 2.0" (the same terms), so having or having had one of the three rules out all three offers. That goes for Palladium's too, where answers had said Bilt's pages state no such rule. Someone who upgrades from another Bilt card can get a separate bonus, and the notes say so.

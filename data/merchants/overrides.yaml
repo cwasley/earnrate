@@ -163,6 +163,11 @@
   category: travel
 
 # Merchant-specific card rates.
+- id: amazon-ads
+  name: Amazon Ads
+  aliases: [amazon advertising]
+  domains: [advertising.amazon.com]
+  category: online_advertising
 - id: amazon
   name: Amazon
   # AMZN Mktp is how marketplace orders appear on card statements.
