@@ -4,6 +4,7 @@
 // categories and next quarter's) and the calendar-year caps that start over
 // on January 1, straight from the card files. Cards saved on earnrate.dev
 // come first, chosen in the visitor's browser.
+import { listedRules } from '../../src/engine/named-companies.ts'
 import { creditsOn } from '../../src/engine/account-terms.ts'
 import { creditSetup } from '../../src/engine/checkout.ts'
 import { periodAmount } from '../../src/engine/credits.ts'
@@ -170,10 +171,10 @@ export function yearEnd(ctx: PageContext, year: number): YearEnd {
         credits: creditsOn(catalog, card, null, today).filter(
           (c) => upcoming(c.valid_to) && !closesWithYear(c),
         ),
-        rules: card.rules.filter(
+        rules: listedRules(catalog, card, today).filter(
           (r) => !isRotating(card, r) && upcoming(r.valid_to),
         ),
-        starting: card.rules.filter(
+        starting: listedRules(catalog, card, today).filter(
           (r) => !isRotating(card, r) && starts(r.valid_from),
         ),
         milestones: card.milestones.filter((m) => starts(m.valid_from)),
@@ -195,7 +196,9 @@ export function yearEnd(ctx: PageContext, year: number): YearEnd {
 
   const caps = cards
     .map((card) => {
-      const live = card.rules.filter((r) => inEffect(r, end))
+      const live = listedRules(catalog, card, end).filter((r) =>
+        inEffect(r, end),
+      )
       const shared = card.caps
         .filter((c) => c.period === 'calendar_year')
         .map((cap) => ({ cap, rules: live.filter((r) => r.cap === cap.id) }))

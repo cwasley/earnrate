@@ -2,7 +2,6 @@
 // protection on file (data/protections.yaml), its limits and what it needs.
 // The iPhone app opens these two addresses as its own screens
 // (PROTECTION_PAGES in src/engine/site-paths.ts), so they can't move.
-import { rateEnd } from '../../src/engine/named-companies.ts'
 import { closedText } from '../../src/engine/closed.ts'
 import {
   ALL_PERSONAL_CARDS,
@@ -270,12 +269,12 @@ function coverLines(
 
 function row(ctx: PageContext, kind: ProtectionKind, c: Covered): string {
   const { card, entry, only } = c
-  const end = entry && rateEnd(card, entry.matchedRule)
+  const end = entry && card.rules.find((r) => r.id === entry.matchedRule)
   const lines = entry
     ? ctx.requirementLines(
         card.id,
         entry.requirements,
-        end === null ? null : ctx.dayWords(end),
+        end?.valid_to === undefined ? null : ctx.dayWords(end.valid_to),
       )
     : []
   if (only !== null)

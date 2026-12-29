@@ -18,7 +18,6 @@ import {
   flagOf,
 } from '../../src/engine/countries.ts'
 import { ABROAD } from '../../src/engine/recommend.ts'
-import { rateEnd } from '../../src/engine/named-companies.ts'
 import { ruleWhat, shortenedKind } from '../../src/engine/rule-text.ts'
 import {
   bareRate,
@@ -170,9 +169,11 @@ export function abroadPage(
     noForeignFee: true,
   })
 
+  const ruleOf = (e: ExploreEntry): Rule | undefined =>
+    card(e.cardId)?.rules.find((r) => r.id === e.matchedRule)
   const through = (e: ExploreEntry) => {
-    const end = rateEnd(card(e.cardId), e.matchedRule)
-    return end === null ? null : shortDate(end)
+    const end = ruleOf(e)?.valid_to
+    return end === undefined ? null : shortDate(end)
   }
   const network = (e: ExploreEntry) => NETWORK_SHORT[e.network] ?? e.network
 

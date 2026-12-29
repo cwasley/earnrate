@@ -168,10 +168,10 @@ export type ListedRule = Rule & { ids?: string[]; limits?: string[] }
 export type MergedRule = ListedRule & { ids: string[] }
 
 // Splits only at punctuation followed by a space, so "AmexTravel.com"
-// stays one word.
+// stays one word, and never after "U.S."
 export const sentencesOf = (note: string | undefined): string[] =>
   (note ?? '')
-    .split(/(?<=[.!?])\s+/)
+    .split(/(?<=[.!?])(?<!\bU\.S\.)\s+/)
     .map((s) => s.trim())
     .filter((s) => s !== '')
 

@@ -29,31 +29,26 @@ const samePurchases = (a: Rule, b: Rule) =>
   a.match.choice === b.match.choice &&
   JSON.stringify(a.match.categories) === JSON.stringify(b.match.categories)
 
-// The rules that take over from this one the day after it ends, at the same
-// rate but only at named companies; none for any other rule.
-export const narrowedTo = (card: Pick<Card, 'rules'>, rule: Rule): Rule[] =>
-  rule.valid_to === undefined || namedOnly(rule)
-    ? []
-    : card.rules.filter(
-        (r) =>
-          namedOnly(r) &&
-          r.valid_from === addDays(rule.valid_to ?? '', 1) &&
-          samePurchases(r, rule),
-      )
-
-// The last day of the rate a rule pays, for an answer that says when it
-// ends: null for one that goes on at named companies.
-export function rateEnd(
-  card: Pick<Card, 'rules'> | undefined,
-  ruleId: string | null,
-): string | null {
-  const rule = card?.rules.find((r) => r.id === ruleId)
-  return card === undefined ||
-    rule?.valid_to === undefined ||
-    narrowedTo(card, rule).length > 0
-    ? null
-    : rule.valid_to
+// The rules that go on after this one ends, at the same rate but only at
+// named companies; none for any other rule.
+const narrowedTo = (card: Pick<Card, 'rules'>, rule: Rule): Rule[] => {
+  if (rule.valid_to === undefined || namedOnly(rule)) return []
+  const next = addDays(rule.valid_to, 1)
+  return card.rules.filter(
+    (r) =>
+      namedOnly(r) && (r.valid_from ?? next) === next && samePurchases(r, rule),
+  )
 }
+
+// A rule kept to named companies whose rate still counts at any company.
+export const openStill = (
+  card: Pick<Card, 'rules'>,
+  rule: Rule,
+  date: string,
+): boolean =>
+  card.rules.some(
+    (r) => inEffect(r, date) && narrowedTo(card, r).includes(rule),
+  )
 
 export type NamedElsewhere = { rule: Rule; rate: number }
 
@@ -79,6 +74,7 @@ export function namedElsewhere(
       !namedOnly(rule) ||
       rule.unverified !== undefined ||
       !inEffect(rule, ctx.date) ||
+      openStill(card, rule, ctx.date) ||
       !(rule.match.categories ?? []).some((c) =>
         categoryMatches(c, ctx.category),
       )
@@ -152,7 +148,7 @@ export function listedRules(
     const wide = card.rules.find((r) => narrowedTo(card, r).includes(rule))
     if (next.length > 0) {
       if ((rule.valid_to ?? '') >= today)
-        out.push(limited(rule, next, next[0]?.valid_from ?? null))
+        out.push(limited(rule, next, addDays(rule.valid_to ?? '', 1)))
     } else if (wide === undefined) out.push(rule)
     else if ((wide.valid_to ?? '') < today && rule.unverified === undefined)
       out.push(limited(rule, narrowedTo(card, wide), null))

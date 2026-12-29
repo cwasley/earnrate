@@ -2,7 +2,6 @@ import { Fragment, type ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { catalog } from 'virtual:catalog'
 import { afterIrsFee } from '../../src/engine/irs-fee.ts'
-import { rateEnd } from '../../src/engine/named-companies.ts'
 import { localToday } from '../../src/engine/periods.ts'
 import { ABROAD, noteOnly, recommend } from '../../src/engine/recommend.ts'
 import {
@@ -333,8 +332,10 @@ export function WalletAnswer({
               ) : null}
               {(() => {
                 // A rotating or promotional rate says when it ends.
-                const ends = rateEnd(card, r.matchedRule)
-                return ends === null ? null : (
+                const ends = card?.rules.find(
+                  (rule) => rule.id === r.matchedRule,
+                )?.valid_to
+                return ends === undefined ? null : (
                   <p class="muted">This rate runs through {shortDate(ends)}</p>
                 )
               })()}

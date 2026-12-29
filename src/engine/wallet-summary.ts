@@ -36,6 +36,7 @@ import {
 } from './rule-text.ts'
 import { choicePeriod, daysBetween, inEffect, periodEnd } from './periods.ts'
 import { STALE_AFTER_DAYS } from './recommend.ts'
+import { openStill } from './named-companies.ts'
 import { rotationGap } from './rotation.ts'
 import { activationName, activationRules } from './setup.ts'
 import { countsFromActivationText, notBackdatedRate } from './dated-actions.ts'
@@ -279,6 +280,7 @@ export function headlineRates(
       (r) =>
         inEffect(r, today) &&
         r.rate > card.base_rate &&
+        !openStill(card, r, today) &&
         (r.requires?.membership === undefined ||
           has.includes(r.requires.membership)),
     )

@@ -81,7 +81,6 @@ import { leftOutBy, namedBy, namesAsItsCategory } from './named.ts'
 import {
   namedElsewhere,
   namedOnlyText,
-  narrowedTo,
   type NamedElsewhere,
 } from './named-companies.ts'
 import {
@@ -3344,10 +3343,7 @@ export function rowWording(
       rule.channel !== 'any' &&
       `Only${channelWhere(rule.channel)}.`,
     rule?.min_amount && `Spend at least ${money(rule.min_amount)}.`,
-    rule?.valid_to &&
-      card &&
-      narrowedTo(card, rule).length === 0 &&
-      `Through ${shortDate(rule.valid_to)}.`,
+    rule?.valid_to && `Through ${shortDate(rule.valid_to)}.`,
     rule?.note &&
       !rule.match.choice &&
       noteAtBooking(catalog, rule.note, site || null, !!row.reminder),

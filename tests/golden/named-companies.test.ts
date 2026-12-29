@@ -272,16 +272,12 @@ describe('golden #92: the line that says which companies count', () => {
   })
 
   test('#92n a rate that goes on at named companies is never said to end', () => {
-    for (const [store, card] of [
-      ['Verizon', GOLD],
-      ['TikTok Ads', GOLD],
-      ['UPS', PLATINUM],
-    ] as const)
-      expect(
-        answerWording(catalog, answer(store, card, BEFORE)).conditions.join(
-          ' ',
-        ),
-      ).not.toContain('Through')
+    const said = (store: string, card: string) =>
+      answerWording(catalog, answer(store, card, BEFORE)).conditions.join(' ')
+    expect(said('Verizon', GOLD)).not.toContain('Through')
+    expect(said('UPS', PLATINUM)).not.toContain('Through')
+    expect(said('TikTok Ads', GOLD)).toContain('Through Feb 16, 2027.')
+    expect(said('shipping', PLATINUM)).toContain('Through Feb 16, 2027.')
   })
 
   test('#92o ranking every business card names the companies too', () => {

@@ -52,14 +52,9 @@ rules:
     cap: top-two
     note: In the 2 of 6 categories with the most purchases each billing period, the first $150,000 a calendar year across both. U.S. electronics stores and software and cloud providers; U.S. restaurants, including takeout and delivery; and U.S. gas stations (not at superstores, supermarkets or warehouse clubs).
   # Advertising and wireless count anywhere through February 16, 2027, then
-  # only at the companies Amex names. A named rule's `what` is Amex's list.
-  - id: top-two-advertising
-    match: { choice: top-two, categories: [online_advertising] }
-    rate: 4
-    geography: us_only
-    cap: top-two
-    valid_to: 2027-02-16
-    note: When advertising is one of the top 2 categories. U.S. online, TV and radio advertising. Shares the $150,000 yearly cap.
+  # only at the companies Amex names (`what` is its list). Each named rule
+  # comes first with no start date, so a named company is never said to lose
+  # the rate.
   - id: top-two-advertising-named
     match:
       choice: top-two
@@ -76,17 +71,15 @@ rules:
     rate: 4
     geography: us_only
     cap: top-two
-    valid_from: 2027-02-17
     what: Meta, Google, Amazon, Microsoft, GoDaddy and Yelp
     note: When advertising is one of the top 2 categories. Online, TV and radio advertising bought directly from Meta, Google, Amazon, Microsoft, GoDaddy or Yelp. Shares the $150,000 yearly cap.
-  - id: top-two-wireless
-    match: { choice: top-two, categories: [phone] }
-    exclude: { merchants: [google-fi-wireless] }
+  - id: top-two-advertising
+    match: { choice: top-two, categories: [online_advertising] }
     rate: 4
     geography: us_only
     cap: top-two
     valid_to: 2027-02-16
-    note: When wireless phone service is one of the top 2 categories. U.S. wireless phone service bought directly from the carrier (not Google Fi, resellers or authorized retailers). Shares the $150,000 yearly cap.
+    note: When advertising is one of the top 2 categories. U.S. online, TV and radio advertising. Shares the $150,000 yearly cap.
   - id: top-two-wireless-named
     match:
       choice: top-two
@@ -105,9 +98,16 @@ rules:
     rate: 4
     geography: us_only
     cap: top-two
-    valid_from: 2027-02-17
     what: Verizon, AT&T, T-Mobile, Frontier, Comcast, Charter, Spectrum Mobile, UScellular, Optimum, Ultra Mobile and Mint Mobile
     note: When wireless phone service is one of the top 2 categories. Monthly wireless service bought directly from Verizon, AT&T, T-Mobile, Frontier, Comcast, Charter, Spectrum Mobile, UScellular, Optimum, Ultra Mobile or Mint Mobile. Shares the $150,000 yearly cap.
+  - id: top-two-wireless
+    match: { choice: top-two, categories: [phone] }
+    exclude: { merchants: [google-fi-wireless] }
+    rate: 4
+    geography: us_only
+    cap: top-two
+    valid_to: 2027-02-16
+    note: When wireless phone service is one of the top 2 categories. U.S. wireless phone service bought directly from the carrier (not Google Fi, resellers or authorized retailers). Shares the $150,000 yearly cap.
   - id: top-two-wireless-xfinity
     match: { choice: top-two, categories: [phone], merchants: [xfinity-mobile] }
     rate: 4

@@ -53,15 +53,9 @@ rules:
     geography: us_only
     cap: key-business-categories
     note: U.S. electronic goods retailers and software and cloud system providers. Shares the $2 million yearly cap.
-  - id: us-shipping
-    match: { categories: [shipping] }
-    rate: 2
-    geography: us_only
-    cap: key-business-categories
-    valid_to: 2027-02-16
-    note: U.S. shipping providers. Shares the $2 million yearly cap.
-  # From February 17, 2027, only at the companies Amex names: `what` is its
-  # list.
+  # Shipping counts anywhere through February 16, 2027, then only at the
+  # companies Amex names (`what` is its list). That rule comes first with no
+  # start date, so a named company is never said to lose the rate.
   - id: us-shipping-named
     match:
       categories: [shipping]
@@ -70,9 +64,15 @@ rules:
     rate: 2
     geography: us_only
     cap: key-business-categories
-    valid_from: 2027-02-17
     what: UPS, FedEx, USPS, Auctane, DHL, Worldwide Express and Old Dominion Freight Line
     note: Shipping bought directly from the company. Shares the $2 million yearly cap.
+  - id: us-shipping
+    match: { categories: [shipping] }
+    rate: 2
+    geography: us_only
+    cap: key-business-categories
+    valid_to: 2027-02-16
+    note: U.S. shipping providers. Shares the $2 million yearly cap.
   - id: us-shipping-auctane
     match: { categories: [shipping], merchants: [stamps-com, shipstation] }
     rate: 2

@@ -125,7 +125,7 @@ import {
   type ListedRule,
   type MergedRule,
 } from '../src/engine/rule-text.ts'
-import { listedRules, rateEnd } from '../src/engine/named-companies.ts'
+import { listedRules } from '../src/engine/named-companies.ts'
 import {
   CARDS_INDEX,
   cardIndexName,
@@ -286,8 +286,11 @@ const HIGHLIGHTED = catalog.memberships
   .map((m) => m.id)
 
 function untilText(entry: ExploreEntry): string | null {
-  const end = ruleEnd(entry)
-  return end === null ? null : longDate(end)
+  const rule = cards
+    .get(entry.cardId)
+    ?.rules.find((r) => r.id === entry.matchedRule)
+  if (rule?.valid_to === undefined) return null
+  return longDate(rule.valid_to)
 }
 
 // The same in a page's own short date format, for its lists and tables.
@@ -298,7 +301,8 @@ function untilShort(entry: ExploreEntry): string | null {
 
 // The last day of the rule that gives an entry its rate, if it has one.
 const ruleEnd = (entry: ExploreEntry) =>
-  rateEnd(cards.get(entry.cardId), entry.matchedRule)
+  cards.get(entry.cardId)?.rules.find((r) => r.id === entry.matchedRule)
+    ?.valid_to ?? null
 
 const isUnverified = (e: ExploreEntry) =>
   cards.get(e.cardId)?.rules.find((r) => r.id === e.matchedRule)?.unverified !==

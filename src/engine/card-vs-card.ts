@@ -6,6 +6,7 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { EPSILON, isClose } from './compare.ts'
+import { openStill } from './named-companies.ts'
 import { namedOnly } from './rule-text.ts'
 import {
   ALL_PERSONAL_CARDS,
@@ -305,7 +306,11 @@ function bonusRows(
   for (const card of cards)
     for (const rule of card.rules) {
       if (rule.rate <= card.base_rate || !inEffect(rule, today)) continue
-      if (namedOnly(rule) && rule.unverified !== undefined) continue
+      if (
+        namedOnly(rule) &&
+        (rule.unverified !== undefined || openStill(card, rule, today))
+      )
+        continue
       const rows: RowQuery[] = []
       // A rate kept to named companies is a row for the first of them.
       const kinds = namedOnly(rule) ? [] : (rule.match.categories ?? [])

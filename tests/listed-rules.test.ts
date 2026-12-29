@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
-import { listedRules, rateEnd } from '../src/engine/named-companies.ts'
-import { ruleWhat } from '../src/engine/rule-text.ts'
+import { listedRules } from '../src/engine/named-companies.ts'
+import { ruleWhat, sentencesOf } from '../src/engine/rule-text.ts'
 import { capLabel, headlineRates } from '../src/engine/wallet-summary.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 
@@ -64,14 +64,6 @@ describe('a rate about to be kept to named companies is one line', () => {
         for (const day of DAYS)
           expect(listedRules(catalog, c, day)).toEqual(c.rules)
   })
-
-  test('only a rate that really ends has an end', () => {
-    expect(rateEnd(PLATINUM, 'us-shipping')).toBeNull()
-    expect(rateEnd(GOLD, 'top-two-wireless')).toBeNull()
-    expect(rateEnd(card('discover-it-cash-back'), 'q1-2027-grocery')).toBe(
-      '2027-03-31',
-    )
-  })
 })
 
 describe("a wallet's lines name shipping once", () => {
@@ -104,4 +96,10 @@ describe("a wallet's lines name shipping once", () => {
       'shipping and couriers at named companies',
     )
   })
+})
+
+test('a note is not split after "U.S."', () => {
+  expect(
+    sentencesOf('With U.S. media providers. Shares the yearly cap.'),
+  ).toEqual(['With U.S. media providers.', 'Shares the yearly cap.'])
 })
