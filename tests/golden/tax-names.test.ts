@@ -120,8 +120,6 @@ describe('#83 a federal tax by its form, collector or kind', () => {
     'ACI Payments',
     'aci payments irs',
     'EFTPS',
-    'school tax',
-    'car registration',
     'HOA',
     'hoa fees',
     'state estimated tax',
@@ -172,4 +170,51 @@ describe('#83 a federal tax by its form, collector or kind', () => {
     expect(isFederalTax(known('IRS USATAXPYMT'))).toBe(true)
     expect(known('ACI PAYMENTS INC').source).toBe('none')
   })
+
+  goldenTest.each([
+    'school tax',
+    'School taxes',
+    'my school tax',
+    'school tax bill',
+    'school tax payment',
+  ])('#83f "%s" is a local tax, not the IRS’s', (typed) => {
+    expect(place(typed)).toMatchObject({
+      source: 'category',
+      category: 'government.taxes',
+    })
+    expect(isFederalTax(place(typed))).toBe(false)
+    expect(answer(typed, [DOUBLE])).toMatchObject({
+      taxNet: null,
+      warnings: answer('property tax', [DOUBLE]).warnings,
+    })
+  })
+
+  goldenTest(
+    '#83g as spending it is one line with the other local taxes',
+    () => {
+      const lines = resolveSpendLines(
+        catalog,
+        ['school tax', 'property tax', 'taxes'].map((what) =>
+          spendLineFor(catalog, what, 100),
+        ),
+      )
+      expect(lines).toMatchObject([
+        { label: 'Other taxes', monthly: 200 },
+        { label: 'Taxes', monthly: 100 },
+      ])
+    },
+  )
+
+  goldenTest.each(['car registration', 'Vehicle registration'])(
+    '#83h "%s" is paid to a government office, as at the DMV',
+    (typed) => {
+      expect(place(typed)).toMatchObject({
+        source: 'category',
+        category: 'government',
+      })
+      expect(answer(typed, [DOUBLE]).warnings).toEqual(
+        answer('dmv', [DOUBLE]).warnings,
+      )
+    },
+  )
 })

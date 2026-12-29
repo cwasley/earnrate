@@ -2,6 +2,12 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.29.1
+
+No rates changed.
+
+- "School tax" is a local tax, like property tax, and "car registration" or "vehicle registration" is a payment to a government office, like the DMV. earnrate hadn't known them, so their answers left out the warning that paying by card may cost a fee.
+
 ## 2026.12.29
 
 No rates change before February 17, 2027. From that day Amex pays three bonus rates only at companies it names (both terms pages read on 2026-12-29):
