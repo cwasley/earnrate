@@ -249,6 +249,49 @@ describe('Google Fi, which American Express leaves out of its wireless rates', (
   })
 })
 
+describe("Chase's rates on ads, kept to social media sites and search engines", () => {
+  const INK = 'chase-ink-business-preferred'
+  const IHG = 'chase-ihg-one-rewards-business'
+  const HYATT = 'chase-world-of-hyatt-business'
+  const row = (cardId: string, merchant: string) => {
+    const rec = recommend(
+      catalog,
+      WalletSchema.parse({
+        cards: [
+          {
+            id: cardId,
+            chosen:
+              cardId === HYATT
+                ? {
+                    period: '2027-Q1',
+                    picks: { 'top-three': ['social-media-search-advertising'] },
+                  }
+                : undefined,
+          },
+        ],
+      }),
+      purchase(merchant, { date: '2027-02-17' }),
+      resolvePlace(catalog, merchant, null),
+      { today: '2027-02-17' },
+    )
+    return { rec, rate: rec.ranked[0]?.rate }
+  }
+
+  goldenTest.each([
+    [INK, 3, 1],
+    [IHG, 5, 3],
+    [HYATT, 2, 1],
+  ])(
+    '%s earns %ix on Google, Meta and Microsoft ads, %ix on Amazon, GoDaddy and Yelp ads',
+    (cardId, bonus, everyday) => {
+      for (const store of ['Google Ads', 'Meta ads', 'Microsoft Advertising'])
+        expect(row(cardId, store).rate, store).toBe(bonus)
+      for (const store of ['Amazon Ads', 'GoDaddy Ads', 'Yelp Ads'])
+        expect(row(cardId, store).rate, store).toBe(everyday)
+    },
+  )
+})
+
 describe('quotes and notes', () => {
   test("Amex Gold's restaurant rule quotes the restaurants inside other places it leaves out", () => {
     const gold = catalog.cards.find((c) => c.id === 'amex-gold')

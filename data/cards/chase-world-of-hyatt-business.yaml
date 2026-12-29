@@ -51,6 +51,7 @@ rules:
     note: Card points only, at Hyatt hotels and resorts in the World of Hyatt program, and on World of Hyatt Experiences bought at hyatt.com/experiences. Hyatt posts its own base points for World of Hyatt members on top; those aren't card earnings.
   - id: top-three
     match: { choice: top-three }
+    exclude: { merchants: [amazon-ads, godaddy-ads, yelp-ads] }
     rate: 2
     note: "Chase applies 2X automatically to the 3 of its 8 categories where you spend the most each calendar quarter (January-March, April-June, July-September, October-December), with no cap; the other 5 earn 1X. Only tickets bought directly from the airline, not through travel agencies or online travel sites. Only rentals booked directly with the rental agency. Advertising bought directly from a social media site or search engine, not through an ad agency. Dining includes takeout and eligible delivery services; bakeries, caterers, meal kit delivery and gift card sellers don't count. Chase may change the list before a new calendar year."
   - id: fitness

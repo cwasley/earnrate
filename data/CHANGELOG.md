@@ -18,6 +18,8 @@ Business Platinum's $10 monthly wireless credit is limited to the same 11 carrie
 
 New stores: Amazon Ads, GoDaddy Ads, Yelp Ads, UScellular, Auctane, Stamps.com, ShipStation, Worldwide Express and Old Dominion Freight Line. "Amazon Ads" and "GoDaddy Ads" had been read as Amazon and GoDaddy. "Advertising" and "wireless bill" are now known words.
 
+Ads from Amazon, GoDaddy and Yelp earn the everyday rate on Ink Business Preferred (1x), IHG One Rewards Business (3x) and World of Hyatt Business (1x): Chase's rates cover "Advertising purchases made with social media sites and search engines" ([Ink Business Preferred](https://creditcards.chase.com/business-credit-cards/ink/business-preferred)).
+
 ## 2026.12.28.2
 
 No rates changed. Bilt Obsidian and Bilt Blue have welcome offers, which earnrate had said they didn't: $200 and $100 in Bilt Cash on approval, with nothing to spend first ("Welcome offer: $200 in Bilt Cash upon approval — no spend required.", [Obsidian's card page](https://www.bilt.com/card/obsidian); "you will receive $100 in Bilt Cash on or about the Account Open Date", [offer terms](https://www.bilt.com/terms/bilt-card-offer-terms); both read on 2026-12-28). Bilt gives no end date. Each counts at $1 for $1 now, as Prime Visa's gift card does. Bilt pays any of its cards' welcome offers only to people who "have not previously held a Bilt Card 2.0" (the same terms), so having or having had one of the three rules out all three offers. That goes for Palladium's too, where answers had said Bilt's pages state no such rule. Someone who upgrades from another Bilt card can get a separate bonus, and the notes say so.
