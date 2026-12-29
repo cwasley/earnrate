@@ -89,6 +89,8 @@ test('every welcome offer with no minimum waits for a purchase or is paid on app
     .filter((c) => c.welcome_offer?.spend === 0 && !listed.has(c.id))
     .map((c) => c.id)
   expect(onApproval.sort()).toEqual([
+    'bilt-blue',
+    'bilt-obsidian',
     'chase-prime-visa',
     'onepay-cashrewards-mastercard',
     'td-bank-nordstrom-credit-card',
