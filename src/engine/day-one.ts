@@ -1,6 +1,6 @@
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet } from '../schema/wallet.ts'
-import { addMonths } from './bonus.ts'
+import { addMonths, offerDays } from './bonus.ts'
 import { paidMembershipFor } from './checkout.ts'
 import {
   creditChoices,
@@ -106,9 +106,10 @@ export function dayOne(
         tiles.length +
         Number(
           saved ||
-            // An offer paid with no spending has nothing to track.
+            // An offer paid on approval has nothing to track.
             (card.welcome_offer !== undefined &&
-              card.welcome_offer.spend > 0 &&
+              (card.welcome_offer.spend > 0 ||
+                offerDays(catalog, cardId, card.welcome_offer) !== undefined) &&
               inEffect(card.welcome_offer, today)),
         ),
     },

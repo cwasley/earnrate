@@ -8,7 +8,6 @@ import {
   behindPace,
   bonusStatus,
   firstPurchaseBonus,
-  offerDays,
   onPace,
   type BonusStatus,
 } from './bonus.ts'
@@ -17,7 +16,7 @@ import { activationGroup } from './evaluate.ts'
 import { effectiveMemberships, pickRate } from './memberships.ts'
 import { milestoneSummaries } from './milestones.ts'
 import { offerTerms, withOfferDays } from './offers.ts'
-import { openingOffer, savedOffer, windowOffer } from './opening-offer.ts'
+import { openingDays, openingOffer, savedOffer } from './opening-offer.ts'
 import { inEffect } from './periods.ts'
 import type { MonthAsk } from './repeat-bonus.ts'
 import { ruleWhat } from './rule-text.ts'
@@ -130,7 +129,7 @@ export function offerLine(
   if (!o) return ''
   const terms = {
     ...withOfferDays(catalog, card.id, o),
-    days: offerDays(catalog, card.id, windowOffer(card, o)),
+    days: openingDays(catalog, card, o),
   }
   return `Published offer: ${offerTerms(terms, currencyName(catalog, card.currency))}.`
 }
