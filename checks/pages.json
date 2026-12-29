@@ -1376,6 +1376,11 @@
       "way": "chrome",
       "hash": "905e41606038c9fa"
     },
+    "https://www.bilt.com/terms/bilt-cash": {
+      "passed": "2026-12-29",
+      "way": "chrome",
+      "hash": "e01e6426fa47ffd3"
+    },
     "https://www.breadfinancial.com/en/bread-financial-cashback-card.html": {
       "passed": "2026-12-28",
       "way": "automatic",
@@ -2555,7 +2560,6 @@
   "waiting": {
     "https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/": "2026-12-24",
     "https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/": "2026-12-24",
-    "https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/": "2026-12-24",
-    "https://www.bilt.com/terms/bilt-cash": "2026-12-28"
+    "https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/": "2026-12-24"
   }
 }
