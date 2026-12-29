@@ -2698,6 +2698,8 @@ type CreditsTotal = {
   nights?: number
   nightIds?: string[]
   ownNightIds?: string[]
+  // A credit among them isn't a statement credit (Bilt Cash).
+  mixed?: boolean
 }
 
 const nightCount = (c: CreditsTotal) => c.nightIds?.length ?? 0
@@ -2714,7 +2716,7 @@ export function perksNoun(
 ): string {
   const nights = nightCount(c)
   const credits = c.names.length - nights
-  const noun = statement ? 'statement credit' : 'credit'
+  const noun = statement && !c.mixed ? 'statement credit' : 'credit'
   return listed([
     ...(credits === 0 ? [] : [counted && credits === 1 ? noun : `${noun}s`]),
     ...(nights === 0 ? [] : [nights === 1 ? 'free night' : 'free nights']),
@@ -2796,6 +2798,7 @@ export const perksTotal = (list: CreditsTotal[]): CreditsTotal => ({
   nights: roundCents(list.reduce((sum, c) => sum + (c.nights ?? 0), 0)),
   nightIds: list.flatMap((c) => c.nightIds ?? []),
   ownNightIds: list.flatMap((c) => c.ownNightIds ?? []),
+  ...(list.some((c) => c.mixed) ? { mixed: true } : {}),
 })
 
 // " · $X if you'd use all its credits ($424 a year)", for a ranked line, or
@@ -2859,8 +2862,9 @@ export const pairCreditsUsedText = (
   yearly: number,
   dollars: number,
   nights = false, // the total includes a free night, so it's "up to"
+  mixed = false, // one of them isn't a statement credit (Bilt Cash)
 ) =>
-  `If you'd use all the statement credits${nights ? ' and free nights' : ''} on ${listed(cards)} (${nights ? 'up to ' : ''}${wholeDollars(yearly)} a year), ${withCreditsResult('the pair', 'nets', dollars, nights)}.`
+  `If you'd use all the ${mixed ? '' : 'statement '}credits${nights ? ' and free nights' : ''} on ${listed(cards)} (${nights ? 'up to ' : ''}${wholeDollars(yearly)} a year), ${withCreditsResult('the pair', 'nets', dollars, nights)}.`
 
 // "If you'd use all its statement credits ($424 a year: …), it nets $X a
 // year." `adds` for a card beside the ones already held.
@@ -2870,7 +2874,7 @@ export function ifCreditsUsedText(
   verb: 'nets' | 'adds' = 'nets',
   owner = 'its', // "the Amex Gold's" beside another card
 ): string {
-  if (nightCount(c) === 0)
+  if (nightCount(c) === 0 && !c.mixed)
     return `If you'd use all ${owner} statement credits (${creditsYearText(c)}), ${withCreditsResult('it', verb, dollars, false)}.`
   const all = c.names.length > 1 ? 'all ' : ''
   return `If you'd use ${all}${owner} ${perksNoun(c)} (${creditsYearText(c)}), ${withCreditsResult('it', verb, dollars, upTo(c) !== '')}.`

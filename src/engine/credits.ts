@@ -7,6 +7,7 @@ import {
   creditsOn,
   creditUseBy,
   endedCredit,
+  sideOf,
   termsText,
   yearAhead,
 } from './account-terms.ts'
@@ -449,6 +450,7 @@ export type CreditsYear = {
   ownNights: number // the dollars of `yearly` from nights at the cardholder's value
   ownNightIds: string[]
   unvaluedNightIds: string[] // no cap and no value of the cardholder's
+  mixed?: true // one of the credits isn't a statement credit (Bilt Cash)
 }
 
 function creditsYear(
@@ -500,6 +502,7 @@ function creditsYear(
     unvaluedNightIds: valued
       .filter((n) => n.worth === null)
       .map((n) => n.night.id),
+    ...(live.some((c) => sideOf(catalog, c)) ? { mixed: true as const } : {}),
   }
 }
 

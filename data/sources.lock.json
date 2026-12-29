@@ -643,12 +643,13 @@
       ]
     },
     "https://www.bilt.com/card/blue": {
-      "checked": "2026-11-10",
+      "checked": "2026-12-28",
       "lines": [
         "01ab730faa500c9a",
         "09334edc184eeaed",
         "0c8c9f7c287db174",
         "2c79056d74e1f3e6",
+        "51c99526f95751e1",
         "611766e39cb4f6d9",
         "a1c992d5131ae69f",
         "a6af5f5ad5a09cc9",
@@ -675,7 +676,7 @@
       ]
     },
     "https://www.bilt.com/card/obsidian": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-28",
       "lines": [
         "1c888107eb576740",
         "1d4b7fbd4c2c897e",

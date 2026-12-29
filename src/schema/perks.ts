@@ -382,11 +382,14 @@ export const GiftCardTermSchema = z
 
 // A currency a program pays beside its points (Bilt Cash). `worth` is what a
 // dollar of it counts for in dollars: with it, what a perk `pays` is a
-// credit wherever the card's credits are (src/engine/account-terms.ts);
-// without it, the perk is named and never counted. `on` is what it buys.
+// credit wherever the card's credits are (src/engine/account-terms.ts), on
+// and after `from`; without it, the perk is named and never counted. `on` is
+// what it buys, `note` its limits, said beside what the card is worth.
 export const SideCurrencySchema = z.strictObject({
   name: z.string().min(1),
   worth: z.number().positive().optional(),
+  from: IsoDate.optional(),
+  note: z.string().min(1).optional(),
   on: z.string().min(1),
   evidence: z.array(Evidence).min(1),
 })

@@ -13,6 +13,7 @@ import {
 } from '../schema/wallet.ts'
 import { addMonths, bonusTerms, postedBeforeMet } from './bonus.ts'
 import { picksAhead } from './dated-actions.ts'
+import { cardOn, creditsOn } from './account-terms.ts'
 import { capByKey } from './evaluate.ts'
 import {
   openingDeadline,
@@ -545,17 +546,18 @@ export function cardFields(
     }
     fields.milestone_usage = usage
   }
+  const { credits } = cardOn(catalog, card, today)
   // Free nights are marked used or skipped beside the credits.
   const unknownCredit = (id: string) => {
     const ids = [
-      ...card.credits.map((c) => c.id),
+      ...credits.map((c) => c.id),
       ...card.free_nights.map((n) => n.id),
     ]
     if (ids.includes(id)) return
     const what =
       card.free_nights.length === 0
         ? 'credits are'
-        : card.credits.length === 0
+        : credits.length === 0
           ? 'free nights are'
           : 'credits and free nights are'
     problems.push(
@@ -614,12 +616,20 @@ export function cardFields(
   if (input.creditUsed !== undefined) {
     const usage = { ...held?.credit_usage }
     const anniversary = fields.anniversary ?? held?.anniversary ?? null
+    const own = creditsOn(
+      catalog,
+      card,
+      withFields(held ?? newHolding(card.id), fields),
+      today,
+    )
     for (const [id, used] of Object.entries(input.creditUsed)) {
-      const credit = card.credits.find((c) => c.id === id)
+      // Its amount can depend on when the account opened.
+      const credit =
+        own.find((c) => c.id === id) ?? credits.find((c) => c.id === id)
       if (!credit) {
         problems.push(
-          card.credits.length > 0
-            ? `${card.id} has no credit '${id}'. Its credits are: ${idList(card.credits.map((c) => c.id))}.`
+          credits.length > 0
+            ? `${card.id} has no credit '${id}'. Its credits are: ${idList(credits.map((c) => c.id))}.`
             : `${card.id} has no statement credits.`,
         )
         continue

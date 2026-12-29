@@ -3,6 +3,34 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.28.2'
+  date: 2026-12-28
+  changes:
+    - cause: addition
+      cards: [bilt-obsidian, bilt-palladium]
+      summary: From Jan 1, 2027, their yearly Bilt Cash counts against the annual fee at $1 each, once you say you use it.
+      source: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+    - cause: wording
+      card: bilt-palladium
+      summary: Its welcome offer's note says the $300 in Bilt Cash is not counted here.
+    - cause: addition
+      card: bilt-obsidian
+      field: welcome_offer
+      summary: Its welcome offer, $200 in Bilt Cash on approval, is now included.
+      source: https://www.bilt.com/card/obsidian
+    - cause: addition
+      card: bilt-blue
+      field: welcome_offer
+      summary: Its welcome offer, $100 in Bilt Cash on approval, is now included.
+      source: https://www.bilt.com/terms/bilt-card-offer-terms
+    - cause: addition
+      card: bilt-palladium
+      field: welcome_offer.repeat
+      was: null
+      now: { also: [bilt-blue, bilt-obsidian] }
+      summary: "Bilt's repeat-bonus rule: the bonus isn't available if you have or have had any of its three cards."
+      source: https://www.bilt.com/terms/bilt-card-offer-terms
+
 - version: '2026.12.28.1'
   date: 2026-12-28
   changes:

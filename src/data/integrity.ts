@@ -1539,6 +1539,11 @@ function accountTermsProblems(catalog: Catalog): string[] {
     if (currencies.has(s.name)) problems.push(`${where}: listed twice`)
     currencies.add(s.name)
     for (const e of s.evidence) quoteLength(where, e.quote)
+    const said = figures(s.evidence.map((e) => e.quote).join(' '))
+    if (s.worth !== undefined && s.note === undefined)
+      problems.push(`${where}: counted, it needs a note on its limits`)
+    if (!figures(s.note ?? '').every((f) => said.includes(f)))
+      problems.push(`${where}: no quote has every figure of its note`)
   }
   const paid = (
     where: string,

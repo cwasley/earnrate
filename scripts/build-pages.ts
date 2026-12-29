@@ -10,7 +10,12 @@ import {
   loadChanges,
   loadTaxPayments,
 } from '../src/data/load.ts'
-import { creditsOn, newAccountText } from '../src/engine/account-terms.ts'
+import {
+  creditsOn,
+  earlierAccountsText,
+  sideLine,
+  sideOf as secondCurrency,
+} from '../src/engine/account-terms.ts'
 import {
   ALL_PERSONAL_CARDS,
   exploreCards,
@@ -1473,9 +1478,13 @@ function milestonesText(card: Card): string {
 
 function creditsText(card: Card): string {
   const credits = creditsOn(catalog, card, null, today)
-  const earlier = newAccountText(catalog, card, today)
-  if (credits.length === 0)
-    return earlier === null ? '' : `<h2>Credits</h2><p>${esc(earlier)}</p>`
+  const earlier = earlierAccountsText(catalog, card, today)
+  if (credits.length === 0) {
+    const said = [sideLine(catalog, card, null, today), earlier]
+      .filter((t) => t !== null)
+      .join(' ')
+    return said === '' ? '' : `<h2>Credits</h2><p>${esc(said)}</p>`
+  }
   const items = credits.map((c) => {
     const short = shortNote(c.note)
     return `<li><strong>${esc(capitalize(creditSummary(catalog, card, c)))}</strong>${c.enroll ? ` (${esc(setUpFirst(creditSetup(catalog, card.id, c.id)))})` : ''}${c.note && short ? `<br /><span class="muted">${esc(c.note)}</span>` : ''}</li>`
@@ -1484,10 +1493,15 @@ function creditsText(card: Card): string {
     rowFine(capitalize(creditName(catalog, c)), [
       c.note && !shortNote(c.note) ? `<p class="muted">${esc(c.note)}</p>` : '',
       evidenceFor(card, c.id),
+      ...(secondCurrency(catalog, c)?.evidence ?? []).map(
+        (e) => `<p class="muted">${quoteHtml({ rule: c.id, ...e })}</p>`,
+      ),
     ]),
   )
   const checkout = credits.some(
-    (c) => checkoutOf(catalog, card.id, c.id) !== undefined,
+    (c) =>
+      checkoutOf(catalog, card.id, c.id) !== undefined ||
+      secondCurrency(catalog, c) !== null,
   )
   const all = allCreditsYear(catalog, card, today, {})
   const year = all.yearly - all.nights
@@ -1506,7 +1520,7 @@ function creditsText(card: Card): string {
       : "they aren't counted toward any purchase"
   const counting =
     unmatched.length === credits.length
-      ? `Dollars back on these purchases. ${one ? listedCreditText(card) : `earnrate can't tell which purchases they cover, so ${counted}`}. With your cards saved, earnrate counts ${one ? 'it if you use it; say in your wallet whether you do.' : "the ones you use; say in your wallet which you use and which you don't."}`
+      ? `${unmatched.every((c) => secondCurrency(catalog, c)) ? 'Dollars to spend' : 'Dollars back'} on these purchases. ${one ? listedCreditText(card) : `earnrate can't tell which purchases they cover, so ${counted}`}. With your cards saved, earnrate counts ${one ? 'it if you use it; say in your wallet whether you do.' : "the ones you use; say in your wallet which you use and which you don't."}`
       : `Dollars back for spending at these stores or on these purchases, on top of what the purchase earns. With your cards saved, earnrate counts one toward a purchase until it's used up for the period, once you mark it enrolled where the bank asks for that, and counts the ones you use against the annual fee. You can mark any you don't use.${
           unmatched.length === 0
             ? ''

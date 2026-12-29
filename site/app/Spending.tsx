@@ -703,6 +703,7 @@ export function Spending({
               p.otherCredits,
               p.netIfCreditsUsed,
               p.credits.some((c) => !c.held && c.nights > 0),
+              p.credits.some((c) => !c.held && c.mixed),
             )}
           </p>
         ) : null}

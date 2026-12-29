@@ -63,6 +63,10 @@ export const CREDITS_NOT_COUNTED =
   "Statement credits and free nights aren't counted."
 export const CREDITS_TICKED =
   'Counts only the statement credits and free nights you ticked.'
+// The same for a card with Bilt Cash, which is no statement credit.
+export const ANY_CREDITS_NOT_COUNTED = "Credits and free nights aren't counted."
+export const ANY_CREDITS_TICKED =
+  'Counts only the credits and free nights you ticked.'
 
 const FOOD_WORDS: Record<FoodLine, string> = {
   Groceries: 'groceries',

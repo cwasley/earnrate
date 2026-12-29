@@ -64,9 +64,10 @@ import {
 import {
   creditDepends,
   creditsOn,
+  earlierAccountsText,
   endedText,
-  newAccountText,
   sideLine,
+  sideOf,
 } from './account-terms.ts'
 import { cardLimits } from './card-pills.ts'
 import { QUICK_CARDS } from './quick-cards.ts'
@@ -122,6 +123,8 @@ export type CardInfo = {
     enroll: boolean
     listed: boolean // never counted toward a purchase
     checkout: boolean // taken off at checkout (Uber Cash), not a statement credit
+    // Paid in a program's second currency (Bilt Cash), not a statement credit.
+    currency?: string
     text: string
   }[]
   // What accounts opened before the card's terms changed still have, or for
@@ -394,11 +397,17 @@ export function cardInfo(
   today: string,
 ): CardInfo {
   const heldCard = wallet?.cards.find((c) => c.id === card.id) ?? null
-  const accountTerms =
+  const earlier =
     heldCard === null
-      ? newAccountText(catalog, card, today)
-      : (endedText(catalog, card, heldCard, today) ??
-        sideLine(catalog, card, heldCard, today))
+      ? earlierAccountsText(catalog, card, today)
+      : endedText(catalog, card, heldCard, today)
+  const side = sideLine(catalog, card, heldCard, today)
+  // `endedText` says itself what isn't counted.
+  const repeats = heldCard !== null && side?.endsWith('not counted.') === true
+  const accountTerms = [
+    earlier !== null && repeats ? null : side,
+    earlier,
+  ].filter((t) => t !== null)
   return {
     id: card.id,
     name: card.name,
@@ -460,6 +469,7 @@ export function cardInfo(
     })),
     credits: creditsOn(catalog, card, heldCard, today).map((c) => {
       const name = creditName(catalog, c)
+      const side = sideOf(catalog, c)
       const depends =
         heldCard && creditDepends(catalog, card, heldCard, c.id, today)
       return {
@@ -470,10 +480,13 @@ export function cardInfo(
         enroll: c.enroll === true,
         listed: c.listed !== undefined,
         checkout: checkoutOf(catalog, card.id, c.id) !== undefined,
+        ...(side === null ? {} : { currency: side.name }),
         text: `${creditSummary(catalog, card, depends ? { ...c, valid_to: undefined } : c, c.enroll === true)}${c.enroll ? `: ${setUpFirst(creditSetup(catalog, card.id, c.id))}` : ''}${c.listed ? `; ${listedCreditText(card)}` : ''}${depends ? `. ${depends.replace(/\.$/, '')}` : ''}`,
       }
     }),
-    ...(accountTerms === null ? {} : { accountTerms }),
+    ...(accountTerms.length === 0
+      ? {}
+      : { accountTerms: accountTerms.join(' ') }),
     perks: cardPerks(catalog, card.id).map(({ perk, card: part }) => ({
       id: perk.id,
       name: perk.name,
