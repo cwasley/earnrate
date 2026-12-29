@@ -34,27 +34,14 @@ rules:
     match: { categories: [transit] }
     rate: 3
     note: Chase's travel category includes passenger trains, buses, taxis, ferries, tolls and parking. Rideshare codes as a taxi.
-  - id: grocery-2026
-    match: { categories: [grocery] }
-    exclude: { merchants: [walmart, target] }
-    rate: 3
-    valid_to: 2026-12-31
-    note: 3X applies to purchases that post by December 31, 2026. Chase's grocery category excludes warehouse clubs, discount stores such as Walmart and Target, and gas at grocery stores.
   - id: grocery
     match: { categories: [grocery] }
     exclude: { merchants: [walmart, target] }
     rate: 2
-    valid_from: 2027-01-01
     note: Chase's grocery category excludes warehouse clubs, discount stores such as Walmart and Target, and gas at grocery stores.
-  - id: dining-2026
-    match: { categories: [dining] }
-    rate: 3
-    valid_to: 2026-12-31
-    note: "3X applies to purchases that post by December 31, 2026. Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
   - id: dining
     match: { categories: [dining] }
     rate: 2
-    valid_from: 2027-01-01
     note: "Includes takeout and eligible delivery services. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
   - id: gas
     match: { categories: [gas] }
@@ -80,7 +67,6 @@ milestones:
     note: 'For the primary cardmember, for the rest of that calendar year and all of the next.'
 todo:
   - 'The welcome offer adds 0.5X on purchases that earn the 1X base rate for the first 2 months, up to 20,000 points. An intro rate can raise only named rules or every rate, and has no points cap, so it is in the offer note, not modeled.'
-  - 'Through December 31, 2026, the cardmember page creditcards.chase.com/aircanada lists 500 bonus points for each $2,000 spent per calendar month, up to 1,500 a month (+0.25x on the first $6,000). It is not on the product page, and the engine picks one rule rather than stacking, so it is not modeled.'
   - "The issuer's terms don't say whether purchases a credit pays for earn rewards. Its credits are modeled as earning the card's rate on the whole purchase, with the credit on top."
 # Merchant statement credits, on top of what the purchase earns.
 credits:
@@ -106,21 +92,12 @@ evidence:
   - rule: transit-as-travel
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'discount travel sites, campgrounds and operators of passenger trains, buses, taxis, limousines, ferries'
-  - rule: grocery-2026
-    url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
-    quote: 'Grocery store and dining rewards category purchases that post to your account by December 31, 2026'
-  - rule: grocery-2026
-    url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
-    quote: 'Through December 31, 2026, these purchases will earn 3X points per $1 spent.'
   - rule: grocery
     url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
     quote: '2X points per $1 spent at grocery stores.'
   - rule: grocery
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'such as warehouse clubs, discount stores and some smaller merchants such as drugstores'
-  - rule: dining-2026
-    url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
-    quote: 'Grocery store and dining rewards category purchases that post to your account by December 31, 2026'
   - rule: dining
     url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
     quote: '2X points per $1 spent on dining, including takeout and eligible delivery services.'
@@ -142,9 +119,6 @@ evidence:
   - rule: travel
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'in-flight goods and services, on-board cruise line goods and services, sightseeing activities, excursions, tourist attractions'
-  - rule: dining-2026
-    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
-    quote: 'Delivery and takeout services will be included if they classify as a restaurant merchant'
   - rule: dining
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Delivery and takeout services will be included if they classify as a restaurant merchant'
@@ -166,9 +140,6 @@ evidence:
   - rule: air-canada-credit
     url: https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan
     quote: 'for qualifying Air Canada purchases made using your Chase Air Canada Aeroplan credit card'
-  - rule: dining-2026
-    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
-    quote: 'Bakeries, caterers, meal kit delivery services, and gift card merchants are not included in the category.'
   - rule: dining
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Bakeries, caterers, meal kit delivery services, and gift card merchants are not included in the category.'

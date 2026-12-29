@@ -21,6 +21,45 @@
       field: evidence
       summary: Its 1.5% everywhere else is quoted from the account agreement, not the line about the first 90 days.
       source: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf
+    - cause: wording
+      card: chase-aeroplan
+      field: rules.grocery-2026
+      now: null
+      summary: Its 3x at grocery stores ended December 31, 2026, as Chase had said. They earn 2x now.
+    - cause: wording
+      card: chase-aeroplan
+      field: rules.dining-2026
+      now: null
+      summary: Its 3x at restaurants ended December 31, 2026, as Chase had said. They earn 2x now.
+    - cause: wording
+      card: chase-ihg-one-rewards
+      field: rules.bills-through-2026
+      now: null
+      summary: Its 3x on utilities, phone, TV and internet ended December 31, 2026, as Chase had said. They earn 2x now.
+    - cause: wording
+      card: chase-ihg-one-rewards
+      field: rules.streaming-through-2026
+      now: null
+      summary: Its 3x on select streaming services ended December 31, 2026, as Chase had said. They earn 2x now.
+    - cause: wording
+      card: chase-ihg-one-rewards-premier
+      field: rules.travel-through-2026
+      now: null
+      summary: Its 5x on all travel ended December 31, 2026, as Chase had said. Flights and car rentals booked direct still earn 5x, and other travel earns 3x.
+    - cause: wording
+      card: chase-ihg-one-rewards-business
+      field: rules.travel-through-2026
+      now: null
+      summary: Its 5x on all travel ended December 31, 2026, as Chase had said. Flights and car rentals booked direct still earn 5x, and other travel earns 3x.
+    - cause: wording
+      card: chase-ihg-one-rewards-business
+      field: rules.office-supply-through-2026
+      now: null
+      summary: Its 5x at office supply stores ended December 31, 2026, as Chase had said. They earn 3x now.
+    - cause: wording
+      card: chase-ihg-one-rewards
+      field: milestones.fourth-night-free.note
+      summary: The note on its 4th Reward Night no longer describes 2026.
 
 - version: '2026.12.29.2'
   date: 2026-12-29

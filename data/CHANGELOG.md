@@ -6,6 +6,17 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 **OnePay CashRewards** (`onepay-cashrewards-mastercard`) no longer counts 3% outside Walmart for the first 90 days. OnePay pays it only to accounts from applications approved from September 2 through December 31, 2026 ("Bonus Term: 9/2/26-12/31/26.", [card page](https://www.onepay.com/credit-card)), and earnrate can't tell those accounts from newer ones. Every account counts at 1.5% there now. Someone approved by December 31 still earns 3% from OnePay until their 90 days end, March 30, 2027 at the latest. The 1.5% is quoted from the card's [account agreement](https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf): "(iii) 1.5% on all other eligible Purchases.", and it is the card's everyday rate alone now, not also a rule of its own. Walmart's 5% and 3% stay the same.
 
+Chase rates that ended on December 31, 2026 are gone from four cards. earnrate had each end date on file, so no answer for a purchase from January 1 changes:
+
+| Card                     | Was, through December 31, 2026                            | From January 1, 2027                                            | Source                                                                                      |
+| ------------------------ | --------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Chase Aeroplan           | 3x at grocery stores and restaurants                      | 2x                                                              | [card page](https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan)           |
+| IHG One Rewards          | 3x on utilities, phone, TV, internet and select streaming | 2x, its everyday rate                                           | [card page](https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards) |
+| IHG One Rewards Premier  | 5x on all travel and transit                              | 5x on flights and car rentals booked direct, 3x on other travel | [card page](https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier)     |
+| IHG One Rewards Business | 5x on all travel and transit, and at office supply stores | 5x on flights and car rentals booked direct, 3x on the rest     | [card page](https://creditcards.chase.com/business-credit-cards/IHG/business)               |
+
+A purchase dated in 2026 now gets the 2027 rate on these cards. Chase Aeroplan's todo about 500 bonus points for each $2,000 a month is removed, since that ended the same day. IHG One Rewards' note on its 4th Reward Night no longer describes 2026.
+
 ## 2026.12.29.2
 
 No rates, fees, offers or rules changed. Barclays' own pages for three cards don't open ("Our website is currently unavailable"), so their quotes now come from Barclays pages that do, all read on 2026-12-29:

@@ -34,16 +34,6 @@ rules:
     match: { categories: [travel.flights, travel.car_rental] }
     rate: 5
     note: Airline tickets bought directly from the airline, and car rentals booked directly with the rental agency. Not through travel agencies or online travel sites.
-  - id: travel-through-2026
-    match: { categories: [travel, transit] }
-    rate: 5
-    valid_to: 2026-12-31
-    note: All of Chase's travel category (which includes trains, buses, taxis and rideshare, tolls and parking) until purchases post after Dec 31, 2026. After that, other travel earns the 3x base rate.
-  - id: office-supply-through-2026
-    match: { categories: [office_supply] }
-    rate: 5
-    valid_to: 2026-12-31
-    note: Stores that specialize in office supplies. Purchases posting after Dec 31, 2026 earn the 3x base rate.
 milestones:
   - id: spend-25k
     spend: 25000
@@ -149,18 +139,6 @@ evidence:
   - rule: flights-direct-and-car-rental
     url: https://creditcards.chase.com/business-credit-cards/IHG/business
     quote: 'airline tickets when purchased directly with the airline; and car rental agencies'
-  - rule: travel-through-2026
-    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
-    quote: 'on-board cruise line goods and services'
-  - rule: travel-through-2026
-    url: https://creditcards.chase.com/business-credit-cards/IHG/business
-    quote: 'through December 31, 2026 in the following rewards categories: travel'
-  - rule: office-supply-through-2026
-    url: https://creditcards.chase.com/business-credit-cards/IHG/business
-    quote: 'All other travel purchases and office supply store purchases will earn 3 points for each $1 spent.'
-  - rule: office-supply-through-2026
-    url: https://creditcards.chase.com/business-credit-cards/IHG/business
-    quote: 'and office supply stores. Purchases posted to your account after December 31, 2026'
   - rule: annual_fee
     url: https://creditcards.chase.com/business-credit-cards/IHG/business
     quote: 'ANNUAL FEE $200'
@@ -173,12 +151,6 @@ evidence:
   - rule: flights-direct-and-car-rental
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Car rentals not booked directly with the car rental agency will not qualify'
-  - rule: travel-through-2026
-    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
-    quote: 'Purchases from gift card merchants or merchants that sell points or miles will not qualify in the travel category'
-  - rule: office-supply-through-2026
-    url: https://www.chase.com/personal/credit-cards/rewards-category-faq
-    quote: 'Merchants in this category specialize in selling a variety of office supplies'
   - rule: dining-gas-advertising
     url: https://www.chase.com/personal/credit-cards/rewards-category-faq
     quote: 'Delivery and takeout services will be included if they classify as a restaurant merchant'

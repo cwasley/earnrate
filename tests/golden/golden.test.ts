@@ -1088,11 +1088,7 @@ describe('#24 foreign transaction fees', () => {
 
 describe('#25 streaming bonuses follow each issuer’s list', () => {
   const wallet = WalletSchema.parse({
-    cards: [
-      { id: 'amex-blue-cash-preferred' },
-      { id: 'chase-united-quest' },
-      { id: 'chase-ihg-one-rewards' },
-    ],
+    cards: [{ id: 'amex-blue-cash-preferred' }, { id: 'chase-united-quest' }],
   })
   const ruleAt = (merchant: string, cardId: string) =>
     entry(recommend(catalog, wallet, purchase(merchant)), cardId).matchedRule
@@ -1100,27 +1096,14 @@ describe('#25 streaming bonuses follow each issuer’s list', () => {
   goldenTest('#25a Showtime: on Chase’s list, not on Amex’s', () => {
     expect(ruleAt('Showtime', 'amex-blue-cash-preferred')).toBeNull()
     expect(ruleAt('Showtime', 'chase-united-quest')).toBe('streaming')
-    expect(ruleAt('Showtime', 'chase-ihg-one-rewards')).toBe(
-      'streaming-through-2026',
-    )
   })
 
   goldenTest('#25b Starz and Audible: on Amex’s list, not on Chase’s', () => {
     for (const merchant of ['Starz', 'Audible']) {
       expect(ruleAt(merchant, 'amex-blue-cash-preferred')).toBe('us-streaming')
       expect(ruleAt(merchant, 'chase-united-quest')).toBeNull()
-      expect(ruleAt(merchant, 'chase-ihg-one-rewards')).toBeNull()
     }
   })
-
-  goldenTest(
-    '#25c IHG’s bills rate still covers internet and utilities',
-    () => {
-      expect(ruleAt('Comcast', 'chase-ihg-one-rewards')).toBe(
-        'bills-through-2026',
-      )
-    },
-  )
 })
 
 goldenTest(
@@ -2895,7 +2878,7 @@ describe('#38 yearly free nights', () => {
     "#38a until the cardholder says they use it, the night doesn't offset the fee, and the check says what it would",
     () => {
       expect(renewal(ihg())?.text).toMatch(
-        /^IHG One Rewards Premier Credit Card renews around Nov 15, 2026 \(\$150 fee\)\. At typical spending and \$1,000 a year at IHG, it earns about \$\d+ a year more than your other cards would: about \$\d+ a year short of the fee\. Counts hotels booked direct, where the 5% Citi Double Cash earns through Citi Travel doesn't apply\. Its anniversary free night \(up to \$250\) isn't counted until you say you use it; with it, up to about \$\d+ a year ahead\. Check with Chase before the fee posts\.$/,
+        /^IHG One Rewards Premier Credit Card renews around Nov 15, 2026 \(\$150 fee\)\. At typical spending and \$1,000 a year at IHG, it earns about \$\d+ a year more than your other cards would: about \$\d+ a year short of the fee\. Its anniversary free night \(up to \$250\) isn't counted until you say you use it; with it, up to about \$\d+ a year ahead\. Check with Chase before the fee posts\.$/,
       )
     },
   )
@@ -2905,7 +2888,7 @@ describe('#38 yearly free nights', () => {
     () => {
       const w = ihg({ enrolled: ['anniversary-night'] })
       expect(renewal(w)?.text).toMatch(
-        /, plus up to \$250 for its anniversary free night: about \$\d+ a year ahead after the fee, but only with the free night at its full value\. Counts hotels booked direct, where the 5% Citi Double Cash earns through Citi Travel doesn't apply\.$/,
+        /, plus up to \$250 for its anniversary free night: about \$\d+ a year ahead after the fee, but only with the free night at its full value\.$/,
       )
       const lines = typicalSpendLines(catalog)
       expect(simulateWallet(catalog, w, lines, TODAY, both).heldCredits).toBe(
