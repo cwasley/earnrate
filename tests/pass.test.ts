@@ -279,6 +279,8 @@ describe('the cheat-sheet pass', () => {
         path.join(dir, 'ca.pem'),
         '-purpose',
         'any',
+        '-attime',
+        String(Math.floor(Date.now() / 1000)),
         '-out',
         '/dev/null',
       ],

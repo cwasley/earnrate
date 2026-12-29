@@ -1498,8 +1498,8 @@ describe('the built static pages', () => {
       'Prime Visa: 5% cash back at Whole Foods Market with Amazon Prime, 3% without. “including any physical Whole Foods Market locations',
     )
     expect(wholeFoods).not.toContain('Prime Visa: 3% cash back')
-    expect(page('comcast')).toContain(
-      'Discover it Cash Back: “purchases made over the phone or online for internet, cable',
+    expect(page('marriott')).toContain(
+      'Autograph Journey: “with retailers whose merchant category code is classified as hotel/motel”',
     )
     expect(page('starbucks')).toContain(
       "U.S. Bank Cash+: 2% cash back on restaurants. “Excludes most fast food restaurants like McDonald's”",

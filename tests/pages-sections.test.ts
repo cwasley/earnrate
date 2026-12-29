@@ -348,6 +348,43 @@ describe('year-end pages', () => {
       )
     })
 
+    test('lists a credit that stops for good on December 31 once, and says it ends', () => {
+      const credits = [...y.credits, ...y.monthly]
+        .filter((c) => c.card.id === 'amex-platinum')
+        .flatMap((c) => c.items.map((i) => i.credit.id))
+      expect(credits.length).toBeGreaterThan(1)
+      const until = (end: string) => {
+        const cards = catalog.cards.map((card) =>
+          card.id === 'amex-platinum'
+            ? {
+                ...card,
+                credits: card.credits
+                  .filter((c) => credits.includes(c.id))
+                  .map((c) => ({ ...c, valid_to: end })),
+              }
+            : card,
+        )
+        const dated = pageContext(
+          { ...catalog, cards },
+          { today, dataVersion: 'test' },
+        )
+        return (
+          yearEndPages(dated, () => today).find(
+            (p) => p.path === `/year-end/${String(year)}/amex-platinum`,
+          )?.html ?? ''
+        )
+      }
+      const rows = (html: string) =>
+        html.match(/<strong>\$[\d,.]+ back /g)?.length
+      const ending = until(y.end)
+      expect(title(ending)).toContain(`${String(credits.length)} credits`)
+      expect(rows(ending)).toBe(credits.length)
+      expect(ending.match(/, then it ends</g)).toHaveLength(credits.length)
+      const later = until(`${String(year + 1)}-12-31`)
+      expect(rows(later)).toBe(credits.length)
+      expect(later).not.toContain('then it ends')
+    })
+
     test("shows only that card's items, as the year's page words them", () => {
       for (const { card, items } of [...y.credits, ...y.monthly]) {
         const html = pageOf(card.id)?.html ?? ''
