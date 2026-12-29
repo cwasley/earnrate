@@ -459,7 +459,10 @@ function onOwnTravelSite(catalog: Catalog, query: string): string | null {
   if (!through) return null
   const named = normalizeMerchantName(through.name)
   if (boughtTrip(catalog, TRIPS, thing)) return `${thing} through ${named}`
-  return boughtTripTo(catalog, thing) || boughtBrandTrip(catalog, thing, true)
+  // "Hilton with Costco" is paid with a Costco card.
+  const paidWith = / (?:with|using|on) /.test(query)
+  return boughtTripTo(catalog, thing) ||
+    boughtBrandTrip(catalog, thing, !paidWith)
     ? `${named} ${thing.replace(BOOKING_LEAD, '')}`
     : null
 }

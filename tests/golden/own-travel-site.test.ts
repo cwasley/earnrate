@@ -121,6 +121,9 @@ describe('#82 a trip bought at a store with a travel site of its own', () => {
     ['shell through costco', 'shell'],
     ['delta faucet through costco', 'delta'],
     ['hilton through target', 'hilton'],
+    ['hilton with costco', 'hilton'],
+    ['delta using costco', 'delta'],
+    ['hertz with costco', 'hertz'],
   ])('#82c a store with no such site stays itself: %s', (typed, merchantId) => {
     expect(find(typed).merchantId).toBe(merchantId)
   })
