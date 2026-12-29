@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { server } from './code-server.ts'
 import {
   catalog,
@@ -208,34 +208,47 @@ const NEEDS_CODE: Step[] = [
   'lostTap',
 ]
 
-test.each([
-  { who: 'someone with their code', firsts: ['tap', 'lostTap'] },
-  {
-    who: 'someone with their code, typed before the browser is used',
-    firsts: ['tap', 'lostTap'],
-    codesFirst: true,
-  },
-  { who: 'someone who lost it', firsts: ['tap'], lost: true },
-] as { who: string; firsts: Step[]; codesFirst?: true; lost?: true }[])(
-  'every order leaves one wallet that opens: $who',
-  async ({ firsts, ...person }) => {
-    const usable = person.lost
-      ? STEPS.filter((s) => !NEEDS_CODE.includes(s))
-      : STEPS
-    const after: Step[][] = [
-      [],
-      ...usable.flatMap((s) => [[s], ...usable.map((t) => [s, t])]),
-    ]
-    const failed: string[] = []
-    for (const first of firsts)
-      for (const rest of after) {
-        vi.setSystemTime(START)
-        const w = await world()
-        for (const step of [first, ...rest]) await w.steps[step]()
-        const why = await w.wrong(person)
-        if (why) failed.push(`${[first, ...rest].join(', ')}: ${why}`)
-      }
-    expect(failed).toEqual([])
+type Person = { codesFirst?: true; lost?: true }
+const people: [string, Step[], Person][] = [
+  ['someone with their code', ['tap', 'lostTap'], {}],
+  [
+    'someone with their code, typed before the browser is used',
+    ['tap', 'lostTap'],
+    { codesFirst: true },
+  ],
+  ['someone who lost it', ['tap'], { lost: true }],
+]
+const usableBy = ({ lost }: Person) =>
+  lost ? STEPS.filter((s) => !NEEDS_CODE.includes(s)) : STEPS
+
+// A test for each two first steps, since all the orders in one can pass the
+// time limit on a busy machine.
+describe.each(people)(
+  'every order leaves one wallet that opens: %s',
+  (_, firsts, person) => {
+    const usable = usableBy(person)
+    const starts = firsts.flatMap((first) => [
+      [first],
+      ...usable.map((second) => [first, second]),
+    ])
+    test.each(starts.map((start) => ({ start, name: start.join(', ') })))(
+      '$name',
+      async ({ start }) => {
+        const orders =
+          start.length === 1
+            ? [start]
+            : [start, ...usable.map((third) => [...start, third])]
+        const failed: string[] = []
+        for (const order of orders) {
+          vi.setSystemTime(START)
+          const w = await world()
+          for (const step of order) await w.steps[step]()
+          const why = await w.wrong(person)
+          if (why) failed.push(`${order.join(', ')}: ${why}`)
+        }
+        expect(failed).toEqual([])
+      },
+    )
   },
 )
 
