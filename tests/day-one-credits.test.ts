@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { loadCatalog } from '../src/data/load.ts'
 import { checklist, checklistRows } from '../src/engine/checklist.ts'
 import { dayOne, enrollmentReview } from '../src/engine/day-one.ts'
+import type { OfferDays } from '../src/schema/perks.ts'
 import { WalletSchema } from '../src/schema/wallet.ts'
 
 const catalog = await loadCatalog()
@@ -231,4 +232,33 @@ test('only yearly setup repeats on the original review anniversary', () => {
   })
   expect(annual('2032-02-28', '2032-02-28')).toBeNull()
   expect(annual('2032-02-29', '2032-02-29')?.date).toBe('2032-02-29')
+})
+
+test('tracking a welcome bonus is a step only when it takes a purchase', () => {
+  const id = 'verizon-visa-card'
+  const url = 'https://example.com/offer'
+  const quote = 'make one purchase within 90 days to receive the $150 credit.'
+  const offer = { dollars: 150, spend: 0, months: 3 }
+  const total = (offer_days: OfferDays[]) => {
+    if (!catalog.perks) throw new Error('No perks')
+    const from = {
+      ...catalog,
+      cards: catalog.cards.map((c) =>
+        c.id === id
+          ? {
+              ...c,
+              welcome_offer: offer,
+              evidence: [{ rule: 'welcome_offer', url, quote }],
+            }
+          : c,
+      ),
+      perks: { ...catalog.perks, offer_days },
+    }
+    const { tiles, progress } = dayOne(from, null, id, today)
+    return progress.total - tiles.length
+  }
+  const entry = { card: id, days: 90, offer, evidence: [{ url, quote }] }
+  expect(total([entry])).toBe(1)
+  expect(total([{ ...entry, ended: true }])).toBe(0)
+  expect(total([])).toBe(0)
 })
