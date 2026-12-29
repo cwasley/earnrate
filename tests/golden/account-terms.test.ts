@@ -668,7 +668,7 @@ describe('golden #91: Bilt Cash counted as a credit to use, from Jan 1', () => {
 
   test('#91j a search says its limits once, beside the verdict', () => {
     const limits =
-      'Bilt Cash expires after 12 months and works only with Bilt and its partners.'
+      'Bilt Cash expires after 12 months and works only with Bilt and its partners, in limited amounts.'
     for (const id of [PALLADIUM, OBSIDIAN]) {
       const worth = {
         spending: spendingAmounts(counting, { range: null }),
@@ -759,7 +759,7 @@ describe('golden #91: Bilt Cash counted as a credit to use, from Jan 1', () => {
       ]
       for (const text of said) {
         expect(text).toContain(
-          'Bilt Cash expires after 12 months and works only with Bilt and its partners.',
+          'Bilt Cash expires after 12 months and works only with Bilt and its partners, in limited amounts.',
         )
         expect(text).not.toMatch(/statement credit/i)
         expect(text).not.toContain('not counted')
@@ -834,7 +834,7 @@ describe('golden #91: Bilt Cash counted as a credit to use, from Jan 1', () => {
             /welcome offer \(published\).*/,
           ) ?? []
         expect(offer).toContain(
-          `$${String(dollars)} with no minimum spend. $${String(dollars)} in Bilt Cash on approval, to spend with Bilt and its partners within 12 months.`,
+          `$${String(dollars)} with no minimum spend. $${String(dollars)} in Bilt Cash on approval, to spend in limited amounts with Bilt and its partners within 12 months.`,
         )
         expect(offer).not.toMatch(/cash back|statement credit/i)
       }

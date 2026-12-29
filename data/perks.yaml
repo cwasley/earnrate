@@ -1927,7 +1927,7 @@ side_currencies:
     on: purchases with Bilt and its partners
     worth: 1
     from: 2027-01-01
-    note: Bilt Cash expires after 12 months and works only with Bilt and its partners.
+    note: Bilt Cash expires after 12 months and works only with Bilt and its partners, in limited amounts.
     evidence:
       - url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
         quote: '$1 of Bilt Cash is $1 in value'
@@ -1935,6 +1935,8 @@ side_currencies:
         quote: can be used directly throughout the Bilt ecosystem at our merchant partners
       - url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
         quote: 'Each Bilt Cash award expires 12 months after you earn it, at the end of that month.'
+      - url: https://www.bilt.com/terms/bilt-cash
+        quote: 'Bilt Members may redeem ten dollars ($10) of Bilt Cash per calendar month toward Lyft'
 
 # Cards whose terms depend on when the account opened. An installed iPhone
 # app doesn't read this, so the card files keep the older terms' credits.

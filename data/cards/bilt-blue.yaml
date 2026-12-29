@@ -20,7 +20,7 @@ welcome_offer:
   spend: 0
   months: 1
   repeat: { also: [bilt-obsidian, bilt-palladium] }
-  note: '$100 in Bilt Cash on approval, to spend with Bilt and its partners within 12 months. For new Bilt Card 2.0 cardholders.'
+  note: '$100 in Bilt Cash on approval, to spend in limited amounts with Bilt and its partners within 12 months. For new Bilt Card 2.0 cardholders.'
 rules:
   - id: bilt-travel-hotels
     match: { merchants: [bilt-travel-hotels] }

@@ -20,7 +20,7 @@ welcome_offer:
   spend: 0
   months: 1
   repeat: { also: [bilt-blue, bilt-palladium] }
-  note: '$200 in Bilt Cash on approval, to spend with Bilt and its partners within 12 months. For new Bilt Card 2.0 cardholders.'
+  note: '$200 in Bilt Cash on approval, to spend in limited amounts with Bilt and its partners within 12 months. For new Bilt Card 2.0 cardholders; an upgrade can have its own bonus.'
 choices:
   # Dining is the default. It can be switched once in the first 30 days, then
   # only in January, and a pick stays until it's changed (data/perks.yaml's
