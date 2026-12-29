@@ -184,7 +184,11 @@ export function steps(catalog: Catalog, job: Job): (() => Part)[] {
       part: 'fee',
       cardId,
       value: card
-        ? feeCheckBasis(catalog, card, today, { wallet, spending })
+        ? feeCheckBasis(catalog, card, today, {
+            wallet,
+            spending,
+            voice: job.voice,
+          })
         : null,
     }
   }
