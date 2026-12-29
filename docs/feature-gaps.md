@@ -85,7 +85,7 @@ Merchant types some cards name that have no earnrate category, so they fall to `
 
 ### Housing payments and second currencies
 
-- `bilt-obsidian`, `bilt-blue`, `bilt-palladium`: rent and mortgage points depend on the cycle's everyday spend as a share of the housing payment. The `housing` category's note states the tiers; answers for rent and mortgage give only that note, with no ranking or pick. Bilt Cash is a second currency (the Flexible option, Point Accelerator and the welcome offer all use it).
+- `bilt-obsidian`, `bilt-blue`, `bilt-palladium`: rent and mortgage points depend on the cycle's everyday spend as a share of the housing payment. The `housing` category's note states the tiers; answers for rent and mortgage give only that note, with no ranking or pick. Bilt Cash is a second currency (the Flexible option and Point Accelerator use it). A welcome offer holds points or dollars, not both, so Palladium's $300 in Bilt Cash beside its points isn't counted.
 
 ### Tiered and repeating sign-up bonuses
 

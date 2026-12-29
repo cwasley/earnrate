@@ -13,6 +13,16 @@
     - cause: wording
       card: bilt-palladium
       summary: Its welcome offer's note says the $300 in Bilt Cash is not counted here.
+    - cause: addition
+      card: bilt-obsidian
+      field: welcome_offer
+      summary: Its welcome offer, $200 in Bilt Cash on approval, is now included.
+      source: https://www.bilt.com/card/obsidian
+    - cause: addition
+      card: bilt-blue
+      field: welcome_offer
+      summary: Its welcome offer, $100 in Bilt Cash on approval, is now included.
+      source: https://www.bilt.com/terms/bilt-card-offer-terms
 
 - version: '2026.12.28.1'
   date: 2026-12-28

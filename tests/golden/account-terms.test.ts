@@ -812,6 +812,33 @@ describe('golden #91: Bilt Cash counted as a credit to use, from Jan 1', () => {
     expect(said('2027-01-02')).toEqual([[600], [line]])
     expect(said('2027-12-31')).toEqual([[600], [line]])
   })
+
+  test.each([
+    [OBSIDIAN, 200],
+    ['bilt-blue', 100],
+  ])(
+    '#91l %s: its welcome offer counts at $%i before Jan 1 too, called Bilt Cash and nothing else',
+    (id, dollars) => {
+      for (const day of [NYE, NEW_YEAR]) {
+        const none = WalletSchema.parse({ cards: [] })
+        const spending = spendingAmounts(counting, { range: null })
+        const basis = cardWorthBasis(counting, none, id, day, spending)
+        expect(basis?.bonus?.value).toBe(dollars)
+        const [details] =
+          cardDetails(counting, [id], none, day, {
+            worth: { spending, credits: [] },
+          }) ?? []
+        const [offer = ''] =
+          formatCardInfo(counting, infoOf(id, day), details).match(
+            /welcome offer \(published\).*/,
+          ) ?? []
+        expect(offer).toContain(
+          `$${String(dollars)} with no minimum spend. $${String(dollars)} in Bilt Cash on approval, to spend with Bilt and its partners within 12 months.`,
+        )
+        expect(offer).not.toMatch(/cash back|statement credit/i)
+      }
+    },
+  )
 })
 
 describe('account_terms integrity', () => {

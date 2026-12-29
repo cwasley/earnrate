@@ -6,6 +6,7 @@ issuer: column
 network: mastercard # World Elite Mastercard, per the card page's FAQ
 currency: BILT
 last_verified: 2026-11-04
+offer_checked: 2026-12-28
 verified_by: claude
 source_urls:
   - https://www.bilt.com/card/blue
@@ -14,6 +15,12 @@ source_urls:
 base_rate: 1
 annual_fee: 0
 foreign_transaction_fee: 0
+welcome_offer:
+  dollars: 100
+  spend: 0
+  months: 1
+  repeat: { also: [bilt-obsidian, bilt-palladium] }
+  note: '$100 in Bilt Cash on approval, to spend with Bilt and its partners within 12 months. For new Bilt Card 2.0 cardholders.'
 rules:
   - id: bilt-travel-hotels
     match: { merchants: [bilt-travel-hotels] }
@@ -35,7 +42,6 @@ rules:
 todo:
   - Rent and mortgage paid through Bilt earn 0.5X-1.25X depending on the cycle's everyday spend as a share of the housing payment (25%/50%/75%/100% give 0.5X/0.75X/1X/1.25X; below 25% a flat 250 points). earnrate has no spend-ratio rule, so answers for rent and mortgage give only the category's note, which states it.
   - Bilt Neighborhood Dining restaurants add a per-restaurant bonus (up to 4X total). It varies by restaurant, so it isn't modeled.
-  - 'Welcome offer not modeled: the page offers $100 in Bilt Cash, a second currency (not BILT points or cash), with no spend required.'
 evidence:
   - rule: base_rate
     url: https://www.bilt.com/card/blue
@@ -67,6 +73,18 @@ evidence:
   - rule: annual_fee
     url: https://www.bilt.com/card/blue
     quote: 'The Bilt Blue Card is a $0 annual fee World Elite Mastercard.'
+  - rule: welcome_offer
+    url: https://www.bilt.com/card/blue
+    quote: '$100 of Bilt Cash'
+  - rule: welcome_offer
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'you will receive $100 in Bilt Cash on or about the Account Open Date'
+  - rule: repeat
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'available only to those who do not currently hold a Bilt Card 2.0'
+  - rule: repeat
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'have not previously held a Bilt Card 2.0 issued by Column N.A.'
   - rule: foreign_transaction_fee
     url: https://www.bilt.com/card/blue
     quote: '$0 annual fee; no foreign transaction fees; no transaction fee on housing payments'

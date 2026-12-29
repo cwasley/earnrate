@@ -4,9 +4,11 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 
 ## 2026.12.28.2
 
-No rates changed, and nothing shows before January 1, 2027. From that day Bilt Cash counts against the annual fee at $1 each, for a cardholder who says they use it: $600 a year on Bilt Palladium and $100 on Bilt Obsidian for accounts on the new terms, and Palladium's $200 until then ("$1 of Bilt Cash is $1 in value", [Bilt Card 2.0 Program Overview](https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview), read on 2026-12-28). It's a credit to use, never a statement credit. Card pages, card searches and answers about which card to get say its limits: it expires after 12 months and works only with Bilt and its partners. `side_currencies` in `data/perks.yaml` holds the value, the day it starts and that note.
+No rates changed. Bilt Obsidian and Bilt Blue have welcome offers, which earnrate had said they didn't: $200 and $100 in Bilt Cash on approval, with nothing to spend first ("Welcome offer: $200 in Bilt Cash upon approval — no spend required.", [Obsidian's card page](https://www.bilt.com/card/obsidian); "you will receive $100 in Bilt Cash on or about the Account Open Date", [offer terms](https://www.bilt.com/terms/bilt-card-offer-terms); both read on 2026-12-28). Bilt gives no end date. Each counts at $1 for $1 now, as Prime Visa's gift card does. Bilt pays its cards' welcome offers only to people who "have not previously held a Bilt Card 2.0" (the same terms), so having or having had one of the three rules out both offers.
 
-Palladium's welcome offer says its $300 in Bilt Cash is "not counted here", in place of "which earnrate does not value". The offer is the same.
+From January 1, 2027, the Bilt Cash a card pays each year counts against its annual fee at $1 each, for a cardholder who says they use it: $600 a year on Bilt Palladium and $100 on Bilt Obsidian for accounts on the new terms, and Palladium's $200 until then ("$1 of Bilt Cash is $1 in value", [Bilt Card 2.0 Program Overview](https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview), read on 2026-12-28). It's a credit to use, never a statement credit. Card pages, card searches and answers about which card to get say its limits: it expires after 12 months and works only with Bilt and its partners. `side_currencies` in `data/perks.yaml` holds the value, the day it starts and that note.
+
+Palladium's welcome offer says its $300 in Bilt Cash is "not counted here", in place of "which earnrate does not value".
 
 ## 2026.12.28.1
 
