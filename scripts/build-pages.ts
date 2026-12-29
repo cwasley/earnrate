@@ -1431,8 +1431,9 @@ function rulesList(card: Card): string {
   }
   if (!rotating || quarters.size === 0) return list(lasting, {}, base)
   const issuer = issuerName(card.issuer)
+  const ended = (key: string) => Number(key.slice(key.indexOf('|') + 1) < today)
   const groups = [...quarters]
-    .sort((a, b) => a[0].localeCompare(b[0]))
+    .sort(([a], [b]) => ended(a) - ended(b) || a.localeCompare(b))
     .map(([key, rules]) => {
       const [from = '', to = ''] = key.split('|')
       const activations = [
