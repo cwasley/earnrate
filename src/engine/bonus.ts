@@ -4,6 +4,7 @@ import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { findMerchant } from '../merchants/resolve.ts'
 import { categoryMatches } from './evaluate.ts'
 import { earnsNothingOn, type Sold } from './gift-cards.ts'
+import { firstPurchaseOffer } from './opening-offer.ts'
 import { addDays, daysBetween } from './periods.ts'
 import { roundCents } from './text.ts'
 import type { MerchantResolution } from './types.ts'
@@ -61,7 +62,7 @@ type OfferKey = {
 // (data/perks.yaml's offer_days) for this very offer: the app keeps that
 // file from its bundle but downloads offers, and a new offer's window may
 // differ, so the entry's quotes must still be the loaded card's. The card's
-// `months` otherwise.
+// `months` otherwise. An offer the card no longer has goes by its entry.
 export function offerDays(
   catalog: Pick<Catalog, 'perks' | 'cards'>,
   cardId: string,
@@ -71,23 +72,13 @@ export function offerDays(
 }
 
 // The stores (merchant ids) the issuer says the qualifying purchase must be
-// outside of, for this very offer, as offerDays. A store counts only while
-// the card's own welcome_offer quotes still say so, since the app downloads
-// those but keeps offer_days from its bundle.
+// outside of, for this very offer, as offerDays.
 export function offerOutside(
-  catalog: Catalog,
+  catalog: Pick<Catalog, 'perks' | 'cards'>,
   cardId: string,
   offer: OfferKey,
 ): string[] | undefined {
-  const outside = offerDaysEntry(catalog, cardId, offer)?.outside
-  if (!outside) return undefined
-  const quotes = (
-    catalog.cards.find((c) => c.id === cardId)?.evidence ?? []
-  ).filter((e) => e.rule === 'welcome_offer')
-  const still = outside.filter((m) =>
-    quotes.some((e) => saysOutside(catalog, m, e.quote)),
-  )
-  return still.length === 0 ? undefined : still
+  return offerDaysEntry(catalog, cardId, offer)?.outside
 }
 
 // "outside of REI", "outside REI" or "non-REI", by the store's name or an
@@ -113,16 +104,24 @@ function offerDaysEntry(
   cardId: string,
   offer: OfferKey,
 ) {
-  const entry = catalog.perks?.offer_days?.find((d) => d.card === cardId)
-  if (!entry || !sameOffer(entry.offer, offer)) return undefined
-  const quotes = catalog.cards
-    .find((c) => c.id === cardId)
-    ?.evidence.filter((e) => e.rule === 'welcome_offer')
-  return entry.evidence.every((e) =>
-    quotes?.some((q) => q.url === e.url && q.quote === e.quote),
+  const entries = (catalog.perks?.offer_days ?? []).filter(
+    (d) => d.card === cardId && sameOffer(d.offer, offer),
   )
-    ? entry
-    : undefined
+  const card = catalog.cards.find((c) => c.id === cardId)
+  if (!card?.welcome_offer || !sameOffer(card.welcome_offer, offer))
+    return entries[0]
+  return entries.find(
+    (d) =>
+      !d.ended &&
+      d.evidence.every((e) =>
+        card.evidence.some(
+          (q) =>
+            q.rule === 'welcome_offer' &&
+            q.url === e.url &&
+            q.quote === e.quote,
+        ),
+      ),
+  )
 }
 
 export const sameOffer = (a: OfferKey, b: OfferKey) =>
@@ -199,7 +198,11 @@ export function bonusStatus(
   if (!card) return null
   const offer = card.welcome_offer
 
-  const { spend = null, by: deadline = null } = bonusTerms(catalog, card, bonus)
+  const { spend = null, by } = bonusTerms(catalog, card, bonus)
+  const first = firstPurchaseOffer(catalog, card, bonus)
+  const firstPurchase = first !== undefined
+  const deadline =
+    bonus.by ?? (first ? addDays(bonus.opened, first.days) : by) ?? null
 
   const valuation = cardValuation(catalog, wallet, card)
   const points =
@@ -220,12 +223,6 @@ export function bonusStatus(
     value: value === null ? null : roundCents(value),
   }
   const daysLeft = deadline === null ? null : daysBetween(today, deadline)
-  // With no minimum, only an offer_days entry says a purchase is still needed:
-  // an offer paid on approval has none.
-  const firstPurchase =
-    spend === 0 &&
-    offer?.spend === 0 &&
-    offerDays(catalog, card.id, offer) !== undefined
   if (bonusPosted(held))
     return {
       ...base,
@@ -271,10 +268,13 @@ export function countsTowardBonus(
   )
 }
 
+// With the tracked `bonus`, a first-purchase one goes by its own offer's
+// stores, which can differ from the card's offer now.
 export function bonusMerchantQualifies(
   catalog: Catalog,
   cardId: string,
   merchant: Sold & Partial<Pick<MerchantResolution, 'category'>>,
+  bonus?: WalletCard['bonus'],
 ): boolean {
   if (earnsNothingOn(catalog, merchant, cardId)) return false
   const { merchantId, category } = merchant
@@ -288,11 +288,12 @@ export function bonusMerchantQualifies(
   )
     return false
   if (merchantId === null) return true
-  const offer = catalog.cards.find((card) => card.id === cardId)?.welcome_offer
-  return (
-    offer === undefined ||
-    offerOutside(catalog, cardId, offer)?.includes(merchantId) !== true
-  )
+  const card = catalog.cards.find((c) => c.id === cardId)
+  const first = card && bonus && firstPurchaseOffer(catalog, card, bonus)
+  const outside = first
+    ? first.outside
+    : card?.welcome_offer && offerOutside(catalog, cardId, card.welcome_offer)
+  return outside?.includes(merchantId) !== true
 }
 
 // How far spending is behind a steady pace to the deadline, in dollars

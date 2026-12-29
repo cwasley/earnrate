@@ -217,6 +217,13 @@ function references(file: string, data: unknown): Reference[] {
     }
     if (value === null || typeof value !== 'object') return
     const record = value as Record<string, unknown>
+    // An ended offer's quotes are as last read; no page need still say them.
+    if (
+      file === 'perks.yaml' &&
+      fields[0] === 'offer_days' &&
+      record.ended === true
+    )
+      return
     // purchase-terms.yaml is a source of its own, not its cards'.
     const card =
       typeof record.card === 'string' && file !== 'purchase-terms.yaml'

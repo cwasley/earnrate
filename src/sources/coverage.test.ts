@@ -49,6 +49,16 @@ describe('weekly source coverage', () => {
     ])
   })
 
+  it("leaves out an ended welcome offer's quotes", () => {
+    const entry = { card: 'example', evidence: [{ url: page, quote }] }
+    const files = new Map<string, unknown>([
+      ['perks.yaml', { offer_days: [entry, { ...entry, ended: true }] }],
+    ])
+    expect(uncoveredSources(files, catalog, [])).toEqual([
+      'perks.yaml:offer_days.0.evidence.0.quote is not checked',
+    ])
+  })
+
   it('does not let existing URL or sourceless exclusions hide new quotes', () => {
     const iso =
       'https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml'
