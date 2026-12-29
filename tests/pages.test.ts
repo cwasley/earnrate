@@ -21,6 +21,7 @@ import {
 } from '../src/engine/text.ts'
 import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
 import { quarters } from '../scripts/pages/quarterly.ts'
+import { protectionPath } from '../scripts/pages/protections.ts'
 import { yearEnd } from '../scripts/pages/year-end.ts'
 import { PILLS_CSS, pillsHtml } from '../scripts/pages/card-pills.ts'
 import { cardPills } from '../src/engine/card-pills.ts'
@@ -73,6 +74,11 @@ import {
   buildPages,
   answerAndRanking,
 } from './pages-helpers.ts'
+
+const PROTECTION_PATHS = [
+  protectionPath('cell_phone'),
+  protectionPath('car_rental'),
+]
 
 describe('the built static pages', () => {
   let out = ''
@@ -446,8 +452,10 @@ describe('the built static pages', () => {
       [...listed].filter((u) => u.startsWith(prefix) && u !== prefix).length
     // Store and category pages, comparisons and year-end pages are each
     // indexed only where they say something of their own.
-    expect(indexed('/best/')).toBeGreaterThan(130)
-    expect(indexed('/best/')).toBeLessThan(270)
+    const guides = PROTECTION_PATHS.filter((p) => listed.has(p)).length
+    expect(guides).toBe(2)
+    expect(indexed('/best/') - guides).toBeGreaterThan(130)
+    expect(indexed('/best/') - guides).toBeLessThan(270)
     expect(indexed('/compare/')).toBeGreaterThan(40)
     expect(indexed('/compare/')).toBeLessThan(100)
     expect(indexed('/year-end/')).toBeLessThan(25)
@@ -770,6 +778,35 @@ describe('the built static pages', () => {
         .sort(),
     )
     expect(html).toContain('href="/abroad"')
+  })
+
+  test('the protection pages are linked from the card pages that have each, the phone bill and rental pages and both indexes', () => {
+    const read = (file: string) => {
+      const html = readFileSync(path.join(out, file), 'utf8')
+      return html.slice(0, html.indexOf('<footer>'))
+    }
+    const phone = 'href="/best/phone-protection"'
+    const rental = 'href="/best/rental-car-coverage"'
+    for (const c of catalog.cards) {
+      const html = read(`cards/${c.id}.html`)
+      const has = (list: { card: string }[] | undefined) =>
+        list?.some((e) => e.card === c.id) ?? false
+      expect(html.includes(phone), c.id).toBe(
+        has(catalog.protections?.cell_phone),
+      )
+      expect(html.includes(rental), c.id).toBe(
+        has(catalog.protections?.car_rental),
+      )
+    }
+    expect(read('best/phone.html')).toContain(phone)
+    expect(read('best/car-rental.html')).toContain(rental)
+    expect(read('best/dining.html')).not.toMatch(
+      /phone-protection|rental-car-coverage/,
+    )
+    for (const index of ['best/index.html', 'cards/index.html']) {
+      expect(read(index)).toContain(phone)
+      expect(read(index)).toContain(rental)
+    }
   })
 
   test('a closed card gives the day applications ended only when its bank does', () => {

@@ -267,13 +267,19 @@ function termsText(kind: ProtectionKind, e: Entry): string {
 export const UNSAID_COVERAGE =
   "its terms on file don't say primary or secondary"
 
-const PAYS: Record<Coverage, string> = {
+export const COVERAGE_PAYS: Record<Coverage, string> = {
   primary: 'it pays before your own car insurance',
   secondary: 'it pays after your own car insurance',
 }
 
 const RENTAL_NEEDS =
   "pay for the whole rental with the card and decline the rental company's collision waiver"
+
+// What the cover needs, as the end of "when you …".
+export const PROTECTION_NEEDS: Record<ProtectionKind, string> = {
+  cell_phone: 'pay the monthly phone bill with the card',
+  car_rental: RENTAL_NEEDS,
+}
 
 // The issuer's own note, unless it holds only in the U.S. and the rental
 // is elsewhere. With no country (a card page), every note.
@@ -297,7 +303,7 @@ function cardLine(
   const what =
     e.coverage === undefined
       ? `${name} has rental car coverage`
-      : `${possessive(name)} rental car coverage is ${e.coverage} (${PAYS[e.coverage]})`
+      : `${possessive(name)} rental car coverage is ${e.coverage} (${COVERAGE_PAYS[e.coverage]})`
   return `${what} when you ${RENTAL_NEEDS.replace('the card', 'it')}${termsText(kind, e)}.${note}`
 }
 
@@ -620,7 +626,7 @@ export function catalogProtections(
         coverage: null,
         cards: found.map((f) => cardTerms(f.e)),
         trade: null,
-        text: `Cell phone protection comes with ${namedCards(found.map((f) => f.name))} when you pay the monthly phone bill with the card.`,
+        text: `Cell phone protection comes with ${namedCards(found.map((f) => f.name))} when you ${PROTECTION_NEEDS.cell_phone}.`,
       },
     ]
   }
@@ -630,7 +636,7 @@ export function catalogProtections(
     const what =
       coverage === null
         ? 'Rental car coverage'
-        : `${coverage === 'primary' ? 'Primary' : 'Secondary'} rental car coverage (${PAYS[coverage]})`
+        : `${coverage === 'primary' ? 'Primary' : 'Secondary'} rental car coverage (${COVERAGE_PAYS[coverage]})`
     return [
       {
         kind,

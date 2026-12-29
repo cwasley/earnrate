@@ -75,6 +75,17 @@ export function protectionNote(
   )
 }
 
+// Where one card's rental car coverage holds, in a few words: the issuer's
+// note when it's about places, and what to do when none are on file.
+export function rentalPlaces(catalog: Catalog, cardId: string): string | null {
+  const e = catalog.protections?.car_rental.find((x) => x.card === cardId)
+  if (e === undefined) return null
+  if (e.geography === 'worldwide') return 'Worldwide'
+  return e.not_in !== undefined || e.geography === 'us_only'
+    ? (e.note ?? null)
+    : "Outside the U.S., check the bank's guide."
+}
+
 const SHOWN = 2
 
 // What an answer shows of one note: the trade sentence above the line

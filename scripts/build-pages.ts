@@ -87,7 +87,7 @@ import {
   withArticle,
   lowerFirst,
 } from '../src/engine/text.ts'
-import { cardProtections } from '../src/engine/protections.ts'
+import { cardProtections, protectionFor } from '../src/engine/protections.ts'
 import { protectionLabel, protectionTerms } from '../site/protection-text.ts'
 import { allCreditsYear, nightValue } from '../src/engine/credits.ts'
 import {
@@ -137,6 +137,11 @@ import {
 import { pageContext, type GeneratedPage } from './pages/context.ts'
 import { bonusRulesPage } from './pages/bonus-rules.ts'
 import { ABROAD_NAME, ABROAD_PATH, abroadPage } from './pages/abroad.ts'
+import {
+  PROTECTION_LINKS,
+  protectionLink,
+  protectionPage,
+} from './pages/protections.ts'
 import {
   HUB_PATH as WELCOME_OFFERS,
   offerCardIds,
@@ -1111,6 +1116,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
   const updated = pageDates.get(page.slug) ?? dataDate
   const shownIds = shown.map((e) => e.cardId)
   const reviewed = ctx.lastReviewed(shownIds)
+  const protectionKind = protectionFor(r.merchant.category)
   const body = only
     ? `
       <h1>${esc(heading)}</h1>
@@ -1141,6 +1147,7 @@ function renderPage(page: Page, all: Page[], r: Exploration): string {
       ${membersOnly(r)}
       ${r.perks.map((p) => `<p>${esc(p.text)}</p>`).join('')}
       ${r.protections.map((p) => `<p>${esc(p.text)}</p>`).join('')}
+      ${protectionKind === null || r.protections.length === 0 ? '' : `<p>Every card with ${protectionLink(protectionKind)}</p>`}
       ${businessLine(lead)}
       ${brandsLine(page)}
       ${hidden.length > 0 ? `<p class="muted">Not ranked: ${hidden.map((e) => esc(shortName(e.cardId))).join(', ')}, whose rate here isn't confirmed against the bank's terms yet.</p>` : ''}
@@ -1261,6 +1268,8 @@ function renderIndex(all: Page[]): string {
         .map(category)
         .join('')}</div></details>
       ${filterScript()}
+      <h2>Protections</h2>
+      ${chipLinks(PROTECTION_LINKS)}
       <h2 id="how-ranked">How these are ranked</h2>
       <p>Every open personal card, each set up at its best, with travel booked through its own travel site where that earns more. Annual fees aren't subtracted.</p>
       <details class="fine"><summary>Fine print</summary><p>Each page ranks every personal card earnrate tracks that's open to new applicants, each set up at its best for that purchase: the right bonus-category pick, any activation done, and no spending cap used up yet. For a kind of travel (flights, hotels, car rentals, cruises), each card's rate through its own travel site counts where it earns more than booking direct, and the card's line says which site; a named airline, hotel or rental company is ranked booked direct. Where a business card earns more than all of them, the page names it on a line of its own. Points are counted at what each program's points are worth as cash or travel credit (1¢ for most); transferring them to airlines or hotels can be worth more. Annual fees aren't subtracted; to weigh them against your own spending, see <a href="/#spending">Best setups</a>.</p></details>`
@@ -1586,7 +1595,7 @@ function protectionsSection(card: Card): string {
       (q) => `<p class="muted">${quoteHtml({ ...q, rule: l.kind })}</p>`,
     ),
   ])
-  return `<h2>Protections</h2><dl class="facts">${rows.join('')}</dl>${finePrint(fine)}`
+  return `<h2>Protections</h2><dl class="facts">${rows.join('')}</dl>${finePrint(fine)}<p>Every card with ${lines.map((l) => protectionLink(l.kind)).join(' or ')}</p>`
 }
 
 // Valued like points: the night's cap at earnrate's default point value.
@@ -2444,6 +2453,7 @@ function renderCardIndex(): string {
       <p class="updated">Updated ${esc(dayWords(dataDate))}</p>
       <p>${esc(cardsIndexLead(catalog.cards.length))}, and where each card beats the others.</p>
       <p><a href="${ABROAD_PATH}">${esc(ABROAD_NAME)}</a>, ranked by what they earn outside the U.S.</p>
+      <p>Cards with ${protectionLink('cell_phone')} or ${protectionLink('car_rental')}</p>
       ${filterBox(CARDS_INDEX.filterLabel, CARDS_INDEX.placeholder, NO_FOREIGN_FEE)}
       <p id="no-match" hidden>${esc(CARDS_INDEX.none)}</p>
       <div data-filtered>${sections}</div>
@@ -3528,6 +3538,11 @@ const generated: GeneratedPage[] = [
         entries,
       ),
     ]),
+  ),
+  ...(['cell_phone', 'car_rental'] as const).map((kind) =>
+    protectionPage(ctx, kind, categoryHref, (cardIds, ids) =>
+      latest([filesDate(['data/protections.yaml']), rankingDate(cardIds, ids)]),
+    ),
   ),
 ]
 for (const page of generated) {
