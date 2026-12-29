@@ -255,7 +255,7 @@ export function perksAdded(
       perk.kind !== 'checked-bag' || giver !== undefined || full === 0
         ? []
         : held.flatMap(({ card, held: h }) =>
-            liveCredits(card, date)
+            liveCredits(catalog, card, h, date)
               .filter((c) => paysBagFees(c) && creditInUse(c, h))
               .map((c) => ({
                 card: shortCardName(card.name),

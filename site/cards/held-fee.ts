@@ -1,6 +1,7 @@
 // "Is the fee worth it?" on the page of a card the visitor holds, next to a
 // no-fee 2% card only: their other cards need the whole catalog, which this
 // page doesn't load. It counts the credits they've marked used.
+import { standingUnder } from '../../src/engine/anniversary.ts'
 import { heldMarks, heldNights } from '../../src/engine/credit-marks.ts'
 import type { FeeCheckBasis } from '../../src/engine/fee-check.ts'
 import { creditWorth } from '../../src/engine/held-text.ts'
@@ -20,7 +21,7 @@ export type SavedHere = {
 
 export type HeldFee =
   | { kind: 'year'; basis: FeeCheckBasis; note: string | null }
-  | { kind: 'amounts' | 'values' }
+  | { kind: 'amounts' | 'values' | 'error' }
 
 const fields = (value: unknown): Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -53,6 +54,10 @@ function heldCard(wallet: unknown, id: string): WalletCard {
       WalletCard['credit_usage']
     >,
     night_values: dollars(saved.night_values),
+    ...(typeof saved.opened === 'string' ? { opened: saved.opened } : {}),
+    ...(typeof saved.anniversary === 'string'
+      ? { anniversary: saved.anniversary }
+      : {}),
   }
 }
 
@@ -103,14 +108,23 @@ function atOwnNights(
   }
 }
 
-export function heldFee(data: HeldFeeData, saved: SavedHere): HeldFee {
+export function heldFee(
+  data: HeldFeeData,
+  saved: SavedHere,
+  today: string,
+): HeldFee {
   if (saved.rows !== null && saved.rows.length > 0) return { kind: 'amounts' }
   const cents = centsOf(data, saved.wallet)
-  const year = data.years.find(
+  const held = heldCard(saved.wallet, data.cardId)
+  const { since } = data
+  const at = since && standingUnder(since.terms, since.credits, held, today)
+  // Its credits end partway through the year, on a day of this holder's own:
+  // the page has only whole years.
+  if (at?.on === 'earlier' && at.day !== null) return { kind: 'error' }
+  const year = (since && at?.on === 'new' ? since.years : data.years).find(
     (y) => y.cents === cents && y.range === saved.range,
   )
   if (year === undefined) return { kind: 'values' }
-  const held = heldCard(saved.wallet, data.cardId)
   const marks = heldMarks(data.marked, held)
   const basis = atOwnNights(year, data.marked, heldNights(data.marked, held))
   return {

@@ -513,6 +513,8 @@ export const WalletSummarySchema = z.object({
           confirmed: z.boolean(), // said in use: counts against the annual fee
           currentPeriod: z.string().nullable(),
           until: z.string().nullable(),
+          // When to use it by, for a credit `until` can't date: say this.
+          by: z.string().optional(),
           used: z.number(),
           left: z.number().nullable(),
           tracked: z.boolean(),
@@ -539,6 +541,7 @@ export const WalletSummarySchema = z.object({
           text: z.string(),
         }),
       ),
+      endedCredits: z.string().optional(), // ended with the terms it opened on
       usedCredits: z.number(), // a year, counted against the annual fee
       usedCreditsText: z.string().nullable(),
       chosen: z
@@ -735,6 +738,8 @@ export const OfferComparisonSchema = z.object({
         .optional(),
       bonusLine: z.string().nullable().optional(),
       feeLine: z.string().nullable().optional(),
+      // What it pays that no figure here counts: say it with the amount.
+      sideLine: z.string().optional(),
       // The bank likely won't open the card for this person.
       refused: z
         .object({
@@ -876,9 +881,15 @@ export const CardSearchSchema = z.object({
           enroll: z.boolean(),
           listed: z.boolean(), // never counted toward a purchase
           checkout: z.boolean(), // taken off at checkout, like Uber Cash
+          // Paid in a program's second currency (Bilt Cash): call it that,
+          // never a statement credit.
+          currency: z.string().optional(),
           text: z.string(),
         }),
       ),
+      // What accounts opened before its terms changed still have, or for a
+      // card the user holds, what it no longer does: say it with the credits.
+      accountTerms: z.string().optional(),
       // Memberships it includes at a store (DashPass), worth no set dollars.
       perks: z.array(
         z.object({
@@ -938,6 +949,7 @@ export const CardSearchSchema = z.object({
           feeLine: z.string().nullable(),
           refusedLine: z.string().nullable(),
           membershipLine: z.string().nullable(),
+          sideLine: z.string().optional(),
           credits: z.array(
             z.object({
               id: z.string(),
@@ -1162,6 +1174,7 @@ const SimulationSchema = z.object({
       ownNights: z.number(), // the dollars from nights at the user's own value
       ownNightIds: z.array(z.string()),
       unvaluedNightIds: z.array(z.string()), // no cap and no value given: not counted
+      mixed: z.literal(true).optional(), // not all statement credits: "credits"
       held: z.boolean(),
     }),
   ),

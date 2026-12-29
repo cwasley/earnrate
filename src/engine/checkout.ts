@@ -6,6 +6,7 @@ import type { Catalog } from '../schema/catalog.ts'
 import type { Network } from '../schema/common.ts'
 import type { PerkCard, StorePerk } from '../schema/perks.ts'
 import type { z } from 'zod'
+import { sideOf } from './account-terms.ts'
 import { creditWhere, merchantName } from './rule-text.ts'
 import {
   type CreditSetup,
@@ -26,7 +27,7 @@ export const checkoutOf = (
   )
 
 // How a credit is paid, for its words and its math: `called` is the
-// issuer's name for it ("Uber Cash"), `checkout` that it comes off the
+// issuer's name for it ("Uber Cash", or "Bilt Cash"), `checkout` that it comes off the
 // total at checkout, `earnsOnRest` that the part it covers earns nothing
 // (always so at checkout), `anyCard` the network whose cards all spend it,
 // and `setup` the issuer's word for turning it on.
@@ -80,7 +81,7 @@ export function creditKind(
 ): CreditKind {
   const found = checkoutOf(catalog, card.id, credit.id)
   return {
-    called: found?.name ?? null,
+    called: found?.name ?? sideOf(catalog, credit)?.name ?? null,
     checkout: found !== undefined,
     earnsOnRest:
       found !== undefined ||

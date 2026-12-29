@@ -512,6 +512,9 @@ export function compareExplored(a: ExploreEntry, b: ExploreEntry): number {
 
 // Ranks every card in the catalog that passes the filters for one purchase,
 // each set up at its best: the pick that covers it, activated, cap unused.
+// The card as the person holds it, whose credits it then lists, or null.
+type HeldAs = (cardId: string) => WalletCard | null
+
 export function exploreCards(
   catalog: Catalog,
   query: ExploreQuery,
@@ -526,6 +529,8 @@ export function exploreCards(
   const options = given.giftCard
     ? { ...asOptions, travelSites: false }
     : asOptions
+  const heldAs: HeldAs = (id) =>
+    options.heldCards?.find((h) => h.id === id) ?? null
   const activationDate = activationAsOf(query.date, options.today)
   const checkout = checkoutChannel(catalog, query, given)
   const assumed = options.travelSites
@@ -661,6 +666,7 @@ export function exploreCards(
       ? siteCreditLines(
           catalog,
           card,
+          heldAs(card.id),
           shortCardName(card.name),
           top.through.merchantId,
           query.date,
@@ -755,7 +761,14 @@ export function exploreCards(
         ? null
         : categoryNote(catalog, merchant.category, open)),
     taxNet: taxFee?.net ?? null,
-    credits: creditPicks(catalog, merchant, open, query.date, purchase.country),
+    credits: creditPicks(
+      catalog,
+      merchant,
+      open,
+      heldAs,
+      query.date,
+      purchase.country,
+    ),
     perks: storePerks(catalog, merchant, open, query.date),
     protections: catalogProtections(
       catalog,
@@ -790,7 +803,13 @@ export function exploreCards(
         ),
       ),
       ...(checkout.assumption ? [checkout.assumption] : []),
-      ...siteCreditAssumptions(catalog, open, query.date, purchase.country),
+      ...siteCreditAssumptions(
+        catalog,
+        open,
+        heldAs,
+        query.date,
+        purchase.country,
+      ),
       ...(taxFee ? [taxFee.assumption] : []),
     ],
     warnings: exploreWarnings(catalog, merchant),
@@ -870,6 +889,7 @@ function otherBookingNotes(
 function siteCreditAssumptions(
   catalog: Catalog,
   open: ExploreEntry[],
+  heldAs: HeldAs,
   date: string,
   country: string,
 ): string[] {
@@ -879,6 +899,7 @@ function siteCreditAssumptions(
   const lines = siteCreditLines(
     catalog,
     card,
+    heldAs(card.id),
     shortCardName(card.name),
     top.through.merchantId,
     date,
@@ -1062,13 +1083,14 @@ function creditPicks(
   catalog: Catalog,
   merchant: MerchantResolution,
   ranked: ExploreEntry[],
+  heldAs: HeldAs,
   date: string,
   country: string,
 ): CreditPick[] {
   const picks = ranked.flatMap((entry) => {
     const card = catalog.cards.find((c) => c.id === entry.cardId)
     return (
-      (card ? liveCredits(card, date) : [])
+      (card ? liveCredits(catalog, card, heldAs(card.id), date) : [])
         // A credit for a whole category (every restaurant) isn't a store's.
         .filter(
           (c) =>

@@ -56,6 +56,8 @@ describe("the iPhone app's card data download", () => {
       ...rest,
       cards: rest.cards.map((c) => ({
         ...c,
+        // Counted from data/perks.yaml, which isn't downloaded.
+        credits: c.credits.filter((x) => x.id !== 'bilt-cash'),
         evidence: c.evidence.filter((e) => e.rule !== 'applications_closed'),
       })),
     })

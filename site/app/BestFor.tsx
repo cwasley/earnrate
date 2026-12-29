@@ -16,7 +16,7 @@ import { localToday } from '../../src/engine/periods.ts'
 import { siteCreditLines } from '../../src/engine/travel-sites.ts'
 import { walletProblems } from '../../src/data/integrity.ts'
 import type { MerchantResolution } from '../../src/engine/types.ts'
-import type { Wallet } from '../../src/schema/wallet.ts'
+import type { Wallet, WalletCard } from '../../src/schema/wallet.ts'
 import { askWallet, Assumes, SiteOnly, WalletAnswer } from './WalletAnswer.tsx'
 import {
   resolvePlace,
@@ -161,7 +161,7 @@ function CardRow({
   left: ExploreEntry
   country: string
   rank: number
-  held: boolean
+  held: WalletCard | null
   // The travel-site lines that go with the top card: booked direct, or
   // through a site instead.
   notes?: string[]
@@ -174,6 +174,7 @@ function CardRow({
       ? siteCreditLines(
           catalog,
           card,
+          held,
           shortCardName(card.name),
           entry.through.merchantId,
           localToday(),
@@ -560,10 +561,6 @@ export function BestFor({
         : explore(EXAMPLE, null, false, null, settings, saved),
     [yours, empty, settings, saved],
   )
-  const heldIds = useMemo(
-    () => new Set(wallet?.cards.map((c) => c.id) ?? []),
-    [wallet],
-  )
   useEffect(() => {
     if (!empty) track('search')
   }, [query])
@@ -808,7 +805,9 @@ export function BestFor({
                       left={afterIrsFee(catalog, result.merchant, e, amount)}
                       country={abroad ? ABROAD : 'US'}
                       rank={i + 1}
-                      held={heldIds.has(e.cardId)}
+                      held={
+                        wallet?.cards.find((c) => c.id === e.cardId) ?? null
+                      }
                       notes={i === 0 ? (result.notes ?? []) : []}
                       key={e.cardId}
                     />

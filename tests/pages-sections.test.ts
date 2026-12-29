@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { rotationGapText } from '../src/engine/rotation.ts'
 import { simulateSingles } from '../src/engine/simulate.ts'
 import { earnText, money, shortDate, wholeDollars } from '../src/engine/text.ts'
+import { creditsOn } from '../src/engine/account-terms.ts'
 import { pageContext, type PageContext } from '../scripts/pages/context.ts'
 import { EVENTS } from '../site/events.ts'
 import {
@@ -236,6 +237,7 @@ describe('year-end pages', () => {
             c.items.some((i) => i.credit.id === credit.id),
         )
         const ends =
+          creditsOn(catalog, card, null, today).includes(credit) &&
           inEffect(credit, y.end) &&
           currentPeriodEnd(credit.period, y.end, null) === y.end
         expect(listed, `${card.id}/${credit.id}`).toBe(ends)

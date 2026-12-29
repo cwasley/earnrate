@@ -34,6 +34,7 @@ import { TerritoriesSchema } from '../schema/territories.ts'
 import { TravelSitesFileSchema } from '../schema/travel-sites.ts'
 import { TaxPaymentsSchema, type TaxPayments } from '../schema/tax-payments.ts'
 import { BillPricesSchema } from '../schema/bill-prices.ts'
+import { withSideCurrencies } from '../engine/account-terms.ts'
 import { taxPaymentProblems } from '../engine/tax-payments.ts'
 import { WalletSchema, type Wallet } from '../schema/wallet.ts'
 import {
@@ -194,7 +195,8 @@ export async function loadCatalog(dir = DATA_DIR): Promise<Catalog> {
     cruiseLines,
     territories,
   }
-  return checks ? { ...catalog, checks: ownPasses(checks, catalog) } : catalog
+  const whole = withSideCurrencies(catalog)
+  return checks ? { ...whole, checks: ownPasses(checks, whole) } : whole
 }
 
 // The data files as written, with the data version, for the iPhone app's

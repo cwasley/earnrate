@@ -5,6 +5,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet } from '../schema/wallet.ts'
+import { catalogOn } from './account-terms.ts'
 import { bonusStatus } from './bonus.ts'
 import { bagsInPlace, brandUse } from './brand-use.ts'
 import { cardRefusal } from './card-refusal.ts'
@@ -185,7 +186,12 @@ export function yearInPlace(
     lines: use?.lines ?? spending.lines,
     use,
     bags: (cardId: string) =>
-      bagsInPlace(catalog, cardId, { use, spending, others, date: start }).bags,
+      bagsInPlace(catalogOn(catalog, today), cardId, {
+        use,
+        spending,
+        others,
+        date: start,
+      }).bags,
   }
 }
 

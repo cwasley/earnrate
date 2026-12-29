@@ -6,6 +6,7 @@ issuer: column
 network: mastercard # World Elite Mastercard
 currency: BILT
 last_verified: 2026-11-01
+offer_checked: 2026-12-28
 verified_by: claude
 source_urls:
   - https://www.bilt.com/card/obsidian
@@ -14,6 +15,12 @@ source_urls:
 base_rate: 1
 annual_fee: 95
 foreign_transaction_fee: 0
+welcome_offer:
+  dollars: 200
+  spend: 0
+  months: 1
+  repeat: { also: [bilt-blue, bilt-palladium] }
+  note: '$200 in Bilt Cash on approval, to spend in limited amounts with Bilt and its partners within 12 months. For new Bilt Card 2.0 cardholders; an upgrade can have its own bonus.'
 choices:
   # Dining is the default. It can be switched once in the first 30 days, then
   # only in January, and a pick stays until it's changed (data/perks.yaml's
@@ -60,7 +67,6 @@ rules:
     match: { categories: [government.taxes] }
     rate: 0
     note: Property tax billed with rent or a mortgage, paid through Bilt, earns as a housing payment.
-# Not modeled on purpose: the $200 Bilt Cash welcome bonus.
 todo:
   - Rent and mortgage paid through Bilt earn 0X-1.25X depending on the cycle's everyday spend as a share of the housing payment (25%/50%/75%/100% tiers give 0.5X/0.75X/1X/1.25X; below 25% a flat 250 points). earnrate has no spend-ratio rule, so answers for rent and mortgage give only the category's note, which states it.
   - The Flexible Bilt Cash option earns 4% Bilt Cash on everyday spend on top of points, but drops the housing multiplier (housing points must be bought with Bilt Cash, $3 per 100 points). Bilt Cash is a second currency; not modeled.
@@ -68,7 +74,6 @@ todo:
   - Bilt Neighborhood Dining restaurants add a per-restaurant bonus (up to 6X total). It varies by restaurant, so it isn't modeled.
   - Walgreens in-store (+1X, and +2X on Walgreens-brand items until December 11, 2026, per the Bilt Rewards Points Earning Terms PDF at bilt.com/terms/earn), Metropolis parking, fitness classes and Bilt Home Delivery add Bilt bonuses not stated on an HTML page; not modeled.
   - The Bilt Card Offer Terms PDF counts bakeries (MCC 5462) in the 3X dining pick, but no page the source check can read says so, so bakeries aren't in the dining option and bakery purchases get 1X here. Once a readable Bilt page states it, add `bakery` to the option.
-  - 'Welcome offer not modeled: the page offers $200 in Bilt Cash upon approval with no spend required. Bilt Cash is a second currency (not BILT points or cash), and this file already skips it on purpose.'
   - "The issuer's terms don't say whether purchases a credit pays for earn rewards. Its credits are modeled as earning the card's rate on the whole purchase, with the credit on top."
 # Merchant statement credits, on top of what the purchase earns.
 credits:
@@ -118,6 +123,15 @@ evidence:
   - rule: annual_fee
     url: https://www.bilt.com/card/obsidian
     quote: '$95 annual fee'
+  - rule: welcome_offer
+    url: https://www.bilt.com/card/obsidian
+    quote: 'Welcome offer: $200 in Bilt Cash upon approval — no spend required.'
+  - rule: repeat
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'available only to those who do not currently hold a Bilt Card 2.0'
+  - rule: repeat
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'have not previously held a Bilt Card 2.0 issued by Column N.A.'
   - rule: foreign_transaction_fee
     url: https://www.bilt.com/card/obsidian
     quote: 'Enjoy no foreign transaction fees when traveling internationally'

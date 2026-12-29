@@ -25,6 +25,7 @@ import {
 } from './offer-worth.ts'
 import {
   bonusSaid,
+  ANY_CREDITS_NOT_COUNTED,
   CREDITS_NOT_COUNTED,
   itsBonusText,
 } from './offer-worth-text.ts'
@@ -124,6 +125,7 @@ export type CardWorthAnswer = Pick<
   | 'feeLine'
   | 'refusedLine'
   | 'membershipLine'
+  | 'sideLine'
   | 'notes'
 > & {
   // Its credits and free nights with a dollar value over the two years.
@@ -241,7 +243,11 @@ export function cardWorthAnswer(
           `Counts these over two years: ${listed(counted.map((t) => `${t.name} ${wholeDollars(t.twoYears)}${t.needs === null ? '' : ` (${lowerFirst(t.needs)})`}`))}. No other credits or free nights.`,
         ]
       : tiles.length > 0
-        ? [CREDITS_NOT_COUNTED]
+        ? [
+            basis.sideLine === undefined
+              ? CREDITS_NOT_COUNTED
+              : ANY_CREDITS_NOT_COUNTED,
+          ]
         : []),
   ].join(' ')
   return {
@@ -255,6 +261,7 @@ export function cardWorthAnswer(
     feeLine: view.feeLine,
     refusedLine: view.refusedLine,
     membershipLine: view.membershipLine,
+    ...(view.sideLine === undefined ? {} : { sideLine: view.sideLine }),
     notes: view.notes,
     credits: tiles.map((t) => ({
       id: t.id,

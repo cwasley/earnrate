@@ -4,11 +4,8 @@
 // on earnrate.dev and in the iPhone app and the card search answer all say
 // it; the math is FeeWorth's.
 import type { Catalog } from '../schema/catalog.ts'
-import {
-  WalletCardSchema,
-  type Wallet,
-  type WalletCard,
-} from '../schema/wallet.ts'
+import { type Wallet, type WalletCard } from '../schema/wallet.ts'
+import { yearAhead } from './account-terms.ts'
 import { ABOUT_EVEN_DOLLARS } from './compare.ts'
 import { creditChoices, usedCreditsYear } from './credits.ts'
 import {
@@ -166,7 +163,7 @@ export function feeVerdict(
   const choices = creditChoices(
     catalog,
     card,
-    held ?? WalletCardSchema.parse({ id: card.id }),
+    held && yearAhead(catalog, card, held, today),
     today,
     valuations,
   )

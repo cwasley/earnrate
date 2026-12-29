@@ -8,8 +8,11 @@ import {
   perksAdded,
   type BrandCounted,
 } from './brand-use.ts'
+import { catalogOn, termsText } from './account-terms.ts'
+import { anniversaryOf, onYear } from './anniversary.ts'
 import { nightStates, usedCreditsYear } from './credits.ts'
 import { nextToBaseline } from './fee-baseline.ts'
+import { openedOn } from './intro.ts'
 import { daysBetween, isAnniversary } from './periods.ts'
 import {
   addedLikeWithLike,
@@ -26,27 +29,12 @@ import { pct, roundCents } from './text.ts'
 
 // Node-free: earnrate.dev runs it in the browser.
 
+export { anniversaryOf }
+
 // A fee card shows up this many days before its anniversary, and stays
 // until this many after: the fee posts on the statement after it.
 export const RENEWAL_BEFORE = 30
 export const RENEWAL_AFTER = 15
-
-// The card's anniversary as MM-DD: the saved one, or from the day it opened.
-export function anniversaryOf(held: WalletCard): string | null {
-  return (
-    held.anniversary ?? (held.opened ?? held.bonus?.opened)?.slice(5) ?? null
-  )
-}
-
-const openedOf = (held: WalletCard) => held.opened ?? held.bonus?.opened ?? null
-
-// A real date for MM-DD in `year`: Feb 29 falls on Feb 28 in other years.
-function onYear(year: number, mmdd: string): string {
-  const date = `${String(year)}-${mmdd}`
-  if (mmdd !== '02-29') return date
-  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
-  return leap ? date : `${String(year)}-02-28`
-}
 
 // The renewal date near `today`, from RENEWAL_BEFORE days ahead back to
 // RENEWAL_AFTER days past; null outside that, without an anniversary, or
@@ -54,7 +42,7 @@ function onYear(year: number, mmdd: string): string {
 export function renewalDue(held: WalletCard, today: string): string | null {
   const mmdd = anniversaryOf(held)
   if (mmdd === null || !isAnniversary(mmdd)) return null
-  const opened = openedOf(held)
+  const opened = openedOn(held)
   const year = Number(today.slice(0, 4))
   for (const y of [year - 1, year, year + 1]) {
     const due = onYear(y, mmdd)
@@ -74,7 +62,7 @@ export function renewalFee(
   due: string,
 ): { fee: number; firstYearFee: number | null } {
   const fee = card.annual_fee ?? 0
-  const opened = held ? openedOf(held) : null
+  const opened = held ? openedOn(held) : null
   return {
     fee,
     firstYearFee:
@@ -126,6 +114,9 @@ export type Renewal = {
   assumed: string | null
   against: string | null // held alone: "a no-fee 2% card"
   typical: boolean
+  // What the card's credits depend on, when that's the account's opening day
+  // (`termsText`).
+  terms?: string
 }
 
 // The year after `due` with the card and without it: the wallet's other
@@ -247,12 +238,12 @@ export const rewardsAddedBy = (runs: {
 
 // Whether a fee card still pays for itself, for the year after `due`.
 export function renewalCheck(
-  catalog: Catalog,
+  given: Catalog,
   wallet: Wallet,
   card: Card,
   due: string,
   spending: Spending = {
-    lines: typicalSpendLines(catalog),
+    lines: typicalSpendLines(given),
     typical: true,
   },
   // False counts the spending as given and no checked bags.
@@ -260,6 +251,7 @@ export function renewalCheck(
   // A card held alone is counted from today, as the fee section does.
   today = due,
 ): Renewal {
+  const catalog = catalogOn(given, today)
   const held = wallet.cards.find((c) => c.id === card.id)
   const use = countBrand ? brandUse(catalog, card, spending) : null
   const lines = use?.lines ?? spending.lines
@@ -294,6 +286,7 @@ export function renewalCheck(
           .reduce((sum, y) => sum + y.value, 0),
       )
   const { fee, firstYearFee } = renewalFee(card, held ?? null, due)
+  const terms = held && termsText(catalog, card, held, due, today)
   return {
     cardId: card.id,
     due,
@@ -323,5 +316,6 @@ export function renewalCheck(
     assumed: runs.withCard.assumed ?? null,
     against: alone ? `a no-fee ${pct(rate)} card` : null,
     typical: spending.typical,
+    ...(terms ? { terms } : {}),
   }
 }

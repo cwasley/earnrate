@@ -5,7 +5,8 @@
 // to give it to this person. Node-free.
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
-import { WalletCardSchema, type Wallet } from '../schema/wallet.ts'
+import type { Wallet } from '../schema/wallet.ts'
+import { catalogOn, sideLine } from './account-terms.ts'
 import { addMonths, bonusDollars, offerDays } from './bonus.ts'
 import { cardRefusal, type CardRefusal } from './card-refusal.ts'
 import { paidMembershipFor } from './checkout.ts'
@@ -29,6 +30,8 @@ import {
   bonusAfterFeeText,
   bonusBelowFeeText,
   bonusTimeText,
+  ANY_CREDITS_NOT_COUNTED,
+  ANY_CREDITS_TICKED,
   CREDITS_NOT_COUNTED,
   CREDITS_TICKED,
   creditsNeededText,
@@ -425,6 +428,8 @@ export type WorthOffer = Omit<OfferSummary, 'plan'> & {
   // "With few groceries and restaurants, it may not cover its fee." Show it in
   // place of a `bonusLine` that only says how long, never as well.
   feeLine: string | null
+  // "$600 a year in Bilt Cash, not counted.": show it by the amount.
+  sideLine?: string
   // Set when the bank likely won't open the card for this person. A bank
   // that would open it and only rules out the bonus is `ineligible` alone.
   refused: CardRefusal | null
@@ -525,6 +530,7 @@ export function worthOffers(
       bonus.value - (o.firstYearFee ?? 0) - bonusFee(plan.minimumSpend),
     )
     const refused = cardRefusal(catalog, who, o.cardId, today)
+    const side = sideLine(catalog, card, null, today)
     const group: WorthOffer['group'] =
       worth !== null && refused !== null ? 'unlikely' : worth
     return [
@@ -543,6 +549,7 @@ export function worthOffers(
             : feeLineOf(LEVELS.map(at), () =>
                 fewFood(runs, card, 0, membershipFee),
               ),
+        ...(side === null ? {} : { sideLine: side }),
         refused,
         membershipFee,
         then: thenText(worth === 'keep', plan.yearTwo),
@@ -632,6 +639,7 @@ export type CardWorthBasis = {
   // Names a membership the card needs that the person hasn't given, with its
   // yearly cost if it has one: valued for a member, less that cost.
   membershipLine: string | null
+  sideLine?: string
   eligibility: OfferEligibility
   refused: CardRefusal | null // the bank likely won't open it for this person
   notes: string[] // without the one about credits: show CardWorthView's
@@ -701,9 +709,9 @@ export function cardWorthBasis(
   }
   const choices = (date: string) =>
     creditChoices(
-      catalog,
+      catalogOn(catalog, today),
       card,
-      WalletCardSchema.parse({ id: card.id }),
+      null,
       date,
       wallet.valuations,
     )
@@ -711,6 +719,7 @@ export function cardWorthBasis(
     choices(addMonths(today, 12)).map((c) => [c.id, c.yearly ?? 0]),
   )
   const direct = runs.middle.tried(card).direct
+  const side = sideLine(catalog, card, null, today)
   return {
     cardId,
     name: shortCardName(card.name),
@@ -750,6 +759,7 @@ export function cardWorthBasis(
       ]
     }),
     membershipLine: membershipLineOf(catalog, card, paid, membershipFee),
+    ...(side === null ? {} : { sideLine: side }),
     eligibility,
     refused: cardRefusal(catalog, history ?? wallet, cardId, today),
     notes: [
@@ -787,6 +797,9 @@ export type CardWorthView = {
   // "Needs a Robinhood Gold membership ($50 a year), counted as a fee.",
   // "Needs a USAA membership." Already in `sentence`.
   membershipLine: string | null
+  // "$600 a year in Bilt Cash, not counted." Show it by the title or amount.
+  // Already in `sentence`.
+  sideLine?: string
   credits: {
     summary: string // "3 of 11 · $900/yr"
     tiles: {
@@ -903,6 +916,7 @@ export function cardWorthView(
     feeLine,
     refusedLine: b.refused?.text ?? null,
     membershipLine: b.membershipLine,
+    ...(b.sideLine === undefined ? {} : { sideLine: b.sideLine }),
     credits:
       b.credits.length === 0
         ? null
@@ -941,6 +955,7 @@ export function cardWorthView(
       bonusUnlikely: b.bonus?.unlikely === true,
       refused: b.refused?.text ?? null,
       membership: b.membershipLine,
+      side: b.sideLine,
     }),
     notes: [
       ...b.notes.filter(
@@ -948,7 +963,15 @@ export function cardWorthView(
       ),
       ...(b.credits.length === 0
         ? []
-        : [chosen.length > 0 ? CREDITS_TICKED : CREDITS_NOT_COUNTED]),
+        : [
+            b.sideLine === undefined
+              ? chosen.length > 0
+                ? CREDITS_TICKED
+                : CREDITS_NOT_COUNTED
+              : chosen.length > 0
+                ? ANY_CREDITS_TICKED
+                : ANY_CREDITS_NOT_COUNTED,
+          ]),
     ],
   }
 }

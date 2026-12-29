@@ -2,6 +2,20 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.28.2
+
+No rates changed. Bilt Obsidian and Bilt Blue have welcome offers, which earnrate had said they didn't: $200 and $100 in Bilt Cash on approval, with nothing to spend first ("Welcome offer: $200 in Bilt Cash upon approval — no spend required.", [Obsidian's card page](https://www.bilt.com/card/obsidian); "you will receive $100 in Bilt Cash on or about the Account Open Date", [offer terms](https://www.bilt.com/terms/bilt-card-offer-terms); both read on 2026-12-28). Bilt gives no end date. Each counts at $1 for $1 now, as Prime Visa's gift card does. Bilt pays any of its cards' welcome offers only to people who "have not previously held a Bilt Card 2.0" (the same terms), so having or having had one of the three rules out all three offers. That goes for Palladium's too, where answers had said Bilt's pages state no such rule. Someone who upgrades from another Bilt card can get a separate bonus, and the notes say so.
+
+From January 1, 2027, the Bilt Cash a card pays each year counts against its annual fee at $1 each, for a cardholder who says they use it: $600 a year on Bilt Palladium and $100 on Bilt Obsidian for accounts on the new terms, and Palladium's $200 until then ("$1 of Bilt Cash is $1 in value", [Bilt Card 2.0 Program Overview](https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview), read on 2026-12-28). It's a credit to use, never a statement credit. Card pages, card searches and answers about which card to get say its limits: it expires after 12 months and works only with Bilt and its partners, in limited amounts ("ten dollars ($10) of Bilt Cash per calendar month toward Lyft", [Bilt Cash terms](https://www.bilt.com/terms/bilt-cash), read on 2026-12-28). `side_currencies` in `data/perks.yaml` holds the value, the day it starts and that note.
+
+Palladium's welcome offer says its $300 in Bilt Cash is "not counted here", in place of "which earnrate does not value".
+
+## 2026.12.28.1
+
+No rates changed, and nothing shows before January 1, 2027. From that day new Bilt Obsidian and Bilt Palladium accounts have other terms: Obsidian's $100 in Bilt Cash a year takes the place of its Bilt Travel hotel credit ($50 each half year), and Palladium's $600 the place of its hotel credit ($200 each half year) and its $200 in Bilt Cash a year. An account opened before then keeps today's terms until its first anniversary in 2027, which Bilt counts from the first billing cycle after the opening day, or longer by opting out ("If you accept a Bilt Card offer on or after 1/1/27, you get them right away.", [Bilt Card 2.0 Program Overview](https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview), read on 2026-12-28). The new `account_terms` in `data/perks.yaml` holds it. The card files keep the hotel credits, so an iPhone app without this rule shows them to everyone until it's updated.
+
+Bilt pays Palladium's $200 in Bilt Cash on the account anniversary, not each January 1, since October 27, 2026 (the same article). Its perk is quoted from the card page's "provides $200 in annual Bilt Cash" now, not the line that still says January 1. Bilt Cash still counts toward no fee: `side_currencies` in `data/perks.yaml` is where a value for it would go.
+
 ## 2026.12.28
 
 PenFed doubled the Power Cash Rewards welcome offer: a $200 statement credit after $1,500 in purchases within 90 days of opening, up from $100 for the same spending ("will receive a $200 statement credit upon spending $1500 in purchase transactions within 90 days", [card page](https://www.penfed.org/credit-cards/power-cash-rewards-visa), read on 2026-12-28). It's still one credit per account. The card's rates are unchanged.

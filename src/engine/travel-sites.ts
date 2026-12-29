@@ -13,6 +13,7 @@ import type { Merchant } from '../schema/merchant.ts'
 import type { TravelSite } from '../schema/travel-sites.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { EPSILON } from './compare.ts'
+import { creditDepends } from './account-terms.ts'
 import { creditKind } from './checkout.ts'
 import { creditCovers, liveCredits } from './credits.ts'
 import {
@@ -247,13 +248,14 @@ export const creditOnlyAtSite = (catalog: Catalog, credit: Credit) =>
 export function siteCredits(
   catalog: Catalog,
   card: Card,
+  held: WalletCard | null,
   merchantId: string,
   date: string,
   country: string,
 ): Credit[] {
   const at = resolveMerchantById(catalog, merchantId, null)
   if (!at) return []
-  return liveCredits(card, date).filter((c) =>
+  return liveCredits(catalog, card, held, date).filter((c) =>
     creditCovers(catalog, card, c, at, country),
   )
 }
@@ -264,20 +266,23 @@ export function siteCredits(
 export function siteCreditLines(
   catalog: Catalog,
   card: Card,
+  held: WalletCard | null,
   name: string,
   merchantId: string,
   date: string,
   country: string,
 ): { note: string; assumption: string } | null {
-  const [credit] = siteCredits(catalog, card, merchantId, date, country)
+  const [credit] = siteCredits(catalog, card, held, merchantId, date, country)
   if (!credit) return null
   const where = creditWhere(catalog, credit)
   const kind = creditKind(catalog, card, credit)
+  const depends = held && creditDepends(catalog, card, held, credit.id, date)
+  const terms = depends ? { ...credit, valid_to: undefined } : credit
   return {
-    note: siteCreditText(
+    note: `${siteCreditText(
       name,
-      `${creditBack({ ...credit, ...kind })} ${where}${creditTermsAfter(where, credit)}`,
-    ),
+      `${creditBack({ ...credit, ...kind })} ${where}${creditTermsAfter(where, terms)}`,
+    )}${depends ? ` ${depends.replace(/^Ends/, 'It ends')}` : ''}`,
     assumption: siteCreditAssumption(
       name,
       money(credit.amount),

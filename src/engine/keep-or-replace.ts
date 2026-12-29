@@ -2,6 +2,7 @@
 // which cards with a lower fee would keep the most of that in its place, for
 // /rate's report. My wallet's answer is `cheaper-cards.ts`. Node-free.
 import type { Card } from '../schema/card.ts'
+import { catalogOn } from './account-terms.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { bonusDollars } from './bonus.ts'
@@ -198,13 +199,14 @@ export function keepOrReplace(
 }
 
 function weigh(
-  catalog: Catalog,
+  given: Catalog,
   saved: Wallet,
   cardId: string,
   today: string,
   spending: Spending,
   countBrand: boolean,
 ): KeepOrReplace | null {
+  const catalog = catalogOn(given, today)
   const card = catalog.cards.find((c) => c.id === cardId)
   const held = saved.cards.find((c) => c.id === cardId)
   const fee = card?.annual_fee ?? 0
@@ -837,6 +839,7 @@ export function keepOrReplaceAssumes(
     k.typical
       ? `Uses rough typical U.S. monthly spending; your own amounts${where} give a closer answer.`
       : 'Uses the monthly amounts you entered.',
+    ...(k.renewal.terms === undefined ? [] : [k.renewal.terms]),
     ...(k.renewal.assumed === null ? [] : [k.renewal.assumed]),
     ...brandAssumes(k, where),
     ...(k.taxes ?? []),

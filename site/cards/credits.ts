@@ -2,6 +2,7 @@
 // ticked adds its yearly value to every amount's answer, on this page only.
 // For one they hold, the fee section counts those they've marked used, read
 // from what this browser has saved. Nothing is saved or sent.
+import { localToday } from '../../src/engine/periods.ts'
 import {
   feeCheckView,
   type FeeCheckLevelId,
@@ -43,7 +44,7 @@ function showHeldFee(): void {
   if (!box || !figures || !raw) return
   const data = JSON.parse(raw) as HeldFeeData
   const draw = () => {
-    const fee = heldFee(data, savedHere())
+    const fee = heldFee(data, savedHere(), localToday())
     for (const p of box.querySelectorAll<HTMLElement>('[data-fee-elsewhere]'))
       p.hidden = p.dataset.feeElsewhere !== fee.kind
     figures.hidden = fee.kind !== 'year'

@@ -187,12 +187,19 @@ const PerkFields = {
   evidence: z.array(PerkEvidence).min(1),
 }
 
+// What a perk pays every year in a currency of `side_currencies`.
+const PaysSchema = z.strictObject({
+  in: z.string().min(1),
+  amount: z.number().positive(),
+})
+
 export const CardPerkSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.enum(NAMED_PERK_KINDS), ...PerkFields }),
   // Every figure in its label is in a quote.
   z.strictObject({
     kind: z.literal('special'),
     label: z.string().min(1).max(PERK_LABEL_MAX),
+    pays: PaysSchema.optional(),
     ...PerkFields,
   }),
 ])
@@ -373,6 +380,65 @@ export const GiftCardTermSchema = z
     "a credit's term names no rule and leaves nothing open",
   )
 
+// A currency a program pays beside its points (Bilt Cash). `worth` is what a
+// dollar of it counts for in dollars: with it, what a perk `pays` is a
+// credit wherever the card's credits are (src/engine/account-terms.ts), on
+// and after `from`; without it, the perk is named and never counted. `on` is
+// what it buys, `note` its limits, said beside what the card is worth.
+export const SideCurrencySchema = z.strictObject({
+  name: z.string().min(1),
+  worth: z.number().positive().optional(),
+  from: IsoDate.optional(),
+  note: z.string().min(1).optional(),
+  on: z.string().min(1),
+  evidence: z.array(Evidence).min(1),
+})
+
+// Cards whose issuer gives accounts opened on or after `from` other terms.
+// Older accounts keep theirs until their first anniversary on or after it,
+// or for good where the issuer lets them opt out (`opt_out`). With
+// `anniversary: next_statement` the issuer counts it from the first billing
+// cycle after the opening day, up to a month later. The new terms
+// drop the credits in `ends`; each perk in `perks` takes the place of the
+// card's `card_perks` one with that order, or comes after them. The card
+// file holds the older terms, which installed iPhone apps show to everyone.
+// Quoted under `<card>.from`, `<card>.earlier`, `<card>.opt-out`,
+// `<card>.anniversary`, `<card>.<credit>` and `<card>.perk.<order>`.
+export const AccountTermsSchema = z.strictObject({
+  last_verified: IsoDate,
+  verified_by: z.string().min(1),
+  source_urls: z.array(z.url()).min(1),
+  cards: z
+    .array(
+      z.strictObject({
+        card: KebabId,
+        from: IsoDate,
+        opt_out: z.literal(true).optional(),
+        anniversary: z.literal('next_statement').optional(),
+        ends: z.array(KebabId).min(1),
+        perks: z
+          .array(
+            z.strictObject({
+              order: z.number().int().positive(),
+              label: z.string().min(1).max(PERK_LABEL_MAX),
+              pays: PaysSchema.optional(),
+            }),
+          )
+          .default([]),
+      }),
+    )
+    .min(1),
+  evidence: z
+    .array(
+      z.strictObject({
+        rule: z.string().regex(/^[a-z0-9-]+\.[a-z0-9.-]+$/),
+        url: z.url(),
+        quote: z.string().min(1),
+      }),
+    )
+    .min(1),
+})
+
 const NameWords = z.string().regex(/^[a-z0-9]+( [a-z0-9]+)*$/)
 
 // Written as one string so data/perks.yaml stays short; a list already split
@@ -524,6 +590,8 @@ export const PerksFileSchema = z.strictObject({
   purchase_words: PurchaseWordsSchema.optional(),
   card_names: CardNamesSchema.optional(),
   card_pills: CardPillsSchema.optional(),
+  side_currencies: z.array(SideCurrencySchema).optional(),
+  account_terms: AccountTermsSchema.optional(),
 })
 
 export type CheckoutCredit = z.output<typeof CheckoutCreditSchema>
@@ -547,6 +615,7 @@ export type PurchaseWords = z.output<typeof PurchaseWordsSchema>
 export type ExtraWords = z.output<typeof ExtraWordsSchema>
 export type OfferDays = z.output<typeof OfferDaysSchema>
 export type CardNames = z.output<typeof CardNamesSchema>
+export type AccountTerms = z.output<typeof AccountTermsSchema>['cards'][number]
 export type Perks = z.output<typeof PerksFileSchema>
 
 export const perkLabel = (perk: CardPerk): string =>

@@ -57,8 +57,8 @@ const ALLOWED: Record<string, { reads: number; why: string }> = {
   'src/schema/cruise-lines.ts': { reads: 1, why: 'the field itself' },
   'src/schema/territories.ts': { reads: 2, why: 'the fields themselves' },
   'src/schema/perks.ts': {
-    reads: 1,
-    why: "brand_prices' field itself: a brand's page, not a card",
+    reads: 2,
+    why: "the fields themselves of brand_prices and account_terms: sources of their own, not a card's",
   },
 }
 

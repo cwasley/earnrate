@@ -47,7 +47,7 @@ function answeredWallet(wallet: Wallet): Wallet {
       if (!card) return h
       const used = ORDINARY[h.id] ?? []
       const all = [
-        ...liveCredits(card, SCORE_TODAY).map((c) => c.id),
+        ...liveCredits(catalog, card, h, SCORE_TODAY).map((c) => c.id),
         ...card.free_nights.map((n) => n.id),
       ]
       return {

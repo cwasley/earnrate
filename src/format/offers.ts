@@ -67,6 +67,7 @@ export function formatOffers(
         bonus,
         `${capitalize(feeText(o))}.`,
         own ? null : (worthIt?.feeLine ?? null),
+        own ? null : (worthIt?.sideLine ?? null),
         ...perks(o),
         o.held ? heldCardText(cardsNamed) : null,
       ]),

@@ -6,6 +6,7 @@ import {
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import { catalogOn } from './account-terms.ts'
 import { EPSILON } from './compare.ts'
 import { creditAt } from './credits.ts'
 import { evaluateCard, purchaseContext, usableAt } from './evaluate.ts'
@@ -504,12 +505,13 @@ function singleCard(
 }
 
 export function billsAudit(
-  catalog: Catalog,
+  given: Catalog,
   saved: Wallet | null,
   bills: Bill[],
   options: BillsOptions,
 ): BillsAudit {
   const start = options.date
+  const catalog = catalogOn(given, start)
   const wallet = saved && walletOn(catalog, saved, start)
   const own = wallet !== null && wallet.cards.length > 0
   const memberships = own ? wallet.memberships : (options.memberships ?? [])
