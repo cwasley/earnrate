@@ -2,6 +2,10 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2027.01.01
+
+**OnePay CashRewards** (`onepay-cashrewards-mastercard`) no longer counts 3% outside Walmart for the first 90 days. OnePay pays it only to accounts from applications approved from September 2 through December 31, 2026 ("Bonus Term: 9/2/26-12/31/26.", [card page](https://www.onepay.com/credit-card)), and earnrate can't tell those accounts from newer ones. Every account counts at 1.5% there now. Someone approved by December 31 still earns 3% from OnePay until their 90 days end, March 30, 2027 at the latest. The 1.5% is quoted from the card's [account agreement](https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf): "(iii) 1.5% on all other eligible Purchases.", and it is the card's everyday rate alone now, not also a rule of its own. Walmart's 5% and 3% stay the same.
+
 ## 2026.12.29.2
 
 No rates, fees, offers or rules changed. Barclays' own pages for three cards don't open ("Our website is currently unavailable"), so their quotes now come from Barclays pages that do, all read on 2026-12-29:

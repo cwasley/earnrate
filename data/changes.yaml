@@ -3,6 +3,25 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2027.01.01'
+  date: 2027-01-01
+  changes:
+    - cause: wording
+      card: onepay-cashrewards-mastercard
+      field: intro_rates.first-90-days
+      now: null
+      summary: Its 3% outside Walmart for the first 90 days was only for applications approved by December 31, 2026, so it's no longer counted.
+    - cause: wording
+      card: onepay-cashrewards-mastercard
+      field: rules.everywhere-else
+      now: null
+      summary: Its 1.5% everywhere else is listed once. It had been listed twice, to leave Walmart out of the 3%.
+    - cause: quote
+      card: onepay-cashrewards-mastercard
+      field: evidence
+      summary: Its 1.5% everywhere else is quoted from the account agreement, not the line about the first 90 days.
+      source: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf
+
 - version: '2026.12.29.2'
   date: 2026-12-29
   changes:

@@ -15,6 +15,7 @@ import {
 } from '../../src/merchants/resolve.ts'
 import type { PaymentMethod } from '../../src/schema/card.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
+import { withOnePayIntro } from '../helpers.ts'
 
 const catalog = await loadCatalog()
 const today = '2026-12-08'
@@ -985,17 +986,17 @@ test('point values can reverse the payer without changing either pick', () => {
   expect(compare(bill(), [blue], [savor]).outcome).toBe('other')
 })
 
-test('a card first accepted online can overtake the register pick at its intro rate', () => {
+test('a card first accepted online can overtake the register pick at its intro rate', async () => {
+  const pinned = await withOnePayIntro()
   const onepay = 'onepay-cashrewards-mastercard'
-  const request = bill('Costco')
-  expectConditional(compare(request, [active, onepay], [active]), 'intro')
-  expect(
-    compare(bill('Costco in store'), [active, onepay], [active]).outcome,
-  ).toBe('either')
+  const pays = (request: WhoPaysBill, local: Wallet | string[]) =>
+    compare(request, local, [active], undefined, pinned)
+  expectConditional(pays(bill('Costco'), [active, onepay]), 'intro')
+  expect(pays(bill('Costco in store'), [active, onepay]).outcome).toBe('either')
   const saved = WalletSchema.parse({
     cards: [{ id: active }, { id: onepay, opened: today }],
   })
-  expect(compare(bill('costco.com'), saved, [active]).outcome).toBe('local')
+  expect(pays(bill('costco.com'), saved).outcome).toBe('local')
 })
 
 test('a phone purchase abroad keeps its foreign fees when the amount means electronics', () => {

@@ -156,7 +156,7 @@ A credit (`credits:`) is a fixed dollar amount each period at named merchants or
 
 `intro_rates` run for a stretch after the account opens, whenever it opened. Some offers apply only to accounts from applications approved in a set window.
 
-- `onepay-cashrewards-mastercard`: the first-90-days 3% is only for applications approved 9/2/26 to 12/31/26. Its `todo:` says to remove it in the first data release after 2026-12-31.
+- `onepay-cashrewards-mastercard`: the first-90-days 3% is only for applications approved 9/2/26 to 12/31/26. It was removed in data 2027.01.01, so an account approved in that window is counted at 1.5% while it still earns 3%, until March 30, 2027 at the latest.
 
 ### A milestone that counts one kind of purchase
 

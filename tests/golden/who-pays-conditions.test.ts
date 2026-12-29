@@ -4,6 +4,7 @@ import type { Purchase } from '../../src/engine/types.ts'
 import { whoPays } from '../../src/engine/who-pays.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import { WalletSchema, type Wallet } from '../../src/schema/wallet.ts'
+import { withOnePayIntro } from '../helpers.ts'
 
 const catalog = await loadCatalog()
 const today = '2026-12-08'
@@ -20,6 +21,7 @@ function compare(
   other: string[],
   options: Partial<Purchase> = {},
   travelSites = false,
+  source = catalog,
 ) {
   const purchase = {
     merchant,
@@ -31,11 +33,11 @@ function compare(
   }
   const bill = {
     purchase,
-    merchant: resolvePlace(catalog, merchant, purchase.channel),
+    merchant: resolvePlace(source, merchant, purchase.channel),
     travelSites,
   }
   const before = structuredClone({ bill, local, other })
-  const result = whoPays(catalog, bill, local, other, today)
+  const result = whoPays(source, bill, local, other, today)
   expect({ bill, local, other }).toEqual(before)
   return result
 }
@@ -763,13 +765,14 @@ test('a point value names no payer while an activation or a cap could change it 
   }
 })
 
-test('Costco with no channel asks online or in store when an intro rate could win online', () => {
+test('Costco with no channel asks online or in store when an intro rate could win online', async () => {
+  const pinned = await withOnePayIntro()
   const onepay = 'onepay-cashrewards-mastercard'
   for (const [local, other, owner] of [
     [[active], [onepay], 'other'],
     [[onepay], [active], 'local'],
   ] as const) {
-    const result = compare('Costco', [...local], [...other])
+    const result = compare('Costco', [...local], [...other], {}, false, pinned)
     expect(result).toMatchObject({ ...uncertain, confidence: 'medium' })
     expect(result.conditions).toContainEqual(
       expect.objectContaining({ owner, kind: 'channel', cardId: onepay }),
