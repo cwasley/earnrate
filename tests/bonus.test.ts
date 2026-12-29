@@ -119,6 +119,44 @@ describe('bonusStatus', () => {
     expect(status(w, id, '2026-12-01')?.state).toBe('expired')
   })
 
+  test('Verizon progress needs one purchase within 90 days', () => {
+    const id = 'verizon-visa-card'
+    const w = WalletSchema.parse({
+      cards: [{ id, bonus: { opened: '2026-10-01' } }],
+    })
+    const record = (date: string) =>
+      bookPurchase(catalog, w, {
+        cardId: id,
+        merchant: 'Shell',
+        amount: 0.5,
+        date,
+        channel: null,
+      })
+    expect(status(w, id, '2026-10-01')).toMatchObject({
+      state: 'open',
+      remaining: null,
+      deadline: '2026-12-30',
+      daysLeft: 90,
+    })
+    expect(record('2026-12-31').bonus).toBeNull()
+    const booked = record('2026-12-30')
+    expect(booked.bonus).toMatchObject({ after: 0.5, met: '2026-12' })
+    expect(status(booked.wallet, id, '2026-12-30')?.state).toBe('met')
+    expect(status(w, id, '2026-12-30')?.state).toBe('open')
+    expect(status(w, id, '2026-12-31')?.state).toBe('expired')
+  })
+
+  test('an offer paid on approval is met the day the account opens', () => {
+    const id = 'chase-prime-visa'
+    const w = WalletSchema.parse({
+      cards: [{ id, bonus: { opened: '2026-10-01' } }],
+    })
+    expect(status(w, id, '2026-10-01')).toMatchObject({
+      state: 'met',
+      remaining: 0,
+    })
+  })
+
   test('fills the terms in from the published offer', () => {
     expect(status(wallet({ opened: '2026-10-01', spent: 1000 }))).toEqual({
       cardId: 'test-offer',

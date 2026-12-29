@@ -1165,6 +1165,11 @@ function perksProblems(
     const days = new RegExp(`\\b${String(d.days)} days\\b`)
     if (!d.evidence.some((e) => days.test(e.quote)))
       problems.push(`${where}: no quote says ${String(d.days)} days`)
+    if (
+      d.offer.spend === 0 &&
+      !d.evidence.some((e) => /\bpurchase\b/i.test(e.quote))
+    )
+      problems.push(`${where}: no quote says it takes a purchase`)
     for (const m of d.outside ?? [])
       if (!merchantIds.has(m))
         problems.push(`${where}: '${m}' is not a merchant`)

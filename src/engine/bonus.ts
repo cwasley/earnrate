@@ -220,8 +220,12 @@ export function bonusStatus(
     value: value === null ? null : roundCents(value),
   }
   const daysLeft = deadline === null ? null : daysBetween(today, deadline)
+  // With no minimum, only an offer_days entry says a purchase is still needed:
+  // an offer paid on approval has none.
   const firstPurchase =
-    spend === 0 && offer && offerOutside(catalog, card.id, offer)
+    spend === 0 &&
+    offer?.spend === 0 &&
+    offerDays(catalog, card.id, offer) !== undefined
   if (bonusPosted(held))
     return {
       ...base,

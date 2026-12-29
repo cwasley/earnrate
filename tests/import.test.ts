@@ -331,6 +331,29 @@ describe('analyzeStatement', () => {
     ])
   })
 
+  test("the first purchase meets Verizon's welcome bonus", async () => {
+    const cardId = 'verizon-visa-card'
+    const wallet = WalletSchema.parse({
+      cards: [{ id: cardId, bonus: { opened: '2026-10-01' } }],
+    })
+    const { lines } = parseStatement(
+      [
+        HEADER,
+        row('10/02/2026', 'SHELL', '0.50', ''),
+        row('10/03/2026', 'SHELL', '20.00', ''),
+      ].join('\r\n'),
+    )
+    const result = analyzeStatement(
+      await loadCatalog(),
+      wallet,
+      lines.map((line) => ({ cardId, line })),
+      TODAY,
+    )
+    expect(result.bonuses).toEqual([
+      expect.objectContaining({ cardId, after: 0.5, met: '2026-10' }),
+    ])
+  })
+
   test.each([
     ['amex-gold', 40],
     ['chase-sapphire-preferred', 115],

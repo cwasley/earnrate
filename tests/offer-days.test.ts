@@ -69,6 +69,35 @@ test('a day window names the welcome offer it belongs to', async () => {
   )
 })
 
+test('a day window with no minimum needs a quote that says it takes a purchase', async () => {
+  const copy = await loadCatalog()
+  const id = 'verizon-visa-card'
+  const entry = copy.perks?.offer_days?.find((d) => d.card === id)
+  if (!entry) throw new Error('Missing Verizon Visa')
+  const problem = `perks offer_days ${id}: no quote says it takes a purchase`
+  expect(catalogProblems(copy)).not.toContain(problem)
+  entry.evidence = entry.evidence.map((e) => ({
+    ...e,
+    quote: 'receive the $150 statement credit within 90 days.',
+  }))
+  expect(catalogProblems(copy)).toContain(problem)
+})
+
+test('every welcome offer with no minimum waits for a purchase or is paid on approval', () => {
+  const listed = new Set(catalog.perks?.offer_days?.map((d) => d.card))
+  const onApproval = catalog.cards
+    .filter((c) => c.welcome_offer?.spend === 0 && !listed.has(c.id))
+    .map((c) => c.id)
+  expect(onApproval.sort()).toEqual([
+    'bilt-blue',
+    'bilt-obsidian',
+    'chase-prime-visa',
+    'onepay-cashrewards-mastercard',
+    'td-bank-nordstrom-credit-card',
+    'td-bank-nordstrom-visa',
+  ])
+})
+
 test("a purchase outside a store needs a quote that says it's outside that store", async () => {
   const copy = await loadCatalog()
   const entry = copy.perks?.offer_days?.find(
