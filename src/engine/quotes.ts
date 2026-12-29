@@ -1,6 +1,7 @@
 import { findMerchant } from '../merchants/resolve.ts'
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
+import { namedOnly } from './rule-text.ts'
 
 type Quote = Card['evidence'][number]
 
@@ -93,8 +94,13 @@ export function supportingQuote(
         (w, _, all) => (w.length >= 4 || all.length === 1) && !COMMON.has(w),
       ),
   )
+  // The bank's list of the companies a rate is kept to, whatever name the
+  // store itself goes by (Google Ads for Google).
+  const companies =
+    rule && namedOnly(rule) ? (rule.what?.split(/, | and /) ?? []) : []
   const tier = (q: string) => {
     if (store.some((n) => mentions(q, n))) return 2
+    if (companies.length > 0 && companies.every((n) => mentions(q, n))) return 2
     const words = q
       .toLowerCase()
       .split(/[^a-z]+/)

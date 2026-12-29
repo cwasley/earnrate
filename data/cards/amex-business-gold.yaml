@@ -189,16 +189,16 @@ evidence:
     quote: 'Any purchases from Google Fi, third parties, authorized retailers or resellers are excluded.'
   - rule: top-two-advertising-named
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
-    quote: 'Effective February 17, 2027, eligible purchases of online, television, and radio advertising made from media providers located in the U.S.'
+    quote: 'will be limited to purchases made directly with Meta, Google, Amazon, Microsoft, GoDaddy, and Yelp'
   - rule: top-two-advertising-named
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
-    quote: 'will be limited to purchases made directly with Meta, Google, Amazon, Microsoft, GoDaddy, and Yelp'
-  - rule: top-two-wireless-named
-    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
-    quote: 'made directly from a wireless telephone service provider located in the U.S. will be limited to purchases made directly with'
+    quote: 'Effective February 17, 2027, eligible purchases of online, television, and radio advertising made from media providers located in the U.S.'
   - rule: top-two-wireless-named
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
     quote: 'purchases made directly with Verizon, AT&T, T-Mobile, Frontier, Comcast, Charter, Spectrum Mobile, UScellular, Optimum, Ultra Mobile, and Mint Mobile'
+  - rule: top-two-wireless-named
+    url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
+    quote: 'made directly from a wireless telephone service provider located in the U.S. will be limited to purchases made directly with'
   - rule: top-two-wireless-xfinity
     url: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
     quote: 'purchases made directly with Verizon, AT&T, T-Mobile, Frontier, Comcast, Charter, Spectrum Mobile, UScellular, Optimum, Ultra Mobile, and Mint Mobile'

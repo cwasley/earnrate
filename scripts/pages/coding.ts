@@ -32,6 +32,7 @@ import {
   onlineCategory,
   resolveMerchantById,
 } from '../../src/merchants/resolve.ts'
+import { openStill } from '../../src/engine/named-companies.ts'
 import type { Card, Rule } from '../../src/schema/card.ts'
 import type { Merchant } from '../../src/schema/merchant.ts'
 import type { GeneratedPage, PageContext } from './context.ts'
@@ -931,6 +932,7 @@ export function howItCodes(
           r.match.merchants?.includes(merchant.id) &&
           // A named company's brand, which the bank doesn't name itself.
           !(namedOnly(r) && r.unverified !== undefined) &&
+          !openStill(card, r, ctx.today) &&
           r.rate > card.base_rate,
       )
       .sort((a, b) => b.rate - a.rate)

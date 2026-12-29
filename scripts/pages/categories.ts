@@ -200,7 +200,11 @@ function splitNote(note: string | undefined): { lead: string; rest: string } {
 
 // One definition and the cards that share it: what it covers once, the
 // cards and their rates as chips, the issuer's words behind a tap.
-function definitionBlock(ctx: PageContext, defs: Definition[]): string {
+function definitionBlock(
+  ctx: PageContext,
+  defs: Definition[],
+  family: string,
+): string {
   const [first] = defs
   if (!first) return ''
   const { card, rule, option } = first
@@ -215,7 +219,7 @@ function definitionBlock(ctx: PageContext, defs: Definition[]): string {
       ? activationLine(ctx.issuerName(card.issuer), rule, ctx.today)
       : null
   const lines = ctx
-    .ruleConditions(card, rule)
+    .ruleConditions(card, rule, {}, family)
     .filter((l) => !/^Up to \$/.test(l) && (about(l) || l === activation))
   // A quote stays when it names this option or how the categories work,
   // each wording once for the cards that share it.
@@ -274,7 +278,9 @@ export function categoryPages(
         d.option,
         ctx.ruleWhatRaw(d.card, d.rule),
         d.rule.note ?? '',
-        ctx.ruleConditions(d.card, d.rule).filter((l) => !/^Up to \$/.test(l)),
+        ctx
+          .ruleConditions(d.card, d.rule, {}, p.category)
+          .filter((l) => !/^Up to \$/.test(l)),
       ])
       const issuer =
         byIssuer.get(d.card.issuer) ?? new Map<string, Definition[]>()
@@ -314,7 +320,7 @@ export function categoryPages(
       <div class="issuers">${issuers
         .map(
           ([id, blocks]) =>
-            `<section class="issuer"><h2>${esc(ctx.issuerName(id))}</h2>${[...blocks.values()].map((d) => definitionBlock(ctx, d)).join('')}</section>`,
+            `<section class="issuer"><h2>${esc(ctx.issuerName(id))}</h2>${[...blocks.values()].map((d) => definitionBlock(ctx, d, p.category)).join('')}</section>`,
         )
         .join('')}</div>
       <p class="muted">Open cards only. Caps and rates are on each card's page; rotating and limited-time bonuses show their dates.</p>
