@@ -18,6 +18,7 @@ import {
   flagOf,
 } from '../../src/engine/countries.ts'
 import { ABROAD } from '../../src/engine/recommend.ts'
+import { listedRules } from '../../src/engine/named-companies.ts'
 import { ruleWhat, shortenedKind } from '../../src/engine/rule-text.ts'
 import {
   bareRate,
@@ -253,7 +254,7 @@ export function abroadPage(
     catalog.cards
       .filter((c) => c.applications_closed === undefined)
       .flatMap((c) => {
-        const rules = c.rules.filter(
+        const rules = listedRules(catalog, c, ctx.today).filter(
           (r) =>
             r.geography === geography &&
             (r.valid_from === undefined || r.valid_from <= ctx.today) &&
