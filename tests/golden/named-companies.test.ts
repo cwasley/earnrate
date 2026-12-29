@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
-import { recommend } from '../../src/engine/recommend.ts'
+import { exploreCards } from '../../src/engine/explore.ts'
+import { answerWording, recommend } from '../../src/engine/recommend.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
 import { WalletSchema } from '../../src/schema/wallet.ts'
 
@@ -149,5 +150,158 @@ describe('golden #92: rates Amex keeps to companies it names from February 17, 2
           resolvePlace(catalog, store, null),
         ).ranked[0]?.rate,
       ).toBe(1)
+  })
+})
+
+describe('golden #92: the line that says which companies count', () => {
+  const WIRELESS =
+    "Amex Business Gold's 4x on cell phone service counts only at Verizon, AT&T, T-Mobile, Frontier, Comcast, Charter, Spectrum Mobile, UScellular, Optimum, Ultra Mobile and Mint Mobile."
+  const ADS =
+    "Amex Business Gold's 4x on social media and search advertising counts only at Meta, Google, Amazon, Microsoft, GoDaddy and Yelp."
+  const SHIPPING =
+    "Amex Business Platinum's 2x on shipping and couriers counts only at UPS, FedEx, USPS, Auctane, DHL, Worldwide Express and Old Dominion Freight Line."
+
+  test.each([
+    ['phone bill', GOLD, WIRELESS],
+    ['US Mobile', GOLD, WIRELESS],
+    ['Google Fi', GOLD, WIRELESS],
+    ['advertising', GOLD, ADS],
+    ['TikTok Ads', GOLD, ADS],
+    ['shipping', PLATINUM, SHIPPING],
+  ])('#92h %s from Feb 17', (store, card, line) => {
+    expect(answer(store, card, AFTER).notes).toContain(line)
+    expect(answer(store, card, BEFORE).notes).not.toContain(line)
+  })
+
+  test('#92i not where the company counts, or where the rate is not in play', () => {
+    const none = (store: string, card: string, amount: number | null = null) =>
+      expect(answer(store, card, AFTER, amount).notes.join(' ')).not.toMatch(
+        /counts only at/,
+      )
+    none('Verizon', GOLD)
+    none('dining', GOLD)
+    none('GoDaddy', GOLD)
+    none('UPS', PLATINUM)
+    none('shipping', PLATINUM, 5000)
+    expect(
+      answer('phone bill', GOLD, AFTER, null, [
+        'us-restaurants',
+        'transit',
+      ]).notes.join(' '),
+    ).not.toMatch(/counts only at/)
+  })
+
+  test.each([
+    ['phone bill', GOLD],
+    ['advertising', GOLD],
+    ['shipping', PLATINUM],
+  ])('#92j "%s" is never a sure answer from Feb 17', (kind, card) => {
+    expect(answer(kind, card, BEFORE).decision?.confidence).toBe('high')
+    expect(answer(kind, card, AFTER).decision?.confidence).toBe('medium')
+  })
+
+  test.each([
+    ['Xfinity Mobile', GOLD, 'Amex names Comcast'],
+    ['Stamps.com', PLATINUM, 'Amex names Auctane'],
+    ['ShipStation', PLATINUM, 'Amex names Auctane'],
+  ])('#92k %s earns it from Feb 17, but never surely', (store, card, said) => {
+    const after = answer(store, card, AFTER)
+    expect(after.decision?.confidence).toBe('medium')
+    expect(after.ranked[0]?.warnings.join(' ')).toContain(said)
+    expect(answer(store, card, BEFORE).ranked[0]?.warnings).toEqual([])
+  })
+
+  test('#92l with no top categories saved, the line shows from Feb 17', () => {
+    const bare = (date: string) =>
+      recommend(
+        catalog,
+        WalletSchema.parse({ cards: [{ id: GOLD }] }),
+        {
+          merchant: 'phone bill',
+          amount: null,
+          channel: null,
+          date,
+          country: 'US',
+        },
+        resolvePlace(catalog, 'phone bill', null),
+      )
+    expect(bare(BEFORE).pickFirst).toBeDefined()
+    expect(bare(AFTER).pickFirst).toBeUndefined()
+    expect(bare(AFTER).notes).toContain(WIRELESS)
+  })
+
+  test('#92m a card that earns more wherever it is bought needs no line', () => {
+    const rec = recommend(
+      catalog,
+      WalletSchema.parse({
+        cards: [
+          { id: PLATINUM },
+          {
+            id: GOLD,
+            chosen: {
+              period: '2027-02',
+              picks: { 'top-two': ['us-electronics-software-cloud'] },
+            },
+          },
+          { id: 'chase-ink-business-preferred' },
+        ],
+      }),
+      {
+        merchant: 'shipping',
+        amount: null,
+        channel: null,
+        date: AFTER,
+        country: 'US',
+      },
+      resolvePlace(catalog, 'shipping', null),
+    )
+    expect(rec.decision).toMatchObject({
+      cardId: 'chase-ink-business-preferred',
+      confidence: 'high',
+    })
+    expect(rec.notes.join(' ')).not.toMatch(/counts only at/)
+  })
+
+  test('#92n a rate that goes on at named companies is never said to end', () => {
+    for (const [store, card] of [
+      ['Verizon', GOLD],
+      ['TikTok Ads', GOLD],
+      ['UPS', PLATINUM],
+    ] as const)
+      expect(
+        answerWording(catalog, answer(store, card, BEFORE)).conditions.join(
+          ' ',
+        ),
+      ).not.toContain('Through')
+  })
+
+  test('#92o ranking every business card names the companies too', () => {
+    const ranked = (merchant: string, date: string) =>
+      exploreCards(
+        catalog,
+        { merchant, category: null, amount: null, channel: null, date },
+        {
+          filters: {
+            kind: 'any',
+            business: true,
+            noAnnualFee: false,
+            issuer: null,
+            includeClosed: false,
+          },
+          memberships: [],
+          valuations: {},
+        },
+      ).notes ?? []
+    for (const [kind, line] of [
+      ['phone bill', WIRELESS],
+      ['advertising', ADS],
+      ['TikTok Ads', ADS],
+    ] as const) {
+      expect(ranked(kind, AFTER)).toContain(line)
+      expect(ranked(kind, BEFORE)).not.toContain(line)
+    }
+    expect(ranked('Verizon', AFTER)).toEqual([])
+    // Ten cards with lower fees earn as much on shipping anywhere.
+    expect(ranked('shipping', AFTER)).toEqual([])
   })
 })

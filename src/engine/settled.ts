@@ -102,6 +102,8 @@ type Context = {
   entries: Entry[]
   given: MerchantResolution
   alternatives: Alternative[]
+  // The pick depends on which company it is (`namedOnlyText`).
+  namesDecide: boolean
   recommend: typeof recommend
   staleAfterDays: number
 }
@@ -719,6 +721,7 @@ export function assessSettlement(
     entries,
     given,
     alternatives,
+    namesDecide,
     recommend,
     staleAfterDays,
   }: Context,
@@ -734,6 +737,7 @@ export function assessSettlement(
   const confidence = given.confidence === 'low' ? 'low' : decision.confidence
   if (
     confidence === 'low' ||
+    namesDecide ||
     merchant.source === 'caller' ||
     merchant.inference ||
     rule?.unverified !== undefined ||

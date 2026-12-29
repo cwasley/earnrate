@@ -6,6 +6,7 @@
 import type { ExploreEntry, Exploration } from '../../src/engine/explore.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
 import type { Merchant } from '../../src/schema/merchant.ts'
+import { namedOnly } from '../../src/engine/named-companies.ts'
 import { hasCodingNotes } from './coding.ts'
 
 const rankingKey = (list: ExploreEntry[]) =>
@@ -98,7 +99,9 @@ export function storeIndexReasons(
     reasons.push("a card's terms leave it out")
   if (
     merchant.brand_of === undefined &&
-    rules.some((r) => r.match.merchants?.includes(id))
+    // A company named in a kind's rate earns only what that kind did, which
+    // its category page says.
+    rules.some((r) => !namedOnly(r) && r.match.merchants?.includes(id))
   )
     reasons.push("a card's terms name it")
   return reasons
