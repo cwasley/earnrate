@@ -491,6 +491,7 @@
   name: Shipping and couriers
 - id: online_advertising
   preposition: on
+  slug: social-media-and-search-advertising
   name: Social media and search advertising
   aliases: [advertising]
 
