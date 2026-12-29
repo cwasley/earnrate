@@ -7,6 +7,7 @@ Every change to card rules, merchants, categories or currencies under `data/`. B
 No rates changed.
 
 - "School tax" is a local tax, like property tax, and "car registration" or "vehicle registration" is a payment to a government office, like the DMV. earnrate hadn't known them, so their answers left out the warning that paying by card may cost a fee.
+- "US Internal Revenue Service" keeps its capitals in an answer's title.
 
 ## 2026.12.29
 

@@ -51,6 +51,16 @@ describe('everyday words for a kind of purchase', () => {
       'Internal Revenue Services',
       'Internal Revenue Services',
     ],
+    [
+      'us internal revenue service',
+      'US Internal Revenue Service',
+      'US Internal Revenue Service',
+    ],
+    [
+      'u.s. internal revenue service',
+      'U.S. Internal Revenue Service',
+      'U.S. Internal Revenue Service',
+    ],
     ['pay1040', 'Pay1040', 'Pay1040'],
     [
       'https://www.pay1040.com',
