@@ -51,6 +51,7 @@
 - id: grocery.online
   name: Online grocery and delivery
   preposition: on
+  channel: online
   aliases: [grocery delivery]
 
 - id: superstore
@@ -258,7 +259,16 @@
 - id: government
   preposition: on
   name: Government services
-  aliases: [government, government services, government fees, DMV, court fees]
+  aliases:
+    [
+      government,
+      government services,
+      government fees,
+      DMV,
+      court fees,
+      car registration,
+      vehicle registration,
+    ]
   mccs: [9399, 9222, 9211]
 # Under government: U.S. Bank Smartly leaves out tax but not other
 # government services.
@@ -282,6 +292,10 @@
       property taxes,
       property tax bill,
       property tax payment,
+      school tax,
+      school taxes,
+      school tax bill,
+      school tax payment,
       real estate tax,
       real estate taxes,
       estimated tax,
@@ -313,6 +327,8 @@
       IRS estimated taxes,
       Internal Revenue Service,
       Internal Revenue Service payment,
+      US Internal Revenue Service,
+      U.S. Internal Revenue Service,
       Pay1040,
       Pay1040.com,
       www.pay1040.com,

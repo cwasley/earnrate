@@ -5,6 +5,7 @@
 // stores by their id. After a card's code, `.p` is a pick, `.u` a credit
 // marked as used and `.x` one marked as not used. `.o` (online) or `.i` (in
 // store) ends a spending line not paid the way its store or kind usually is.
+// A store's gas ("Kroger gas") is no store of its own: it goes as its kind.
 // Whoever opens the link rebuilds the report from it in their own browser.
 import {
   categoryResolution,
@@ -12,6 +13,7 @@ import {
   resolveMerchantById,
 } from '../../src/merchants/resolve.ts'
 import type { Picks } from '../../src/engine/explore.ts'
+import { categoryMatches } from '../../src/engine/evaluate.ts'
 import {
   foldLines,
   otherLabel,
@@ -125,7 +127,10 @@ function lineRef(catalog: Catalog, l: ResolvedLine): string | null {
     const usual = categoryResolution(catalog, category.id, null).channel
     return `${kind}${shortCode('category', category.id)}${paidMark(channel, usual)}`
   }
-  if (merchantId === null) return null
+  if (merchantId === null)
+    return category && categoryMatches('gas', category.id)
+      ? `c${shortCode('category', category.id)}${paidMark(channel, null)}`
+      : null
   const as = catalog.categories.find(
     (c) => c.name === l.label && l.label !== l.merchant.resolvedName,
   )

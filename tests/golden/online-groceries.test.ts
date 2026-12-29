@@ -77,3 +77,57 @@ describe('and 1x on the rest', () => {
     expect(said.assumptions).toContain(PICKUP_ASSUMPTION)
   })
 })
+
+describe('an online shopping pick covers groceries bought only online', () => {
+  const ID = 'bank-of-america-customized-cash-rewards'
+  const held = WalletSchema.parse({
+    cards: [
+      {
+        id: ID,
+        chosen: {
+          period: '2026',
+          picks: { 'three-percent': ['online-shopping'] },
+        },
+      },
+    ],
+  })
+  const paid = (typed: string, channel: Channel | null = null) =>
+    recommend(
+      catalog,
+      held,
+      purchase(typed, { channel }),
+      resolvePlace(catalog, typed, channel),
+    )
+
+  test.each([
+    'instacart',
+    'instacart.com',
+    'freshdirect',
+    'amazon fresh',
+    'grocery delivery',
+  ])('%s', (typed) => {
+    expect(paid(typed).ranked[0]?.rate).toBe(3)
+    expect(paid(typed).assumptions.join(' ')).toContain(
+      'Assumes an online purchase',
+    )
+  })
+
+  test('not when the person says it is in store', () => {
+    expect(paid('instacart', 'in_store').ranked[0]?.rate).toBe(1)
+    expect(rate('instacart', 'in_store')).toBe(3)
+  })
+
+  test.each(['instacart', 'freshdirect', 'amazon fresh', 'home chef'])(
+    '%s in store never says online rates do not apply',
+    (typed) => {
+      const said = answer(typed, 'in_store')
+      expect(said.ranked[0]?.rate).toBe(3)
+      expect(said.assumptions.join(' ')).not.toContain("don't apply")
+    },
+  )
+
+  test('a supermarket still counts as in store until said', () => {
+    expect(paid('kroger').ranked[0]?.rate).toBe(2)
+    expect(paid('kroger.com').ranked[0]?.rate).toBe(3)
+  })
+})

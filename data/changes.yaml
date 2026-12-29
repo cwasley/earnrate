@@ -3,6 +3,22 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.29.1'
+  date: 2026-12-29
+  changes:
+    - cause: addition
+      categories: [government.taxes, government]
+      field: aliases
+      summary: '"School tax" and "car registration" are now known words.'
+    - cause: wording
+      categories: [government.taxes]
+      field: aliases
+      summary: '"US Internal Revenue Service" keeps its capitals in an answer''s title.'
+    - cause: correction
+      categories: [grocery.online]
+      field: channel
+      summary: Instacart, FreshDirect, Amazon Fresh and grocery delivery count as online purchases unless you say otherwise. Bank of America Customized Cash's online shopping pick had earned 1% there, not 3%.
+
 - version: '2026.12.29'
   date: 2026-12-29
   changes:

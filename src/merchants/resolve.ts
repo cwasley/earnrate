@@ -395,6 +395,37 @@ const tripAtHomeRental = (catalog: Catalog, site: Merchant, rest: string) =>
 
 const TRIPS = [...NOT_AT_HOME_RENTALS, 'hotel']
 
+// Words before a trip that say where it goes or that it's cheap: "Alaska
+// cruise", "cheap flights".
+function boughtTripTo(catalog: Catalog, text: string): boolean {
+  const words = text
+    .replace(BOOKING_LEAD, '')
+    .replace(/^cheap /, '')
+    .split(' ')
+  return words.some(
+    (_, i) =>
+      (i === 0 || STATE_NAME.test(words.slice(0, i).join(' '))) &&
+      boughtTrip(catalog, TRIPS, words.slice(i).join(' ')),
+  )
+}
+
+// A trip with the brand it's with: "Disney cruise", "Delta flights". The
+// brand alone is one only where `alone` says so: Costco sells Delta faucets.
+function boughtBrandTrip(catalog: Catalog, text: string, alone: boolean) {
+  const thing = text.replace(BOOKING_LEAD, '')
+  const brand = knownStore(catalog, thing)
+  if (!brand || !siteBookings(catalog).kindIn.has(brand.merchant.category))
+    return false
+  const rest = thing.slice(brand.key.length).trim()
+  // From the name's last word, for one that says the trip itself: "United
+  // Airlines tickets".
+  const last = thing.slice(brand.key.lastIndexOf(' ') + 1)
+  return (
+    (alone && rest === '') ||
+    [rest, last].some((words) => boughtTrip(catalog, TRIPS, words))
+  )
+}
+
 // A trip bought at a store that has a travel site of its own ("Costco
 // cruise", "hotel through Costco"), said as bought on that site. A store has
 // one when a site is named the store's name and "travel".
@@ -416,13 +447,23 @@ function onOwnTravelSite(catalog: Catalog, query: string): string | null {
   const rest = (first ? query.slice(first.key.length) : '')
     .trim()
     .replace(/^online /, '')
-  if (site && rest !== '' && boughtTrip(catalog, TRIPS, rest))
+  if (
+    site &&
+    rest !== '' &&
+    (boughtTripTo(catalog, rest) || boughtBrandTrip(catalog, rest, false))
+  )
     return `${normalizeMerchantName(site.name)} ${rest}`
   const [, thing = '', name = ''] = THING_THEN_SITE.exec(query) ?? []
   const seller = name === '' ? null : storeAt(name)
   const through = seller?.key === name ? siteOf(seller.merchant) : undefined
-  return through && boughtTrip(catalog, TRIPS, thing)
-    ? `${thing} through ${normalizeMerchantName(through.name)}`
+  if (!through) return null
+  const named = normalizeMerchantName(through.name)
+  if (boughtTrip(catalog, TRIPS, thing)) return `${thing} through ${named}`
+  // "Hilton with Costco" is paid with a Costco card.
+  const paidWith = / (?:with|using|on) /.test(query)
+  return boughtTripTo(catalog, thing) ||
+    boughtBrandTrip(catalog, thing, !paidWith)
+    ? `${named} ${thing.replace(BOOKING_LEAD, '')}`
     : null
 }
 

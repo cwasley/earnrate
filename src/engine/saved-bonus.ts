@@ -8,6 +8,7 @@ import type { MerchantResolution, Recommendation } from './types.ts'
 // saved about them: the welcome bonus in progress on one of them in the saved
 // wallet that this purchase would count toward, in a line. Of several, the one
 // with the most to spend a day. Null when there's none. The pick never moves.
+// "In progress" is about today, whatever day the purchase is dated.
 export function savedBonusNote(
   catalog: Catalog,
   saved: Pick<Wallet, 'valuations' | 'memberships'> & {
@@ -16,6 +17,7 @@ export function savedBonusNote(
   rec: Pick<Recommendation, 'decision' | 'ranked' | 'bonus'>,
   purchase: { date: string },
   merchant: MerchantResolution,
+  today: string,
 ): string | null {
   if (rec.decision === null || rec.bonus !== null) return null
   const wallet: Wallet = {
@@ -36,7 +38,9 @@ export function savedBonusNote(
       status?.state !== 'open' ||
       status.remaining === null ||
       status.deadline === null ||
-      purchase.date < status.opened
+      purchase.date < status.opened ||
+      today < status.opened ||
+      today > status.deadline
     )
       return []
     return [

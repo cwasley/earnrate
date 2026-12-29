@@ -246,6 +246,30 @@ describe('report links', () => {
     ])
   })
 
+  test.each([
+    ['kroger gas', 'Gas at grocery stores'],
+    ['target gas', 'Gas at superstores and warehouse clubs'],
+    ['7-eleven gas', 'Gas stations'],
+  ])('%s goes as its kind of gas, with the same figures', (what, label) => {
+    const link = asOpened([
+      { what, monthly: 300 },
+      { what: 'dining', monthly: 200 },
+    ])
+    expect(link.opened.map((l) => l.label)).toEqual([label, 'Restaurants'])
+    expect(link.theirs).toEqual(link.sent)
+    expect(link.again).toBe(link.fragment)
+  })
+
+  test('a link of store gas alone opens on that gas, not on typical spending', () => {
+    const link = asOpened([
+      { what: 'kroger gas', monthly: 300 },
+      { what: 'safeway gas', monthly: 100 },
+    ])
+    expect(link.opened).toMatchObject([
+      { label: 'Gas at grocery stores', monthly: 400 },
+    ])
+  })
+
   test('taxes adding up to more than a line of a link holds still open', () => {
     const link = asOpened([
       { what: 'federal taxes', monthly: 600_000 },
