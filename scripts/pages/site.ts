@@ -29,6 +29,8 @@ const FOOTER_GROUPS: [string, [string, string][]][] = [
       ['/rate', 'Your earnrate score'],
       ['/bills', 'Which card for each bill'],
       ['/abroad', 'Cards for spending abroad'],
+      ['/best/phone-protection', 'Cell phone protection'],
+      ['/best/rental-car-coverage', 'Rental car coverage'],
     ],
   ],
   [
