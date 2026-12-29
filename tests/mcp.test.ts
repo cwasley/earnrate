@@ -1532,12 +1532,17 @@ describe('welcome bonuses', () => {
     ).toMatchObject({ state: 'open', remaining: 3500, value: 750 })
   })
 
-  const named = async (wallet: string, merchant: string, ids: string[]) => {
+  const named = async (
+    wallet: string,
+    merchant: string,
+    ids: string[],
+    date?: string,
+  ) => {
     const file = await walletCopy(wallet)
     const client = await connect(file)
     const result = await client.callTool({
       name: 'best_card_for_purchase',
-      arguments: { merchant, cards: ids.map((cardId) => ({ cardId })) },
+      arguments: { merchant, date, cards: ids.map((cardId) => ({ cardId })) },
     })
     expect(await readFile(file, 'utf8')).toBe(wallet)
     return { result, rec: result.structuredContent as Recommendation }
@@ -1580,6 +1585,31 @@ describe('welcome bonuses', () => {
     expect(rec.decision).not.toBeNull()
     expect(text(result)).not.toMatch(/welcome bonus/)
   })
+
+  test.each([
+    [
+      'before today, inside a window that has ended since',
+      BONUS_WALLET.replace('2026-12-31', '2026-10-20'),
+      '2026-10-15',
+    ],
+    [
+      'after the day a card not opened yet will open',
+      BONUS_WALLET.replace(/opened: [\d-]+/, 'opened: 2026-11-10'),
+      '2026-11-15',
+    ],
+  ])('no line for a purchase dated %s', async (_, wallet, date) => {
+    const { result, rec } = await named(wallet, 'Whole Foods', BOTH, date)
+    expect(rec.decision).not.toBeNull()
+    expect(text(result)).not.toMatch(/welcome bonus/)
+  })
+
+  test.each(['2026-10-15', '2026-11-15'])(
+    'the line stays for a purchase dated %s in a window open today',
+    async (date) => {
+      const { rec } = await named(BONUS_WALLET, 'Whole Foods', BOTH, date)
+      expect(rec.notes).toContain(LINE)
+    },
+  )
 })
 
 test('list_wallet handles a monthly cap', async () => {

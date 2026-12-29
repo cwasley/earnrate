@@ -333,6 +333,7 @@ export function registerAnswerTools(
               rec,
               purchase,
               resolved.merchant,
+              today,
             )
           : null
       const output = {
