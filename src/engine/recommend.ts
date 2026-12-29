@@ -79,6 +79,7 @@ import { pickName, rulePreposition, ruleWhat } from './rule-text.ts'
 import { heldRotationGap } from './rotation.ts'
 import { leftOutBy, namedBy, namesAsItsCategory } from './named.ts'
 import {
+  namedCompanies,
   namedElsewhere,
   namedOnlyText,
   type NamedElsewhere,
@@ -1821,7 +1822,11 @@ function activateFirstLine(
 function pickedText(
   catalog: Catalog,
   card: Card,
-  { choice, option, categoryPct }: NonNullable<Entry['ifPicked']>,
+  {
+    choice,
+    option,
+    categoryPct,
+  }: Pick<NonNullable<Entry['ifPicked']>, 'choice' | 'option' | 'categoryPct'>,
 ): string {
   // A category the bank assigns (Custom Cash's top one) isn't a pick.
   const kind = choice.automatic ? 'category' : 'pick'
@@ -2652,7 +2657,16 @@ export function recommend(
   const named = chosen
     ? entries.flatMap((e) =>
         e.ifNamed && e.ifNamed.returnPct - e.irsFee > kept(chosen) + EPSILON
-          ? [namedOnlyText(catalog, e.card, displayName(e), e.ifNamed.rule)]
+          ? [
+              e.ifNamed.pick
+                ? `${displayName(e)} ${earnsWords(e.ifNamed.returnPct)} if ${pickedText(catalog, e.card, { ...e.ifNamed.pick, categoryPct: e.ifNamed.pick.nominal * e.valuation.centsPerUnit })}, but only at ${namedCompanies(catalog, e.ifNamed.rule)}.`
+                : namedOnlyText(
+                    catalog,
+                    e.card,
+                    displayName(e),
+                    e.ifNamed.rule,
+                  ),
+            ]
           : [],
       )
     : []

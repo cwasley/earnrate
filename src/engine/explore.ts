@@ -5,7 +5,7 @@ import {
   resolveMerchantById,
   resolvePlace,
 } from '../merchants/resolve.ts'
-import type { Cap, Card, Credit, PaymentMethod } from '../schema/card.ts'
+import type { Cap, Card, Credit, PaymentMethod, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { checkoutChannel, pickupUnsure } from './checkout-channel.ts'
@@ -357,6 +357,27 @@ function bestPicksForPurchase(
   return picks
 }
 
+const NO_REQUIREMENTS: Requirements = {
+  pick: null,
+  activation: null,
+  membership: null,
+  cap: null,
+}
+
+// The pick a rule on one kind of purchase needs, if any.
+function pickBehind(card: Card, rule: Rule): Requirements['pick'] {
+  const choice = card.choices.find((c) => c.id === rule.match.choice)
+  if (!choice) return null
+  return {
+    choice: choice.id,
+    options: Object.entries(choice.options).flatMap(([id, o]) =>
+      o.categories.some((c) => rule.match.categories?.includes(c)) ? [id] : [],
+    ),
+    period: choice.period,
+    automatic: choice.automatic === true,
+  }
+}
+
 function requirementsFor(
   catalog: Catalog,
   card: Card,
@@ -375,8 +396,7 @@ function requirementsFor(
   )
   const { best } = evaluateCard(card, held, ctx)
   const rule = best.rule
-  const none = { pick: null, activation: null, membership: null, cap: null }
-  if (!rule) return none
+  if (!rule) return NO_REQUIREMENTS
   const choiceId = rule.match.choice
   const choice = card.choices.find((c) => c.id === choiceId)
   const picked =
@@ -662,12 +682,21 @@ export function exploreCards(
     if (elsewhere && missingMembership(card, members) === null)
       ifNamed.push({
         returnPct: elsewhere.rate * top.centsPerUnit - (top.foreignFee ?? 0),
-        text: namedOnlyText(
-          catalog,
-          card,
-          shortCardName(card.name),
-          elsewhere.rule,
-        ),
+        text: [
+          namedOnlyText(
+            catalog,
+            card,
+            shortCardName(card.name),
+            elsewhere.rule,
+          ),
+          ...conditionsText(
+            catalog,
+            card,
+            { ...NO_REQUIREMENTS, pick: pickBehind(card, elsewhere.rule) },
+            query.date,
+            query.date,
+          ),
+        ].join(' '),
       })
     // How it's paid doesn't make betting or crypto a purchase that earns.
     if (paid && merchant.cashLike === undefined)

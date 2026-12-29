@@ -3036,7 +3036,7 @@
   category: shipping
 - id: shipstation
   name: ShipStation
-  aliases: [ship station]
+  aliases: [ship station, auctane shipstation]
   domains: [shipstation.com]
   category: shipping
   ambiguity:

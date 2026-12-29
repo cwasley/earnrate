@@ -278,6 +278,6 @@ evidence:
     quote: 'Effective January 1, 2027, Fine Hotels + Resorts® bookings will require a minimum two-night stay'
 todo:
   - "Construction material and hardware suppliers are modeled as earnrate's home improvement category."
-  - "From February 17, 2027, Amex names the shipping companies that count, and doesn't say whether their brands do. Stamps.com and ShipStation (Auctane) earn 2x with a note that it isn't confirmed."
+  - "From February 17, 2027, Amex names the shipping companies that count, and doesn't say whether their brands do. The UPS Store counts as UPS and FedEx Office as FedEx. Stamps.com and ShipStation (Auctane) earn 2x with a note that it isn't confirmed."
   - "The $10 wireless credit is limited to 11 named carriers from February 17, 2027. A credit's stores can't change on a date, so the credit is switched to those carriers that day; its note says both rules until then."
   - 'Amex''s rewards terms count eligible purchases as "purchases for goods and services minus returns and other credits" and don''t say whether that takes out benefit statement credits. Its credits are modeled as earning the card''s rate on the whole purchase, with the credit on top.'

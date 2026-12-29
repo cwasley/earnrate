@@ -6,6 +6,7 @@ import {
   categoryMatches,
   evaluateCard,
   unpickedUpgrade,
+  type PickUpgrade,
   type PurchaseContext,
 } from './evaluate.ts'
 import { addDays, inEffect } from './periods.ts'
@@ -50,7 +51,12 @@ export const openStill = (
     (r) => inEffect(r, date) && narrowedTo(card, r).includes(rule),
   )
 
-export type NamedElsewhere = { rule: Rule; rate: number }
+// `pick` is the choice to make first, when none is saved.
+export type NamedElsewhere = {
+  rule: Rule
+  rate: number
+  pick: PickUpgrade | null
+}
 
 // The rule that would earn more than `rate` on this kind of purchase at a
 // company the bank names, when this isn't one of them or none is named.
@@ -82,11 +88,11 @@ export function namedElsewhere(
       continue
     const there = { ...ctx, merchantIds: [company] }
     const { best: now } = evaluateCard(card, held, there)
-    const found =
-      now.rule === rule
-        ? now.rate
-        : (unpickedUpgrade(card, held, there, now.rate)?.rate ?? 0)
-    if (found > (best?.rate ?? rate) + EPSILON) best = { rule, rate: found }
+    const pick =
+      now.rule === rule ? null : unpickedUpgrade(card, held, there, now.rate)
+    const found = now.rule === rule ? now.rate : (pick?.rate ?? 0)
+    if (found > (best?.rate ?? rate) + EPSILON)
+      best = { rule, rate: found, pick }
   }
   return best
 }

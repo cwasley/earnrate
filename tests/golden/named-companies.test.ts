@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { loadCatalog } from '../../src/data/load.ts'
+import { resolveLine } from '../../src/import/analyze.ts'
 import { exploreCards } from '../../src/engine/explore.ts'
 import { answerWording, recommend } from '../../src/engine/recommend.ts'
 import { resolvePlace } from '../../src/merchants/resolve.ts'
@@ -216,7 +217,7 @@ describe('golden #92: the line that says which companies count', () => {
     expect(answer(store, card, BEFORE).ranked[0]?.warnings).toEqual([])
   })
 
-  test('#92l with no top categories saved, the line shows from Feb 17', () => {
+  test('#92l with no top categories saved, the line says that one has to be too', () => {
     const bare = (date: string, merchant = 'phone bill') =>
       recommend(
         catalog,
@@ -232,11 +233,13 @@ describe('golden #92: the line that says which companies count', () => {
       )
     expect(bare(BEFORE).pickFirst).toBeDefined()
     expect(bare(AFTER).pickFirst).toBeUndefined()
-    expect(bare(AFTER).notes).toContain(WIRELESS)
+    expect(bare(AFTER).notes).toEqual([
+      'Amex Business Gold earns 4% if cell phone service is one of your 4% categories, but only at Verizon, AT&T, T-Mobile, Frontier, Comcast, Charter, Spectrum Mobile, UScellular, Optimum, Ultra Mobile and Mint Mobile.',
+    ])
     // At a named carrier, what's missing is the pick.
     const named = bare(AFTER, 'Verizon')
     expect(named.notes.join(' ')).toContain('if cell phone service is one of')
-    expect(named.notes).not.toContain(WIRELESS)
+    expect(named.notes.join(' ')).not.toMatch(/only at/)
   })
 
   test('#92m a card that earns more wherever it is bought needs no line', () => {
@@ -298,15 +301,37 @@ describe('golden #92: the line that says which companies count', () => {
         },
       ).notes ?? []
     for (const [kind, line] of [
-      ['phone bill', WIRELESS],
-      ['advertising', ADS],
-      ['TikTok Ads', ADS],
+      [
+        'phone bill',
+        `${WIRELESS} Counts when cell phone service is one of the 2 categories you spend the most in that month.`,
+      ],
+      [
+        'advertising',
+        `${ADS} Counts when social media and search advertising is one of the 2 categories you spend the most in that month.`,
+      ],
+      [
+        'TikTok Ads',
+        `${ADS} Counts when social media and search advertising is one of the 2 categories you spend the most in that month.`,
+      ],
     ] as const) {
       expect(ranked(kind, AFTER)).toContain(line)
-      expect(ranked(kind, BEFORE)).not.toContain(line)
+      expect(ranked(kind, BEFORE)).toEqual([])
     }
     expect(ranked('Verizon', AFTER)).toEqual([])
     // Ten cards with lower fees earn as much on shipping anywhere.
     expect(ranked('shipping', AFTER)).toEqual([])
   })
+})
+
+test('golden #92p a statement line from ShipStation is ShipStation, not its owner', () => {
+  const line = (description: string) =>
+    resolveLine(catalog, {
+      date: AFTER,
+      description,
+      issuerCategory: null,
+      category: null,
+      amount: 20,
+    }).merchant.merchantId
+  expect(line('AUCTANE SHIPSTATION')).toBe('shipstation')
+  expect(line('AUCTANE LLC')).toBe('auctane')
 })
