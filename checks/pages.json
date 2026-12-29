@@ -917,8 +917,8 @@
       "hash": "2e6664c3a8838349"
     },
     "https://www.americanexpress.com/content/dam/amex/us/rewards/membership-rewards/mr-terms-conditions-november-2026.pdf": {
-      "passed": "2026-12-28",
-      "way": "automatic",
+      "passed": "2026-12-29",
+      "way": "chrome",
       "hash": "9d8451eaafa350e8"
     },
     "https://www.americanexpress.com/en-us/benefits/rewards/rewards-information/": {
@@ -1077,13 +1077,13 @@
       "hash": "9331cececb4cc5c3"
     },
     "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-gold-card-amex/": {
-      "passed": "2026-12-28",
-      "way": "automatic",
+      "passed": "2026-12-29",
+      "way": "chrome",
       "hash": "c19d4d719b28e9c2"
     },
     "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-business-platinum-credit-card-amex/": {
-      "passed": "2026-12-28",
-      "way": "automatic",
+      "passed": "2026-12-29",
+      "way": "chrome",
       "hash": "889c39c96124aee7"
     },
     "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/amex-marriott-bonvoy-business-credit-card/": {
