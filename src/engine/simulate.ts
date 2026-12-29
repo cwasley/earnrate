@@ -2215,7 +2215,8 @@ export const TYPICAL_MONTHLY_SPEND: { what: string; monthly: number }[] = [
   // units), yearly means over 12: cellular phone service; internet plus cable
   // and satellite TV; intracity transit plus taxi fares; prescription plus
   // nonprescription drugs. Taken out of "Everything else", so the total stays.
-  { what: 'Cell phone', monthly: 115 },
+  // The phone bill is at a carrier Amex names, as streaming is at Netflix.
+  { what: 'Cell phone (Verizon)', monthly: 115 },
   { what: 'TV and internet service', monthly: 95 },
   { what: 'Transit', monthly: 25 },
   { what: 'Drugstores', monthly: 40 },

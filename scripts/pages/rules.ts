@@ -12,7 +12,11 @@ import {
   words,
   capSentence,
 } from '../../src/engine/text.ts'
-import { ruleWhat as engineRuleWhat } from '../../src/engine/rule-text.ts'
+import {
+  ruleWhat as engineRuleWhat,
+  type ListedRule,
+} from '../../src/engine/rule-text.ts'
+import { categoryMatches } from '../../src/engine/evaluate.ts'
 import { cardText } from '../../src/format/card-text.ts'
 import { findMerchant } from '../../src/merchants/resolve.ts'
 import type { Card, Rule } from '../../src/schema/card.ts'
@@ -20,6 +24,9 @@ import type { Catalog } from '../../src/schema/catalog.ts'
 import { esc } from './site.ts'
 
 export type Quote = Card['evidence'][number]
+
+const related = (a: string, b: string) =>
+  categoryMatches(a, b) || categoryMatches(b, a)
 
 // A quote as a reader sees it. Quotes match the issuer's page text, which
 // can space out marks ("Target ® , Walmart ®") and lead with a tab's label
@@ -63,9 +70,29 @@ export function ruleKit(catalog: Catalog, today: string) {
 
   // Leaves out places the bank's terms don't settle (it never said "not
   // there") and ones another of the card's rules pays by code at this rate.
-  function exclusionLine(card: Card, rule: Rule): string | null {
+  // On a page about one category, a store that sells another kind of purchase
+  // the rule pays on (Amazon Ads, on the dining page) is left out too.
+  function exclusionLine(
+    card: Card,
+    rule: Rule,
+    family?: string,
+  ): string | null {
     const ex = rule.exclude
     if (!ex) return null
+    const choice = card.choices.find((c) => c.id === rule.match.choice)
+    const paid = [
+      ...(rule.match.categories ?? []),
+      ...Object.values(choice?.options ?? {}).flatMap((o) => o.categories),
+    ]
+    const elsewhere = (id: string) => {
+      const kind = findMerchant(catalog, id)?.category
+      return (
+        family !== undefined &&
+        kind !== undefined &&
+        !related(kind, family) &&
+        paid.some((c) => related(c, kind))
+      )
+    }
     const unclear = (catalog.purchaseTerms?.unclear ?? [])
       .filter((u) => u.card === card.id)
       .flatMap((u) => u.categories)
@@ -81,7 +108,9 @@ export function ruleKit(catalog: Catalog, today: string) {
       ...(ex.categories ?? [])
         .filter(said)
         .map((id) => categoryPhrase(catalog, id)),
-      ...(ex.merchants ?? []).map((id) => merchantName(id) ?? words(id)),
+      ...(ex.merchants ?? [])
+        .filter((id) => !elsewhere(id))
+        .map((id) => merchantName(id) ?? words(id)),
     ]
     return names.length > 0 ? `Not at ${listed(names, 'or')}` : null
   }
@@ -89,16 +118,17 @@ export function ruleKit(catalog: Catalog, today: string) {
   // `omit` leaves out lines a page already says once for all of a card's rules.
   function ruleConditions(
     card: Card,
-    rule: Rule,
+    rule: ListedRule,
     omit: {
       cap?: boolean
       activation?: boolean
       dates?: boolean
       membership?: boolean
     } = {},
+    family?: string,
   ): string[] {
     const lines: string[] = []
-    const excluded = exclusionLine(card, rule)
+    const excluded = exclusionLine(card, rule, family)
     if (excluded) lines.push(excluded)
     if (rule.channel === 'online') lines.push('Online only')
     if (rule.channel === 'in_store') lines.push('In store only')
@@ -120,6 +150,7 @@ export function ruleKit(catalog: Catalog, today: string) {
             ? `Through ${shortDate(rule.valid_to)}`
             : `From ${shortDate(rule.valid_from ?? '')}`,
       )
+    lines.push(...(rule.limits ?? []).map(capitalize))
     const cap = omit.cap === true ? null : capLine(card, rule)
     if (cap) lines.push(cap)
     if (rule.unverified !== undefined)

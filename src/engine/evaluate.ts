@@ -592,7 +592,7 @@ export function paymentUpgrade(
 }
 
 // `nominal` is the option's rate before its cap.
-type PickUpgrade = {
+export type PickUpgrade = {
   choice: Choice
   option: string
   rate: number

@@ -118,11 +118,14 @@ import {
   creditName,
   introWhat,
   mergeSiteRules,
+  namedOnly,
   pickName,
   rulePreposition,
   ruleWhat as shortRuleWhat,
+  type ListedRule,
   type MergedRule,
 } from '../src/engine/rule-text.ts'
+import { listedRules } from '../src/engine/named-companies.ts'
 import {
   CARDS_INDEX,
   cardIndexName,
@@ -1314,11 +1317,7 @@ function noteAndQuote(card: Card, id: string, note?: string): string {
 
 type RuleOmit = { cap?: boolean; activation?: boolean; dates?: boolean }
 
-function ruleRow(
-  card: Card,
-  rule: Card['rules'][number] & { ids?: string[] },
-  omit: RuleOmit,
-) {
+function ruleRow(card: Card, rule: ListedRule, omit: RuleOmit) {
   const excluded = exclusionLine(card, rule)
   const lines = ruleConditions(card, rule, {
     ...omit,
@@ -1369,10 +1368,10 @@ function rulesList(card: Card): string {
     [...list].sort((a, b) => b.rate - a.rate)
   const rotating = card.caps.find((c) => c.rotating)
   const quarters = new Map<string, Card['rules']>()
-  const lasting: Card['rules'] = []
+  const lasting: ListedRule[] = []
   // A store that earns nothing except by another of the card's rules is that
   // rule's row, whose terms say so: never a second row at 0x.
-  const shown = card.rules.filter(
+  const shown = listedRules(catalog, card, today).filter(
     (r) =>
       r.rate > 0 ||
       !card.rules.some(
@@ -1401,7 +1400,7 @@ function rulesList(card: Card): string {
   // A rate that needs a membership sits right above the card's own rate it
   // improves, as in answers' rate lists.
   const list = (
-    rules: Card['rules'],
+    rules: ListedRule[],
     omit: RuleOmit,
     extra: { html: string; fine: string } | null = null,
   ) => {
@@ -1646,7 +1645,7 @@ function foreignFeeSection(card: Card): string {
   const fee = card.foreign_transaction_fee
   const usOnly = [
     ...new Set(
-      card.rules
+      listedRules(catalog, card, today)
         .filter((r) => r.geography === 'us_only')
         .map((r) => ruleWhatRaw(card, r)),
     ),
@@ -1885,14 +1884,14 @@ function withoutMembership(card: Card, rules: Rule[], member: Rule[]) {
 function headlineFor(card: Card): Clause[] {
   const current = mergeSiteRules(
     catalog,
-    card.rules.filter((r) => r.valid_to === undefined),
+    listedRules(catalog, card, today).filter((r) => r.valid_to === undefined),
   )
   const everyday = current
     .filter(
       (r) =>
         r.requires?.membership === undefined &&
         (r.match.categories?.length || r.match.choice !== undefined) &&
-        !r.match.merchants?.length &&
+        (!r.match.merchants?.length || namedOnly(r)) &&
         // A kind of store that pays only when bought online isn't everyday.
         (r.channel !== 'online' ||
           r.match.categories?.some((c) => onlineCategory(catalog, c))),

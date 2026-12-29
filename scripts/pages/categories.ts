@@ -1,7 +1,12 @@
 // /categories/<category>: what each issuer's bonus in a category covers and
 // leaves out, side by side, quoted from the card files' evidence.
 import { categoryMatches } from '../../src/engine/evaluate.ts'
-import { optionName } from '../../src/engine/rule-text.ts'
+import { listedRules } from '../../src/engine/named-companies.ts'
+import {
+  namedOnly,
+  optionName,
+  type ListedRule,
+} from '../../src/engine/rule-text.ts'
 import {
   activationLine,
   bareRate,
@@ -81,8 +86,8 @@ function foldTiers(defs: Definition[]): Definition[] {
 // The quotes that say what's covered; ones that only state the rate or cap
 // are on the card's page.
 const RATE_ONLY = /\d%|\d+x\b|\$\d|\bbonus of\b|\btier\b/i
-function definingQuotes(ctx: PageContext, card: Card, rule: Rule) {
-  const all = ctx.quotesFor(card, rule.id)
+function definingQuotes(ctx: PageContext, card: Card, rule: ListedRule) {
+  const all = (rule.ids ?? [rule.id]).flatMap((id) => ctx.quotesFor(card, id))
   const defining = all.filter((q) => !RATE_ONLY.test(q.quote))
   return defining.length > 0 ? defining : all.slice(0, 1)
 }
@@ -145,7 +150,7 @@ function definitions(ctx: PageContext, family: string): Definition[] {
   const found: Definition[] = []
   for (const card of ctx.catalog.cards) {
     if (card.applications_closed !== undefined) continue
-    for (const rule of card.rules) {
+    for (const rule of listedRules(ctx.catalog, card, ctx.today)) {
       if (rule.rate <= card.base_rate || rule.unverified !== undefined) continue
       if (rule.valid_to !== undefined && rule.valid_to < ctx.today) continue
       const m = rule.match
@@ -162,7 +167,7 @@ function definitions(ctx: PageContext, family: string): Definition[] {
       }
       if (
         m.categories?.some((c) => related(c, family)) &&
-        !m.merchants?.length
+        (!m.merchants?.length || namedOnly(rule))
       ) {
         found.push({ card, rule, option: null, tiers: [] })
         continue
@@ -195,7 +200,11 @@ function splitNote(note: string | undefined): { lead: string; rest: string } {
 
 // One definition and the cards that share it: what it covers once, the
 // cards and their rates as chips, the issuer's words behind a tap.
-function definitionBlock(ctx: PageContext, defs: Definition[]): string {
+function definitionBlock(
+  ctx: PageContext,
+  defs: Definition[],
+  family: string,
+): string {
   const [first] = defs
   if (!first) return ''
   const { card, rule, option } = first
@@ -210,7 +219,7 @@ function definitionBlock(ctx: PageContext, defs: Definition[]): string {
       ? activationLine(ctx.issuerName(card.issuer), rule, ctx.today)
       : null
   const lines = ctx
-    .ruleConditions(card, rule)
+    .ruleConditions(card, rule, {}, family)
     .filter((l) => !/^Up to \$/.test(l) && (about(l) || l === activation))
   // A quote stays when it names this option or how the categories work,
   // each wording once for the cards that share it.
@@ -269,7 +278,9 @@ export function categoryPages(
         d.option,
         ctx.ruleWhatRaw(d.card, d.rule),
         d.rule.note ?? '',
-        ctx.ruleConditions(d.card, d.rule).filter((l) => !/^Up to \$/.test(l)),
+        ctx
+          .ruleConditions(d.card, d.rule, {}, p.category)
+          .filter((l) => !/^Up to \$/.test(l)),
       ])
       const issuer =
         byIssuer.get(d.card.issuer) ?? new Map<string, Definition[]>()
@@ -309,7 +320,7 @@ export function categoryPages(
       <div class="issuers">${issuers
         .map(
           ([id, blocks]) =>
-            `<section class="issuer"><h2>${esc(ctx.issuerName(id))}</h2>${[...blocks.values()].map((d) => definitionBlock(ctx, d)).join('')}</section>`,
+            `<section class="issuer"><h2>${esc(ctx.issuerName(id))}</h2>${[...blocks.values()].map((d) => definitionBlock(ctx, d, p.category)).join('')}</section>`,
         )
         .join('')}</div>
       <p class="muted">Open cards only. Caps and rates are on each card's page; rotating and limited-time bonuses show their dates.</p>

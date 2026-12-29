@@ -79,6 +79,12 @@ import { pickName, rulePreposition, ruleWhat } from './rule-text.ts'
 import { heldRotationGap } from './rotation.ts'
 import { leftOutBy, namedBy, namesAsItsCategory } from './named.ts'
 import {
+  namedCompanies,
+  namedElsewhere,
+  namedOnlyText,
+  type NamedElsewhere,
+} from './named-companies.ts'
+import {
   byEarning,
   EPSILON,
   isClose,
@@ -336,6 +342,8 @@ type Entry = {
     // The picked option's own rate, before caps and fees.
     categoryPct: number
   } | null
+  // What it would earn on this kind of purchase at a company its bank names.
+  ifNamed: (NamedElsewhere & { returnPct: number }) | null
   // Picks made late that would earn more here from their own day on.
   starting: { from: string; choice: string | null } | null
   // Counted for a kind of travel: the card's own travel site booking that
@@ -732,6 +740,7 @@ function rankEntries(
             used,
           ).best
     const picked = unpickedUpgrade(card, held, used, evaluation.best.rate)
+    const elsewhere = namedElsewhere(card, held, used, evaluation.best.rate)
     const paid = paymentUpgrade(card, held, used, evaluation.best.rate)
     const larger = amountUpgrade(card, held, used, evaluation.best.rate)
     const creditPct =
@@ -826,6 +835,10 @@ function rankEntries(
         categoryPct: picked.nominal * valuation.centsPerUnit,
       },
       starting: startingUpgrade(card, held, used, evaluation.best.rate),
+      ifNamed: elsewhere && {
+        ...elsewhere,
+        returnPct: elsewhere.rate * valuation.centsPerUnit - fee,
+      },
       through,
       reminder: through
         ? siteReminder(through.site, kindPhrase(catalog, category))
@@ -1250,8 +1263,9 @@ function reasoningFor(
         ? excludedBy(catalog, card, merchant)
         : null
     // Whether a bank counts a U.S. territory as the U.S. can be unsettled.
-    const noBonus =
-      atHome === null || isUsTerritory(purchase.country)
+    const noBonus = entry.ifNamed
+      ? `${bareRate(entry.ifNamed.rule.rate, card.currency)} only at companies ${issuerName(catalog, card)} names`
+      : atHome === null || isUsTerritory(purchase.country)
         ? 'no bonus here'
         : `${bareRate(atHome.rate, card.currency)} U.S. only`
     const namedStore =
@@ -1808,7 +1822,11 @@ function activateFirstLine(
 function pickedText(
   catalog: Catalog,
   card: Card,
-  { choice, option, categoryPct }: NonNullable<Entry['ifPicked']>,
+  {
+    choice,
+    option,
+    categoryPct,
+  }: Pick<NonNullable<Entry['ifPicked']>, 'choice' | 'option' | 'categoryPct'>,
 ): string {
   // A category the bank assigns (Custom Cash's top one) isn't a pick.
   const kind = choice.automatic ? 'category' : 'pick'
@@ -2634,6 +2652,26 @@ export function recommend(
     ? unclearTermsDoubt(catalog, wallet, purchase, merchant, options, chosen)
     : null
   if (unclear) warnings.push(unclear)
+  // A card that would beat the pick, or the pick itself, at a company its
+  // bank names. With no store named, the pick depends on which one it is.
+  const named = chosen
+    ? entries.flatMap((e) =>
+        e.ifNamed && e.ifNamed.returnPct - e.irsFee > kept(chosen) + EPSILON
+          ? [
+              e.ifNamed.pick
+                ? `${displayName(e)} ${earnsWords(e.ifNamed.returnPct)} if ${pickedText(catalog, e.card, { ...e.ifNamed.pick, categoryPct: e.ifNamed.pick.nominal * e.valuation.centsPerUnit })}, but only at ${namedCompanies(catalog, e.ifNamed.rule)}.`
+                : namedOnlyText(
+                    catalog,
+                    e.card,
+                    displayName(e),
+                    e.ifNamed.rule,
+                  ),
+            ]
+          : [],
+      )
+    : []
+  notes.push(...named)
+  const namesDecide = named.length > 0 && merchant.source === 'category'
   const autoPay = chosen ? autoPayText(catalog, merchant, chosen.card.id) : null
   if (autoPay) warnings.push(autoPay)
   if (
@@ -3026,7 +3064,7 @@ export function recommend(
                 catalog,
                 termsPay
                   ? { ...merchant, confidence: 'high' }
-                  : (doubt || unclear || autoPay) &&
+                  : (doubt || unclear || autoPay || namesDecide) &&
                       merchant.confidence === 'high'
                     ? { ...merchant, confidence: 'medium' }
                     : merchant,
@@ -3099,6 +3137,7 @@ export function recommend(
         entries,
         given,
         alternatives: scenarios,
+        namesDecide,
         recommend,
         staleAfterDays: STALE_AFTER_DAYS,
       })

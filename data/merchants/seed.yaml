@@ -1392,6 +1392,11 @@
 - id: spectrum-mobile
   name: Spectrum Mobile
   category: phone
+- id: uscellular
+  name: UScellular
+  aliases: [us cellular, u.s. cellular]
+  domains: [uscellular.com]
+  category: phone
 - id: ameren
   name: Ameren
   domains: [ameren.com]
@@ -3021,6 +3026,31 @@
     domains: [dhl.com],
     category: shipping,
   }
+- id: auctane
+  name: Auctane
+  domains: [auctane.com]
+  category: shipping
+- id: stamps-com
+  name: Stamps.com
+  domains: [stamps.com]
+  category: shipping
+- id: shipstation
+  name: ShipStation
+  aliases: [ship station, auctane shipstation]
+  domains: [shipstation.com]
+  category: shipping
+  ambiguity:
+    may_code_as: [software]
+    note: ShipStation sells shipping software as well as postage. Your bank may count its subscription as software.
+- id: worldwide-express
+  name: Worldwide Express
+  domains: [worldwideexpress.com]
+  category: shipping
+- id: old-dominion
+  name: Old Dominion Freight Line
+  aliases: [old dominion freight, odfl]
+  domains: [odfl.com]
+  category: shipping
 
 # Software and cloud services
 - id: cloudflare
@@ -5251,6 +5281,16 @@
 - id: tiktok-ads
   name: TikTok Ads
   domains: [ads.tiktok.com]
+  category: online_advertising
+- id: godaddy-ads
+  name: GoDaddy Ads
+  aliases: [godaddy advertising, go daddy ads]
+  category: online_advertising
+  note: Advertising bought from GoDaddy. Its domains, hosting and email are GoDaddy, a software company.
+- id: yelp-ads
+  name: Yelp Ads
+  aliases: [yelp advertising, yelp for business]
+  domains: [business.yelp.com, biz.yelp.com]
   category: online_advertising
 - id: microsoft-advertising
   name: Microsoft Advertising

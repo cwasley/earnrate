@@ -5,7 +5,7 @@ import {
   resolveMerchantById,
   resolvePlace,
 } from '../merchants/resolve.ts'
-import type { Cap, Card, Credit, PaymentMethod } from '../schema/card.ts'
+import type { Cap, Card, Credit, PaymentMethod, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { checkoutChannel, pickupUnsure } from './checkout-channel.ts'
@@ -99,6 +99,7 @@ import type {
 import { cardValuation, pooledNotes, unpooledNotes } from './valuation.ts'
 import { byAcceptance, EPSILON } from './compare.ts'
 import { namedBy } from './named.ts'
+import { namedElsewhere, namedOnlyText } from './named-companies.ts'
 import {
   assumedBooking,
   bookedThroughAssumptions,
@@ -356,6 +357,27 @@ function bestPicksForPurchase(
   return picks
 }
 
+const NO_REQUIREMENTS: Requirements = {
+  pick: null,
+  activation: null,
+  membership: null,
+  cap: null,
+}
+
+// The pick a rule on one kind of purchase needs, if any.
+function pickBehind(card: Card, rule: Rule): Requirements['pick'] {
+  const choice = card.choices.find((c) => c.id === rule.match.choice)
+  if (!choice) return null
+  return {
+    choice: choice.id,
+    options: Object.entries(choice.options).flatMap(([id, o]) =>
+      o.categories.some((c) => rule.match.categories?.includes(c)) ? [id] : [],
+    ),
+    period: choice.period,
+    automatic: choice.automatic === true,
+  }
+}
+
 function requirementsFor(
   catalog: Catalog,
   card: Card,
@@ -374,8 +396,7 @@ function requirementsFor(
   )
   const { best } = evaluateCard(card, held, ctx)
   const rule = best.rule
-  const none = { pick: null, activation: null, membership: null, cap: null }
-  if (!rule) return none
+  if (!rule) return NO_REQUIREMENTS
   const choiceId = rule.match.choice
   const choice = card.choices.find((c) => c.id === choiceId)
   const picked =
@@ -575,6 +596,7 @@ export function exploreCards(
   })[] = []
   const ifPaid = new Map<string, PaidUpgrade>()
   const ifLarger = new Map<string, LargerUpgrade>()
+  const ifNamed: { returnPct: number; text: string }[] = []
   const excluded: ExcludedCard[] = []
   // A Costco purchase means a Costco member: no membership to point out.
   const members = paidMemberships(catalog, {
@@ -650,6 +672,31 @@ export function exploreCards(
         earn: earnText(catalog, larger.nominalRate, top.currency),
         standard: earnText(catalog, top.rate, top.currency),
         returnPct: larger.rate * top.centsPerUnit - (top.foreignFee ?? 0),
+      })
+    const elsewhere = namedElsewhere(
+      card,
+      held,
+      purchaseContext(catalog, wallet, at, at.category, purchase),
+      top.rate,
+    )
+    if (elsewhere && missingMembership(card, members) === null)
+      ifNamed.push({
+        returnPct: elsewhere.rate * top.centsPerUnit - (top.foreignFee ?? 0),
+        text: [
+          namedOnlyText(
+            catalog,
+            card,
+            shortCardName(card.name),
+            elsewhere.rule,
+          ),
+          ...conditionsText(
+            catalog,
+            card,
+            { ...NO_REQUIREMENTS, pick: pickBehind(card, elsewhere.rule) },
+            query.date,
+            query.date,
+          ),
+        ].join(' '),
       })
     // How it's paid doesn't make betting or crypto a purchase that earns.
     if (paid && merchant.cashLike === undefined)
@@ -735,6 +782,16 @@ export function exploreCards(
       ]
     : []
   if (unchecked) notes.push(ACCEPTANCE_UNCHECKED)
+  // Cards that would be among the ones shown at a company their bank names.
+  const last = topRanked(open, SHOWN).at(-1)?.effectiveReturnPct ?? 0
+  notes.push(
+    ...ifNamed.flatMap((n) => (n.returnPct > last + EPSILON ? [n.text] : [])),
+  )
+  const namesDecide =
+    merchant.source === 'category' &&
+    ifNamed.some(
+      (n) => n.returnPct > (open[0]?.effectiveReturnPct ?? 0) + EPSILON,
+    )
   const first = open[0]
   const taxFee = first
     ? taxFeeLines(
@@ -801,6 +858,7 @@ export function exploreCards(
               online,
             ).ranked[0],
         ),
+        namesDecide,
       ),
       ...(checkout.assumption ? [checkout.assumption] : []),
       ...siteCreditAssumptions(
@@ -1196,11 +1254,13 @@ function exploreAssumptions(
   ifPaid: Map<string, PaidUpgrade>,
   ifLarger: Map<string, LargerUpgrade>,
   pickup: boolean,
+  namesDecide: boolean,
 ): string[] {
   const assumptions: string[] = []
   const shown = topRanked(ranked, SHOWN)
   if (
     pickup ||
+    namesDecide ||
     likelyName(catalog, merchant) ||
     placeUnread(merchant, isForeign(purchase))
   )

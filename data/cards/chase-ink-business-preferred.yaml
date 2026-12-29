@@ -33,6 +33,7 @@ rules:
     note: Couriers, postal and freight shipping, mailbox stores. Not shipping charges on something you buy, or office supply stores that also mail packages.
   - id: social-search-advertising
     match: { categories: [online_advertising] }
+    exclude: { merchants: [amazon-ads, godaddy-ads, yelp-ads] }
     rate: 3
     cap: three-x-combined
     note: Bought directly from a social media site or search engine, not through an ad agency. Non-ad purchases from those sites don't count.

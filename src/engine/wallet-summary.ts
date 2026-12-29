@@ -28,6 +28,7 @@ import {
 } from './credits.ts'
 import {
   creditWhere,
+  namedOnly,
   optionName,
   ruleParts,
   mergeSiteRules,
@@ -35,10 +36,12 @@ import {
 } from './rule-text.ts'
 import { choicePeriod, daysBetween, inEffect, periodEnd } from './periods.ts'
 import { STALE_AFTER_DAYS } from './recommend.ts'
+import { openStill } from './named-companies.ts'
 import { rotationGap } from './rotation.ts'
 import { activationName, activationRules } from './setup.ts'
 import { countsFromActivationText, notBackdatedRate } from './dated-actions.ts'
 import {
+  categoryPhrase,
   backText,
   CAP_PERIODS,
   capitalize,
@@ -277,6 +280,7 @@ export function headlineRates(
       (r) =>
         inEffect(r, today) &&
         r.rate > card.base_rate &&
+        !openStill(card, r, today) &&
         (r.requires?.membership === undefined ||
           has.includes(r.requires.membership)),
     )
@@ -716,7 +720,15 @@ export function capLabel(catalog: Catalog, card: Card, key: string): string {
   return (
     listed(
       directOrThrough([
-        ...new Set(covered.flatMap((r) => ruleParts(catalog, r, card))),
+        ...new Set(
+          covered.flatMap((r) =>
+            namedOnly(r) && r.match.choice === undefined
+              ? (r.match.categories ?? []).map((c) =>
+                  categoryPhrase(catalog, c),
+                )
+              : ruleParts(catalog, r, card),
+          ),
+        ),
       ]),
     ) || words(key)
   )

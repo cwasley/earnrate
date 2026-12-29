@@ -2,7 +2,6 @@ import { findMerchant } from '../merchants/resolve.ts'
 import type { Card, Credit, IntroRate, Rule } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import {
-  categoryAs,
   categoryPhrase,
   categoryReadsOn,
   choiceName,
@@ -66,6 +65,12 @@ export function pickName(
     : optionName(catalog, card, choiceId, option)
 }
 
+// A rate paid on one kind of purchase, and there only at the companies the
+// bank names: a match with both. Its `what` is the bank's own list.
+export const namedOnly = (rule: Pick<Rule, 'match'>): boolean =>
+  (rule.match.categories?.length ?? 0) > 0 &&
+  (rule.match.merchants?.length ?? 0) > 0
+
 // What a rule covers, as a list of phrases. With the card, a pick reads
 // "the 2 categories you pick each quarter" and a rule for every purchase reads
 // "every purchase" when it's the card's only one.
@@ -93,21 +98,14 @@ export function ruleParts(
     if (!choice) return [`your ${choiceName(m.choice)} picks`]
     return [choicePhrase(choice)]
   }
+  const categories = (m.categories ?? []).map((c) => categoryPhrase(catalog, c))
+  if (namedOnly(rule)) return [`${listed(categories)} at named companies`]
   if (rule.what !== undefined) return [rule.what]
   const merchants = m.merchants ?? []
-  const categories = (m.categories ?? []).map((c) => categoryPhrase(catalog, c))
   const merchantParts =
     (everyStore ? null : shortenedMerchants(catalog, merchants)) ??
     oneSite(catalog, merchants) ??
     merchants.map((id) => merchantName(catalog, id))
-  // A rule naming both matches a purchase that is both.
-  if (merchants.length > 0 && categories.length > 0)
-    return [
-      `${listed(merchantParts)} when it counts ${listed(
-        (m.categories ?? []).map((c) => categoryAs(catalog, c)),
-        'or',
-      )}`,
-    ]
   const parts = [...categories, ...(merchants.length > 0 ? merchantParts : [])]
   if (parts.length > 0) return parts
   return m.mccs?.length
@@ -163,13 +161,17 @@ const termsBesides = ({
   ...rest
 }: Rule & { ids?: string[] }) => JSON.stringify({ ...rest, ids: undefined })
 
-export type MergedRule = Rule & { ids: string[] }
+// A rule as a list shows it (`listedRules`): the ids it stands for, and the
+// companies its rate is kept to.
+export type ListedRule = Rule & { ids?: string[]; limits?: string[] }
+
+export type MergedRule = ListedRule & { ids: string[] }
 
 // Splits only at punctuation followed by a space, so "AmexTravel.com"
-// stays one word.
-const sentencesOf = (note: string | undefined): string[] =>
+// stays one word, and never after "U.S."
+export const sentencesOf = (note: string | undefined): string[] =>
   (note ?? '')
-    .split(/(?<=[.!?])\s+/)
+    .split(/(?<=[.!?])(?<!\bU\.S\.)\s+/)
     .map((s) => s.trim())
     .filter((s) => s !== '')
 
@@ -190,7 +192,7 @@ function notesAgree(a: string | undefined, b: string | undefined): boolean {
 // and the notes' sentences are kept once each.
 export function mergeSiteRules(
   catalog: Catalog,
-  rules: readonly Rule[],
+  rules: readonly ListedRule[],
 ): MergedRule[] {
   const out: MergedRule[] = []
   for (const rule of rules) {
@@ -206,7 +208,7 @@ export function mergeSiteRules(
               notesAgree(o.note, rule.note),
           )
     if (!into) {
-      out.push({ ...rule, ids: [rule.id] })
+      out.push({ ...rule, ids: rule.ids ?? [rule.id] })
       continue
     }
     const sentences = [into.note, rule.note].flatMap(sentencesOf)
@@ -279,6 +281,10 @@ export function rulePreposition(catalog: Catalog, rules: Rule[]): 'on' | 'at' {
   const readsOn = (r: Rule) => {
     if (r.match.any === true || r.match.choice !== undefined) return true
     // `what` names kinds of stores.
+    if (namedOnly(r))
+      return (r.match.categories ?? []).every((c) =>
+        categoryReadsOn(catalog, c),
+      )
     if (r.what !== undefined) return false
     const merchants = r.match.merchants ?? []
     const kind = shortenedKind(catalog, merchants)

@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
@@ -34,6 +34,24 @@ describe('category answers on March 15, 2027', () => {
     const { answer } = answerAndRanking(out, 'groceries.html')
     expect(answer).toContain(
       'With no annual fee, <strong>Discover it Cash Back</strong> earns 5%.',
+    )
+  })
+
+  test('a rate kept to named companies is one line that names them', () => {
+    const page = (file: string) => readFileSync(path.join(out, file), 'utf8')
+    const card = page('cards/amex-business-platinum.html')
+    expect(
+      card.match(/<strong>Shipping and couriers at named companies/g),
+    ).toHaveLength(2)
+    expect(card).toContain(
+      '<li>Only at UPS, FedEx, USPS, Auctane, DHL, Worldwide Express and Old Dominion Freight Line</li>',
+    )
+    expect(card).not.toContain('Feb 16, 2027')
+    expect(page('best/verizon.html')).toContain(
+      'Cards whose terms name Verizon',
+    )
+    expect(page('best/xfinity-mobile.html')).not.toContain(
+      'Cards whose terms name Xfinity Mobile',
     )
   })
 })

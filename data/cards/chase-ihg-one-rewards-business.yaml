@@ -27,6 +27,7 @@ rules:
     note: Card points only. Chase advertises "up to 26X total" at IHG, which adds up to 10X IHG member points and 6X Platinum Elite points that IHG posts for stays booked direct; those aren't card earnings.
   - id: dining-gas-advertising
     match: { categories: [dining, gas, online_advertising] }
+    exclude: { merchants: [amazon-ads, godaddy-ads, yelp-ads] }
     rate: 5
     note: "Dining includes takeout and eligible delivery services. Advertising must be bought directly from a social media site or search engine, not through an ad agency. Bakeries, caterers, meal kit delivery and gift card sellers don't count as dining."
   - id: flights-direct-and-car-rental

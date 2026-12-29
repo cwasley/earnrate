@@ -3,6 +3,44 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.29'
+  date: 2026-12-29
+  changes:
+    - cause: addition
+      card: amex-business-gold
+      field: rules.top-two-advertising-named
+      summary: From Feb 17, 2027, advertising earns 4x only when bought directly from Meta, Google, Amazon, Microsoft, GoDaddy or Yelp. Until then it earns 4x with any U.S. media provider.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
+    - cause: addition
+      card: amex-business-gold
+      field: rules.top-two-wireless-named
+      summary: From Feb 17, 2027, wireless service earns 4x only when bought directly from Verizon, AT&T, T-Mobile, Frontier, Comcast, Charter, Spectrum Mobile, UScellular, Optimum, Ultra Mobile or Mint Mobile. Until then it earns 4x with any U.S. carrier but Google Fi.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0#offer-terms
+    - cause: addition
+      card: amex-business-platinum
+      field: rules.us-shipping-named
+      summary: From Feb 17, 2027, shipping earns 2x only when bought directly from UPS, FedEx, USPS, Auctane, DHL, Worldwide Express or Old Dominion Freight Line. Until then it earns 2x with any U.S. shipping provider.
+      source: https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0#offer-terms
+    - cause: addition
+      merchants:
+        [
+          uscellular,
+          yelp-ads,
+          auctane,
+          stamps-com,
+          shipstation,
+          worldwide-express,
+          old-dominion,
+        ]
+      summary: "Advertising, wireless and shipping: 7 stores earnrate didn't know."
+    - cause: correction
+      merchants: [amazon-ads, godaddy-ads]
+      summary: '"Amazon Ads" and "GoDaddy Ads" are advertising. They had been read as Amazon and GoDaddy.'
+    - cause: addition
+      categories: [online_advertising, phone]
+      field: aliases
+      summary: '"Advertising" and "wireless bill" are now known words.'
+
 - version: '2026.12.28.2'
   date: 2026-12-28
   changes:

@@ -32,6 +32,7 @@ import {
   onlineCategory,
   resolveMerchantById,
 } from '../../src/merchants/resolve.ts'
+import { openStill } from '../../src/engine/named-companies.ts'
 import type { Card, Rule } from '../../src/schema/card.ts'
 import type { Merchant } from '../../src/schema/merchant.ts'
 import type { GeneratedPage, PageContext } from './context.ts'
@@ -44,7 +45,11 @@ import {
   fitTitle,
   SITE,
 } from './site.ts'
-import { pickName, rulePreposition } from '../../src/engine/rule-text.ts'
+import {
+  namedOnly,
+  pickName,
+  rulePreposition,
+} from '../../src/engine/rule-text.ts'
 import { EXCLUSION, supportingQuote } from '../../src/engine/quotes.ts'
 
 const SHOWN = 6 // cards named per line before "and N more"
@@ -925,6 +930,9 @@ export function howItCodes(
         (r) =>
           inEffect(r, ctx.today) &&
           r.match.merchants?.includes(merchant.id) &&
+          // A named company's brand, which the bank doesn't name itself.
+          !(namedOnly(r) && r.unverified !== undefined) &&
+          !openStill(card, r, ctx.today) &&
           r.rate > card.base_rate,
       )
       .sort((a, b) => b.rate - a.rate)

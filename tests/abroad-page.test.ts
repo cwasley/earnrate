@@ -39,6 +39,12 @@ describe('/abroad', () => {
     expect(dated.lastmod).toBe('2026-12-01')
   })
 
+  test('names a U.S.-only rate once while it narrows to named companies', () => {
+    const line =
+      /<li><a href="\/cards\/amex-business-platinum">[^<]*<\/a>: [^<]*shipping[^<]*<\/li>/
+    expect(line.exec(page.html)?.[0].match(/shipping/g)).toHaveLength(1)
+  })
+
   test('shows the currency choice and cruise rankings', () => {
     expect(page.html).toContain('choose the local currency.')
     expect(section('<dt>Cruises</dt>', '</dd>').match(/href="/g)).toHaveLength(

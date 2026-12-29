@@ -182,7 +182,12 @@ export function coveredCards(ctx: PageContext, kind: ProtectionKind) {
     const base = entry?.effectiveReturnPct ?? 0
     const better = atStores.flatMap(({ name, entries }) => {
       const e = entries.find((x) => x.cardId === id)
-      return e && e.effectiveReturnPct > base ? [{ name, e }] : []
+      const rule = catalog.cards
+        .find((c) => c.id === id)
+        ?.rules.find((r) => r.id === e?.matchedRule)
+      return e && e.effectiveReturnPct > base && rule?.unverified === undefined
+        ? [{ name, e }]
+        : []
     })
     const best = Math.max(...better.map((b) => b.e.effectiveReturnPct))
     const at = better.filter((b) => b.e.effectiveReturnPct === best)

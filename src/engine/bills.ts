@@ -229,15 +229,19 @@ function resolveBill(catalog: Catalog, bill: Bill): MerchantResolution {
   return otherInCategory(catalog, bill.category ?? 'other', null)
 }
 
+// Kinds whose typical amount is spread over many services, so no one bill
+// has a share of it.
+const MANY_SERVICES = ['streaming']
+
 const isBillCategory = (category: string) =>
   BILL_CATEGORIES.some((id) => category === id || category.startsWith(`${id}.`))
 
 // A subscription's own monthly price (data/bill-prices.yaml), else
 // earnrate's typical monthly amount for a bill category, when it has one. A
 // category's amount is all of it, so each bill of that kind gets an even
-// share, whether or not the others were given amounts. A kind whose typical
-// amount is spread over many services (streaming) has no figure for one
-// service, so its bills get none: `whole` holds those kinds' amounts. The
+// share, whether or not the others were given amounts. A kind in
+// MANY_SERVICES has no figure for one service, so its bills get none:
+// `whole` holds those kinds' amounts. The
 // typical month's lines for other kinds ("Everything else") are no bill's.
 function typicalAmounts(
   catalog: Catalog,
@@ -266,7 +270,7 @@ function typicalAmounts(
         (b) =>
           !priced.has(b.i) && b.merchant.category === line.merchant.category,
       )
-    if (spend.merchant !== null && spend.label !== undefined) {
+    if (MANY_SERVICES.includes(line.merchant.category)) {
       if (same.some((b) => b.monthly === null))
         whole.set(line.merchant.category, line.monthly)
       continue

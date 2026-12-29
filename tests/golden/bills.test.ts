@@ -253,7 +253,7 @@ describe('amounts', () => {
   test("a bill with no amount uses earnrate's typical one and says so", () => {
     const audit = billsAudit(catalog, null, [store('verizon')], { date: TODAY })
     const [bill] = audit.bills
-    expect(bill?.monthly).toBe(typical('Cell phone'))
+    expect(bill?.monthly).toBe(typical('Cell phone (Verizon)'))
     expect(bill?.typical).toBe(true)
     expect(audit.assumptions.join(' ')).toMatch(/typical/)
   })
@@ -265,7 +265,7 @@ describe('amounts', () => {
       [store('verizon'), store('t-mobile')],
       { date: TODAY },
     )
-    const phone = typical('Cell phone') ?? 0
+    const phone = typical('Cell phone (Verizon)') ?? 0
     expect(audit.bills.map((b) => b.monthly)).toEqual([phone / 2, phone / 2])
   })
 
@@ -276,7 +276,9 @@ describe('amounts', () => {
       [store('verizon', 60), store('t-mobile')],
       { date: TODAY },
     )
-    expect(audit.bills[1]?.monthly).toBe((typical('Cell phone') ?? 0) / 2)
+    expect(audit.bills[1]?.monthly).toBe(
+      (typical('Cell phone (Verizon)') ?? 0) / 2,
+    )
   })
 
   test("one streaming service gets no share of all streaming's typical amount", () => {
@@ -350,7 +352,7 @@ describe('amounts', () => {
     )
     expect(audit.bills.map((b) => b.monthly)).toEqual([
       9.99,
-      typical('Cell phone'),
+      typical('Cell phone (Verizon)'),
     ])
   })
 
