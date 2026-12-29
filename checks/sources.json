@@ -476,29 +476,39 @@
       }
     },
     "bilt-blue": {
+      "offers": {
+        "passed": "2026-12-28",
+        "hash": "35d41ae5dbb3c88e",
+        "by": "hand"
+      },
       "full": {
         "passed": "2026-12-28",
-        "hash": "4fb1f427821d4ce4",
-        "by": "automatic"
+        "hash": "1dd97518ae8e195c",
+        "by": "hand"
       }
     },
     "bilt-obsidian": {
+      "offers": {
+        "passed": "2026-12-28",
+        "hash": "30d21ab5573c8f2d",
+        "by": "hand"
+      },
       "full": {
         "passed": "2026-12-28",
-        "hash": "ca4f25120dbbe655",
-        "by": "automatic"
+        "hash": "be8fbfa738877be8",
+        "by": "hand"
       }
     },
     "bilt-palladium": {
       "offers": {
         "passed": "2026-12-28",
         "hash": "edd1b669a4bc6554",
-        "by": "automatic"
+        "by": "hand"
       },
       "full": {
         "passed": "2026-12-28",
-        "hash": "517b50345ce9e6a0",
-        "by": "automatic"
+        "hash": "7063d45684b2d461",
+        "by": "hand"
       }
     },
     "bread-cashback-amex": {

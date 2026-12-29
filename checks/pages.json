@@ -773,7 +773,7 @@
     },
     "https://support.biltrewards.com/hc/en-us/articles/51040634049165-Renting-a-car-through-Bilt": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "02db4f6168fa492b"
     },
     "https://thepointsguy.com/loyalty-programs/monthly-valuations/": {
@@ -1348,28 +1348,28 @@
     },
     "https://www.bilt.com/card": {
       "passed": "2026-12-28",
-      "way": "automatic",
+      "way": "chrome",
       "hash": "25505ad7b088f2fb"
     },
     "https://www.bilt.com/card/blue": {
       "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "0db92bbd34abbc19"
+      "way": "chrome",
+      "hash": "cb788d9ff25e3b49"
     },
     "https://www.bilt.com/card/obsidian": {
       "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "04efa2e42e04fca9"
+      "way": "chrome",
+      "hash": "288403a060ec4939"
     },
     "https://www.bilt.com/card/palladium": {
       "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "efcc5e1a8c6ac7f4"
+      "way": "chrome",
+      "hash": "56818a898d3f1b5c"
     },
     "https://www.bilt.com/terms/bilt-card-offer-terms": {
       "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "12cf56f28b1d594e"
+      "way": "chrome",
+      "hash": "905e41606038c9fa"
     },
     "https://www.breadfinancial.com/en/bread-financial-cashback-card.html": {
       "passed": "2026-12-28",
@@ -2483,6 +2483,34 @@
         "hash": "4a9f5d42cc607e6c"
       }
     ],
+    "https://www.bilt.com/card/blue": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "0db92bbd34abbc19"
+      }
+    ],
+    "https://www.bilt.com/card/obsidian": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "04efa2e42e04fca9"
+      }
+    ],
+    "https://www.bilt.com/card/palladium": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "efcc5e1a8c6ac7f4"
+      }
+    ],
+    "https://www.bilt.com/terms/bilt-card-offer-terms": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "12cf56f28b1d594e"
+      }
+    ],
     "https://www.chase.com/inkbusinesspremier/rewardsagreement": [
       {
         "passed": "2026-12-24",
@@ -2508,6 +2536,8 @@
   "waiting": {
     "https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/": "2026-12-24",
     "https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/": "2026-12-24",
-    "https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/": "2026-12-24"
+    "https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/": "2026-12-24",
+    "https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview": "2026-12-28",
+    "https://www.bilt.com/terms/bilt-cash": "2026-12-28"
   }
 }
