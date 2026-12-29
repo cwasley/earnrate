@@ -5,6 +5,7 @@ import {
   coveredCards,
   protectionPage,
   protectionPath,
+  storesOf,
   YOURS_SCRIPT,
 } from '../scripts/pages/protections.ts'
 import {
@@ -13,6 +14,7 @@ import {
   TITLE_MAX,
 } from '../scripts/pages/site.ts'
 import { loadCatalog } from '../src/data/load.ts'
+import { ALL_PERSONAL_CARDS, exploreCards } from '../src/engine/explore.ts'
 import { appRoute } from '../src/engine/site-paths.ts'
 import { money } from '../src/engine/text.ts'
 import { unescape } from './pages-helpers.ts'
@@ -170,6 +172,50 @@ test('each rental row says where the coverage applies, and the condition the ban
     expect(text.includes("Outside the U.S., check the bank's guide.")).toBe(
       e.geography === undefined && e.not_in === undefined,
     )
+  }
+})
+
+test('a rate only named stores earn is shown with them, as at the stores themselves', () => {
+  const aspire = rowsOf(pages.car_rental.html).find(
+    (r) => r.id === 'amex-hilton-honors-aspire',
+  )?.text
+  expect(aspire).toContain('2.8% on the rental')
+  expect(aspire).toContain(
+    'At Alamo, Avis, Budget Car Rental, Dollar Rent A Car, E-Z Rent-A-Car, Enterprise Rent-A-Car, Fox Rent A Car, Hertz, National Car Rental, Payless Car Rental, Sixt and Thrifty. 1.2% elsewhere.',
+  )
+})
+
+test('no covered card earns more at a store than its row says', () => {
+  for (const kind of KINDS) {
+    const category = kind === 'cell_phone' ? 'phone' : 'travel.car_rental'
+    const cards = coveredCards(ctx, kind)
+    for (const m of storesOf(ctx, category))
+      for (const business of [false, true]) {
+        const r = exploreCards(
+          catalog,
+          {
+            merchant: m.id,
+            category: null,
+            amount: null,
+            channel: null,
+            date: TODAY,
+            country: 'US',
+          },
+          {
+            filters: { ...ALL_PERSONAL_CARDS, business, includeClosed: true },
+            memberships: [],
+            valuations: {},
+          },
+        )
+        for (const e of [...r.ranked, ...r.membersOnly]) {
+          const row = cards.find((c) => c.card.id === e.cardId)
+          if (row)
+            expect(
+              e.effectiveReturnPct,
+              `${e.cardId} at ${m.id}`,
+            ).toBeLessThanOrEqual(row.entry?.effectiveReturnPct ?? 0)
+        }
+      }
   }
 })
 

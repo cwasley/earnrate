@@ -14,7 +14,7 @@ import {
   type Coverage,
   type ProtectionKind,
 } from '../../src/engine/protections.ts'
-import { capitalize, pct } from '../../src/engine/text.ts'
+import { capitalize, listed, pct } from '../../src/engine/text.ts'
 import type { Card } from '../../src/schema/card.ts'
 import {
   protectionLabel,
@@ -130,37 +130,69 @@ export type Covered = {
   coverage: Coverage | null
   terms: Terms
   entry: ExploreEntry | null
+  // What the entry's rate takes, when it's only at stores the bank names.
+  only: { stores: string[]; elsewhere: number } | null
 }
+
+export const storesOf = ({ catalog }: PageContext, category: string) =>
+  [
+    ...new Map(
+      [...catalog.merchants.seed, ...catalog.merchants.overrides].map((m) => [
+        m.id,
+        m,
+      ]),
+    ).values(),
+  ].filter((m) => m.category === category)
 
 // Every card with the protection on file: personal cards before business
 // ones, each kind by what it earns on the bill or the rental, and cards
 // closed to applicants last. Rental coverage that pays first leads.
 export function coveredCards(ctx: PageContext, kind: ProtectionKind) {
   const { catalog } = ctx
-  const ranked = [false, true].flatMap((business) => {
-    const r = exploreCards(
-      catalog,
-      {
-        merchant: null,
-        category: PAGES[kind].category,
-        amount: null,
-        channel: null,
-        date: ctx.today,
-        country: 'US',
-      },
-      {
-        filters: { ...ALL_PERSONAL_CARDS, business, includeClosed: true },
-        memberships: [],
-        valuations: {},
-      },
-    )
-    return [...r.ranked, ...r.membersOnly].sort(
-      (a, b) => b.effectiveReturnPct - a.effectiveReturnPct,
-    )
-  })
-  const place = (id: string) => {
-    const at = ranked.findIndex((e) => e.cardId === id)
-    return at === -1 ? ranked.length : at
+  const { category } = PAGES[kind]
+  const answers = (merchant: string | null) =>
+    [false, true].flatMap((business) => {
+      const r = exploreCards(
+        catalog,
+        {
+          merchant,
+          category: merchant === null ? category : null,
+          amount: null,
+          channel: null,
+          date: ctx.today,
+          country: 'US',
+        },
+        {
+          filters: { ...ALL_PERSONAL_CARDS, business, includeClosed: true },
+          memberships: [],
+          valuations: {},
+        },
+      )
+      return [...r.ranked, ...r.membersOnly]
+    })
+  const anywhere = answers(null)
+  const atStores = storesOf(ctx, category).map((m) => ({
+    name: m.name,
+    entries: answers(m.id),
+  }))
+  // The category's own answer misses a rate only named stores earn (Hilton
+  // Aspire at 12 rental companies).
+  const earns = (id: string): Pick<Covered, 'entry' | 'only'> => {
+    const entry = anywhere.find((e) => e.cardId === id) ?? null
+    const base = entry?.effectiveReturnPct ?? 0
+    const better = atStores.flatMap(({ name, entries }) => {
+      const e = entries.find((x) => x.cardId === id)
+      return e && e.effectiveReturnPct > base ? [{ name, e }] : []
+    })
+    const best = Math.max(...better.map((b) => b.e.effectiveReturnPct))
+    const at = better.filter((b) => b.e.effectiveReturnPct === best)
+    return {
+      entry: at[0]?.e ?? entry,
+      only:
+        at.length === 0
+          ? null
+          : { stores: at.map((b) => b.name).sort(), elsewhere: base },
+    }
   }
   const level = (c: Coverage | null) =>
     kind === 'cell_phone' || c === 'primary' ? 0 : c === 'secondary' ? 1 : 2
@@ -187,7 +219,7 @@ export function coveredCards(ctx: PageContext, kind: ProtectionKind) {
                 deductible: e.deductible ?? null,
                 claims: e.claims ?? null,
               },
-              entry: ranked.find((r) => r.cardId === e.card) ?? null,
+              ...earns(e.card),
             },
           ]
         : []
@@ -198,7 +230,7 @@ export function coveredCards(ctx: PageContext, kind: ProtectionKind) {
         Number(a.card.business) - Number(b.card.business) ||
         Number(a.card.applications_closed !== undefined) -
           Number(b.card.applications_closed !== undefined) ||
-        place(a.card.id) - place(b.card.id),
+        (b.entry?.effectiveReturnPct ?? 0) - (a.entry?.effectiveReturnPct ?? 0),
     )
 }
 
@@ -231,7 +263,7 @@ function coverLines(
 }
 
 function row(ctx: PageContext, kind: ProtectionKind, c: Covered): string {
-  const { card, entry } = c
+  const { card, entry, only } = c
   const end = entry && card.rules.find((r) => r.id === entry.matchedRule)
   const lines = entry
     ? ctx.requirementLines(
@@ -240,6 +272,10 @@ function row(ctx: PageContext, kind: ProtectionKind, c: Covered): string {
         end?.valid_to === undefined ? null : ctx.dayWords(end.valid_to),
       )
     : []
+  if (only !== null)
+    lines.unshift(
+      `At ${listed(only.stores)}. ${pct(only.elsewhere)} elsewhere.`,
+    )
   const closed = closedText(ctx.catalog, card)
   if (closed !== null) lines.push(`${closed}.`)
   const rate = entry
