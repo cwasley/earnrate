@@ -14,6 +14,10 @@
       categories: [government.taxes]
       field: aliases
       summary: '"US Internal Revenue Service" keeps its capitals in an answer''s title.'
+    - cause: correction
+      categories: [grocery.online]
+      field: channel
+      summary: Instacart, FreshDirect, Amazon Fresh and grocery delivery count as online purchases unless you say otherwise. Bank of America Customized Cash's online shopping pick had earned 1% there, not 3%.
 
 - version: '2026.12.29'
   date: 2026-12-29

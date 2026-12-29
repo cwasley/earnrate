@@ -8,6 +8,7 @@ No rates changed.
 
 - "School tax" is a local tax, like property tax, and "car registration" or "vehicle registration" is a payment to a government office, like the DMV. earnrate hadn't known them, so their answers left out the warning that paying by card may cost a fee.
 - "US Internal Revenue Service" keeps its capitals in an answer's title.
+- Instacart, FreshDirect, Amazon Fresh and "grocery delivery" are bought on a website or app, so they count as online purchases unless the person says it's in store. Bank of America Customized Cash's online shopping pick covers anything paid on a website or app, so it earns its 3% there, where answers had said 1%.
 
 ## 2026.12.29
 
