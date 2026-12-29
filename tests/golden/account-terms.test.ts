@@ -39,6 +39,7 @@ import { heldFeeData } from '../../scripts/pages/fee-worth.ts'
 import { decodeReport, encodeReport } from '../../site/rate/link.ts'
 import { forLink, walletReportInput } from '../../site/rate/own-report.ts'
 import { rateNotes } from '../../site/rate/picture-text.ts'
+import { steps } from '../../site/rate/steps.ts'
 import { heldFee } from '../../site/cards/held-fee.ts'
 import { worthTopHtml } from '../../site/cards/worth-html.ts'
 
@@ -546,6 +547,27 @@ describe('golden #90: terms that depend on when the account opened', () => {
         '2027-01-02',
       ).join(' '),
     ).not.toContain('older terms')
+  })
+
+  test("#90w a linked report's fee section says which terms it counts, never the reader's own anniversary", () => {
+    const fee = (voice: 'you' | 'neutral', day: string) => {
+      const [part] = steps(catalog, {
+        input: walletReportInput(catalog, wallet({}), day),
+        today: day,
+        spending: { lines: typicalSpendLines(catalog), typical: true },
+        voice,
+        score: null,
+      })
+        .map((step) => step())
+        .filter((p) => p.part === 'fee' && p.cardId === PALLADIUM)
+      return JSON.stringify(part)
+    }
+    const line = "Counts Bilt Palladium's older terms, from before Jan 1, 2027."
+    expect(fee('neutral', '2027-01-02')).toContain(line)
+    expect(fee('neutral', '2027-01-02')).not.toContain('your first')
+    expect(fee('you', '2027-01-02')).toContain('your first')
+    expect(fee('you', '2027-01-02')).not.toContain(line)
+    expect(fee('neutral', NYE)).not.toMatch(/older terms|your first/)
   })
 })
 

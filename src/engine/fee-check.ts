@@ -29,7 +29,13 @@ import {
   tripsFor,
   typedAtBrand,
 } from './brand-use.ts'
-import { catalogOn, namedPerks, termsText, yearAhead } from './account-terms.ts'
+import {
+  catalogOn,
+  linkTermsText,
+  namedPerks,
+  termsText,
+  yearAhead,
+} from './account-terms.ts'
 import { EPSILON, HALF_CENT } from './compare.ts'
 import {
   aloneOn,
@@ -97,6 +103,7 @@ import {
   shortCardName,
   shortDate,
   sitesCountedText,
+  type Voice,
   wholeDollars,
 } from './text.ts'
 import { currencyValuation } from './valuation.ts'
@@ -452,7 +459,11 @@ export function feeCheckBasis(
   from: Catalog,
   card: Card,
   today: string,
-  given: { wallet?: Wallet | null; spending?: Spending | null } = {},
+  given: {
+    wallet?: Wallet | null
+    spending?: Spending | null
+    voice?: Voice
+  } = {},
 ): FeeCheckBasis | null {
   const catalog = catalogOn(from, today)
   const perks = catalog.perks
@@ -781,7 +792,9 @@ export function feeCheckBasis(
         : starting.length === 0
           ? ''
           : `Credits at face value: ${inOrder(starting.map((x) => `${x.name} ${wholeDollars(x.yearly)}`))}.${onlyIf === '' ? '' : ` ${onlyIf}`}`,
-    (held && termsText(catalog, card, held, start, today)) ?? '',
+    (given.voice === 'neutral'
+      ? linkTermsText(catalog, [card.id], today)
+      : held && termsText(catalog, card, held, start, today)) ?? '',
     said !== null
       ? leftOut
           .filter((x) => !x.used)
