@@ -174,10 +174,15 @@ describe('golden #92: the line that says which companies count', () => {
   })
 
   test('#92i not where the company counts, or where the rate is not in play', () => {
-    const none = (store: string, card: string, amount: number | null = null) =>
+    const none = (
+      store: string,
+      card: string,
+      amount: number | null = null,
+    ) => {
       expect(answer(store, card, AFTER, amount).notes.join(' ')).not.toMatch(
         /counts only at/,
       )
+    }
     none('Verizon', GOLD)
     none('dining', GOLD)
     none('GoDaddy', GOLD)
