@@ -117,6 +117,15 @@ describe('an online shopping pick covers groceries bought only online', () => {
     expect(rate('instacart', 'in_store')).toBe(3)
   })
 
+  test.each(['instacart', 'freshdirect', 'amazon fresh', 'home chef'])(
+    '%s in store never says online rates do not apply',
+    (typed) => {
+      const said = answer(typed, 'in_store')
+      expect(said.ranked[0]?.rate).toBe(3)
+      expect(said.assumptions.join(' ')).not.toContain("don't apply")
+    },
+  )
+
   test('a supermarket still counts as in store until said', () => {
     expect(paid('kroger').ranked[0]?.rate).toBe(2)
     expect(paid('kroger.com').ranked[0]?.rate).toBe(3)

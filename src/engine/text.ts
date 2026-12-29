@@ -1108,7 +1108,9 @@ export function codesAs(
 ): string {
   if (
     merchant.channel === 'in_store' &&
-    onlineCategory(catalog, merchant.category)
+    onlineCategory(catalog, merchant.category) &&
+    // Their own online rates count however they're bought.
+    !['grocery.online', 'meal_kit'].includes(merchant.category)
   )
     return `${merchant.resolvedName} sells online, but you said you're buying in store, so rates for online shopping don't apply.`
   const named = namedBy
