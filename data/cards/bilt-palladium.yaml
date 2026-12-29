@@ -6,6 +6,7 @@ issuer: column
 network: mastercard # World Legend Mastercard, per the card page's FAQ
 currency: BILT
 last_verified: 2026-11-04
+offer_checked: 2026-12-28
 verified_by: claude
 source_urls:
   - https://www.bilt.com/card/palladium
@@ -20,6 +21,7 @@ welcome_offer:
   points: 50000
   spend: 4000
   months: 3
+  repeat: { also: [bilt-blue, bilt-obsidian] }
   note: 'Within 90 days of account opening, on purchases other than rent or mortgage. Also Bilt Gold status and $300 in Bilt Cash on approval, not counted here. For new Bilt Card 2.0 cardholders.'
 rules:
   - id: bilt-travel-hotels
@@ -93,6 +95,12 @@ evidence:
   - rule: welcome_offer
     url: https://www.bilt.com/card/palladium
     quote: '50,000 Bilt Points and Bilt Gold elite status are earned after spending $4,000'
+  - rule: repeat
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'available only to those who do not currently hold a Bilt Card 2.0'
+  - rule: repeat
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'have not previously held a Bilt Card 2.0 issued by Column N.A.'
   - rule: foreign_transaction_fee
     url: https://www.bilt.com/card/palladium
     quote: 'No foreign transaction fees'

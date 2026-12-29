@@ -23,6 +23,7 @@ import {
   worthOffers,
 } from '../../src/engine/offer-worth.ts'
 import { recommend } from '../../src/engine/recommend.ts'
+import { bonusEligibility } from '../../src/engine/repeat-bonus.ts'
 import { cardInfo } from '../../src/engine/setup.ts'
 import { typicalSpendLines } from '../../src/engine/simulate.ts'
 import { spendingAmounts } from '../../src/engine/spending-range.ts'
@@ -839,6 +840,24 @@ describe('golden #91: Bilt Cash counted as a credit to use, from Jan 1', () => {
       }
     },
   )
+
+  test("#91m having or having had one of Bilt's three cards rules out all three offers", () => {
+    const ids = ['bilt-blue', OBSIDIAN, PALLADIUM]
+    const state = (w: object, id: string) =>
+      bonusEligibility(
+        counting,
+        WalletSchema.parse({ cards: [], ...w }),
+        id,
+        NYE,
+      )?.state
+    for (const had of ids)
+      for (const id of ids) {
+        expect(state({ past_cards: [{ id: had }] }, id)).toBe('once-used')
+        if (id !== had)
+          expect(state({ cards: [{ id: had }] }, id)).toBe('once-used')
+      }
+    expect(state({ cards: [{ id: 'amex-gold' }] }, OBSIDIAN)).toBeUndefined()
+  })
 })
 
 describe('account_terms integrity', () => {

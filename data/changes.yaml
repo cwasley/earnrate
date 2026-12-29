@@ -23,6 +23,13 @@
       field: welcome_offer
       summary: Its welcome offer, $100 in Bilt Cash on approval, is now included.
       source: https://www.bilt.com/terms/bilt-card-offer-terms
+    - cause: addition
+      card: bilt-palladium
+      field: welcome_offer.repeat
+      was: null
+      now: { also: [bilt-blue, bilt-obsidian] }
+      summary: "Bilt's repeat-bonus rule: the bonus isn't available if you have or have had any of its three cards."
+      source: https://www.bilt.com/terms/bilt-card-offer-terms
 
 - version: '2026.12.28.1'
   date: 2026-12-28
