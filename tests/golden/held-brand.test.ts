@@ -84,6 +84,8 @@ function heldFigures(w: Wallet, id: string, spending: Spending = typical) {
     card,
     start,
     spending,
+    true,
+    TODAY,
   )
   return { v, r, section: v.covered - v.fee, basis }
 }

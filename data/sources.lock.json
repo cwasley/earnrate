@@ -658,7 +658,7 @@
       ]
     },
     "https://www.bilt.com/card": {
-      "checked": "2026-12-13",
+      "checked": "2026-12-28",
       "lines": [
         "3d39eb4f2b9ebd9a",
         "51c99526f95751e1",
@@ -699,7 +699,7 @@
       ]
     },
     "https://www.bilt.com/card/palladium": {
-      "checked": "2026-12-13",
+      "checked": "2026-12-28",
       "lines": [
         "462727986f0d33a2",
         "51c99526f95751e1",
@@ -2523,7 +2523,7 @@
       ]
     },
     "https://support.biltrewards.com/hc/en-us/articles/51040634049165-Renting-a-car-through-Bilt": {
-      "checked": "2026-12-13",
+      "checked": "2026-12-28",
       "lines": [
         "0393821e99f328b7",
         "22d7fbd202d16ec5"
@@ -4058,7 +4058,7 @@
       ]
     },
     "https://www.bilt.com/terms/bilt-card-offer-terms": {
-      "checked": "2026-12-24",
+      "checked": "2026-12-28",
       "lines": [
         "0f406011f7aa9f6d",
         "11c1145f17c88200",
@@ -4559,6 +4559,54 @@
       "checked": "2026-12-28",
       "lines": [
         "d3dd0b21b386d4a0"
+      ]
+    },
+    "https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview": {
+      "checked": "2026-12-28",
+      "lines": [
+        "00e54cc07174a6d1",
+        "019ab20bda7ef5c4",
+        "163e17cc68b1e0ba",
+        "1e6dd603afe21450",
+        "1ff02888d74dffca",
+        "2095285acf06fe03",
+        "2c9416ec642c3ca5",
+        "2cf57dca4519014c",
+        "2eb05b451f56b525",
+        "2fdb11b232fafb26",
+        "361e77cf9e2e5bd5",
+        "3c72a9f7bb33346f",
+        "3f587ebdac135afe",
+        "4516ca949a235691",
+        "476e8be7475e17eb",
+        "4bdc91b332e35b22",
+        "505992cb979da3c5",
+        "50e8e396731c9ab0",
+        "538b55acf743d129",
+        "5cb437407b338d28",
+        "624422a6220ecc0c",
+        "644dcc07fd66919e",
+        "66c9257736c70c79",
+        "66fc760fd2d2790d",
+        "675d8c62d171f95f",
+        "6bb842a8c3577273",
+        "7086c260f60b48f4",
+        "869aa26c82ca3577",
+        "8d71670f83a227a2",
+        "8d9e4ebfeb8cb24d",
+        "8f3824b533f46fa9",
+        "9f42e358aacb7064",
+        "9f4a5fa80e13ec06",
+        "a71b6da2005de7ed",
+        "a86645199f951391",
+        "c81ce5ee5deec6e8",
+        "d43252d3bb473c27",
+        "db27e848063214d4",
+        "e1da57feeafc8147",
+        "f23253b31fa6a8b9",
+        "f56a55c2faaf6b2a",
+        "f90e1f402e508855",
+        "ff2044ee454c79dc"
       ]
     }
   }

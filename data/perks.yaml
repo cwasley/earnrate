@@ -1724,9 +1724,10 @@ card_perks:
       - kind: special
         order: 2
         label: $200 Bilt Cash a year
+        pays: { in: Bilt Cash, amount: 200 }
         evidence:
           - url: https://www.bilt.com/card/palladium
-            quote: '$200 Bilt Cash deposited automatically at account opening, then each January 1st'
+            quote: 'provides $200 in annual Bilt Cash'
       - kind: special
         order: 3
         label: No fee on rent or mortgage
@@ -1915,6 +1916,82 @@ card_perks:
     perks: []
   - card: credit-one-amex-rebuilding
     perks: []
+
+# Yearly amounts a program pays in a currency beside its points, that a
+# perk below `pays`. No page prices Bilt Cash for every use, so it has no
+# `worth` and counts nowhere: `worth: 1` would count a dollar of it as $1,
+# as a credit, on every surface. Whether to is the maintainer's call.
+side_currencies:
+  - name: Bilt Cash
+    on: purchases with Bilt and its partners
+    evidence:
+      - url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+        quote: '$1 of Bilt Cash is $1 in value'
+
+# Cards whose terms depend on when the account opened. An installed iPhone
+# app doesn't read this, so the card files keep the older terms' credits.
+# Read on 2026-12-28.
+account_terms:
+  last_verified: 2026-12-28
+  verified_by: claude
+  source_urls:
+    - https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+  cards:
+    - card: bilt-obsidian
+      from: 2027-01-01
+      opt_out: true
+      anniversary: next_statement
+      ends: [hotel-credit]
+      perks:
+        - order: 3
+          label: $100 Bilt Cash a year
+          pays: { in: Bilt Cash, amount: 100 }
+    - card: bilt-palladium
+      from: 2027-01-01
+      opt_out: true
+      anniversary: next_statement
+      ends: [hotel-credit]
+      perks:
+        - order: 2
+          label: $600 Bilt Cash a year
+          pays: { in: Bilt Cash, amount: 600 }
+  evidence:
+    - rule: bilt-obsidian.from
+      url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+      quote: 'If you accept a Bilt Card offer on or after 1/1/27, you get them right away.'
+    - rule: bilt-obsidian.earlier
+      url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+      quote: 'If you already have a Bilt Card before 1/1/27, you get them on your first card account anniversary'
+    - rule: bilt-obsidian.anniversary
+      url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+      quote: 'Your card account anniversary is the first day of the billing cycle that follows your account open date.'
+    - rule: bilt-obsidian.opt-out
+      url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+      quote: 'You can opt out of the new benefits before your first card account anniversary'
+    - rule: bilt-obsidian.perk.3
+      url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+      quote: 'Obsidian cardholders get a $100 annual Bilt Cash credit dropped upon each card account anniversary'
+    - rule: bilt-obsidian.hotel-credit
+      url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+      quote: 'each card account anniversary, instead of a $100 Bilt Travel Hotel credit'
+    - rule: bilt-palladium.from
+      url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+      quote: 'If you accept a Bilt Card offer on or after 1/1/27, you get them right away.'
+    - rule: bilt-palladium.earlier
+      url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+      quote: 'If you already have a Bilt Card before 1/1/27, you get them on your first card account anniversary'
+    - rule: bilt-palladium.anniversary
+      url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+      quote: 'Your card account anniversary is the first day of the billing cycle that follows your account open date.'
+    - rule: bilt-palladium.opt-out
+      url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+      quote: 'You can opt out of the new benefits before your first card account anniversary'
+    - rule: bilt-palladium.perk.2
+      url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+      quote: 'Palladium cardholders get a $600 annual Bilt Cash credit dropped upon each card account anniversary'
+    - rule: bilt-palladium.hotel-credit
+      url: https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview
+      quote: 'instead of the $200 annual Bilt Cash credit and the $400 Bilt Travel Hotel credit'
 
 # The same bank's cheaper versions of a fee card, dearest first: one product
 # line or points program, picked by hand from the cards on file. An entry

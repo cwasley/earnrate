@@ -6,8 +6,10 @@
 // site/cards/held-fee.ts has counted the credits they've marked used, so it
 // never shows a figure that isn't theirs. "Your cards" is a link to /rate.
 import type { MarkedCard } from '../../src/engine/credit-marks.ts'
-import type { Card } from '../../src/schema/card.ts'
+import { onNewTerms } from '../../src/engine/account-terms.ts'
+import type { Card, Credit } from '../../src/schema/card.ts'
 import type { Catalog } from '../../src/schema/catalog.ts'
+import type { AccountTerms } from '../../src/schema/perks.ts'
 import type { WalletCard } from '../../src/schema/wallet.ts'
 import {
   FEE_CHECK_COMPARED,
@@ -60,13 +62,22 @@ export type HeldFeeData = {
     // point cap; null for a card without one.
     valued: string[] | null
   }[]
+  // A card whose terms depend on when the account opened: `years` on the new
+  // ones, and what says whether this holder has them (`standingUnder`).
+  since?: {
+    terms: AccountTerms
+    credits: Pick<Credit, 'id' | 'period'>[]
+    years: HeldFeeData['years']
+  }
 }
 
-export function heldFeeData(
+type HeldYear = HeldFeeData['years'][number]
+
+function heldYears(
   catalog: Catalog,
   card: Card,
   today: string,
-): HeldFeeData | null {
+): HeldYear[] | null {
   const { currency } = card
   const heavy = (VALUATION_PROFILES['points-heavy'] as Record<string, number>)[
     currency
@@ -75,7 +86,7 @@ export function heldFeeData(
   const night_values = Object.fromEntries(
     card.free_nights.map((n) => [n.id, 1]),
   )
-  const years: HeldFeeData['years'] = []
+  const years: HeldYear[] = []
   for (const own of [undefined, ...(heavy === undefined ? [] : [heavy])])
     for (const range of [null, ...SPENDING_RANGES.map((r) => r.id)]) {
       const valuations = own === undefined ? {} : { [currency]: own }
@@ -117,6 +128,23 @@ export function heldFeeData(
         },
       })
     }
+  return years
+}
+
+export function heldFeeData(
+  catalog: Catalog,
+  card: Card,
+  today: string,
+): HeldFeeData | null {
+  const { currency } = card
+  const years = heldYears(catalog, card, today)
+  if (years === null) return null
+  const moved = onNewTerms(catalog, card.id, today)
+  const terms = catalog.perks?.account_terms?.cards.find(
+    (t) => t.card === card.id,
+  )
+  const newCard = moved?.cards.find((c) => c.id === card.id)
+  const newYears = moved && newCard && heldYears(moved, newCard, today)
   return {
     cardId: card.id,
     currency,
@@ -127,6 +155,15 @@ export function heldFeeData(
       free_nights: card.free_nights.map(({ id }) => ({ id })),
     },
     years,
+    ...(terms && newYears
+      ? {
+          since: {
+            terms,
+            credits: card.credits.map(({ id, period }) => ({ id, period })),
+            years: newYears,
+          },
+        }
+      : {}),
   }
 }
 

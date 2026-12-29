@@ -225,11 +225,11 @@ export function creditDetailText(c: CreditState): string {
     c.credit.min_amount === undefined
       ? {}
       : { min_amount: c.credit.min_amount },
-  )}${c.until === null ? '' : `; this one runs through ${shortDate(c.until)}`}.${
-    c.credit.valid_to === undefined
+  )}${c.until === null || c.by ? '' : `; this one runs through ${shortDate(c.until)}`}.${
+    c.depends !== undefined || c.credit.valid_to === undefined
       ? ''
       : ` It ends after ${shortDate(c.credit.valid_to)}.`
-  }${c.credit.note ? ` ${c.credit.note}` : ''}${
+  }${c.credit.note ? ` ${c.credit.note}` : ''}${c.depends ? ` ${c.depends}` : ''}${
     c.credit.listed ? ` ${LISTED_CREDIT_USED}.` : ''
   }`
 }

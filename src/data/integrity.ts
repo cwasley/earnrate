@@ -14,6 +14,7 @@ import {
 } from '../merchants/resolve.ts'
 import type { Merchant } from '../schema/merchant.ts'
 import type { Release } from '../schema/changes.ts'
+import { sideCreditId } from '../engine/account-terms.ts'
 import {
   categoryMatches,
   evaluateCard,
@@ -1173,6 +1174,7 @@ function perksProblems(
   problems.push(...feeBaselineProblems(catalog))
   problems.push(...tripCreditsProblems(catalog))
   problems.push(...cardPerksProblems(catalog, merchantIds))
+  problems.push(...accountTermsProblems(catalog))
   problems.push(...cheaperVersionsProblems(catalog))
   problems.push(...cardNamesProblems(catalog, merchantIds))
   problems.push(...cardPillsProblems(catalog))
@@ -1505,6 +1507,123 @@ function cheaperVersionsProblems(catalog: Catalog): string[] {
   return problems
 }
 
+// A date as an issuer writes it: "1/1/27", "1/1/2027", "January 1, 2027".
+function saysDate(quote: string, date: string): boolean {
+  const [year = '', month = '', day = ''] = date.split('-')
+  const [m, d] = [String(Number(month)), String(Number(day))]
+  return [
+    `${m}/${d}/${year}`,
+    `${m}/${d}/${year.slice(2)}`,
+    `${MONTH_NAMES[Number(month) - 1] ?? ''} ${d}, ${year}`,
+  ].some((said) => new RegExp(`(?<![\\d/])${said}(?!\\d)`, 'i').test(quote))
+}
+
+// data/perks.yaml's side_currencies and account_terms: each card listed once,
+// with credits of its own to end and perks that take a free place in its
+// order; its start, the older accounts' terms, the opt-out, how it counts the
+// anniversary, each credit it ends and each perk quoted, from the entry's own pages, and nothing else.
+// The card can have no intro rates: a year ahead reads the opening day of a
+// card listed here, which would start them (projectedWallet).
+function accountTermsProblems(catalog: Catalog): string[] {
+  const perks = catalog.perks
+  if (!perks) return []
+  const problems: string[] = []
+  const currencies = new Set<string>()
+  const quoteLength = (where: string, quote: string) => {
+    const n = quote.trim().split(/\s+/).length
+    if (n < 3 || n > 20)
+      problems.push(`${where}: quote should be 3-20 words, not ${String(n)}`)
+  }
+  for (const s of perks.side_currencies ?? []) {
+    const where = `perks side_currencies ${s.name}`
+    if (currencies.has(s.name)) problems.push(`${where}: listed twice`)
+    currencies.add(s.name)
+    for (const e of s.evidence) quoteLength(where, e.quote)
+  }
+  const paid = (
+    where: string,
+    p: { label: string; pays?: { in: string; amount: number } | undefined },
+  ) => {
+    if (p.pays === undefined) return
+    if (!currencies.has(p.pays.in))
+      problems.push(`${where}: '${p.pays.in}' isn't in side_currencies`)
+    if (!p.label.startsWith(`${money(p.pays.amount)} ${p.pays.in}`))
+      problems.push(`${where}: its label isn't what it pays`)
+  }
+  for (const entry of perks.card_perks ?? [])
+    for (const p of entry.perks)
+      if (p.kind === 'special')
+        paid(`perks card_perks ${entry.card} ${String(p.order)}`, p)
+
+  const terms = perks.account_terms
+  if (!terms) return problems
+  const pages = new Set(terms.source_urls.map((u) => u.split('#')[0]))
+  const wanted = new Set<string>()
+  const seen = new Set<string>()
+  for (const t of terms.cards) {
+    const where = `perks account_terms ${t.card}`
+    if (seen.has(t.card)) problems.push(`${where}: listed twice`)
+    seen.add(t.card)
+    const card = catalog.cards.find((c) => c.id === t.card)
+    if (!card) {
+      problems.push(`${where}: card '${t.card}' is not in the catalog`)
+      continue
+    }
+    if (card.intro_rates.length > 0)
+      problems.push(`${where}: a card with intro rates isn't supported`)
+    const quotes = (rule: string) => {
+      wanted.add(`${t.card}.${rule}`)
+      const found = terms.evidence.filter((e) => e.rule === `${t.card}.${rule}`)
+      if (found.length === 0) problems.push(`${where}: no quote for ${rule}`)
+      return found.map((e) => e.quote)
+    }
+    const from = quotes('from')
+    if (from.length > 0 && !from.some((q) => saysDate(q, t.from)))
+      problems.push(`${where}: no quote for from says ${t.from}`)
+    if (!quotes('earlier').every((q) => /anniversary/i.test(q)))
+      problems.push(`${where}: a quote for earlier has no anniversary`)
+    if (t.opt_out && !quotes('opt-out').every((q) => /opt out/i.test(q)))
+      problems.push(`${where}: a quote for opt-out doesn't say so`)
+    if (
+      t.anniversary &&
+      !quotes('anniversary').every((q) => /billing cycle/i.test(q))
+    )
+      problems.push(`${where}: a quote for anniversary has no billing cycle`)
+    for (const id of t.ends) {
+      if (!card.credits.some((c) => c.id === id))
+        problems.push(`${where}: ${t.card} has no credit '${id}'`)
+      quotes(id)
+    }
+    const own = perks.card_perks?.find((p) => p.card === t.card)?.perks ?? []
+    const kept = own.filter((p) => !t.perks.some((n) => n.order === p.order))
+    const orders = [...kept, ...t.perks].map((p) => p.order)
+    if (orders.sort((a, b) => a - b).some((o, i) => o !== i + 1))
+      problems.push(
+        `${where}: with its new perks, order should run 1 to ${String(orders.length)}`,
+      )
+    if (
+      kept.filter((p) => p.kind === 'special').length + t.perks.length >
+      SPECIAL_PERKS_MAX
+    )
+      problems.push(`${where}: more than two special perks`)
+    for (const p of t.perks) {
+      const at = `${where} perk.${String(p.order)}`
+      const quoted = figures(quotes(`perk.${String(p.order)}`).join(' '))
+      paid(at, p)
+      if (!figures(p.label).every((f) => quoted.includes(f)))
+        problems.push(`${at}: no quote has every figure of '${p.label}'`)
+    }
+  }
+  for (const e of terms.evidence) {
+    const where = `perks account_terms ${e.rule}`
+    if (!pages.has(e.url.split('#')[0]))
+      problems.push(`${where}: ${e.url} isn't in its source_urls`)
+    quoteLength(where, e.quote)
+    if (!wanted.has(e.rule)) problems.push(`${where}: a quote for nothing`)
+  }
+  return problems
+}
+
 // data/perks.yaml's card_perks, brands and brand_prices: each card listed
 // once and its perks shown in order 1..n; a label only on `special` (at most
 // two a card), every figure of it in a quote; every word of `with` in one
@@ -1757,8 +1876,15 @@ export function catalogProblems(catalog: Catalog): string[] {
   problems.push(...autoPayProblems(catalog, merchantIds))
   problems.push(...territoriesProblems(catalog))
   const issuers = new Set(catalog.issuers.map((i) => i.id))
+  const sideCredits = new Set(
+    (catalog.perks?.side_currencies ?? [])
+      .filter((s) => s.worth !== undefined)
+      .map((s) => sideCreditId(s.name)),
+  )
   for (const card of catalog.cards) {
-    problems.push(...cardProblems(card, catalog, merchantIds))
+    // A second currency counted as a credit is quoted with its perk.
+    const credits = card.credits.filter((c) => !sideCredits.has(c.id))
+    problems.push(...cardProblems({ ...card, credits }, catalog, merchantIds))
     if (!issuers.has(card.issuer))
       problems.push(
         `${card.id}: unknown issuer '${card.issuer}' (data/issuers.yaml)`,

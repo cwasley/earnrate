@@ -9,6 +9,7 @@ import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
 import { findMerchant } from '../merchants/resolve.ts'
+import { catalogOn, type OpeningFacts, yearAhead } from './account-terms.ts'
 import { EPSILON, HALF_CENT, isClose } from './compare.ts'
 import {
   ALL_PERSONAL_CARDS,
@@ -82,6 +83,9 @@ export type ReportInput = {
     used?: string[]
     skipped?: string[]
     nights?: Record<string, number>
+    // What says which of the card's terms its owner has (`openingFacts`).
+    // Never in a link either.
+    opening?: OpeningFacts
   }[]
   memberships: string[]
   valuations: Record<string, number> // cents a point, by currency
@@ -274,6 +278,7 @@ export function reportWallet(
         ...(Object.keys(picked(id)).length > 0
           ? { chosen: { period: '', picks: picked(id) } }
           : {}),
+        ...marks.get(id)?.opening,
       })),
     },
     cards: ids.map((id) => ({
@@ -412,7 +417,13 @@ export function reportStart(
     creditChoices: wallet.cards.flatMap((held) => {
       const card = catalog.cards.find((c) => c.id === held.id)
       const choices = card
-        ? creditChoices(catalog, card, held, today, input.valuations)
+        ? creditChoices(
+            catalog,
+            card,
+            yearAhead(catalog, card, held, today),
+            today,
+            input.valuations,
+          )
         : []
       return choices.length > 0 ? [{ cardId: held.id, choices }] : []
     }),
@@ -580,8 +591,13 @@ export function reportFeeCards(
         alone: k.alone,
         against: k.renewal.against,
         used: card
-          ? usedCreditsYear(catalog, card, held, k.start, wallet.valuations)
-              .names
+          ? usedCreditsYear(
+              catalogOn(catalog, today),
+              card,
+              held,
+              k.start,
+              wallet.valuations,
+            ).names
           : [],
         unsaid,
         unvaluedNight:

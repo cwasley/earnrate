@@ -8,6 +8,7 @@ import {
 import type { Cap, Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import { linkTermsText, openingFacts, termsText } from './account-terms.ts'
 import { allCreditsYear, usedCreditsYear, type CreditsYear } from './credits.ts'
 import {
   bestPicks,
@@ -998,6 +999,16 @@ export function simulateWallet(
         ),
       )
   }
+  // Whoever opens a shared report isn't the one holding the cards.
+  const older = voice === 'neutral' ? linkTermsText(catalog, held, start) : null
+  if (older !== null) notes.push(older)
+  for (const { card } of voice === 'neutral' ? [] : cards) {
+    const raw = held.includes(card.id)
+      ? wallet.cards.find((h) => h.id === card.id)
+      : undefined
+    const terms = raw && termsText(catalog, card, raw, start)
+    if (terms) notes.push(`${shortCardName(card.name)}: ${terms}`)
+  }
   const paying = paymentNote(
     cards.map(({ card }) => ({ name: shortCardName(card.name), card })),
   )
@@ -1964,8 +1975,12 @@ export function projectedWallet(
       const card = catalog.cards.find((c) => c.id === held.id)
       if (!card) return []
       const ideal = idealHolding(card, start, held.chosen?.picks ?? {})
+      const opening = openingFacts(catalog, held, start)
+      // The anniversary set there is `start`, not one the card's terms turn on.
+      if (opening) delete ideal.anniversary
       return {
         ...ideal,
+        ...opening,
         ...(held.checkout_label !== undefined
           ? { checkout_label: held.checkout_label }
           : {}),

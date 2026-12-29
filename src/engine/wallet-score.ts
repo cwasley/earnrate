@@ -8,6 +8,7 @@
 import type { Card } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import { openingFacts, yearAhead } from './account-terms.ts'
 import { EPSILON } from './compare.ts'
 import { creditChoices } from './credits.ts'
 import { heldMarks, heldNights } from './credit-marks.ts'
@@ -249,6 +250,7 @@ export function walletScoreInput(
       }
       const m = heldMarks(card, h)
       const nights = heldNights(card, h)
+      const opening = openingFacts(catalog, h, today)
       return [
         {
           id: h.id,
@@ -256,6 +258,7 @@ export function walletScoreInput(
           ...(m.used.length > 0 ? { used: m.used } : {}),
           ...(m.skipped.length > 0 ? { skipped: m.skipped } : {}),
           ...(Object.keys(nights).length > 0 ? { nights } : {}),
+          ...(opening ? { opening } : {}),
           ...(h.activated.length > 0 ? { activated: h.activated } : {}),
         },
       ]
@@ -740,9 +743,13 @@ function firstScore(
   const choices = wallet.cards.flatMap((held) => {
     const card = catalog.cards.find((c) => c.id === held.id)
     return card
-      ? creditChoices(catalog, card, held, today, input.valuations).map(
-          (c) => ({ ...c, cardId: held.id }),
-        )
+      ? creditChoices(
+          catalog,
+          card,
+          yearAhead(catalog, card, held, today),
+          today,
+          input.valuations,
+        ).map((c) => ({ ...c, cardId: held.id }))
       : []
   })
   const open = choices.filter((c) => c.answer === null)

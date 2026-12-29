@@ -153,6 +153,7 @@ export function formatWalletSummary(
       )
     for (const m of c.milestones) lines.push(`  Spend bonus: ${m.text}`)
     for (const credit of c.credits) lines.push(`  Credit: ${credit.text}`)
+    if (c.endedCredits !== undefined) lines.push(`  ${c.endedCredits}`)
     for (const night of c.freeNights) lines.push(`  Free night: ${night.text}`)
     if (c.usedCreditsText !== null) lines.push(`  ${c.usedCreditsText}`)
     if (c.anniversary !== null)

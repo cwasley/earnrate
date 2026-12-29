@@ -11,7 +11,7 @@ import {
   type CardPerk,
   type CountedPerkKind,
 } from '../schema/perks.ts'
-import { WalletCardSchema, type Wallet } from '../schema/wallet.ts'
+import type { Wallet } from '../schema/wallet.ts'
 import {
   BAGS,
   BRAND_LEVEL,
@@ -29,6 +29,13 @@ import {
   tripsFor,
   typedAtBrand,
 } from './brand-use.ts'
+import {
+  catalogOn,
+  linkTermsText,
+  namedPerks,
+  termsText,
+  yearAhead,
+} from './account-terms.ts'
 import { EPSILON, HALF_CENT } from './compare.ts'
 import {
   aloneOn,
@@ -96,6 +103,7 @@ import {
   shortCardName,
   shortDate,
   sitesCountedText,
+  type Voice,
   wholeDollars,
 } from './text.ts'
 import { currencyValuation } from './valuation.ts'
@@ -448,11 +456,16 @@ export const hasFeeCheck = (catalog: Catalog, card: Card): boolean =>
 // (leave out one with problems); `spending` their own amounts in place of
 // the typical month.
 export function feeCheckBasis(
-  catalog: Catalog,
+  from: Catalog,
   card: Card,
   today: string,
-  given: { wallet?: Wallet | null; spending?: Spending | null } = {},
+  given: {
+    wallet?: Wallet | null
+    spending?: Spending | null
+    voice?: Voice
+  } = {},
 ): FeeCheckBasis | null {
+  const catalog = catalogOn(from, today)
   const perks = catalog.perks
   const baseline = perks?.fee_baseline
   const wallet = given.wallet ?? null
@@ -503,12 +516,14 @@ export function feeCheckBasis(
       ? null
       : typedAtBrand(catalog, brand, spending)
   const typed = own?.yearly ?? null
+  const start = held === null ? today : (renewalDue(held, today) ?? today)
   const entry = (perks.card_perks ?? []).find((p) => p.card === card.id)
-  const inOrderShown = [...(entry?.perks ?? [])].sort(
+  // Its credits and perks over that year, as the renewal leaves them.
+  const ahead = held && yearAhead(catalog, card, held, start)
+  const inOrderShown = namedPerks(catalog, card, ahead, start).sort(
     (a, b) => a.order - b.order,
   )
   const counted = pricedPerks(catalog, card.id, brand)
-  const start = held === null ? today : (renewalDue(held, today) ?? today)
   const perksOn = (trips: number, beside: boolean) =>
     perksAdded(
       catalog,
@@ -712,13 +727,7 @@ export function feeCheckBasis(
     }
   }
 
-  const choices = creditChoices(
-    catalog,
-    card,
-    held ?? WalletCardSchema.parse({ id: card.id }),
-    start,
-    valuations,
-  )
+  const choices = creditChoices(catalog, card, ahead, start, valuations)
   const credits = choices.flatMap((x) =>
     x.yearly === null || x.yearly <= 0
       ? []
@@ -783,6 +792,9 @@ export function feeCheckBasis(
         : starting.length === 0
           ? ''
           : `Credits at face value: ${inOrder(starting.map((x) => `${x.name} ${wholeDollars(x.yearly)}`))}.${onlyIf === '' ? '' : ` ${onlyIf}`}`,
+    (given.voice === 'neutral'
+      ? linkTermsText(catalog, [card.id], today)
+      : held && termsText(catalog, card, held, start, today)) ?? '',
     said !== null
       ? leftOut
           .filter((x) => !x.used)

@@ -76,6 +76,7 @@ function withPerks(cardPerks: CardPerks[], more: Partial<Perks> = {}): Catalog {
       ],
       brand_prices: prices,
       card_perks: cardPerks,
+      account_terms: undefined,
       ...more,
     },
   }

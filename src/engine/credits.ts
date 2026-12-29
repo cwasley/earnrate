@@ -2,6 +2,14 @@ import { merchantFamily } from '../merchants/resolve.ts'
 import type { Card, Credit, FreeNight } from '../schema/card.ts'
 import type { Catalog } from '../schema/catalog.ts'
 import type { Wallet, WalletCard } from '../schema/wallet.ts'
+import {
+  creditDepends,
+  creditsOn,
+  creditUseBy,
+  endedCredit,
+  termsText,
+  yearAhead,
+} from './account-terms.ts'
 import { creditKind, type CreditKind } from './checkout.ts'
 import { categoryMatches, usableAt } from './evaluate.ts'
 import { saidTerms, termKey, type Sold } from './gift-cards.ts'
@@ -129,13 +137,21 @@ export function periodAmount(
   )
 }
 
+// A card not held, as the wallet would save it.
+const notHeld = (card: Card): WalletCard => ({
+  id: card.id,
+  cap_usage: {},
+  activated: [],
+})
+
 function creditState(
   catalog: Catalog,
   card: Card,
   credit: Credit,
-  held: WalletCard,
+  holding: WalletCard | null,
   date: string,
 ): CreditState {
+  const held = holding ?? notHeld(card)
   const anniversary = held.anniversary ?? null
   const period = periodKey(credit.period, date, anniversary)
   // Use saved for a subscription credit (before it was one) is ignored.
@@ -146,6 +162,11 @@ function creditState(
       : 0
   const amount = periodAmount(credit, period)
   const kind = creditKind(catalog, card, credit)
+  const depends =
+    holding && creditDepends(catalog, card, holding, credit.id, date)
+  const by = holding && creditUseBy(catalog, card, holding, credit.id, date)
+  const end =
+    period === null ? null : periodEnd(credit.period, period, anniversary)
   return {
     credit,
     key: period,
@@ -167,21 +188,34 @@ function creditState(
     minAmount: credit.min_amount ?? null,
     left: period === null ? null : roundCents(Math.max(0, amount - used)),
     until:
-      period === null ? null : periodEnd(credit.period, period, anniversary),
+      end !== null && credit.valid_to !== undefined && credit.valid_to < end
+        ? by
+          ? null
+          : credit.valid_to
+        : end,
+    ...(by ? { by } : {}),
+    ...(depends ? { depends } : {}),
   }
 }
 
-// The card's credits the issuer still offers on `date`.
-export const liveCredits = (card: Card, date: string) =>
-  card.credits.filter((c) => inEffect(c, date))
+// The card's credits the issuer still offers on `date`, for a holder or,
+// with null, someone who'd open it.
+export const liveCredits = (
+  catalog: Catalog,
+  card: Card,
+  held: WalletCard | null,
+  date: string,
+) => creditsOn(catalog, card, held, date).filter((c) => inEffect(c, date))
 
 export const creditStates = (
   catalog: Catalog,
   card: Card,
-  held: WalletCard,
+  held: WalletCard | null,
   date: string,
 ) =>
-  liveCredits(card, date).map((c) => creditState(catalog, card, c, held, date))
+  liveCredits(catalog, card, held, date).map((c) =>
+    creditState(catalog, card, c, held, date),
+  )
 
 export const counts = (s: CreditState) =>
   s.enrolled && !s.skipped && s.left !== null && s.left > 0
@@ -196,7 +230,7 @@ export function creditAt(
   date: string,
   country: string,
 ): CreditState | null {
-  const here = liveCredits(card, date)
+  const here = liveCredits(catalog, card, held, date)
     .filter(
       (c) =>
         !isSkipped(c, held) &&
@@ -209,6 +243,27 @@ export function creditAt(
     )
   return here[0] ?? null
 }
+
+// Said where a credit that ended with the card's older terms would have
+// paid, or null (`termsText`).
+export const endedCreditAt = (
+  catalog: Catalog,
+  card: Card,
+  held: WalletCard,
+  merchant: Parameters<typeof creditCovers>[3],
+  date: string,
+  country: string,
+): string | null =>
+  endedCredit(
+    catalog,
+    card,
+    held,
+    date,
+    (c) =>
+      !isSkipped(c, held) && creditCovers(catalog, card, c, merchant, country),
+  )
+    ? termsText(catalog, card, held, date)
+    : null
 
 export type HeldCreditAt = { cardId: string; state: CreditState }
 
@@ -233,7 +288,6 @@ export function walletCreditsAt(
     if (
       state === null ||
       !counts(state) ||
-      state.until === null ||
       state.credit.min_amount !== undefined ||
       !tracksUse(state.credit) ||
       state.anyCard !== null
@@ -462,7 +516,12 @@ export const allCreditsYear = (
   creditsYear(
     catalog,
     card,
-    card.credits,
+    creditsOn(
+      catalog,
+      card,
+      held && yearAhead(catalog, card, held, date),
+      date,
+    ),
     card.free_nights,
     valuations,
     date,
@@ -481,7 +540,9 @@ export const usedCreditsYear = (
   creditsYear(
     catalog,
     card,
-    card.credits.filter((c) => creditInUse(c, held)),
+    creditsOn(catalog, card, yearAhead(catalog, card, held, date), date).filter(
+      (c) => creditInUse(c, held),
+    ),
     card.free_nights.filter((n) => nightInUse(n, held)),
     valuations,
     date,
@@ -502,10 +563,10 @@ export type CreditChoice = {
   answer: 'used' | 'skipped' | null
 }
 
-// The card's live credits as card pages tile them: the short name and the
-// dollars over the next 12 months, the most first.
+// A card's live credits, for someone without it, as card pages tile them:
+// the short name and the dollars over the next 12 months, the most first.
 export const creditTiles = (catalog: Catalog, card: Card, date: string) =>
-  liveCredits(card, date)
+  liveCredits(catalog, card, null, date)
     .map((c) => ({
       id: c.id,
       name: capitalize(
@@ -519,22 +580,25 @@ export const creditTiles = (catalog: Catalog, card: Card, date: string) =>
 export function creditChoices(
   catalog: Catalog,
   card: Card,
-  held: WalletCard,
+  holding: WalletCard | null,
   date: string,
   valuations: Wallet['valuations'],
 ): CreditChoice[] {
-  const credits = liveCredits(card, date).map((c): CreditChoice => ({
-    id: c.id,
-    name: capitalize(creditLabel(catalog, c)),
-    yearly: roundCents(yearDollars(c, date)),
-    night: false,
-    enroll: c.enroll === true,
-    answer: isSkipped(c, held)
-      ? 'skipped'
-      : creditConfirmed(c, held)
-        ? 'used'
-        : null,
-  }))
+  const held = holding ?? notHeld(card)
+  const credits = liveCredits(catalog, card, holding, date).map(
+    (c): CreditChoice => ({
+      id: c.id,
+      name: capitalize(creditLabel(catalog, c)),
+      yearly: roundCents(yearDollars(c, date)),
+      night: false,
+      enroll: c.enroll === true,
+      answer: isSkipped(c, held)
+        ? 'skipped'
+        : creditConfirmed(c, held)
+          ? 'used'
+          : null,
+    }),
+  )
   const nights = card.free_nights.map((n): CreditChoice => ({
     id: n.id,
     name: capitalize(FREE_NIGHT_NAME),
@@ -564,7 +628,7 @@ export const unsaidCreditsYear = (
   creditsYear(
     catalog,
     card,
-    card.credits.filter(
+    creditsOn(catalog, card, yearAhead(catalog, card, held, date), date).filter(
       (c) => !creditConfirmed(c, held) && !isSkipped(c, held),
     ),
     card.free_nights.filter(

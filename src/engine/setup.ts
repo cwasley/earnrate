@@ -61,6 +61,13 @@ import {
   shortDate,
   withArticle,
 } from './text.ts'
+import {
+  creditDepends,
+  creditsOn,
+  endedText,
+  newAccountText,
+  sideLine,
+} from './account-terms.ts'
 import { cardLimits } from './card-pills.ts'
 import { QUICK_CARDS } from './quick-cards.ts'
 import { yearlyPointsLine } from './yearly-points.ts'
@@ -117,6 +124,9 @@ export type CardInfo = {
     checkout: boolean // taken off at checkout (Uber Cash), not a statement credit
     text: string
   }[]
+  // What accounts opened before the card's terms changed still have, or for
+  // a held card, what it no longer does.
+  accountTerms?: string
   // One a year each, after the account anniversary: "an anniversary free
   // night each year, up to 50,000 IHG One Rewards points (up to $250 at
   // 0.5¢ a point)". Marked used or not like a credit, by id.
@@ -384,6 +394,11 @@ export function cardInfo(
   today: string,
 ): CardInfo {
   const heldCard = wallet?.cards.find((c) => c.id === card.id) ?? null
+  const accountTerms =
+    heldCard === null
+      ? newAccountText(catalog, card, today)
+      : (endedText(catalog, card, heldCard, today) ??
+        sideLine(catalog, card, heldCard, today))
   return {
     id: card.id,
     name: card.name,
@@ -443,8 +458,10 @@ export function cardInfo(
       days: i.days,
       text: introWhat(catalog, card, i),
     })),
-    credits: card.credits.map((c) => {
+    credits: creditsOn(catalog, card, heldCard, today).map((c) => {
       const name = creditName(catalog, c)
+      const depends =
+        heldCard && creditDepends(catalog, card, heldCard, c.id, today)
       return {
         id: c.id,
         name,
@@ -453,9 +470,10 @@ export function cardInfo(
         enroll: c.enroll === true,
         listed: c.listed !== undefined,
         checkout: checkoutOf(catalog, card.id, c.id) !== undefined,
-        text: `${creditSummary(catalog, card, c, c.enroll === true)}${c.enroll ? `: ${setUpFirst(creditSetup(catalog, card.id, c.id))}` : ''}${c.listed ? `; ${listedCreditText(card)}` : ''}`,
+        text: `${creditSummary(catalog, card, depends ? { ...c, valid_to: undefined } : c, c.enroll === true)}${c.enroll ? `: ${setUpFirst(creditSetup(catalog, card.id, c.id))}` : ''}${c.listed ? `; ${listedCreditText(card)}` : ''}${depends ? `. ${depends.replace(/\.$/, '')}` : ''}`,
       }
     }),
+    ...(accountTerms === null ? {} : { accountTerms }),
     perks: cardPerks(catalog, card.id).map(({ perk, card: part }) => ({
       id: perk.id,
       name: perk.name,

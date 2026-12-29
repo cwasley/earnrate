@@ -165,7 +165,7 @@ describe("a held card's fee section on its own page", () => {
       for (const { card, data } of feeCards) {
         const wallet = walletOf(card, walletFor(card))
         for (const range of [null, '500-to-1000', 'over-4000'] as const) {
-          const mine = heldFee(data, saved(wallet, { range }))
+          const mine = heldFee(data, saved(wallet, { range }), TODAY)
           if (mine.kind !== 'year') {
             wrong.push(`${card.id}: ${mine.kind}`)
             continue
@@ -216,7 +216,11 @@ describe("a held card's fee section on its own page", () => {
   test('an Amex Gold with nothing marked, two used and all used', () => {
     const { card, data } = goldOf()
     const result = (enrolled: string[]) => {
-      const fee = heldFee(data, saved({ cards: [{ id: card.id, enrolled }] }))
+      const fee = heldFee(
+        data,
+        saved({ cards: [{ id: card.id, enrolled }] }),
+        TODAY,
+      )
       if (fee.kind !== 'year') throw new Error(fee.kind)
       const v = feeCheckView(fee.basis)
       return [v.result, v.ifMarkedLine]
@@ -234,7 +238,7 @@ describe("a held card's fee section on its own page", () => {
     const { card, data } = found
     const results = (held: Held) => {
       const wallet = walletOf(card, { held })
-      const mine = heldFee(data, saved(wallet))
+      const mine = heldFee(data, saved(wallet), TODAY)
       if (mine.kind !== 'year') throw new Error(mine.kind)
       const engine = feeCheckBasis(catalog, card, TODAY, { wallet })
       if (engine === null) throw new Error(ASPIRE)
@@ -256,7 +260,7 @@ describe("a held card's fee section on its own page", () => {
       const raw = {
         cards: [{ id: ASPIRE, night_values: { 'anniversary-night': dollars } }],
       }
-      const mine = heldFee(found.data, saved(raw))
+      const mine = heldFee(found.data, saved(raw), TODAY)
       const read = normalizeWallet(raw)
       if (mine.kind !== 'year' || read === null) throw new Error(ASPIRE)
       expect(feeCheckView(mine.basis).credits).toEqual(
@@ -269,9 +273,11 @@ describe("a held card's fee section on its own page", () => {
     const { card, data } = goldOf()
     const wallet = { cards: [{ id: card.id }] }
     const rows = [{ what: 'Groceries', monthly: 640 }]
-    expect(heldFee(data, saved(wallet, { rows }))).toEqual({ kind: 'amounts' })
+    expect(heldFee(data, saved(wallet, { rows }), TODAY)).toEqual({
+      kind: 'amounts',
+    })
     const valued = (value: unknown) =>
-      heldFee(data, saved({ ...wallet, valuations: { MR: value } })).kind
+      heldFee(data, saved({ ...wallet, valuations: { MR: value } }), TODAY).kind
     expect(valued(1.3)).toBe('values')
     expect(valued({ value: 1.3 })).toBe('values')
     expect(valued({ redemption: 'x' })).toBe('values')
@@ -285,6 +291,7 @@ describe("a held card's fee section on its own page", () => {
       const fee = heldFee(
         data,
         saved({ cards: [{ id: card.id }] }, { range: id }),
+        TODAY,
       )
       expect(fee).toMatchObject({ kind: 'year', note: `${name} a month` })
     }

@@ -68,7 +68,7 @@ export function worthTopHtml(v: CardWorthView, facts: WorthFacts): string {
     facts.assumes === null
       ? ''
       : `<p class="worth-assumes">${esc(facts.assumes)}</p>`
-  }${line(v.detail)}${barsHtml(v)}${legend}${years}<div class="worth-offer">${offer}${line(v.membershipLine)}<p class="fee-note">${esc(ASK_FOR_LINK)}</p></div>`
+  }${line(v.detail)}${line(v.sideLine ?? null)}${barsHtml(v)}${legend}${years}<div class="worth-offer">${offer}${line(v.membershipLine)}<p class="fee-note">${esc(ASK_FOR_LINK)}</p></div>`
 }
 
 export const worthNotesHtml = (v: CardWorthView): string =>

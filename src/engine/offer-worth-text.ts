@@ -282,10 +282,12 @@ export function worthSentence(p: {
   // The bank likely won't open the card at all: said first, as the verdict.
   refused: string | null
   membership: string | null // the line naming one it needs
+  side?: string | undefined // `sideLine`
 }): string {
   const unlikely = p.refused === null && p.bonusUnlikely
   const last =
     (unlikely ? ` ${BONUS_UNLIKELY}` : '') +
+    (p.side === undefined ? '' : ` ${p.side}`) +
     (p.membership === null ? '' : ` ${p.membership}`)
   const lead = `${
     p.refused === null

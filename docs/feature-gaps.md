@@ -127,7 +127,7 @@ A `cardmember_year` milestone runs from the account anniversary date. Citi count
 
 ### Terms that depend on when the account opened
 
-A card has one foreign transaction fee for every cardholder.
+Credits and named perks can (`account_terms` in `data/perks.yaml`: Bilt Obsidian and Palladium from January 1, 2027). Rates, fees and welcome offers can't: a card has one of each for every cardholder.
 
 - `robinhood-gold-card`: no fee on accounts opened before July 1, 2026, 3% on accounts opened since. Modeled at 3%.
 

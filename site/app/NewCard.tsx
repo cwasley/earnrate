@@ -212,12 +212,14 @@ function RowFacts({
 // Why a bonus isn't counted always shows. How long one takes gives way to
 // the line about its fee.
 const offerLines = (o: WorthOffer): string[] =>
-  (o.refused !== null
-    ? []
-    : o.bonusCounted
-      ? [o.feeLine ?? o.bonusLine]
-      : [o.bonusLine, o.feeLine]
-  ).filter((l) => l !== null)
+  [
+    ...(o.refused !== null
+      ? []
+      : o.bonusCounted
+        ? [o.feeLine ?? o.bonusLine]
+        : [o.bonusLine, o.feeLine]),
+    o.sideLine ?? null,
+  ].filter((l) => l !== null)
 
 function OfferRow({
   offer: o,
@@ -361,6 +363,7 @@ function FocusCard({
         </div>
         {view?.refusedLine ? <p class="warn">{view.refusedLine}</p> : null}
         {view?.detail ? <p>{view.detail}</p> : null}
+        {view?.sideLine ? <p>{view.sideLine}</p> : null}
         {view?.membershipLine ? <p>{view.membershipLine}</p> : null}
         <AddLinks cardId={cardId} />
       </li>

@@ -2172,6 +2172,11 @@ export type CreditWords = {
   enrolled: boolean
   left: number | null // this period, before the purchase
   until: string | null // the period's last day
+  // When to use it by in words, where `until` can't say it (`creditUseBy`).
+  by?: string
+  // What it depends on, for a card whose terms change with the account's
+  // opening day (`creditDepends`).
+  depends?: string
   minAmount?: number | null // it pays only on a purchase this large
   setup?: CreditSetup // how the bank has it set up; enrolled in if not given
 }
@@ -2187,12 +2192,12 @@ export const creditSources = (from: CreditSource[]) =>
 // purchases.
 export function creditFirstText(
   card: string,
-  c: Pick<CreditWords, 'name' | 'until' | 'called' | 'from'>,
+  c: Pick<CreditWords, 'name' | 'until' | 'by' | 'called' | 'from'>,
   spendBonus: string | null,
   welcome: { card: string; remaining: number; deadline: string } | null,
 ): string {
   const parts = [
-    `Use ${c.from ? `your ${creditCalled(c)} with ${card}` : `${possessive(card)} ${creditCalled(c)}`} here${c.until === null ? '' : `: what's left of it ends ${shortDate(c.until)}`}.`,
+    `Use ${c.from ? `your ${creditCalled(c)} with ${card}` : `${possessive(card)} ${creditCalled(c)}`} here${c.by ? `, ${c.by}` : c.until === null ? '' : `: what's left of it ends ${shortDate(c.until)}`}.`,
   ]
   if (spendBonus !== null)
     parts.push(
@@ -2446,7 +2451,7 @@ export function creditAnswerText(
   if (c.left === null)
     return `Has ${has} here; give the card's anniversary to track it.`
   if (c.left <= 0)
-    return `Its ${creditCalled(c)} is used up ${CREDIT_THIS_PERIOD[c.period]}${c.until === null ? '' : `; it renews after ${shortDate(c.until)}`}.`
+    return `Its ${creditCalled(c)} is used up ${CREDIT_THIS_PERIOD[c.period]}${c.until === null || c.depends ? '' : `; it renews after ${shortDate(c.until)}`}.`
   if (dollars === null && leads)
     return `Its ${credit} has ${creditLeft(c.left, c.period)}, so it comes first while no amount is given.`
   if (dollars === null)
@@ -2500,7 +2505,11 @@ export function creditShort(c: CreditWords, dollars: number | null): string {
 // For the to-do list: "Use your $75 lululemon credit on Amex Platinum by Dec
 // 31, 2026: $35 left.", without what's left while none of it is used.
 export const useCreditText = (card: string, c: CreditWords, left: number) => {
-  const by = c.until === null ? '' : ` by ${shortDate(c.until)}`
+  const by = c.by
+    ? ` ${c.by}`
+    : c.until === null
+      ? ''
+      : ` by ${shortDate(c.until)}`
   const rest =
     money(left) === money(c.periodAmount) ? '' : `: ${money(left)} left`
   return c.called
@@ -2977,10 +2986,13 @@ export function renewalText(
     assumed?: string | null
     brand?: { name: string; use: { yearly: number; typed: boolean } } | null
     bags?: number
+    terms?: string
   },
 ): string {
   const when = `${name} renews around ${shortDate(r.due)} (${renewalFeeWords(r)})`
-  const direct = [r.assumed, r.direct].map((s) => (s ? ` ${s}` : '')).join('')
+  const direct = [r.terms, r.assumed, r.direct]
+    .map((s) => (s ? ` ${s}` : ''))
+    .join('')
   // The free night is what puts it ahead: give the math and name it.
   const tipped = r.freeNights > 0 && r.net >= 0 && r.net < r.freeNights
   const there = atBrandText(r.brand ?? null)

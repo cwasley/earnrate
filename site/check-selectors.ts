@@ -48,7 +48,7 @@ const ANSWERED = Object.fromEntries(
       id,
       card
         ? [
-            ...liveCredits(card, localToday()).map((c) => c.id),
+            ...liveCredits(catalog, card, null, localToday()).map((c) => c.id),
             ...card.free_nights.map((n) => n.id),
           ]
         : [],
