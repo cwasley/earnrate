@@ -771,6 +771,11 @@
       "way": "automatic",
       "hash": "4ece4c306d9b0770"
     },
+    "https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview": {
+      "passed": "2026-12-29",
+      "way": "chrome",
+      "hash": "aa48e475814ff7c9"
+    },
     "https://support.biltrewards.com/hc/en-us/articles/51040634049165-Renting-a-car-through-Bilt": {
       "passed": "2026-12-28",
       "way": "chrome",
@@ -952,14 +957,14 @@
       "hash": "903d2200adc67f82"
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0": {
-      "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "072945cd472bc404"
+      "passed": "2026-12-29",
+      "way": "chrome",
+      "hash": "9fde33b8ebce00b3"
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0": {
-      "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "894a2d3c41101cf9"
+      "passed": "2026-12-29",
+      "way": "chrome",
+      "hash": "181a02777717c933"
     },
     "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/delta-skymiles-gold/73754-9-0": {
       "passed": "2026-12-28",
@@ -2483,6 +2488,20 @@
         "hash": "4a9f5d42cc607e6c"
       }
     ],
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/business-platinum-charge-card/64281-9-0": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "072945cd472bc404"
+      }
+    ],
+    "https://www.americanexpress.com/en-us/credit-cards/apply/terms/business/prospect/businessgold-card/64573-9-0": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "894a2d3c41101cf9"
+      }
+    ],
     "https://www.bilt.com/card/blue": [
       {
         "passed": "2026-12-28",
@@ -2537,7 +2556,6 @@
     "https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/": "2026-12-24",
     "https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/": "2026-12-24",
     "https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/": "2026-12-24",
-    "https://support.biltrewards.com/hc/en-us/articles/42897766682381-Bilt-Card-2-0-Program-Overview": "2026-12-28",
     "https://www.bilt.com/terms/bilt-cash": "2026-12-28"
   }
 }
