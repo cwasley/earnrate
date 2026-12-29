@@ -141,7 +141,7 @@ test('each ranked kind contributes once to the most specific of the 13 rows', ()
     ['travel.flights', 'Flights', 60000],
     ['travel.hotels', 'Hotels', 70000],
     ['travel', 'Other travel', 80000],
-    ['phone', 'Cell phone', 90000],
+    ['phone', 'Cell phone (Verizon)', 90000],
     ['tv_internet', 'TV and internet service', 100000],
     ['transit', 'Transit', 110000],
     ['drugstore', 'Drugstores', 120000],
@@ -243,12 +243,12 @@ test('omits defaults, unchanged edits, and values beyond the editor limit', () =
     purchase('phone', 20000),
     purchase('dining', 40000),
   ])
-  const current = { Gas: 0, 'Cell phone': 200 }
+  const current = { Gas: 0, 'Cell phone (Verizon)': 200 }
   expect(
     loggedSpending(catalog, totals, today, { current, maximum: 350 })
       .suggestions,
   ).toEqual([])
-  expect(current).toEqual({ Gas: 0, 'Cell phone': 200 })
+  expect(current).toEqual({ Gas: 0, 'Cell phone (Verizon)': 200 })
 })
 
 test('no coverage, partial history and no activity yield no estimates', () => {

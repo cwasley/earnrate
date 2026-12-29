@@ -1,6 +1,6 @@
 // Times what Best setups works out for one answer, part by part, on the
 // typical month or the rows given:
-// node scripts/find-a-card-profile.ts [YYYY-MM-DD] ["Cell phone=115" ...]
+// node scripts/find-a-card-profile.ts [YYYY-MM-DD] ["Cell phone (Verizon)=115" ...]
 import { loadCatalog } from '../src/data/load.ts'
 import { ALL_PERSONAL_CARDS } from '../src/engine/explore.ts'
 import { compareOffers } from '../src/engine/offers.ts'
