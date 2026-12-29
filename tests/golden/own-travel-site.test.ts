@@ -40,9 +40,43 @@ describe('#82 a trip bought at a store with a travel site of its own', () => {
     'hotel at costco',
     'cruise through costco',
     'book a hotel at costco',
+    'costco alaska cruise',
+    'costco new york hotel',
+    'costco hawaii flights to maui',
+    'alaska cruise through costco',
   ])('#82a "%s" is Costco Travel', (typed) => {
     expect(find(typed)).toMatchObject({
       merchantId: 'costco-travel',
+      confidence: 'high',
+    })
+    expect(pick(typed)?.effectiveReturnPct).toBe(3)
+  })
+
+  test.each([
+    'costco cheap flights',
+    'costco cheap cruises',
+    'cheap flights at costco',
+  ])('#82f "%s" is Costco Travel, never less than likely', (typed) => {
+    expect(find(typed).merchantId).toBe('costco-travel')
+    expect(find(typed).confidence).not.toBe('low')
+    expect(pick(typed)?.effectiveReturnPct).toBe(3)
+  })
+
+  test.each([
+    ['costco disney cruise', 'Disney Cruise Line'],
+    ['costco royal caribbean cruise', 'Royal Caribbean'],
+    ['costco delta flights', 'Delta Air Lines'],
+    ['costco united airlines tickets', 'United Airlines'],
+    ['costco hertz rental car', 'Hertz'],
+    ['disney cruise through costco', 'Disney Cruise Line'],
+    ['royal caribbean through costco', 'Royal Caribbean'],
+    ['hilton through costco', 'Hilton'],
+    ['hilton hotel at costco', 'Hilton'],
+    ['delta flights through costco', 'Delta Air Lines'],
+  ])('#82g "%s" is that brand through Costco Travel', (typed, brand) => {
+    expect(find(typed)).toMatchObject({
+      merchantId: 'costco-travel',
+      resolvedName: `${brand} through Costco Travel`,
       confidence: 'high',
     })
     expect(pick(typed)?.effectiveReturnPct).toBe(3)
@@ -63,6 +97,15 @@ describe('#82 a trip bought at a store with a travel site of its own', () => {
     ['costco car', 'costco'],
     ['costco car battery', 'costco'],
     ['costco luggage', 'costco'],
+    ['costco delta faucet', 'costco'],
+    ['costco delta', 'costco'],
+    ['costco viking range', 'costco'],
+    ['costco hilton towels', 'costco'],
+    ['costco disney', 'costco'],
+    ['costco alaska salmon', 'costco'],
+    ['costco pet hotel', 'costco'],
+    ['costco disney cruise gift card', 'costco'],
+    ['costco cheap hotel sheets', 'costco'],
   ])('#82b "%s" is not', (typed, merchantId) => {
     expect(find(typed).merchantId).toBe(merchantId)
     expect(pick(typed)?.effectiveReturnPct).toBe(
@@ -75,6 +118,9 @@ describe('#82 a trip bought at a store with a travel site of its own', () => {
     ['target hotel', 'target'],
     ['walmart cruise', 'walmart'],
     ['delta hotel', 'delta'],
+    ['shell through costco', 'shell'],
+    ['delta faucet through costco', 'delta'],
+    ['hilton through target', 'hilton'],
   ])('#82c a store with no such site stays itself: %s', (typed, merchantId) => {
     expect(find(typed).merchantId).toBe(merchantId)
   })
