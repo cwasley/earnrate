@@ -384,7 +384,7 @@ export const GiftCardTermSchema = z
 // dollar of it counts for in dollars: with it, what a perk `pays` is a
 // credit wherever the card's credits are (src/engine/account-terms.ts), on
 // and after `from`; without it, the perk is named and never counted. `on` is
-// what it buys, `note` its limits, said wherever it's counted.
+// what it buys, `note` its limits, said beside what the card is worth.
 export const SideCurrencySchema = z.strictObject({
   name: z.string().min(1),
   worth: z.number().positive().optional(),

@@ -39,12 +39,12 @@ rules:
     match: { categories: [government.taxes] }
     rate: 0
     note: Property tax billed with rent or a mortgage, paid through Bilt, earns as a housing payment.
-# Not counted on purpose: $200 annual Bilt Cash and Priority Pass, each named as a perk in data/perks.yaml.
+# Priority Pass is a perk in data/perks.yaml, and so is the $200 annual Bilt Cash, counted from the day `side_currencies` there says.
 todo:
   - Rent and mortgage paid through Bilt earn 0.5X-1.25X depending on the cycle's everyday spend as a share of the housing payment (25%/50%/75%/100% give 0.5X/0.75X/1X/1.25X; below 25% a flat 250 points). earnrate has no spend-ratio rule, so answers for rent and mortgage give only the category's note, which states it.
   - Bilt Neighborhood Dining restaurants add a per-restaurant bonus (usually +2-3X, up to 5X total). It varies by restaurant, so it isn't modeled.
   - Point Accelerator (spend $200 Bilt Cash for +1X on the next $5,000, up to five times a year) isn't modeled.
-  - "The $200 in Bilt Cash a year comes at account opening, then on each account anniversary: Bilt moved it from January 1 on 2026-10-27 (its Bilt Card 2.0 article), though the card page still says January 1st. Bilt Cash is a second currency with its own uses and limits, so it is not counted as a credit. Valuing it is the maintainer's call: `side_currencies` in data/perks.yaml."
+  - "The $200 in Bilt Cash a year comes at account opening, then on each account anniversary: Bilt moved it from January 1 on 2026-10-27 (its Bilt Card 2.0 article), though the card page still says January 1st. Bilt Cash is a second currency with its own uses and limits, so it isn't in `credits` here: `side_currencies` in data/perks.yaml counts it."
   - "The issuer's terms don't say whether purchases a credit pays for earn rewards. Its credits are modeled as earning the card's rate on the whole purchase, with the credit on top."
 # Merchant statement credits, on top of what the purchase earns.
 credits:
