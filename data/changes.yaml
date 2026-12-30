@@ -3,6 +3,50 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2026.12.29.2'
+  date: 2026-12-29
+  changes:
+    - cause: quote
+      card: barclays-carnival-rewards-mastercard
+      field: source_urls
+      summary: "Its own Barclays page doesn't open, so it's quoted from the Barclays page Carnival links to and Barclays' terms. No rate, fee or offer changed."
+      source: https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/
+    - cause: wording
+      card: barclays-carnival-rewards-mastercard
+      field: welcome_offer.note
+      summary: "The note says the smaller 20,000-point offer is on Barclays' card list."
+      source: https://cards.barclaycardus.com/banking/cards/
+    - cause: quote
+      card: barclays-jetblue-plus
+      field: source_urls
+      summary: "Its own Barclays page doesn't open, so it's quoted from Barclays' card list and terms. No rate, fee or offer changed."
+      source: https://cards.barclaycardus.com/banking/cards/
+    - cause: quote
+      card: barclays-wyndham-rewards-earner
+      field: source_urls
+      summary: "Its own Barclays page doesn't open, so it's quoted from Barclays' card list and terms. No rate, fee or offer changed."
+      source: https://cards.barclaycardus.com/banking/cards/
+    - cause: wording
+      card: barclays-wyndham-rewards-earner
+      field: rules.gas-ev.note
+      summary: "The note says Barclays' card list leaves out the gas and EV charging rate."
+      source: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
+    - cause: review
+      cards:
+        [
+          barclays-carnival-rewards-mastercard,
+          barclays-jetblue-plus,
+          barclays-wyndham-rewards-earner,
+        ]
+      field: last_verified
+      summary: Every rate, fee and offer was read again on Barclays' pages on Dec 29, 2026. Nothing had changed.
+      source: https://cards.barclaycardus.com/banking/cards/
+    - cause: quote
+      currencies: [trueblue-points, wyndham-rewards, carnival-rewards-points]
+      field: sources
+      summary: The Barclays pages listed for these points are ones that open. No value changed.
+      source: https://cards.barclaycardus.com/banking/cards/
+
 - version: '2026.12.29.1'
   date: 2026-12-29
   changes:

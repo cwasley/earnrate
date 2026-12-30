@@ -2,6 +2,14 @@
 
 Every change to card rules, merchants, categories or currencies under `data/`. Bump `data/VERSION` (`YYYY.MM.DD`, plus `.N` for a second release on the same day) and add a section here in the same commit, with the same release's entries in `data/changes.yaml` (the structured record, each change tagged by cause). Each row cites the issuer page the new value came from.
 
+## 2026.12.29.2
+
+No rates, fees, offers or rules changed. Barclays' own pages for three cards don't open ("Our website is currently unavailable"), so their quotes now come from Barclays pages that do, all read on 2026-12-29:
+
+- Carnival Rewards Mastercard: the [Barclays page Carnival links to](https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/), which shows the 50,000-point offer, and its [terms](https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594). The offer's note now says the smaller 20,000-point offer is on Barclays' [card list](https://cards.barclaycardus.com/banking/cards/).
+- JetBlue Plus Card: Barclays' [card list](https://cards.barclaycardus.com/banking/cards/) for the rates it shows, the fee and the offer, and its [terms](https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255) for the rest, including the free checked bag, 10% of points back on award flights and 50% off food and drinks on board.
+- Wyndham Rewards Earner Card: Barclays' [card list](https://cards.barclaycardus.com/banking/cards/) for the rates it shows, the fee and the offer, and its [terms](https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156) for the rest. The gas and EV charging note now says Barclays' card list leaves that rate out.
+
 ## 2026.12.29.1
 
 No rates changed.

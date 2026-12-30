@@ -74,4 +74,9 @@ export const historyPages: readonly { url: string; reason: string }[] = [
     url: 'https://disclosures.capitalone.com/disclosure.42201.en-US.html',
     reason: "Venture X's terms are quoted from disclosure 43203 now",
   },
+  {
+    url: 'https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/',
+    reason:
+      "JetBlue Plus is quoted from its terms and Barclays' card list now, since its own page doesn't open",
+  },
 ]

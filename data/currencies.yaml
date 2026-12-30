@@ -184,7 +184,7 @@
   range: [1.0, 1.35]
   note: JetBlue publishes no fixed cash value; award prices track the published base fare, and the Barclays Points Payback rate is shown only at redemption. 1.0¢ is a conservative default. 1.35¢ is TPG's December 2026 valuation.
   sources:
-    - https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
+    - https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
 
 - id: ihg-points
@@ -227,7 +227,7 @@
   range: [0.5, 0.55]
   note: Wyndham publishes no cash value for points; free nights cost 5,000 to 45,000 points a bedroom. 0.5¢ is the conservative default IHG and Marriott use too; 0.55¢ is TPG's December 2026 valuation.
   sources:
-    - https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/
+    - https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
     - https://thepointsguy.com/loyalty-programs/monthly-valuations/
 
 - id: robinhood-points
@@ -307,7 +307,7 @@
   value_cents: 1.0
   note: Points redeem only with Carnival (cruises, onboard activities, shore excursions and Carnival merchandise), and Carnival sets what each reward costs in points; it publishes no fixed value, so 1¢ is a default. They have no cash value.
   sources:
-    - https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
+    - https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/
     - https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
 
 - id: ncl-worldpoints

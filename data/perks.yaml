@@ -1745,18 +1745,18 @@ card_perks:
         order: 1
         brand: jetblue
         evidence:
-          - url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
-            quote: 'free first checked bag for the primary cardmember and up to 3 eligible travel companions on the same itinerary'
+          - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+            quote: 'Primary Cardmember and up to 3 travel companions on the same reservation will each receive their first checked bag free.'
       - kind: award-discount
         order: 2
         evidence:
-          - url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
-            quote: 'get 10% of your points back after you redeem for and travel on a JetBlue-operated award flight'
+          - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+            quote: '10% of your TrueBlue points back as a bonus after you redeem for and travel on a JetBlue-operated Award Flight'
       - kind: inflight-discount
         order: 3
         evidence:
-          - url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
-            quote: '50% savings on eligible inflight purchases on JetBlue-operated flights'
+          - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+            quote: '50% savings on eligible inflight food and drink purchases'
   - card: wells-fargo-autograph-journey
     perks:
       - kind: transfer-partners
@@ -2428,7 +2428,7 @@ brand_only:
     at: [carnival]
     evidence:
       - card: barclays-carnival-rewards-mastercard
-        url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
+        url: https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/
         quote: 'Redeem points for cruises, onboard activities, shore excursions, Carnival merchandise, and more.'
       - card: barclays-carnival-rewards-mastercard
         url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
@@ -3081,8 +3081,8 @@ offer_days:
     days: 90
     offer: { points: 60000, spend: 1000, months: 3 }
     evidence:
-      - url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
-        quote: 'after spending $1,000 on purchases and paying the annual fee in full, both within the first 90 days'
+      - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+        quote: 'paying the annual fee in full, both within the first 90 days after Card Account open date'
   - card: barclays-princess-rewards-visa
     days: 90
     offer: { points: 25000, spend: 1000, months: 3 }
@@ -3093,8 +3093,8 @@ offer_days:
     days: 90
     offer: { points: 45000, spend: 2000, months: 3 }
     evidence:
-      - url: https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/
-        quote: 'after spending $2,000 on qualifying purchases in the first 90 days.'
+      - url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
+        quote: 'within the first 90 days after Card Account open date'
   - card: bilt-palladium
     days: 90
     offer: { points: 50000, spend: 4000, months: 3 }

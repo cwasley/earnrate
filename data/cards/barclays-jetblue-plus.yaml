@@ -4,11 +4,14 @@ color: '#1e3a6b'
 issuer: barclays
 network: mastercard # World Elite Mastercard
 currency: trueblue-points
-last_verified: 2026-11-04
+last_verified: 2026-12-29
 verified_by: claude
 source_urls:
-  - https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
-  # The card page's "Terms and Conditions" link (rates, fees and Reward Rules).
+  # Barclays' list of its cards, since its page for this one doesn't open.
+  # Other JetBlue cards are on it, so each quote has words only this card's
+  # entry has.
+  - https://cards.barclaycardus.com/banking/cards/
+  # The card's Terms and Conditions (rates, fees and Reward Rules).
   - https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
 base_rate: 1
 annual_fee: 99
@@ -55,23 +58,20 @@ evidence:
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
     quote: 'Limit of one $100 statement credit per calendar year per Card Account.'
   - rule: jetblue-vacations
-    url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
-    quote: 'after you purchase a JetBlue Vacations package of $100 or more with your JetBlue Plus Card.'
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+    quote: 'Your purchase must be $100 or more, less returns and credits, to receive this benefit.'
   - rule: base_rate
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
     quote: 'You earn 1 TrueBlue point for every $1 spent on all other Net Purchases'
-  - rule: base_rate
-    url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
-    quote: '1X points on all other purchases'
-  - rule: jetblue
-    url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
-    quote: '6X points on eligible JetBlue purchases'
-  - rule: jetblue
-    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
-    quote: 'made with your Card Account on TrueBlue Travel purchases.'
   - rule: jetblue
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
     quote: 'You earn 6 TrueBlue points for every $1 spent on eligible Net Purchases'
+  - rule: jetblue
+    url: https://cards.barclaycardus.com/banking/cards/
+    quote: '6X points on eligible JetBlue purchases 2X points at restaurants and eligible grocery stores $99 annual fee'
+  - rule: jetblue
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+    quote: 'made with your Card Account on TrueBlue Travel purchases.'
   - rule: jetblue
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
     quote: 'Purchasing TrueBlue points does not qualify as JetBlue Purchases.'
@@ -79,8 +79,8 @@ evidence:
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
     quote: 'Eligible TrueBlue Travel purchases must be booked directly through truebluetravel.com.'
   - rule: restaurants
-    url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
-    quote: '2X points at restaurants and eligible grocery stores'
+    url: https://cards.barclaycardus.com/banking/cards/
+    quote: '2X points at restaurants and eligible grocery stores $99 annual fee'
   - rule: restaurants
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
     quote: 'Qualifying restaurant purchases are defined as: Restaurants, Bars and Fast-Food Restaurants.'
@@ -94,29 +94,29 @@ evidence:
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
     quote: 'large warehouse-type stores, such as Target® and Walmart® are generally not classified as grocery stores'
   - rule: annual_fee
-    url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
-    quote: 'Annual Fee is $99.'
-  - rule: annual_fee
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
     quote: 'Annual Fee $99 Transaction Fees'
-  - rule: welcome_offer
-    url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
-    quote: 'after spending $1,000 on purchases and paying the annual fee in full, both within the first 90 days'
+  - rule: annual_fee
+    url: https://cards.barclaycardus.com/banking/cards/
+    quote: '2X points at restaurants and eligible grocery stores $99 annual fee'
   - rule: welcome_offer
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
     quote: 'Earn 60,000 bonus TrueBlue points after spending $1,000 on purchases'
+  - rule: welcome_offer
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+    quote: 'paying the annual fee in full, both within the first 90 days after Card Account open date'
+  - rule: welcome_offer
+    url: https://cards.barclaycardus.com/banking/cards/
+    quote: 'JetBlue Plus Card Earn 60,000 bonus points after qualifying account activity'
   - rule: repeat
-    url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
-    quote: 'if you currently have or previously had an account with us in this program'
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
+    quote: 'if you currently have or previously had an account with us in this Program'
   - rule: foreign_transaction_fee
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
     quote: 'Foreign Transaction 0% of each transaction in U.S. dollars.'
   - rule: anniversary-points
-    url: https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/
-    quote: 'Earn 5,000 bonus points each year after your JetBlue Plus Card account anniversary'
-  - rule: anniversary-points
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255
-    quote: 'A 5,000 TrueBlue points bonus will be credited to your Membership Account'
+    quote: 'A 5,000 TrueBlue points bonus will be credited to your Membership Account, 4-6 weeks after your Card Account anniversary'
 todo:
   - Not modeled (perks, not points per dollar) 10% of points back on JetBlue Award Flights, 50% off inflight food and drink and the free first checked bag.
   - Card spending earns Mosaic tiles toward JetBlue elite status, which isn't modeled.
