@@ -90,7 +90,7 @@
           encrypted so that only your recovery code or the apps you connect can
           open it. Here's where your data goes, and where it doesn't.
         </p>
-        <p class="updated">Updated December 29, 2026.</p>
+        <p class="updated">Updated December 30, 2026.</p>
       </header>
 
       <section aria-labelledby="leaves">
@@ -760,28 +760,32 @@
           only with its own widgets and extensions, readable while the phone is
           locked so a Lock Screen widget can show it. When you ask Siri or run a
           shortcut, the app works out the answer on the phone; how Siri handles
-          your voice is up to Apple and your Siri settings. The stores earnrate
-          knows and the names of your saved cards are added to the phone's own
-          Spotlight index, so searching one opens it in the app. Reminders are
-          off until you turn them on; they're notifications the app schedules on
-          the phone, and nothing about them is sent anywhere. The same goes for
-          offers you watch with Tell me when this offer goes up: which cards you
-          watch is kept only on the phone, and when new card data arrives the
-          app compares their offers on the phone and notifies you there. When
-          new card data says a bank changed one of your saved cards, the app
-          tells you in a notification, worked out on the phone. That's on once
-          notifications are allowed, and When my cards change, under Notify me
-          in the app's settings, turns it off. To tell you, it keeps which cards
-          you've saved and the day each was saved in its own storage, readable
-          after the phone's first unlock so the check can run while it's locked.
-          Announcements (Big card news, off until you turn them on) come in the
-          same small file as the card data's version: the app picks the ones for
-          you on the phone, from the cards you've saved, and shows them as
-          notifications at 9 in the morning, sending nothing back. You can turn
-          these off in the app's settings. That file can also turn off a feature
-          of the app, such as Deals, for everyone. New in earnrate, from version
-          1.11, comes up once after an update; the app keeps which news it has
-          shown you with its other settings, on the phone.
+          your voice is up to Apple and your Siri settings. From version 1.12,
+          Siri's card can have I used it: Siri asks for the amount if you
+          haven't given one, and the app records the purchase on the phone. The
+          stores earnrate knows and the names of your saved cards are added to
+          the phone's own Spotlight index, so searching one opens it in the app.
+          Reminders are off until you turn them on; they're notifications the
+          app schedules on the phone, and nothing about them is sent anywhere.
+          The same goes for offers you watch with Tell me when this offer goes
+          up: which cards you watch is kept only on the phone, and when new card
+          data arrives the app compares their offers on the phone and notifies
+          you there. When new card data says a bank changed one of your saved
+          cards, the app tells you in a notification, worked out on the phone.
+          That's on once notifications are allowed, and When my cards change,
+          under Notify me in the app's settings, turns it off. To tell you, it
+          keeps which cards you've saved and the day each was saved in its own
+          storage, readable after the phone's first unlock so the check can run
+          while it's locked. Announcements (Big card news, off until you turn
+          them on) come in the same small file as the card data's version: the
+          app picks the ones for you on the phone, from the cards you've saved,
+          and shows them as notifications at 9 in the morning, sending nothing
+          back. You can turn these off in the app's settings. That file can also
+          turn off a feature of the app, such as Deals, for everyone. New in
+          earnrate, from version 1.11, comes up once after an update; the app
+          keeps which news it has shown you with its other settings, on the
+          phone, and from version 1.12 the day it last brought up a sheet by
+          itself.
         </p>
         <p id="bills-abroad">
           Your Bills choices, including amounts, and the monthly amounts you
@@ -849,6 +853,17 @@
           reminders are on, one says which purchases change cards, even on the
           Lock Screen.
         </p>
+        <p id="left-out">
+          From version 1.12, you can leave a card out of your answers: Not with
+          me today skips it until midnight, and Use it in answers, in its
+          settings, can leave it out until you turn it back on. The app keeps
+          which cards, for how long and since when, only on that phone, in a
+          file that can't be read while it's locked and is left out of backups
+          and the iCloud copy. The list isn't sent to earnrate or your Watch.
+          Siri can say which card isn't with you. A purchase recorded on a card
+          you skipped for the day brings it back. Removing a card takes it out
+          of the file, and emptying or replacing your wallet deletes the file.
+        </p>
         <p id="score">
           The earnrate score is worked out on the phone, from your cards and the
           spending you've set. The app keeps the last score it worked out, with
@@ -891,10 +906,12 @@
         </p>
         <p>
           From version 1.7, Purchases also includes payments you record with “I
-          used it.” When adding an entry, the app drops entries 180 days old or
-          older and keeps up to 200. Purchases that need your answer and entries
-          they might match are kept first. If there's no room, the new purchase
-          may be left out.
+          used it,” and from version 1.12 that can be on Siri's card. A store's
+          card fee you enter isn't saved, but the amount filled in for “I used
+          it” includes it. When adding an entry, the app drops entries 180 days
+          old or older and keeps up to 200. Purchases that need your answer and
+          entries they might match are kept first. If there's no room, the new
+          purchase may be left out.
         </p>
         <p>
           Monthly totals by card and kind of purchase cover up to 24 calendar
@@ -1106,11 +1123,13 @@
           Ask Siri or a shortcut for a store's deals, and the app answers on the
           phone once it's unlocked, with the deals, their cards and whether
           they're added. It keeps nothing from the question or the answer; a
-          shortcut you make can pass the answer on. The monthly reminder is off
-          until you tap Remind me. It's set on the phone and names your banks,
-          even on the Lock Screen, never a store or an amount. Report a problem
-          starts an email to me with only the bank, the app's version and counts
-          of what was read. Nothing goes until you send it.
+          shortcut you make can pass the answer on. From version 1.12, when you
+          ask which card to use at a store, that answer counts your deals too,
+          so Siri may say one and a shortcut can pass it on. The monthly
+          reminder is off until you tap Remind me. It's set on the phone and
+          names your banks, even on the Lock Screen, never a store or an amount.
+          Report a problem starts an email to me with only the bank, the app's
+          version and counts of what was read. Nothing goes until you send it.
         </p>
         <h3 id="safari">Your card in Safari</h3>
         <p id="safari-read">
@@ -1131,11 +1150,12 @@
           So the extension can answer, the app keeps a second copy of your
           wallet and your deals where the extension can read it, even if you
           never turn it on. While abroad mode is on, the copy also holds the
-          country, when it's known, and when abroad mode ends. The copy and your
-          answers can't be read while your iPhone is locked, and they're left
-          out of backups and iCloud. The copy changes when your wallet or deals
-          do. Removing your last card or replacing your wallet deletes your
-          answers too, and deleting the app deletes all of it.
+          country, when it's known, and when abroad mode ends. From version
+          1.12, it also holds the cards you've left out of answers and for how
+          long. The copy and your answers can't be read while your iPhone is
+          locked, and they're left out of backups and iCloud. The copy changes
+          when any of these do. Removing your last card or replacing your wallet
+          deletes your answers too, and deleting the app deletes all of it.
         </p>
         <h3 id="watch">Apple Watch</h3>
         <p id="watch-picks">
@@ -1454,7 +1474,13 @@
           iPhone. The app also keeps last quarter's picks, activations and
           limits on your iPhone, to show what to switch, and which of its news
           it has shown you, and can fill in the day you opened a card from its
-          renewal date.
+          renewal date. December 30, 2026: from version 1.12, you can leave a
+          card out of the iPhone app's answers for the day or longer; the list
+          stays on your iPhone, with a copy for the Safari extension. Siri's
+          card can record a purchase in Purchases on your iPhone, and Siri's
+          answer for a store counts your deals. A store's card fee you enter
+          isn't saved, but the amount filled in for a purchase includes it. The
+          app also keeps the day it last brought up a sheet by itself.
         </p>
       </section>
 
