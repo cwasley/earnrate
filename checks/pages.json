@@ -51,15 +51,20 @@
       "way": "automatic",
       "hash": "ce0ece35c7770760"
     },
+    "https://cards.barclaycardus.com/banking/cards/": {
+      "passed": "2026-12-29",
+      "way": "chrome",
+      "hash": "5d514dba2f4da839"
+    },
     "https://cards.barclaycardus.com/banking/cards/faqs/carnival-faqs/": {
       "passed": "2026-12-28",
       "way": "automatic",
       "hash": "f1b9cc5ef7d65089"
     },
     "https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/": {
-      "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "b227d544eafb97ad"
+      "passed": "2026-12-29",
+      "way": "chrome",
+      "hash": "cb112c313e8c4027"
     },
     "https://cards.barclaycardus.com/banking/credit-card/princess/visa-signature/co-brand-partner-site/e423c6db-0d35-4c90-b12e-eb4514d30704/": {
       "passed": "2026-12-28",
@@ -1327,19 +1332,19 @@
       "hash": "9dedad45a9e0a526"
     },
     "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255": {
-      "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "4262d86a3564ecb6"
+      "passed": "2026-12-29",
+      "way": "chrome",
+      "hash": "eb11240f3c4ea4cc"
     },
     "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594": {
-      "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "c179ae308b2f3d86"
+      "passed": "2026-12-29",
+      "way": "chrome",
+      "hash": "c8a51a0b4e333f57"
     },
     "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156": {
-      "passed": "2026-12-28",
+      "passed": "2026-12-29",
       "way": "chrome",
-      "hash": "1d56fce1579be5c4"
+      "hash": "f83b316867386245"
     },
     "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49250": {
       "passed": "2026-12-28",
@@ -2458,6 +2463,13 @@
     }
   },
   "earlier": {
+    "https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "b227d544eafb97ad"
+      }
+    ],
     "https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus": [
       {
         "passed": "2026-12-24",
@@ -2505,6 +2517,27 @@
         "passed": "2026-12-28",
         "way": "automatic",
         "hash": "894a2d3c41101cf9"
+      }
+    ],
+    "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "4262d86a3564ecb6"
+      }
+    ],
+    "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "c179ae308b2f3d86"
+      }
+    ],
+    "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156": [
+      {
+        "passed": "2026-12-28",
+        "way": "chrome",
+        "hash": "1d56fce1579be5c4"
       }
     ],
     "https://www.bilt.com/card/blue": [
@@ -2556,10 +2589,5 @@
         "hash": "d6f78ec1c2179b82"
       }
     ]
-  },
-  "waiting": {
-    "https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/": "2026-12-24",
-    "https://cards.barclaycardus.com/banking/cards/jetblue-plus-card/": "2026-12-24",
-    "https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/": "2026-12-24"
   }
 }

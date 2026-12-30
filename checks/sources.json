@@ -415,14 +415,14 @@
     },
     "barclays-carnival-rewards-mastercard": {
       "offers": {
-        "passed": "2026-12-28",
-        "hash": "336d3fb36a856d31",
-        "by": "automatic"
+        "passed": "2026-12-29",
+        "hash": "e10464d88f268a26",
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
-        "hash": "7dab0f1c6dd2ac08",
-        "by": "automatic"
+        "passed": "2026-12-29",
+        "hash": "90f6025d2c6ba3f2",
+        "by": "hand"
       }
     },
     "barclays-gap-encore-credit-card": {
@@ -441,13 +441,13 @@
     },
     "barclays-jetblue-plus": {
       "offers": {
-        "passed": "2026-12-23",
-        "hash": "d3d0b13c41e92ab5",
+        "passed": "2026-12-29",
+        "hash": "bf13e7eb6c32ca2b",
         "by": "hand"
       },
       "full": {
-        "passed": "2026-12-23",
-        "hash": "46de06e08ffd8d51",
+        "passed": "2026-12-29",
+        "hash": "2fdcb5968b166053",
         "by": "hand"
       }
     },
@@ -465,14 +465,14 @@
     },
     "barclays-wyndham-rewards-earner": {
       "offers": {
-        "passed": "2026-12-21",
-        "hash": "2dfa1267031b783f",
-        "by": "automatic"
+        "passed": "2026-12-29",
+        "hash": "cfb1ede0c470007c",
+        "by": "hand"
       },
       "full": {
-        "passed": "2026-12-21",
-        "hash": "21dd87bd629f8981",
-        "by": "automatic"
+        "passed": "2026-12-29",
+        "hash": "24dee38e6ccbb48b",
+        "by": "hand"
       }
     },
     "bilt-blue": {
