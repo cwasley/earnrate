@@ -4,11 +4,14 @@ short_name: Wyndham Earner
 issuer: barclays
 network: visa # Visa Signature
 currency: wyndham-rewards
-last_verified: 2026-11-22
+last_verified: 2026-12-29
 verified_by: claude
 source_urls:
-  - https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/
-  # The card page's "Terms and Conditions" link (rates, fees and Reward Rules).
+  # Barclays' list of its cards, since its page for this one doesn't open.
+  # Other Wyndham cards are on it, so each quote has words only this card's
+  # entry has.
+  - https://cards.barclaycardus.com/banking/cards/
+  # The card's Terms and Conditions (rates, fees and Reward Rules).
   - https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
 base_rate: 1
 annual_fee: 0
@@ -38,7 +41,7 @@ rules:
   - id: gas-ev
     match: { categories: [gas, ev_charging] }
     rate: 3
-    note: Gas stations (automated fuel dispensers and service stations) and EV charging stations, by category code. The card's Reward Rules list this; the card page doesn't mention it.
+    note: Gas stations (automated fuel dispensers and service stations) and EV charging stations, by category code. The card's Reward Rules list this; Barclays' card list doesn't.
 milestones:
   - id: anniversary-bonus
     spend: 15000
@@ -47,14 +50,11 @@ milestones:
     note: 7,500 bonus points after $15,000 in purchases each card anniversary year (timeshare down payments don't count). Barclays counts the year through the billing cycle after the anniversary month; allow 8-12 weeks after the anniversary for the points.
 evidence:
   - rule: base_rate
-    url: https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/
-    quote: 'Earn 1 point per $1 spent on all other purchases'
-  - rule: base_rate
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
     quote: 'You earn 1 point for every $1 spent on all other Net Purchases'
   - rule: hotels-by-wyndham
-    url: https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/
-    quote: 'Earn 5 points per $1 spent on Hotels by Wyndham'
+    url: https://cards.barclaycardus.com/banking/cards/
+    quote: 'Earn 5 points per $1 spent on purchases made at Hotels by Wyndham'
   - rule: hotels-by-wyndham
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
     quote: 'You earn 5 points for every $1 spent on eligible Net Purchases'
@@ -62,14 +62,14 @@ evidence:
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
     quote: 'are not 5X Properties and are ineligible for the 5X earnings described in this section.'
   - rule: dining
-    url: https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/
+    url: https://cards.barclaycardus.com/banking/cards/
     quote: 'Earn 3 points per $1 spent on dining and grocery store purchases'
   - rule: dining
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
     quote: 'Qualifying dining purchases are defined as: Restaurants and Fast-Food restaurants'
   - rule: grocery
-    url: https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/
-    quote: 'on eligible Vacation Club, dining and grocery store purchases'
+    url: https://cards.barclaycardus.com/banking/cards/
+    quote: 'Earn 3 points per $1 spent on dining and grocery store purchases'
   - rule: grocery
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
     quote: 'warehouse clubs, drug stores, discount stores and merchants that sell a limited number of grocery items'
@@ -83,31 +83,33 @@ evidence:
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
     quote: 'Qualifying gas purchases are defined as automated fuel dispensers and service stations'
   - rule: anniversary-bonus
-    url: https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/
-    quote: 'Earn 7,500 bonus points each anniversary year if you spend $15,000 on eligible purchases.'
-  - rule: anniversary-bonus
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
     quote: 'You will earn 7,500 bonus points if you spend $15,000 in Net Purchases'
+  - rule: anniversary-bonus
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
+    quote: 'Each year, your spend will start over and will go through and include your billing cycle following your anniversary month'
   - rule: annual_fee
-    url: https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/
-    quote: 'Annual Fee is $0.'
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
+    quote: 'Annual Fee $0 Transaction Fees'
+  - rule: annual_fee
+    url: https://cards.barclaycardus.com/banking/cards/
+    quote: 'Earn 3 points per $1 spent on dining and grocery store purchases $0 Annual fee'
   - rule: foreign_transaction_fee
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
     quote: 'Foreign Transaction 0% of each transaction in U.S. dollars.'
-  - rule: foreign_transaction_fee
-    url: https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/
-    quote: 'Foreign transaction fee: 0%.'
-  - rule: welcome_offer
-    url: https://cards.barclaycardus.com/banking/cards/wyndham-rewards-earner-card/
-    quote: 'after spending $2,000 on qualifying purchases in the first 90 days.'
   - rule: welcome_offer
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
     quote: 'Earn 45,000 bonus points after spending $2,000 on purchases'
+  - rule: welcome_offer
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
+    quote: 'within the first 90 days after Card Account open date'
+  - rule: welcome_offer
+    url: https://cards.barclaycardus.com/banking/cards/
+    quote: 'Earn 45,000 bonus points Earn 5 points per $1 spent on purchases made at Hotels by Wyndham'
   - rule: repeat
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156
     quote: 'intended for applicants who are not and have not previously been Wyndham Rewards Earner® cardmembers'
 todo:
   - 'Not modeled: 3 points per $1 at Club Wyndham, WorldMark, Margaritaville Vacation Club and Shell Vacations Club resorts outside the Trademark Collection, on their maintenance fees and on timeshare loan payments to the Wyndham and Shell developers (earnrate has no merchants for them), and timeshare down payments earning nothing.'
-  - 'The card page keeps an older offer in hidden markup (2 points on dining, grocery and gas); only the shown text is quoted.'
   - 'Perks that are not points per dollar: automatic Wyndham Rewards Gold status, 10% fewer points for free nights, a cardmember discount on the Wyndham Rewards rate and 15% off buying points.'
   - 'Barclays offers other Earner cards (Earner Plus, Earner Premier and Earner Business), not in earnrate yet.'

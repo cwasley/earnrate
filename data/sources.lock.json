@@ -627,7 +627,7 @@
       ]
     },
     "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48255": {
-      "checked": "2026-12-11",
+      "checked": "2026-12-29",
       "lines": [
         "178db1c2e1019edd",
         "181cd25987d30b34",
@@ -2231,7 +2231,7 @@
       ]
     },
     "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc49156": {
-      "checked": "2026-11-22",
+      "checked": "2026-12-29",
       "lines": [
         "07634113cfe3ca34",
         "178db1c2e1019edd",
@@ -3349,7 +3349,7 @@
       ]
     },
     "https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/": {
-      "checked": "2026-12-20",
+      "checked": "2026-12-29",
       "lines": [
         "2c2a2484aaf0fbf6",
         "32e4d0d0840b2dac",
@@ -3357,7 +3357,7 @@
       ]
     },
     "https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594": {
-      "checked": "2026-12-20",
+      "checked": "2026-12-29",
       "lines": [
         "13d094d1a5131797",
         "178db1c2e1019edd",
@@ -4608,6 +4608,35 @@
         "f56a55c2faaf6b2a",
         "f90e1f402e508855",
         "ff2044ee454c79dc"
+      ]
+    },
+    "https://cards.barclaycardus.com/banking/cards/": {
+      "checked": "2026-12-29",
+      "lines": [
+        "21397b642dbda832",
+        "254502e1ae345450",
+        "25a1f6d06ace9c26",
+        "2771442f3fda2154",
+        "293bc83b28fa56e4",
+        "33ae398863a952f9",
+        "516cd3b284c624db",
+        "5cb17b95ec5ed848",
+        "5f2093be7f192404",
+        "642ab4595f212268",
+        "6c5e7f380029c90d",
+        "9a26347697c836c2",
+        "9a6fa7873a86713d",
+        "b7543db4691fdfda",
+        "c8dfc0c9d0bb87d0",
+        "ca64df843df6d434",
+        "cfb5fcb0cb1210ef",
+        "d2fa6d85ddd8a96c",
+        "d3f2476c271cf886",
+        "db9571f1dbe8c812",
+        "e2660cf4cf59b15e",
+        "ea8a40ad5411b2f8",
+        "ebd0dca3a604c8f8",
+        "fd4ede288b9549ab"
       ]
     }
   }

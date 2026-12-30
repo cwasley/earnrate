@@ -5,14 +5,15 @@ color: '#0b3c8c'
 issuer: barclays
 network: mastercard
 currency: carnival-rewards-points
-last_verified: 2026-12-20
-verified_by: codex
+last_verified: 2026-12-29
+verified_by: claude
 source_urls:
-  - https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
-  # The Barclays page Carnival's own card page links to, with a larger offer
-  # than the card page above, and its Terms and Conditions link.
+  # The Barclays page Carnival's own card page links to, and its Terms and
+  # Conditions link. Barclays' own page for the card doesn't open.
   - https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/
   - https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+  # Barclays' list of its cards, with a smaller offer than the page above.
+  - https://cards.barclaycardus.com/banking/cards/
 base_rate: 1
 annual_fee: 0
 foreign_transaction_fee: 0
@@ -21,7 +22,7 @@ welcome_offer:
   spend: 1000
   months: 3
   repeat: { may: true }
-  note: Limited-time offer through Carnival's card page; the window is 90 days from account opening. Barclays' own card page shows a smaller offer (20,000 points). Not for current or previous Carnival Rewards Mastercard cardmembers; Barclays may also decline for suspected abusive or gaming activity.
+  note: Limited-time offer through Carnival's card page; the window is 90 days from account opening. Barclays' card list shows a smaller offer (20,000 points). Not for current or previous Carnival Rewards Mastercard cardmembers; Barclays may also decline for suspected abusive or gaming activity.
 rules:
   - id: carnival
     match: { merchants: [carnival] }
@@ -47,14 +48,14 @@ milestones:
     note: Spending in each card membership year counts; the points post 4-6 weeks after the account anniversary, while the account is open and in good standing.
 evidence:
   - rule: base_rate
-    url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
-    quote: 'Earn 1x points for every dollar spent on all other purchases.'
+    url: https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/
+    quote: 'Earn 1x points on all other purchases'
   - rule: base_rate
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
     quote: 'You earn 1 Carnival Rewards Point for every $1 spent on all other eligible Net Purchases'
   - rule: carnival
-    url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
-    quote: 'Earn 3x points from your card, plus up to 3x points through Carnival Rewards.'
+    url: https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/
+    quote: '3x points from your card, plus up to 3x points through Carnival Rewards'
   - rule: carnival
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
     quote: 'You earn 3 Carnival Rewards Points for every $1 spent on eligible Net Purchases'
@@ -62,14 +63,14 @@ evidence:
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
     quote: 'Eligible Carnival Cruise Line purchases are items billed directly from Carnival Cruise Line'
   - rule: restaurants
-    url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
-    quote: 'Earn 2x points for every dollar spent at eligible restaurants and grocery stores'
+    url: https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/
+    quote: 'Earn 2x points at eligible restaurants and grocery stores'
   - rule: restaurants
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
     quote: 'Eligible restaurant purchases are defined as restaurants and fast food restaurants'
   - rule: grocery
-    url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
-    quote: 'Earn 2x points for every dollar spent at eligible restaurants and grocery stores'
+    url: https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/
+    quote: 'Earn 2x points at eligible restaurants and grocery stores'
   - rule: grocery
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
     quote: 'Eligible grocery store purchases are defined as grocery stores, as identified by the merchant category code.'
@@ -77,11 +78,14 @@ evidence:
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
     quote: 'such as warehouse clubs, drug stores, discount stores and merchants that sell a limited number of grocery items'
   - rule: grocery.not_earning
-    url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
-    quote: 'eligible restaurants and grocery stores (excluding Target and Walmart).'
+    url: https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/
+    quote: 'eligible restaurants and grocery stores (excluding Target and Walmart)'
   - rule: annual_fee
-    url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
+    url: https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/
     quote: 'Annual Fee is $0.'
+  - rule: annual_fee
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+    quote: 'Annual Fee $0 Transaction Fees'
   - rule: foreign_transaction_fee
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
     quote: 'Foreign Transaction 0% of each transaction in U.S. dollars.'
@@ -91,9 +95,12 @@ evidence:
   - rule: welcome_offer
     url: https://cards.barclaycardus.com/banking/credit-card/carnival-cruise-line/co_brand_partner_site/prequal/df3ac2df-4240-4bbc-9124-48efd39b6819/
     quote: 'after spending $1,000 on purchases in the first 90 days'
+  - rule: welcome_offer
+    url: https://cards.barclaycardus.com/banking/cards/
+    quote: 'Earn 20,000 points after spending $1,000 on purchases in the first 90 days'
   - rule: repeat
-    url: https://cards.barclaycardus.com/banking/cards/carnival-rewards-mastercard/
-    quote: 'if you currently have or previously had an account with us in this program'
+    url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
+    quote: 'if you currently have or previously had an account with us in this Program'
   - rule: spend-2k
     url: https://www.barclaycardus.com/applycontent/TnCs.jsp?tc48594
     quote: 'you will be eligible to earn 2,500 bonus Carnival Rewards Points provided that $2,000 or more'
