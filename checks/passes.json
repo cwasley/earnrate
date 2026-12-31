@@ -22,7 +22,7 @@
     "amex-blue-business-cash": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "490de9f21813e3ac",
           "by": "automatic"
         }
@@ -38,7 +38,7 @@
     "amex-blue-business-plus": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "a5cec89cd8a86f1d",
           "by": "automatic"
         }
@@ -54,7 +54,7 @@
     "amex-blue-cash-everyday": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "c326b653e7a925bd",
           "by": "automatic"
         }
@@ -70,7 +70,7 @@
     "amex-blue-cash-preferred": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "3e937a3aacaa0d6c",
           "by": "automatic"
         }
@@ -86,9 +86,9 @@
     "amex-business-gold": {
       "offers": [
         {
-          "passed": "2026-12-29",
+          "passed": "2026-12-31",
           "hash": "98c02661a518f685",
-          "by": "hand"
+          "by": "automatic"
         }
       ],
       "full": [
@@ -107,9 +107,9 @@
     "amex-business-platinum": {
       "offers": [
         {
-          "passed": "2026-12-29",
+          "passed": "2026-12-31",
           "hash": "479154d205af0116",
-          "by": "hand"
+          "by": "automatic"
         }
       ],
       "full": [
@@ -128,7 +128,7 @@
     "amex-delta-skymiles-blue": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "5a5fef0eebbd895a",
           "by": "automatic"
         }
@@ -144,7 +144,7 @@
     "amex-delta-skymiles-gold": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "fc9aa52665d35083",
           "by": "automatic"
         }
@@ -160,7 +160,7 @@
     "amex-delta-skymiles-gold-business": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "672f3b93b5605249",
           "by": "automatic"
         }
@@ -176,7 +176,7 @@
     "amex-delta-skymiles-platinum": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "dd735fe3257bb6bd",
           "by": "automatic"
         }
@@ -192,7 +192,7 @@
     "amex-delta-skymiles-platinum-business": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "3db50097d8404960",
           "by": "automatic"
         }
@@ -208,7 +208,7 @@
     "amex-delta-skymiles-reserve": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "6ef21908bd804faf",
           "by": "automatic"
         }
@@ -224,7 +224,7 @@
     "amex-delta-skymiles-reserve-business": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "05ac3d02a28f8af2",
           "by": "automatic"
         }
@@ -240,7 +240,7 @@
     "amex-gold": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "13280b545bc437b6",
           "by": "automatic"
         }
@@ -265,7 +265,7 @@
     "amex-hilton-honors": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "ddcc30187979999b",
           "by": "automatic"
         }
@@ -281,7 +281,7 @@
     "amex-hilton-honors-aspire": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "569d9b00d46ecb33",
           "by": "automatic"
         }
@@ -297,7 +297,7 @@
     "amex-hilton-honors-business": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "a261e7d75b250133",
           "by": "automatic"
         }
@@ -313,7 +313,7 @@
     "amex-hilton-honors-surpass": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "61f6616813eadf7b",
           "by": "automatic"
         }
@@ -329,7 +329,7 @@
     "amex-marriott-bonvoy-bevy": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "0425f59ee8d8b2f6",
           "by": "automatic"
         }
@@ -345,7 +345,7 @@
     "amex-marriott-bonvoy-brilliant": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "de658a7f58f2b871",
           "by": "automatic"
         }
@@ -361,7 +361,7 @@
     "amex-marriott-bonvoy-business": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "318dd7c4be8edfb9",
           "by": "automatic"
         }
@@ -377,7 +377,7 @@
     "amex-platinum": {
       "offers": [
         {
-          "passed": "2026-12-28",
+          "passed": "2026-12-31",
           "hash": "5e1218ba0d6b29fd",
           "by": "automatic"
         }
