@@ -251,6 +251,8 @@ describe('no card is shown without a way to its page', () => {
         .locator('.result-list [data-held], .result-list a')
         .first()
         .waitFor()
+      const all = page.getByRole('button', { name: /^Show all \d+ cards$/ })
+      if ((await all.count()) > 0) await all.first().click()
       expect(await problems()).toEqual([])
     },
   )
