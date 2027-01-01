@@ -60,6 +60,28 @@
       card: chase-ihg-one-rewards
       field: milestones.fourth-night-free.note
       summary: The note on its 4th Reward Night no longer describes 2026.
+    - cause: issuer
+      card: onepay-cashrewards-mastercard
+      field: welcome_offer.valid_to
+      was: '2026-12-31'
+      now: null
+      summary: Its $35 welcome offer is still on OnePay's page, with no end date now.
+      source: https://www.onepay.com/credit-card
+    - cause: quote
+      card: bilt-obsidian
+      field: evidence
+      summary: Its hotel credit, for accounts opened before 2027, is quoted from Bilt's offer terms. Its card page shows only the new terms.
+      source: https://www.bilt.com/terms/bilt-card-offer-terms
+    - cause: quote
+      card: bilt-palladium
+      field: evidence
+      summary: Its hotel credit and $200 in Bilt Cash, for accounts opened before 2027, are quoted from Bilt's offer terms. Its card page shows only the new terms.
+      source: https://www.bilt.com/terms/bilt-card-offer-terms
+    - cause: quote
+      card: discover-it-cash-back
+      field: evidence
+      summary: January to March's 5% is quoted in the calendar's new words, and quotes for October to December that left the page are removed.
+      source: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
 
 - version: '2026.12.29.2'
   date: 2026-12-29

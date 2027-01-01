@@ -21,8 +21,7 @@ welcome_offer:
   dollars: 35
   spend: 0
   months: 1
-  valid_to: 2026-12-31
-  note: 'Paid as $35 in OnePay Points on account opening, with no spend required, for applications approved during the Bonus Term (9/2/26-12/31/26). New accounts only, one Welcome Bonus per account; OnePay says offers may vary by application channel.'
+  note: 'Paid as $35 in OnePay Points on account opening, with no spend required. New accounts only, one Welcome Bonus per account; OnePay says offers may vary by application channel.'
 rules:
   - id: walmart-plus
     match: { merchants: [walmart, walmart-gas, walmart-pharmacy] }
@@ -82,9 +81,6 @@ evidence:
   - rule: welcome_offer
     url: https://www.onepay.com/credit-card
     quote: 'Welcome Bonus: Earn $35 cash back upon account opening.'
-  - rule: welcome_offer
-    url: https://www.onepay.com/credit-card
-    quote: 'Bonus Term: 9/2/26-12/31/26.'
   - rule: welcome_offer
     url: https://www.onepay.com/credit-card
     quote: 'Offer valid for new accounts only and each account is only eligible for one Welcome Bonus.'

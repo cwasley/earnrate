@@ -94,7 +94,7 @@ evidence:
     quote: 'After you spend $4,000 on purchases (excluding rent or mortgage) in your first 90 days.'
   - rule: welcome_offer
     url: https://www.bilt.com/card/palladium
-    quote: '50,000 Bilt Points and Bilt Gold elite status are earned after spending $4,000'
+    quote: '50,000 Bilt Points + Gold status after $4,000 in non-housing purchases in the first 90 days'
   - rule: repeat
     url: https://www.bilt.com/terms/bilt-card-offer-terms
     quote: 'available only to those who do not currently hold a Bilt Card 2.0'
@@ -105,5 +105,8 @@ evidence:
     url: https://www.bilt.com/card/palladium
     quote: 'No foreign transaction fees'
   - rule: hotel-credit
-    url: https://www.bilt.com/card/palladium
-    quote: '$400 Bilt Travel Hotel credit distributed as $200 semi-annually (applicable to 2-night minimum stay'
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'will receive $400 in hotel credits, to be applied in $200 increments twice a year'
+  - rule: hotel-credit
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'use the Bilt Palladium Card for hotel bookings of 2 nights or more made through the Bilt Travel Portal'

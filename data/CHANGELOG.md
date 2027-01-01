@@ -17,6 +17,13 @@ Chase rates that ended on December 31, 2026 are gone from four cards. earnrate h
 
 A purchase dated in 2026 now gets the 2027 rate on these cards. Chase Aeroplan's todo about 500 bonus points for each $2,000 a month is removed, since that ended the same day. IHG One Rewards' note on its 4th Reward Night no longer describes 2026.
 
+OnePay CashRewards' $35 welcome offer no longer ends on December 31, 2026: its [card page](https://www.onepay.com/credit-card) still shows it on 2027-01-01, with no dates ("Welcome Bonus: Earn $35 cash back upon account opening.").
+
+Quotes moved, with no rate, fee or offer changed:
+
+- Bilt Obsidian and Bilt Palladium: the card pages show only the terms for accounts opened from January 1, 2027, so the hotel credits and Palladium's $200 in Bilt Cash, which older accounts keep until their first anniversary, are quoted from the [offer terms](https://www.bilt.com/terms/bilt-card-offer-terms). Palladium's 50,000-point offer is quoted in its page's new words.
+- Discover it Cash Back: January to March's line is quoted as the [calendar](https://www.discover.com/credit-cards/cash-back/cashback-calendar.html) has it now, and October to December's quotes that left the page are removed. That quarter's rates stay on file with their end date.
+
 ## 2026.12.29.2
 
 No rates, fees, offers or rules changed. Barclays' own pages for three cards don't open ("Our website is currently unavailable"), so their quotes now come from Barclays pages that do, all read on 2026-12-29:

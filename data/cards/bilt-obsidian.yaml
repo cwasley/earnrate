@@ -136,5 +136,8 @@ evidence:
     url: https://www.bilt.com/card/obsidian
     quote: 'Enjoy no foreign transaction fees when traveling internationally'
   - rule: hotel-credit
-    url: https://www.bilt.com/card/obsidian
-    quote: '$100 Bilt Travel Hotel credit distributed as $50 semi-annually (2-night minimum stay at Bilt Travel Portal properties)'
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'will receive $100 in hotel credits, to be applied in $50 increments twice a year'
+  - rule: hotel-credit
+    url: https://www.bilt.com/terms/bilt-card-offer-terms
+    quote: 'use the Bilt Obsidian Card to make hotel bookings of 2 nights or longer through the Bilt Travel Portal'

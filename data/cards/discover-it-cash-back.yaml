@@ -159,52 +159,22 @@ evidence:
     quote: 'and dining reservations or purchases through Capital One Dining are excluded'
   - rule: q4-2026-restaurants
     url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
-    quote: 'Earn 5% Cashback Bonus at Restaurants, Entertainment and Utilities, now to December 31, 2026'
-  - rule: q4-2026-restaurants
-    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
-    quote: 'from 10/1/26 (or the date on which you activate 5%, whichever is later) through 12/31/26'
-  - rule: q4-2026-restaurants
-    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
-    quote: 'Restaurant purchases include those made at merchants classified as full-service restaurants, cafes, cafeterias, fast-food locations, and caterers.'
-  - rule: q4-2026-restaurants
-    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
     quote: 'Purchases must be made with merchants in the U.S.'
   - rule: q4-2026-restaurants
     url: https://disclosures.capitalone.com/disclosure.42300.en-US.html
     quote: '5% category purchases over the quarterly maximum, and all other purchases, except as noted below, earn 1% cash back.'
-  - rule: q4-2026-restaurants
-    url: https://www.discover.com/credit-cards/cash-back/cashback-bonus.html
-    quote: 'NOW: Earn 5% Cashback Bonus at Restaurants, Entertainment and Utilities'
   - rule: q4-2026-entertainment
     url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
     quote: 'on up to $1,500 in purchases when you activate'
-  - rule: q4-2026-entertainment
-    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
-    quote: 'Entertainment purchases include ticket purchases at movie theaters, sports promoters (professional and semi-professional live events)'
-  - rule: q4-2026-entertainment
-    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
-    quote: 'concert promoters, amusement parks, tourist attractions, aquariums, zoos, dance halls, record stores'
-  - rule: q4-2026-entertainment
-    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
-    quote: 'video rental locations, pool halls and bowling alleys.'
-  - rule: q4-2026-entertainment
-    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
-    quote: 'Tickets for or fees at golf courses, country clubs, some collegiate sporting events, charitable events'
-  - rule: q4-2026-utilities
-    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
-    quote: 'Utilities purchases include purchases for residential electricity, natural gas, and water service.'
-  - rule: q4-2026-utilities
-    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
-    quote: 'purchases made over the phone or online for internet, cable, satellite TV, and mobile and landline phone service'
-  - rule: q4-2026-utilities
-    url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
-    quote: 'Purchases at physical retail stores for internet, cable, satellite, and mobile and landline phone service do not qualify.'
   - rule: q4-2026-utilities
     url: https://www.discover.com/credit-cards/card-smarts/using-cashback-bonus/
     quote: 'you need to activate to earn each quarter'
   - rule: q1-2027-grocery
     url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
-    quote: 'Earn 5% Cashback Bonus at Grocery Stores, Home Improvement Stores and Department Stores, January 1 to March 31, 2027'
+    quote: 'Earn 5% Cashback Bonus at Grocery Stores, Home Improvement Stores and Department Stores, now to March 31, 2027'
+  - rule: q1-2027-grocery
+    url: https://www.discover.com/credit-cards/cash-back/cashback-bonus.html
+    quote: 'NOW: Earn 5% Cashback Bonus at Grocery Stores, Home Improvement Stores and Department Stores'
   - rule: q1-2027-grocery
     url: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
     quote: 'from 1/1/27 (or the date on which you activate 5%, whichever is later) through 3/31/27'
