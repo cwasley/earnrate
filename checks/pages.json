@@ -22,8 +22,8 @@
       "hash": "ba87a543e767ea3b"
     },
     "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf": {
-      "passed": "2026-12-28",
-      "way": "automatic",
+      "passed": "2027-01-01",
+      "way": "chrome",
       "hash": "d8f2bcaff3671736"
     },
     "https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e089043.pdf": {
@@ -97,9 +97,9 @@
       "hash": "c06b09bffb0454b7"
     },
     "https://creditcards.chase.com/business-credit-cards/IHG/business": {
-      "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "f5196b6159209779"
+      "passed": "2027-01-01",
+      "way": "chrome",
+      "hash": "ad49225b69a1b6c7"
     },
     "https://creditcards.chase.com/business-credit-cards/ink/business-preferred": {
       "passed": "2026-12-28",
@@ -202,9 +202,9 @@
       "hash": "ce66f8c12aae2b71"
     },
     "https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan": {
-      "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "7cbf33b406dcb266"
+      "passed": "2027-01-01",
+      "way": "chrome",
+      "hash": "c295111c1d04fc45"
     },
     "https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus": {
       "passed": "2026-12-28",
@@ -222,14 +222,14 @@
       "hash": "31156688b5ccdd4a"
     },
     "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards": {
-      "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "246cb3a1492b38b4"
+      "passed": "2027-01-01",
+      "way": "chrome",
+      "hash": "1df3fa913aa52b6d"
     },
     "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier": {
-      "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "e6f3282b3dfac196"
+      "passed": "2027-01-01",
+      "way": "chrome",
+      "hash": "d524697e26380736"
     },
     "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier-select": {
       "passed": "2026-12-28",
@@ -342,8 +342,8 @@
       "hash": "d06e55d8e34195ce"
     },
     "https://disclosures.capitalone.com/disclosure.42300.en-US.html": {
-      "passed": "2026-12-28",
-      "way": "automatic",
+      "passed": "2027-01-01",
+      "way": "chrome",
       "hash": "108e3ad857d57167"
     },
     "https://disclosures.capitalone.com/disclosure.42603.en-US.html": {
@@ -667,8 +667,8 @@
       "hash": "9ae852647f0ac1bf"
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65070.html": {
-      "passed": "2026-12-28",
-      "way": "automatic",
+      "passed": "2027-01-01",
+      "way": "chrome",
       "hash": "8f11e2a6ec7d1115"
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65087.html": {
@@ -692,13 +692,13 @@
       "hash": "89778a4fd2b7d21f"
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65294.html": {
-      "passed": "2026-12-28",
-      "way": "automatic",
+      "passed": "2027-01-01",
+      "way": "chrome",
       "hash": "8f11e2a6ec7d1115"
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65295.html": {
-      "passed": "2026-12-28",
-      "way": "automatic",
+      "passed": "2027-01-01",
+      "way": "chrome",
       "hash": "8f11e2a6ec7d1115"
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65336.html": {
@@ -707,8 +707,8 @@
       "hash": "8f11e2a6ec7d1115"
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65355.html": {
-      "passed": "2026-12-28",
-      "way": "automatic",
+      "passed": "2027-01-01",
+      "way": "chrome",
       "hash": "8f11e2a6ec7d1115"
     },
     "https://sites.chase.com/services/creatives/pricingandterms.html/content/dam/pricingandterms/LGC65397.html": {
@@ -782,7 +782,7 @@
       "hash": "aa48e475814ff7c9"
     },
     "https://support.biltrewards.com/hc/en-us/articles/51040634049165-Renting-a-car-through-Bilt": {
-      "passed": "2026-12-28",
+      "passed": "2027-01-01",
       "way": "chrome",
       "hash": "02db4f6168fa492b"
     },
@@ -1357,7 +1357,7 @@
       "hash": "6782a33dc71dd605"
     },
     "https://www.bilt.com/card": {
-      "passed": "2026-12-28",
+      "passed": "2027-01-01",
       "way": "chrome",
       "hash": "25505ad7b088f2fb"
     },
@@ -1367,19 +1367,19 @@
       "hash": "cb788d9ff25e3b49"
     },
     "https://www.bilt.com/card/obsidian": {
-      "passed": "2026-12-28",
+      "passed": "2027-01-01",
       "way": "chrome",
-      "hash": "288403a060ec4939"
+      "hash": "35d57d96b97ee1ee"
     },
     "https://www.bilt.com/card/palladium": {
-      "passed": "2026-12-28",
+      "passed": "2027-01-01",
       "way": "chrome",
-      "hash": "56818a898d3f1b5c"
+      "hash": "6a9226121fdd72c1"
     },
     "https://www.bilt.com/terms/bilt-card-offer-terms": {
-      "passed": "2026-12-28",
+      "passed": "2027-01-01",
       "way": "chrome",
-      "hash": "905e41606038c9fa"
+      "hash": "f18d98e7cdf5a51b"
     },
     "https://www.bilt.com/terms/bilt-cash": {
       "passed": "2026-12-29",
@@ -1607,9 +1607,9 @@
       "hash": "85ab8114062e3792"
     },
     "https://www.chase.com/personal/credit-cards/rewards-category-faq": {
-      "passed": "2026-12-28",
+      "passed": "2027-01-01",
       "way": "chrome",
-      "hash": "04ef3f5247d6e084"
+      "hash": "ac9c837bcc4add98"
     },
     "https://www.chase.com/unitedbusinesscard/rewardsagreement": {
       "passed": "2026-12-28",
@@ -1857,24 +1857,24 @@
       "hash": "a00bcc2418ed43f3"
     },
     "https://www.discover.com/credit-cards/card-smarts/best-international-travel-credit-card/": {
-      "passed": "2026-12-28",
-      "way": "automatic",
+      "passed": "2027-01-01",
+      "way": "chrome",
       "hash": "e4ff89875f848882"
     },
     "https://www.discover.com/credit-cards/card-smarts/using-cashback-bonus/": {
-      "passed": "2026-12-28",
-      "way": "automatic",
+      "passed": "2027-01-01",
+      "way": "chrome",
       "hash": "2696ccf09c086ae3"
     },
     "https://www.discover.com/credit-cards/cash-back/cashback-bonus.html": {
-      "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "2e1cc1e2472860b1"
+      "passed": "2027-01-01",
+      "way": "chrome",
+      "hash": "9c9b7f27e6defe41"
     },
     "https://www.discover.com/credit-cards/cash-back/cashback-calendar.html": {
-      "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "574af3d593ab3a06"
+      "passed": "2027-01-01",
+      "way": "chrome",
+      "hash": "e1606f4f7f127327"
     },
     "https://www.discover.com/credit-cards/cash-back/chrome/": {
       "passed": "2026-12-28",
@@ -1882,8 +1882,8 @@
       "hash": "1f86a764f6a81c7d"
     },
     "https://www.discover.com/credit-cards/cash-back/it-card/": {
-      "passed": "2026-12-28",
-      "way": "automatic",
+      "passed": "2027-01-01",
+      "way": "chrome",
       "hash": "85c78ac3faec2a7f"
     },
     "https://www.discover.com/credit-cards/travel/": {
@@ -2027,14 +2027,14 @@
       "hash": "f4c4b398113cec2e"
     },
     "https://www.onepay.com/credit-card": {
-      "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "5412fe63ca7db123"
+      "passed": "2027-01-01",
+      "way": "chrome",
+      "hash": "eb7b685aea6f159e"
     },
     "https://www.onepay.com/legal/onepay-rewards-terms": {
-      "passed": "2026-12-28",
-      "way": "automatic",
-      "hash": "f107495c529ce2dd"
+      "passed": "2027-01-01",
+      "way": "chrome",
+      "hash": "70899ede71c3b5b2"
     },
     "https://www.paypal.com/us/digital-wallet/manage-money/paypal-cashback-mastercard": {
       "passed": "2026-12-28",
@@ -2470,6 +2470,20 @@
         "hash": "b227d544eafb97ad"
       }
     ],
+    "https://creditcards.chase.com/business-credit-cards/IHG/business": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "f5196b6159209779"
+      }
+    ],
+    "https://creditcards.chase.com/travel-credit-cards/aircanada/aeroplan": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "7cbf33b406dcb266"
+      }
+    ],
     "https://creditcards.chase.com/travel-credit-cards/avios/aer-lingus": [
       {
         "passed": "2026-12-24",
@@ -2489,6 +2503,20 @@
         "passed": "2026-12-24",
         "way": "chrome",
         "hash": "d7e73910e9fb52fb"
+      }
+    ],
+    "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/one-rewards": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "246cb3a1492b38b4"
+      }
+    ],
+    "https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "e6f3282b3dfac196"
       }
     ],
     "https://www.americanexpress.com/content/dam/amex/en-us/company/legal/cardmember-agreements/public-site-2026-q3-pdf-cmas/cps-charge/american-express-classic-green-card-09-30-2026.pdf": [
@@ -2550,6 +2578,11 @@
     "https://www.bilt.com/card/obsidian": [
       {
         "passed": "2026-12-28",
+        "way": "chrome",
+        "hash": "288403a060ec4939"
+      },
+      {
+        "passed": "2026-12-28",
         "way": "automatic",
         "hash": "04efa2e42e04fca9"
       }
@@ -2557,11 +2590,21 @@
     "https://www.bilt.com/card/palladium": [
       {
         "passed": "2026-12-28",
+        "way": "chrome",
+        "hash": "56818a898d3f1b5c"
+      },
+      {
+        "passed": "2026-12-28",
         "way": "automatic",
         "hash": "efcc5e1a8c6ac7f4"
       }
     ],
     "https://www.bilt.com/terms/bilt-card-offer-terms": [
+      {
+        "passed": "2026-12-28",
+        "way": "chrome",
+        "hash": "905e41606038c9fa"
+      },
       {
         "passed": "2026-12-28",
         "way": "automatic",
@@ -2580,6 +2623,41 @@
         "passed": "2026-12-24",
         "way": "chrome",
         "hash": "cc3917826bf1b1cc"
+      }
+    ],
+    "https://www.chase.com/personal/credit-cards/rewards-category-faq": [
+      {
+        "passed": "2026-12-28",
+        "way": "chrome",
+        "hash": "04ef3f5247d6e084"
+      }
+    ],
+    "https://www.discover.com/credit-cards/cash-back/cashback-bonus.html": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "2e1cc1e2472860b1"
+      }
+    ],
+    "https://www.discover.com/credit-cards/cash-back/cashback-calendar.html": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "574af3d593ab3a06"
+      }
+    ],
+    "https://www.onepay.com/credit-card": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "5412fe63ca7db123"
+      }
+    ],
+    "https://www.onepay.com/legal/onepay-rewards-terms": [
+      {
+        "passed": "2026-12-28",
+        "way": "automatic",
+        "hash": "f107495c529ce2dd"
       }
     ],
     "https://www.thankyou.com/ccterms": [

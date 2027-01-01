@@ -695,12 +695,17 @@
     "bilt-obsidian": {
       "offers": [
         {
-          "passed": "2026-12-31",
+          "passed": "2027-01-01",
           "hash": "30d21ab5573c8f2d",
-          "by": "automatic"
+          "by": "hand"
         }
       ],
       "full": [
+        {
+          "passed": "2027-01-01",
+          "hash": "59802cdab28a94bd",
+          "by": "hand"
+        },
         {
           "passed": "2026-12-28",
           "hash": "be8fbfa738877be8",
@@ -716,12 +721,22 @@
     "bilt-palladium": {
       "offers": [
         {
+          "passed": "2027-01-01",
+          "hash": "be9048be28a39d6d",
+          "by": "hand"
+        },
+        {
           "passed": "2026-12-28",
           "hash": "edd1b669a4bc6554",
           "by": "hand"
         }
       ],
       "full": [
+        {
+          "passed": "2027-01-01",
+          "hash": "afe2b54f86514cbc",
+          "by": "hand"
+        },
         {
           "passed": "2026-12-28",
           "hash": "7063d45684b2d461",
@@ -978,12 +993,17 @@
     "chase-aeroplan": {
       "offers": [
         {
-          "passed": "2026-12-31",
+          "passed": "2027-01-01",
           "hash": "45d241d6ac36da86",
-          "by": "automatic"
+          "by": "hand"
         }
       ],
       "full": [
+        {
+          "passed": "2027-01-01",
+          "hash": "a4d6d2aac62bb354",
+          "by": "hand"
+        },
         {
           "passed": "2026-12-28",
           "hash": "f51b768f7f4859e5",
@@ -1115,12 +1135,17 @@
     "chase-ihg-one-rewards": {
       "offers": [
         {
-          "passed": "2026-12-31",
+          "passed": "2027-01-01",
           "hash": "9eda02822214a054",
-          "by": "automatic"
+          "by": "hand"
         }
       ],
       "full": [
+        {
+          "passed": "2027-01-01",
+          "hash": "514230963cc718db",
+          "by": "hand"
+        },
         {
           "passed": "2026-12-28",
           "hash": "aff8a27b86570d60",
@@ -1131,12 +1156,17 @@
     "chase-ihg-one-rewards-business": {
       "offers": [
         {
-          "passed": "2026-12-31",
+          "passed": "2027-01-01",
           "hash": "e6e56e7e15a2d39d",
-          "by": "automatic"
+          "by": "hand"
         }
       ],
       "full": [
+        {
+          "passed": "2027-01-01",
+          "hash": "f761a0d7f5ff9c0a",
+          "by": "hand"
+        },
         {
           "passed": "2026-12-28",
           "hash": "efb8cbd9ba1f61ee",
@@ -1147,12 +1177,17 @@
     "chase-ihg-one-rewards-premier": {
       "offers": [
         {
-          "passed": "2026-12-31",
+          "passed": "2027-01-01",
           "hash": "04b7a5b6bc9a57e2",
-          "by": "automatic"
+          "by": "hand"
         }
       ],
       "full": [
+        {
+          "passed": "2027-01-01",
+          "hash": "b073dcb90b6b8af2",
+          "by": "hand"
+        },
         {
           "passed": "2026-12-28",
           "hash": "afb0640c8783cf34",
@@ -1815,12 +1850,17 @@
     "discover-it-cash-back": {
       "offers": [
         {
-          "passed": "2026-12-31",
+          "passed": "2027-01-01",
           "hash": "e36a9be42d1c96bd",
-          "by": "automatic"
+          "by": "hand"
         }
       ],
       "full": [
+        {
+          "passed": "2027-01-01",
+          "hash": "cd0c84f3c4618739",
+          "by": "hand"
+        },
         {
           "passed": "2026-12-28",
           "hash": "7c28287c0597d631",
@@ -1915,12 +1955,22 @@
     "onepay-cashrewards-mastercard": {
       "offers": [
         {
+          "passed": "2027-01-01",
+          "hash": "f634fbe5b30ec532",
+          "by": "hand"
+        },
+        {
           "passed": "2026-12-31",
           "hash": "2d6f7db2e2e546d3",
           "by": "automatic"
         }
       ],
       "full": [
+        {
+          "passed": "2027-01-01",
+          "hash": "0f76d91353efd940",
+          "by": "hand"
+        },
         {
           "passed": "2026-12-28",
           "hash": "cfa3f6d89886e0c1",
