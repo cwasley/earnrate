@@ -1198,11 +1198,11 @@ describe('cruises', () => {
 
   test("ports gives an intro rate's line in place of the standard reason", async () => {
     const file = await walletFile(
-      'cards:\n  - id: onepay-cashrewards-mastercard\n    opened: 2026-12-01\n',
+      'cards:\n  - id: discover-it-cash-back\n    opened: 2026-12-01\n',
     )
     const { stdout } = await cli(['ports', 'juneau'], file, '2026-12-17')
     expect(stdout).toContain(
-      '  Bring OnePay CashRewards Mastercard: 3%\n  3% cash back in your first 90 days, through Feb 28, 2027; 1.5% cash back on everything else after that.\n',
+      '  Bring Discover it Cash Back: 2%\n  2% cash back in your first year, through Nov 30, 2027; 1% cash back on everything else after that.\n',
     )
   })
 

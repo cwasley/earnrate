@@ -1726,8 +1726,8 @@ card_perks:
         label: $200 Bilt Cash a year
         pays: { in: Bilt Cash, amount: 200 }
         evidence:
-          - url: https://www.bilt.com/card/palladium
-            quote: 'provides $200 in annual Bilt Cash'
+          - url: https://www.bilt.com/terms/bilt-card-offer-terms
+            quote: 'This annual $200 Bilt Cash credit is subject to all terms'
       - kind: special
         order: 3
         label: No fee on rent or mortgage

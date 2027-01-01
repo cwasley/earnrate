@@ -37,6 +37,19 @@ describe('category answers on March 15, 2027', () => {
     )
   })
 
+  test('a rotating card lists a quarter that ended after the ones to come', () => {
+    for (const id of ['chase-freedom-flex', 'discover-it-cash-back']) {
+      const html = readFileSync(path.join(out, 'cards', `${id}.html`), 'utf8')
+      const headings = [
+        ...html.matchAll(
+          /<h3>(This quarter|Next quarter|Coming up|Ended|Every quarter)/g,
+        ),
+      ].map((m) => m[1] ?? '')
+      expect(headings[0], id).toBe('This quarter')
+      expect(headings.slice(-2), id).toEqual(['Ended', 'Every quarter'])
+    }
+  })
+
   test('a rate kept to named companies is one line that names them', () => {
     const page = (file: string) => readFileSync(path.join(out, file), 'utf8')
     const card = page('cards/amex-business-platinum.html')

@@ -3,6 +3,86 @@
 # changed a term after earnrate had recorded the old value correctly; see
 # src/schema/changes.ts for the fields.
 
+- version: '2027.01.01'
+  date: 2027-01-01
+  changes:
+    - cause: wording
+      card: onepay-cashrewards-mastercard
+      field: intro_rates.first-90-days
+      now: null
+      summary: Its 3% outside Walmart for the first 90 days was only for applications approved by December 31, 2026, so it's no longer counted.
+    - cause: wording
+      card: onepay-cashrewards-mastercard
+      field: rules.everywhere-else
+      now: null
+      summary: Its 1.5% everywhere else is listed once. It had been listed twice, to leave Walmart out of the 3%.
+    - cause: quote
+      card: onepay-cashrewards-mastercard
+      field: evidence
+      summary: Its 1.5% everywhere else is quoted from the account agreement, not the line about the first 90 days.
+      source: https://apply.syf.com/cs/groups/public/documents/et_tcdoc/e079073.pdf
+    - cause: wording
+      card: chase-aeroplan
+      field: rules.grocery-2026
+      now: null
+      summary: Its 3x at grocery stores ended December 31, 2026, as Chase had said. They earn 2x now.
+    - cause: wording
+      card: chase-aeroplan
+      field: rules.dining-2026
+      now: null
+      summary: Its 3x at restaurants ended December 31, 2026, as Chase had said. They earn 2x now.
+    - cause: wording
+      card: chase-ihg-one-rewards
+      field: rules.bills-through-2026
+      now: null
+      summary: Its 3x on utilities, phone, TV and internet ended December 31, 2026, as Chase had said. They earn 2x now.
+    - cause: wording
+      card: chase-ihg-one-rewards
+      field: rules.streaming-through-2026
+      now: null
+      summary: Its 3x on select streaming services ended December 31, 2026, as Chase had said. They earn 2x now.
+    - cause: wording
+      card: chase-ihg-one-rewards-premier
+      field: rules.travel-through-2026
+      now: null
+      summary: Its 5x on all travel ended December 31, 2026, as Chase had said. Flights and car rentals booked direct still earn 5x, and other travel earns 3x.
+    - cause: wording
+      card: chase-ihg-one-rewards-business
+      field: rules.travel-through-2026
+      now: null
+      summary: Its 5x on all travel ended December 31, 2026, as Chase had said. Flights and car rentals booked direct still earn 5x, and other travel earns 3x.
+    - cause: wording
+      card: chase-ihg-one-rewards-business
+      field: rules.office-supply-through-2026
+      now: null
+      summary: Its 5x at office supply stores ended December 31, 2026, as Chase had said. They earn 3x now.
+    - cause: wording
+      card: chase-ihg-one-rewards
+      field: milestones.fourth-night-free.note
+      summary: The note on its 4th Reward Night no longer describes 2026.
+    - cause: issuer
+      card: onepay-cashrewards-mastercard
+      field: welcome_offer.valid_to
+      was: '2026-12-31'
+      now: null
+      summary: Its $35 welcome offer is still on OnePay's page, with no end date now.
+      source: https://www.onepay.com/credit-card
+    - cause: quote
+      card: bilt-obsidian
+      field: evidence
+      summary: Its hotel credit, for accounts opened before 2027, is quoted from Bilt's offer terms. Its card page shows only the new terms.
+      source: https://www.bilt.com/terms/bilt-card-offer-terms
+    - cause: quote
+      card: bilt-palladium
+      field: evidence
+      summary: Its hotel credit and $200 in Bilt Cash, for accounts opened before 2027, are quoted from Bilt's offer terms. Its card page shows only the new terms.
+      source: https://www.bilt.com/terms/bilt-card-offer-terms
+    - cause: quote
+      card: discover-it-cash-back
+      field: evidence
+      summary: January to March's 5% is quoted in the calendar's new words, and quotes for October to December that left the page are removed.
+      source: https://www.discover.com/credit-cards/cash-back/cashback-calendar.html
+
 - version: '2026.12.29.2'
   date: 2026-12-29
   changes:

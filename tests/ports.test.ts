@@ -14,6 +14,7 @@ import {
 } from '../src/engine/text.ts'
 import { tripPlan } from '../src/engine/trip.ts'
 import { WalletSchema, type Wallet } from '../src/schema/wallet.ts'
+import { withOnePayIntro } from './helpers.ts'
 
 const catalog = await loadCatalog()
 const TODAY = '2026-12-17'
@@ -25,8 +26,8 @@ const wallet = (ids: string[]): Wallet =>
 
 const HER_CARDS = ['citi-costco-anywhere-visa', 'amex-blue-cash-preferred']
 
-const run = (w: Wallet | null, ports: string[]) =>
-  portByPort(catalog, {
+const run = (w: Wallet | null, ports: string[], source = catalog) =>
+  portByPort(source, {
     wallet: w,
     stops: ports.map((port) => ({ port })),
     today: TODAY,
@@ -104,11 +105,12 @@ describe('port by port', () => {
     expect(cococay?.note).toBe(COCOCAY_NOTE)
   })
 
-  test("a card's intro rate says what it earns and when that ends", () => {
+  test("a card's intro rate says what it earns and when that ends", async () => {
+    const pinned = await withOnePayIntro()
     const opened = WalletSchema.parse({
       cards: [{ id: 'onepay-cashrewards-mastercard', opened: '2026-12-01' }],
     })
-    for (const stop of run(opened, ['cozumel', 'juneau']).stops) {
+    for (const stop of run(opened, ['cozumel', 'juneau'], pinned).stops) {
       expect(stop.card?.rate).toBe('3%')
       expect(stop.card?.intro).toBe(
         introRateText(
@@ -124,6 +126,7 @@ describe('port by port', () => {
         cards: [{ id: 'onepay-cashrewards-mastercard', opened: '2026-06-01' }],
       }),
       ['juneau'],
+      pinned,
     ).stops[0]?.card
     expect(later?.rate).toBe('1.5%')
     expect(later?.intro).toBeUndefined()
